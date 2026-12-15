@@ -71,8 +71,10 @@ export interface TravelTrip {
   endDate: string; // YYYY-MM-DD
   numDays: number;
   travelers: number;
+  /** Named list of travelers (auto-syncs with Trip Splits members) */
+  travelerNames?: string[];
   budgetTarget: number;
-  status: 'planning' | 'booked' | 'completed';
+  status: 'active' | 'planning' | 'booked' | 'completed' | 'inactive';
   stops: TripStop[];
   stays: TripStay[];
   transports: TripTransport[];

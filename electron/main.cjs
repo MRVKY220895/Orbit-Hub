@@ -489,3 +489,44 @@ ipcMain.handle('backup:readFullBackup', async (_event, { folderPath }) => {
     return { exists: false, error: err instanceof Error ? err.message : String(err) };
   }
 });
+
+// Native PDF Export via hidden BrowserWindow + printToPDF (no about:blank popup!)
+ipcMain.handle('export:pdf', async (_event, { html, defaultFileName }) => {
+  let pdfWin = null;
+  try {
+    const saveRes = await dialog.showSaveDialog(mainWindow || undefined, {
+      title: 'Save Travel Plan as PDF',
+      defaultPath: defaultFileName || 'Orbit_Travel_Plan.pdf',
+      filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
+    });
+    if (saveRes.canceled || !saveRes.filePath) {
+      return { ok: false, canceled: true };
+    }
+
+    pdfWin = new BrowserWindow({
+      show: false,
+      width: 960,
+      height: 1200,
+      webPreferences: {
+        sandbox: true,
+        contextIsolation: true,
+      },
+    });
+
+    await pdfWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+    const pdfBuffer = await pdfWin.webContents.printToPDF({
+      printBackground: true,
+      pageSize: 'A4',
+      margins: { top: 0.4, bottom: 0.4, left: 0.4, right: 0.4 },
+    });
+    fs.writeFileSync(saveRes.filePath, pdfBuffer);
+    shell.showItemInFolder(saveRes.filePath);
+    return { ok: true, filePath: saveRes.filePath };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  } finally {
+    if (pdfWin && !pdfWin.isDestroyed()) {
+      pdfWin.destroy();
+    }
+  }
+});

@@ -21,6 +21,8 @@ contextBridge.exposeInMainWorld('orbitDesktop', {
   openSyncFolder: (folderPath) => ipcRenderer.invoke('sync:openFolder', folderPath),
   runFullBackup: (payload) => ipcRenderer.invoke('backup:runFullBackup', payload),
   readFullBackup: (folderPath) => ipcRenderer.invoke('backup:readFullBackup', { folderPath }),
+  exportHtmlToPdf: (html, defaultFileName) =>
+    ipcRenderer.invoke('export:pdf', { html, defaultFileName }),
   onBeforeCloseBackup: (callback) => {
     const listener = () => callback();
     ipcRenderer.on('app:before-close-backup', listener);

@@ -12,6 +12,8 @@ import {
   Play,
   Save,
   Calendar,
+  LayoutDashboard,
+  Pencil,
 } from 'lucide-react';
 import type { MicroAppProps } from '../../core/types';
 import { computeStreak, formatPace, loadHabitsDB, saveHabitsDB, toDateKey } from './store';
@@ -26,7 +28,7 @@ import type {
   WorkoutSession,
 } from './types';
 
-type HabitsTab = 'habits' | 'gym' | 'running';
+type HabitsTab = 'dashboard' | 'habits' | 'gym' | 'running';
 
 const HABIT_COLORS = ['#10B981', '#6366F1', '#F59E0B', '#EC4899', '#06B6D4', '#8B5CF6'];
 
@@ -34,7 +36,7 @@ export const HabitsApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
   const [db, setDb] = useState<HabitsDatabase | null>(null);
   const dbRef = useRef<HabitsDatabase | null>(null);
   const persistChainRef = useRef<Promise<void>>(Promise.resolve());
-  const [tab, setTab] = useState<HabitsTab>('habits');
+  const [tab, setTab] = useState<HabitsTab>('dashboard');
   const [toast, setToast] = useState<string | null>(null);
 
   // Habits form
@@ -44,6 +46,9 @@ export const HabitsApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
 
   // Gym — Plan editor
   const [selectedPlanId, setSelectedPlanId] = useState<string>('');
+  const [editingPlan, setEditingPlan] = useState(false);
+  const [editPlanName, setEditPlanName] = useState('');
+  const [editPlanDays, setEditPlanDays] = useState('');
   const [newPlanName, setNewPlanName] = useState('');
   const [newPlanDays, setNewPlanDays] = useState('');
   const [newExName, setNewExName] = useState('');
@@ -61,8 +66,12 @@ export const HabitsApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
   const [restSeconds, setRestSeconds] = useState(0);
 
   // Gym — Body Weight
+  const [weightDate, setWeightDate] = useState(() => toDateKey(new Date()));
   const [weightInput, setWeightInput] = useState('');
   const [weightNote, setWeightNote] = useState('');
+  const [editingWeightId, setEditingWeightId] = useState<string | null>(null);
+  const [editWeightVal, setEditWeightVal] = useState('');
+  const [editWeightDate, setEditWeightDate] = useState('');
 
   // Running form
   const [runDate, setRunDate] = useState(() => toDateKey(new Date()));
@@ -368,7 +377,7 @@ export const HabitsApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
     if (!Number.isFinite(w) || w <= 0) return;
     const entry: BodyWeightEntry = {
       id: `bw_${Date.now().toString(36)}`,
-      date: toDateKey(new Date()),
+      date: weightDate || toDateKey(new Date()),
       weightKg: w,
       note: weightNote.trim() || undefined,
     };
@@ -411,6 +420,65 @@ export const HabitsApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
     showToast('Run deleted');
   };
 
+  const handleUpdatePlanMeta = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedPlan || !editPlanName.trim()) return;
+    await persistPatch((curr) => ({
+      ...curr,
+      workoutPlans: curr.workoutPlans.map((p) =>
+        p.id === selectedPlan.id
+          ? { ...p, name: editPlanName.trim(), dayLabel: editPlanDays.trim() || 'Custom' }
+          : p
+      ),
+    }));
+    setEditingPlan(false);
+    showToast('Workout split updated');
+  };
+
+  const handleDeletePlan = async (planId: string) => {
+    await persistPatch((curr) => ({
+      ...curr,
+      workoutPlans: curr.workoutPlans.filter((p) => p.id !== planId),
+    }));
+    setSelectedPlanId('');
+    setEditingPlan(false);
+    showToast('Workout split deleted');
+  };
+
+  const handleDeleteWorkoutSession = async (id: string) => {
+    await persistPatch((curr) => ({
+      ...curr,
+      workoutSessions: curr.workoutSessions.filter((s) => s.id !== id),
+    }));
+    showToast('Workout session deleted');
+  };
+
+  const handleSaveEditedWeight = async (id: string) => {
+    const val = parseFloat(editWeightVal);
+    if (!Number.isFinite(val) || val <= 0) return;
+    await persistPatch((curr) => ({
+      ...curr,
+      bodyWeights: curr.bodyWeights.map((bw) =>
+        bw.id === id ? { ...bw, weightKg: val, date: editWeightDate || bw.date } : bw
+      ),
+    }));
+    setEditingWeightId(null);
+    showToast('Weight entry updated');
+  };
+
+  const handleDeleteWeight = async (id: string) => {
+    await persistPatch((curr) => ({
+      ...curr,
+      bodyWeights: curr.bodyWeights.filter((bw) => bw.id !== id),
+    }));
+    showToast('Weight entry deleted');
+  };
+
+  const todayKey = toDateKey(new Date());
+  const habitsDoneToday = db.habits.filter((h) => h.completedDates.includes(todayKey)).length;
+  const bestStreak = db.habits.reduce((mx, h) => Math.max(mx, computeStreak(h.completedDates)), 0);
+  const totalGymVolume = db.workoutSessions.reduce((a, s) => a + s.totalVolumeKg, 0);
+
   const latestWeight = db.bodyWeights[0];
   const prevWeight = db.bodyWeights[1];
   const weightDelta = latestWeight && prevWeight ? latestWeight.weightKg - prevWeight.weightKg : null;
@@ -422,6 +490,7 @@ export const HabitsApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
         <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
           {(
             [
+              { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard className="w-4 h-4 text-indigo-400" /> },
               { id: 'habits', label: 'Daily Habits', icon: <Flame className="w-4 h-4 text-amber-400" /> },
               { id: 'gym', label: 'Gym & Weights', icon: <Dumbbell className="w-4 h-4 text-emerald-400" /> },
               { id: 'running', label: 'Running Log', icon: <Footprints className="w-4 h-4 text-cyan-400" /> },
@@ -458,6 +527,154 @@ export const HabitsApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
       </div>
 
       <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 pb-24 sm:pb-8 max-w-7xl w-full mx-auto space-y-5">
+        {/* ================= TAB 0: FITNESS & HABITS DASHBOARD ================= */}
+        {tab === 'dashboard' && (
+          <div className="space-y-5">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <button
+                type="button"
+                onClick={() => setTab('habits')}
+                className="text-left rounded-2xl bg-[#12151E] border border-amber-500/25 p-4 hover:border-amber-400/60 transition"
+              >
+                <div className="text-[10px] uppercase font-bold text-slate-400">Today's Habits</div>
+                <div className="text-2xl font-mono-num font-extrabold text-amber-300 mt-1">
+                  {habitsDoneToday}/{db.habits.length}
+                </div>
+                <div className="text-[10px] text-slate-500 mt-0.5">Best active streak: {bestStreak}d</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('gym')}
+                className="text-left rounded-2xl bg-[#12151E] border border-emerald-500/25 p-4 hover:border-emerald-400/60 transition"
+              >
+                <div className="text-[10px] uppercase font-bold text-slate-400">Gym Sessions</div>
+                <div className="text-2xl font-mono-num font-extrabold text-emerald-300 mt-1">
+                  {db.workoutSessions.length}
+                </div>
+                <div className="text-[10px] text-slate-500 font-mono-num mt-0.5">
+                  Total vol: {totalGymVolume.toLocaleString()} kg
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('running')}
+                className="text-left rounded-2xl bg-[#12151E] border border-cyan-500/25 p-4 hover:border-cyan-400/60 transition"
+              >
+                <div className="text-[10px] uppercase font-bold text-slate-400">Monthly Running</div>
+                <div className="text-2xl font-mono-num font-extrabold text-cyan-300 mt-1">
+                  {runStats.monthKm.toFixed(1)} km
+                </div>
+                <div className="text-[10px] text-slate-500 mt-0.5">
+                  Goal {db.monthlyRunGoalKm} km · Avg {formatPace(runStats.avgPace)}
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('gym')}
+                className="text-left rounded-2xl bg-[#12151E] border border-indigo-500/25 p-4 hover:border-indigo-400/60 transition"
+              >
+                <div className="text-[10px] uppercase font-bold text-slate-400">Body Weight</div>
+                <div className="text-2xl font-mono-num font-extrabold text-indigo-300 mt-1">
+                  {latestWeight ? `${latestWeight.weightKg} kg` : '—'}
+                </div>
+                <div className="text-[10px] text-slate-500 mt-0.5">
+                  {weightDelta !== null
+                    ? `${weightDelta > 0 ? '+' : ''}${weightDelta.toFixed(1)} kg vs prev`
+                    : 'Log weight in Gym tab'}
+                </div>
+              </button>
+            </div>
+
+            {/* Quick Start Planned Split + Top PRs */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <div className="lg:col-span-7 rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                    Quick Launch Gym Split
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setTab('gym')}
+                    className="text-[11px] font-semibold text-emerald-400 hover:underline"
+                  >
+                    Manage Splits →
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {db.workoutPlans.map((p) => (
+                    <div
+                      key={p.id}
+                      className="p-3 rounded-xl bg-[#0B0D12] border border-white/6 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-white truncate">{p.name}</div>
+                        <div className="text-[10px] text-slate-400">
+                          {p.dayLabel} · {p.exercises.length} exercises
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedPlanId(p.id);
+                          startWorkoutFromPlan(p);
+                          setTab('gym');
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[11px] font-bold text-slate-950 shrink-0"
+                      >
+                        Start
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="lg:col-span-5 rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-2.5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                  <Trophy className="w-3.5 h-3.5" /> Top Lift PRs
+                </h3>
+                {exercisePRs.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-4">Log a gym session to see your Personal Records here.</p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {exercisePRs.slice(0, 5).map((pr) => (
+                      <div
+                        key={pr.name}
+                        className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/6 flex items-center justify-between text-xs"
+                      >
+                        <span className="text-white truncate">{pr.name}</span>
+                        <span className="font-mono-num font-bold text-amber-300 shrink-0">
+                          {pr.weightKg} kg × {pr.reps}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* 12-Week Heatmap */}
+            <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
+                  <Calendar className="w-3.5 h-3.5 text-emerald-400" /> 12-Week Consistency Heatmap
+                </div>
+              </div>
+              <div className="grid grid-cols-12 sm:grid-cols-21 gap-1.5">
+                {heatmapDays.map((d) => {
+                  const bg =
+                    d.count === 0
+                      ? 'bg-white/5'
+                      : d.count === 1
+                      ? 'bg-emerald-500/30'
+                      : d.count <= 3
+                      ? 'bg-emerald-500/60'
+                      : 'bg-emerald-400';
+                  return <div key={d.key} title={`${d.key}: ${d.count} activities`} className={`h-4 rounded ${bg}`} />;
+                })}
+              </div>
+            </div>
+          </div>
+        )}
         {/* ================= TAB 1: DAILY HABITS ================= */}
         {tab === 'habits' && (
           <>
@@ -809,15 +1026,73 @@ export const HabitsApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
                       </p>
                     </div>
                     {selectedPlan && (
-                      <button
-                        type="button"
-                        onClick={() => startWorkoutFromPlan(selectedPlan)}
-                        className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-bold text-slate-950 transition"
-                      >
-                        <Play className="w-3.5 h-3.5" /> Start "{selectedPlan.name.split('(')[0].trim()}"
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditPlanName(selectedPlan.name);
+                            setEditPlanDays(selectedPlan.dayLabel);
+                            setEditingPlan((v) => !v);
+                          }}
+                          title="Edit Split Name & Days"
+                          className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeletePlan(selectedPlan.id)}
+                          title="Delete Split"
+                          className="p-2 rounded-xl bg-white/5 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => startWorkoutFromPlan(selectedPlan)}
+                          className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-bold text-slate-950 transition"
+                        >
+                          <Play className="w-3.5 h-3.5" /> Start "{selectedPlan.name.split('(')[0].trim()}"
+                        </button>
+                      </div>
                     )}
                   </div>
+
+                  {/* Inline Edit Split Name & Days */}
+                  {editingPlan && selectedPlan && (
+                    <form
+                      onSubmit={handleUpdatePlanMeta}
+                      className="p-3 rounded-xl bg-[#0B0D12] border border-indigo-500/30 flex flex-wrap items-center gap-2"
+                    >
+                      <input
+                        type="text"
+                        value={editPlanName}
+                        onChange={(e) => setEditPlanName(e.target.value)}
+                        placeholder="Split name"
+                        className="flex-1 min-w-[160px] px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white"
+                      />
+                      <input
+                        type="text"
+                        value={editPlanDays}
+                        onChange={(e) => setEditPlanDays(e.target.value)}
+                        placeholder="Days (e.g., Mon / Thu)"
+                        className="w-36 px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white"
+                      />
+                      <button
+                        type="submit"
+                        className="px-3 py-1.5 rounded-lg bg-emerald-500 text-xs font-bold text-slate-950"
+                      >
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingPlan(false)}
+                        className="px-2.5 py-1.5 rounded-lg bg-white/5 text-xs text-slate-300"
+                      >
+                        Cancel
+                      </button>
+                    </form>
+                  )}
 
                   {/* Plan Selector Pills */}
                   <div className="flex flex-wrap gap-1.5">
@@ -950,9 +1225,19 @@ export const HabitsApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
                             {s.date} · {s.durationMin} min · {s.exercises.length} exercises
                           </div>
                         </div>
-                        <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 text-xs font-mono-num font-bold">
-                          {s.totalVolumeKg.toLocaleString()} kg vol
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 text-xs font-mono-num font-bold">
+                            {s.totalVolumeKg.toLocaleString()} kg vol
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteWorkoutSession(s.id)}
+                            title="Delete session"
+                            className="p-1 text-slate-500 hover:text-rose-400"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -985,38 +1270,91 @@ export const HabitsApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
                 </div>
 
                 <form onSubmit={handleLogBodyWeight} className="space-y-2">
-                  <div className="flex gap-2">
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="date"
+                      value={weightDate}
+                      onChange={(e) => setWeightDate(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+                    />
                     <input
                       type="number"
                       step="0.1"
                       placeholder="Weight (kg)"
                       value={weightInput}
                       onChange={(e) => setWeightInput(e.target.value)}
-                      className="w-28 px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Note (optional)"
-                      value={weightNote}
-                      onChange={(e) => setWeightNote(e.target.value)}
-                      className="flex-1 px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                      className="px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
                     />
                   </div>
+                  <input
+                    type="text"
+                    placeholder="Note (optional)"
+                    value={weightNote}
+                    onChange={(e) => setWeightNote(e.target.value)}
+                    className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                  />
                   <button
                     type="submit"
                     disabled={!weightInput}
                     className="w-full py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 disabled:opacity-40 text-xs font-semibold text-white"
                   >
-                    Log Today's Weight
+                    + Log Weight
                   </button>
                 </form>
 
                 {db.bodyWeights.length > 0 && (
-                  <div className="space-y-1.5 pt-2 border-t border-white/6 max-h-40 overflow-y-auto">
-                    {db.bodyWeights.slice(0, 8).map((bw) => (
-                      <div key={bw.id} className="flex items-center justify-between text-[11px] text-slate-300">
-                        <span className="font-mono-num text-slate-400">{bw.date}</span>
-                        <span className="font-mono-num font-bold">{bw.weightKg} kg</span>
+                  <div className="space-y-1.5 pt-2 border-t border-white/6 max-h-48 overflow-y-auto">
+                    {db.bodyWeights.slice(0, 12).map((bw) => (
+                      <div key={bw.id} className="flex items-center justify-between gap-2 text-[11px] text-slate-300">
+                        {editingWeightId === bw.id ? (
+                          <div className="flex items-center gap-1 w-full">
+                            <input
+                              type="date"
+                              value={editWeightDate}
+                              onChange={(e) => setEditWeightDate(e.target.value)}
+                              className="px-1.5 py-0.5 rounded bg-[#0B0D12] border border-white/10 text-[10px] font-mono-num text-white w-24"
+                            />
+                            <input
+                              type="number"
+                              step="0.1"
+                              value={editWeightVal}
+                              onChange={(e) => setEditWeightVal(e.target.value)}
+                              className="px-1.5 py-0.5 rounded bg-[#0B0D12] border border-white/10 text-[10px] font-mono-num text-white w-14"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleSaveEditedWeight(bw.id)}
+                              className="px-2 py-0.5 rounded bg-emerald-500 text-slate-950 font-bold text-[10px]"
+                            >
+                              Save
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <span className="font-mono-num text-slate-400">{bw.date}</span>
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-mono-num font-bold text-white">{bw.weightKg} kg</span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingWeightId(bw.id);
+                                  setEditWeightVal(String(bw.weightKg));
+                                  setEditWeightDate(bw.date);
+                                }}
+                                className="p-0.5 text-slate-400 hover:text-indigo-300"
+                              >
+                                <Pencil className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteWeight(bw.id)}
+                                className="p-0.5 text-slate-400 hover:text-rose-400"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </>
+                        )}
                       </div>
                     ))}
                   </div>

@@ -112,6 +112,10 @@ declare global {
       readFullBackup: (
         folderPath: string
       ) => Promise<{ exists: boolean; content?: string; fullPath?: string; error?: string }>;
+      exportHtmlToPdf?: (
+        html: string,
+        defaultFileName: string
+      ) => Promise<{ ok: boolean; canceled?: boolean; filePath?: string; error?: string }>;
       onBeforeCloseBackup: (cb: () => void) => () => void;
       notifyCloseBackupDone: () => void;
       onUpdateStatus: (cb: (payload: UpdateStatusPayload) => void) => () => void;

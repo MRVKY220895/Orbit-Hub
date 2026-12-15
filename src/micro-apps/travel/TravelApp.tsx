@@ -23,6 +23,9 @@ import {
   Split,
   ArrowRight,
   Send,
+  LayoutGrid,
+  Bell,
+  ChevronLeft,
 } from 'lucide-react';
 import type { MicroAppProps } from '../../core/types';
 import {
@@ -30,11 +33,14 @@ import {
   buildGoogleMapsLegUrl,
   buildGoogleMapsPlaceUrl,
   calcDaysBetween,
+  classifyTripBucket,
   computeTripSettlements,
   copyTripSplitsToFinances,
+  daysUntilTrip,
   ESSENTIAL_PACKING_ITEMS,
   loadTravelDB,
   saveTravelDB,
+  syncTripToCalendar,
 } from './store';
 import { exportTripToExcel, exportTripToPDF } from './exportTrip';
 import type {
@@ -80,7 +86,9 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
     return d.toISOString().slice(0, 10);
   });
   const [ntTravelers, setNtTravelers] = useState(2);
+  const [ntTravelerNames, setNtTravelerNames] = useState('Me');
   const [ntBudget, setNtBudget] = useState('25000');
+  const [quickTravelerName, setQuickTravelerName] = useState('');
 
   // New Stop form (with From -> To & Map Link & Est/Actual)
   const [stFrom, setStFrom] = useState('');
@@ -134,9 +142,6 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
       if (!active) return;
       dbRef.current = loaded;
       setDb(loaded);
-      if (loaded.trips.length > 0) {
-        setSelectedTripId((prev) => prev || loaded.trips[0].id);
-      }
     });
     return () => {
       active = false;
@@ -163,9 +168,33 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
   );
 
   const activeTrip = useMemo(() => {
-    if (!db || db.trips.length === 0) return null;
-    return db.trips.find((t) => t.id === selectedTripId) || db.trips[0];
+    if (!db || !selectedTripId) return null;
+    return db.trips.find((t) => t.id === selectedTripId) || null;
   }, [db, selectedTripId]);
+
+  const tripBuckets = useMemo(() => {
+    const active: TravelTrip[] = [];
+    const planned: TravelTrip[] = [];
+    const inactive: TravelTrip[] = [];
+    if (!db) return { active, planned, inactive, totalBudget: 0, totalActual: 0, nextCountdown: null as number | null };
+    let totalBudget = 0;
+    let totalActual = 0;
+    for (const t of db.trips) {
+      const b = classifyTripBucket(t);
+      if (b === 'active') active.push(t);
+      else if (b === 'planned') planned.push(t);
+      else inactive.push(t);
+      totalBudget += t.budgetTarget || 0;
+      const act =
+        t.stays.reduce((a, x) => a + (x.actualCost ?? 0), 0) +
+        t.transports.reduce((a, x) => a + (x.actualCost ?? 0), 0) +
+        t.stops.reduce((a, x) => a + (x.actualCost ?? 0), 0);
+      totalActual += act;
+    }
+    planned.sort((a, b) => a.startDate.localeCompare(b.startDate));
+    const nextCountdown = planned.length > 0 ? daysUntilTrip(planned[0].startDate) : null;
+    return { active, planned, inactive, totalBudget, totalActual, nextCountdown };
+  }, [db]);
 
   const updateActiveTrip = async (updater: (t: TravelTrip) => TravelTrip) => {
     if (!activeTrip) return;
@@ -257,6 +286,11 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
     e.preventDefault();
     if (!ntDest.trim()) return;
     const numDays = calcDaysBetween(ntStart, ntEnd);
+    const parsedNames = ntTravelerNames
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const names = parsedNames.length > 0 ? parsedNames : ['Me'];
     const now = new Date().toISOString();
     const trip: TravelTrip = {
       id: `trp_${Date.now().toString(36)}`,
@@ -265,25 +299,67 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
       startDate: ntStart,
       endDate: ntEnd,
       numDays,
-      travelers: Math.max(1, ntTravelers),
+      travelers: Math.max(names.length, ntTravelers),
+      travelerNames: names,
       budgetTarget: parseFloat(ntBudget) || 0,
       status: 'planning',
       stops: [],
       stays: [],
       transports: [],
       checklist: [],
-      splitMembers: ['Me'],
+      splitMembers: names,
       splitExpenses: [],
       createdAt: now,
       updatedAt: now,
     };
     await persistPatch((curr) => ({ ...curr, trips: [trip, ...curr.trips] }));
+    await syncTripToCalendar(profile.id, trip).catch(() => {});
+    onDataMutated();
     setSelectedTripId(trip.id);
     setSelectedDay(1);
     setCreatingTrip(false);
     setNtTitle('');
     setNtDest('');
-    showToast(`Created ${trip.title} (${numDays} days)`);
+    setNtTravelerNames('Me');
+    showToast(`Created ${trip.title} & synced to Calendar & Reminders`);
+  };
+
+  const handleAddTravelerName = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = quickTravelerName.trim();
+    if (!activeTrip || !name) return;
+    const currNames =
+      activeTrip.travelerNames && activeTrip.travelerNames.length > 0
+        ? activeTrip.travelerNames
+        : splitMembers;
+    if (currNames.some((n) => n.toLowerCase() === name.toLowerCase())) return;
+    const nextNames = [...currNames, name];
+    await updateActiveTrip((t) => ({
+      ...t,
+      travelerNames: nextNames,
+      travelers: Math.max(t.travelers, nextNames.length),
+      splitMembers: nextNames,
+    }));
+    setQuickTravelerName('');
+    showToast(`Added traveler ${name}`);
+  };
+
+  const handleRemoveTravelerName = async (name: string) => {
+    if (!activeTrip) return;
+    const currNames = activeTrip.travelerNames || splitMembers;
+    const nextNames = currNames.filter((n) => n !== name);
+    await updateActiveTrip((t) => ({
+      ...t,
+      travelerNames: nextNames.length > 0 ? nextNames : ['Me'],
+      travelers: Math.max(1, nextNames.length),
+      splitMembers: nextNames.length > 0 ? nextNames : ['Me'],
+    }));
+  };
+
+  const handleSyncToCalendar = async (trip: TravelTrip) => {
+    await syncTripToCalendar(profile.id, trip);
+    onDataMutated();
+    showToast(`Synced "${trip.title}" to Life Desk → Calendar & Reminders`);
   };
 
   const handleDeleteTrip = async (id: string) => {
@@ -514,10 +590,23 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
 
   return (
     <div className="flex flex-col h-full">
-      {/* Top Bar: Trip Selector + New Trip */}
+      {/* Top Bar: Dashboard Home + Trip Selector + New Trip */}
       <div className="sticky top-0 z-20 bg-[#0B0D12]/90 backdrop-blur-md border-b border-white/6 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-          <Compass className="w-4 h-4 text-cyan-400 shrink-0" />
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedTripId('');
+              setCreatingTrip(false);
+            }}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap border transition ${
+              !selectedTripId && !creatingTrip
+                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                : 'bg-[#12151E] border-white/8 text-slate-400 hover:text-white'
+            }`}
+          >
+            <LayoutGrid className="w-3.5 h-3.5" /> All Trips ({db.trips.length})
+          </button>
           {db.trips.map((t) => (
             <button
               key={t.id}
@@ -548,8 +637,168 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
       </div>
 
       <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 pb-24 sm:pb-8 max-w-7xl w-full mx-auto space-y-5">
+        {/* ================= TRAVEL DASHBOARD LANDING PAGE ================= */}
+        {!activeTrip && !creatingTrip && (
+          <div className="space-y-5">
+            {/* Travel KPIs */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="rounded-2xl bg-[#12151E] border border-emerald-500/25 p-4">
+                <div className="text-[10px] uppercase font-bold text-slate-400">Active Trips</div>
+                <div className="text-2xl font-mono-num font-extrabold text-emerald-300 mt-1">
+                  {tripBuckets.active.length}
+                </div>
+                <div className="text-[10px] text-slate-500">Currently underway</div>
+              </div>
+              <div className="rounded-2xl bg-[#12151E] border border-cyan-500/25 p-4">
+                <div className="text-[10px] uppercase font-bold text-slate-400">Next Planned</div>
+                <div className="text-2xl font-mono-num font-extrabold text-cyan-300 mt-1">
+                  {tripBuckets.planned.length}
+                </div>
+                <div className="text-[10px] text-slate-500">
+                  {tripBuckets.nextCountdown !== null
+                    ? tripBuckets.nextCountdown === 0
+                      ? 'Starts today!'
+                      : `Next in ${tripBuckets.nextCountdown} days`
+                    : 'No upcoming dates'}
+                </div>
+              </div>
+              <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4">
+                <div className="text-[10px] uppercase font-bold text-slate-400">Inactive / Completed</div>
+                <div className="text-2xl font-mono-num font-extrabold text-slate-300 mt-1">
+                  {tripBuckets.inactive.length}
+                </div>
+                <div className="text-[10px] text-slate-500">Past & archived trips</div>
+              </div>
+              <div className="rounded-2xl bg-[#12151E] border border-amber-500/25 p-4">
+                <div className="text-[10px] uppercase font-bold text-slate-400">Total Travel Budget</div>
+                <div className="text-xl font-mono-num font-extrabold text-amber-300 mt-1">
+                  ₹{tripBuckets.totalActual.toLocaleString()}
+                </div>
+                <div className="text-[10px] text-slate-500 font-mono-num">
+                  Actual / ₹{tripBuckets.totalBudget.toLocaleString()} target
+                </div>
+              </div>
+            </div>
+
+            {db.trips.length === 0 ? (
+              <div className="rounded-2xl bg-[#12151E] border border-white/8 p-10 text-center space-y-3">
+                <Compass className="w-10 h-10 text-cyan-400 mx-auto" />
+                <h2 className="text-base font-bold text-white">No trips planned yet</h2>
+                <p className="text-xs text-slate-400 max-w-md mx-auto">
+                  Create your first trip to map From → To routes, track Estimated vs Actual costs, split expenses
+                  with travelers, and sync dates straight to Calendar & Reminders.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setCreatingTrip(true)}
+                  className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-bold text-slate-950"
+                >
+                  <Plus className="w-4 h-4" /> Plan Your First Trip
+                </button>
+              </div>
+            ) : (
+              (
+                [
+                  {
+                    key: 'active',
+                    title: 'Active Trips',
+                    items: tripBuckets.active,
+                    accent: 'text-emerald-300 border-emerald-500/30',
+                  },
+                  {
+                    key: 'planned',
+                    title: 'Next Planned Trips',
+                    items: tripBuckets.planned,
+                    accent: 'text-cyan-300 border-cyan-500/30',
+                  },
+                  {
+                    key: 'inactive',
+                    title: 'Inactive / Completed Trips',
+                    items: tripBuckets.inactive,
+                    accent: 'text-slate-400 border-white/10',
+                  },
+                ] as const
+              ).map((sec) => (
+                <div key={sec.key} className="space-y-2.5">
+                  <h2 className={`text-xs font-bold uppercase tracking-wider ${sec.accent.split(' ')[0]}`}>
+                    {sec.title} ({sec.items.length})
+                  </h2>
+                  {sec.items.length === 0 ? (
+                    <div className="rounded-2xl bg-[#12151E] border border-white/6 px-4 py-4 text-xs text-slate-500">
+                      No trips in {sec.title.toLowerCase()}.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                      {sec.items.map((t) => {
+                        const cd = daysUntilTrip(t.startDate);
+                        const names =
+                          t.travelerNames && t.travelerNames.length > 0
+                            ? t.travelerNames
+                            : [`${t.travelers} travelers`];
+                        return (
+                          <div
+                            key={t.id}
+                            onClick={() => {
+                              setSelectedTripId(t.id);
+                              setSelectedDay(1);
+                            }}
+                            className={`rounded-2xl bg-[#12151E] border ${sec.accent.split(' ')[1]} p-4 space-y-2.5 cursor-pointer hover:border-emerald-400/60 transition`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <div className="text-sm font-extrabold text-white">{t.title}</div>
+                                <div className="text-xs font-semibold text-cyan-300">{t.destination}</div>
+                              </div>
+                              {sec.key === 'planned' && cd >= 0 && (
+                                <span className="px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 text-[10px] font-mono-num font-bold shrink-0">
+                                  {cd === 0 ? 'Today' : `In ${cd}d`}
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] font-mono-num text-slate-400">
+                              {t.startDate} → {t.endDate} · {t.numDays}d
+                            </div>
+                            <div className="flex flex-wrap gap-1">
+                              {names.slice(0, 4).map((n) => (
+                                <span
+                                  key={n}
+                                  className="px-2 py-0.5 rounded-full bg-white/5 text-[10px] text-slate-300"
+                                >
+                                  {n}
+                                </span>
+                              ))}
+                              {names.length > 4 && (
+                                <span className="text-[10px] text-slate-400">+{names.length - 4}</span>
+                              )}
+                            </div>
+                            <div
+                              className="pt-2 border-t border-white/6 flex items-center justify-between text-[11px]"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <span className="font-mono-num text-amber-300 font-semibold">
+                                Budget ₹{t.budgetTarget.toLocaleString()}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleSyncToCalendar(t)}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[10px] font-semibold text-indigo-300"
+                              >
+                                <Bell className="w-3 h-3" /> Sync Calendar
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
         {/* New Trip Form */}
-        {(creatingTrip || !activeTrip) && (
+        {creatingTrip && (
           <form
             onSubmit={handleCreateTrip}
             className="rounded-2xl bg-[#12151E] border border-cyan-500/30 p-5 space-y-4 max-w-2xl mx-auto"
@@ -631,18 +880,28 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
                   className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
                 />
               </div>
+              <div className="sm:col-span-2">
+                <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
+                  Traveler Names (comma-separated — auto-fills Trip Splits)
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g., Me, Alex, Sam, Priya"
+                  value={ntTravelerNames}
+                  onChange={(e) => setNtTravelerNames(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                />
+              </div>
             </div>
 
             <div className="flex justify-end gap-2">
-              {activeTrip && (
-                <button
-                  type="button"
-                  onClick={() => setCreatingTrip(false)}
-                  className="px-4 py-2 rounded-xl bg-white/5 text-xs text-slate-300"
-                >
-                  Cancel
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => setCreatingTrip(false)}
+                className="px-4 py-2 rounded-xl bg-white/5 text-xs text-slate-300"
+              >
+                Cancel
+              </button>
               <button
                 type="submit"
                 className="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-bold text-slate-950"
@@ -656,68 +915,149 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
         {/* Active Trip Workspace */}
         {activeTrip && !creatingTrip && (
           <>
-            {/* Trip Overview Banner + Export Excel / PDF */}
-            <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-lg font-extrabold text-white">{activeTrip.title}</h1>
-                  <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 text-[11px] font-bold">
-                    {activeTrip.destination}
-                  </span>
+            {/* Trip Overview Banner + Traveler Names + Export Excel / PDF + Calendar Sync */}
+            <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 sm:p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedTripId('')}
+                      className="p-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300"
+                      title="Back to All Trips"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <h1 className="text-lg font-extrabold text-white">{activeTrip.title}</h1>
+                    <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 text-[11px] font-bold">
+                      {activeTrip.destination}
+                    </span>
+                    <select
+                      value={activeTrip.status}
+                      onChange={(e) =>
+                        updateActiveTrip((t) => ({
+                          ...t,
+                          status: e.target.value as TravelTrip['status'],
+                        }))
+                      }
+                      className="px-2 py-0.5 rounded-lg bg-[#0B0D12] border border-white/10 text-[11px] font-semibold text-slate-200"
+                    >
+                      <option value="active" className="bg-[#12151E]">Active</option>
+                      <option value="planning" className="bg-[#12151E]">Planned</option>
+                      <option value="booked" className="bg-[#12151E]">Booked</option>
+                      <option value="completed" className="bg-[#12151E]">Completed</option>
+                      <option value="inactive" className="bg-[#12151E]">Inactive</option>
+                    </select>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 font-mono-num">
+                    <span className="inline-flex items-center gap-1">
+                      <Calendar className="w-3.5 h-3.5 text-emerald-400" />
+                      {activeTrip.startDate} → {activeTrip.endDate} ({activeTrip.numDays} Days /{' '}
+                      {Math.max(0, activeTrip.numDays - 1)} Nights)
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Users className="w-3.5 h-3.5 text-indigo-400" />
+                      {activeTrip.travelers} travelers
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Wallet className="w-3.5 h-3.5 text-amber-400" />
+                      Est ₹{budgetSummary.totalEst.toLocaleString()} · Actual ₹
+                      {budgetSummary.totalAct.toLocaleString()} / Target ₹
+                      {activeTrip.budgetTarget.toLocaleString()}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 font-mono-num">
-                  <span className="inline-flex items-center gap-1">
-                    <Calendar className="w-3.5 h-3.5 text-emerald-400" />
-                    {activeTrip.startDate} → {activeTrip.endDate} ({activeTrip.numDays} Days /{' '}
-                    {Math.max(0, activeTrip.numDays - 1)} Nights)
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <Users className="w-3.5 h-3.5 text-indigo-400" />
-                    {activeTrip.travelers} travelers
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <Wallet className="w-3.5 h-3.5 text-amber-400" />
-                    Est ₹{budgetSummary.totalEst.toLocaleString()} · Actual ₹
-                    {budgetSummary.totalAct.toLocaleString()} / Target ₹
-                    {activeTrip.budgetTarget.toLocaleString()}
-                  </span>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleSyncToCalendar(activeTrip)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-xs font-semibold text-amber-300"
+                  >
+                    <Bell className="w-3.5 h-3.5" /> Sync Calendar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      exportTripToExcel(activeTrip);
+                      showToast('Exported multi-sheet Excel (.xls)');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-xs font-semibold text-emerald-300"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" /> Excel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await exportTripToPDF(activeTrip);
+                      if (res.ok) showToast('PDF saved successfully!');
+                      else if (!res.canceled && res.error) showToast(`PDF error: ${res.error}`);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-xs font-semibold text-indigo-300"
+                  >
+                    <FileText className="w-3.5 h-3.5" /> PDF
+                  </button>
+                  <a
+                    href={buildGoogleMapsPlaceUrl(activeTrip.destination)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-cyan-300"
+                  >
+                    <MapPin className="w-3.5 h-3.5" /> Maps <ExternalLink className="w-3 h-3" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteTrip(activeTrip.id)}
+                    title="Delete trip"
+                    className="p-2 rounded-xl bg-white/5 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    exportTripToExcel(activeTrip);
-                    showToast('Exported multi-sheet Excel (.xls)');
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-xs font-semibold text-emerald-300"
-                >
-                  <FileSpreadsheet className="w-3.5 h-3.5" /> Export Excel
-                </button>
-                <button
-                  type="button"
-                  onClick={() => exportTripToPDF(activeTrip)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-xs font-semibold text-indigo-300"
-                >
-                  <FileText className="w-3.5 h-3.5" /> Export PDF
-                </button>
-                <a
-                  href={buildGoogleMapsPlaceUrl(activeTrip.destination)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-cyan-300"
-                >
-                  <MapPin className="w-3.5 h-3.5" /> Maps <ExternalLink className="w-3 h-3" />
-                </a>
-                <button
-                  type="button"
-                  onClick={() => handleDeleteTrip(activeTrip.id)}
-                  title="Delete trip"
-                  className="p-2 rounded-xl bg-white/5 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+              {/* Traveler Names Strip */}
+              <div className="pt-2.5 border-t border-white/6 flex flex-wrap items-center gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Travelers:
+                </span>
+                {(activeTrip.travelerNames && activeTrip.travelerNames.length > 0
+                  ? activeTrip.travelerNames
+                  : splitMembers
+                ).map((name) => (
+                  <span
+                    key={name}
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 text-xs font-semibold"
+                  >
+                    {name}
+                    {name !== 'Me' && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveTravelerName(name)}
+                        className="hover:text-rose-400 ml-0.5"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </span>
+                ))}
+                <form onSubmit={handleAddTravelerName} className="inline-flex items-center gap-1">
+                  <input
+                    type="text"
+                    placeholder="+ Add traveler name"
+                    value={quickTravelerName}
+                    onChange={(e) => setQuickTravelerName(e.target.value)}
+                    className="px-2.5 py-1 rounded-lg bg-[#0B0D12] border border-white/10 text-[11px] text-white w-36"
+                  />
+                  {quickTravelerName.trim() && (
+                    <button
+                      type="submit"
+                      className="px-2 py-1 rounded-lg bg-emerald-500 text-[10px] font-bold text-slate-950"
+                    >
+                      Add
+                    </button>
+                  )}
+                </form>
               </div>
             </div>
 

@@ -157,9 +157,12 @@ export function exportTripToExcel(trip: TravelTrip): void {
 }
 
 /**
- * Generates a clean print-ready Travel Plan PDF via browser/Electron Print-to-PDF dialog.
+ * Generates a real PDF file via Electron's native printToPDF Save Dialog,
+ * or prints via a hidden iframe in browser/PWA mode (never opens about:blank).
  */
-export function exportTripToPDF(trip: TravelTrip): void {
+export async function exportTripToPDF(
+  trip: TravelTrip
+): Promise<{ ok: boolean; canceled?: boolean; filePath?: string; error?: string }> {
   const estStays = trip.stays.reduce((a, b) => a + (b.costTotal || 0), 0);
   const actStays = trip.stays.reduce((a, b) => a + (b.actualCost ?? b.costTotal ?? 0), 0);
   const estTr = trip.transports.reduce((a, b) => a + (b.cost || 0), 0);
@@ -301,11 +304,32 @@ export function exportTripToPDF(trip: TravelTrip): void {
 </body>
 </html>`;
 
-  const win = window.open('', '_blank', 'width=960,height=760');
-  if (!win) return;
-  win.document.open();
-  win.document.write(html);
-  win.document.close();
-  win.focus();
-  setTimeout(() => win.print(), 300);
+  const fileName = `${trip.title.replace(/[^a-z0-9_-]+/gi, '_')}_Travel_Plan.pdf`;
+  if (window.orbitDesktop?.exportHtmlToPdf) {
+    return window.orbitDesktop.exportHtmlToPdf(html, fileName);
+  }
+
+  // Browser / PWA fallback: hidden iframe print (never opens about:blank)
+  const iframe = document.createElement('iframe');
+  iframe.style.position = 'fixed';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
+  iframe.style.width = '0';
+  iframe.style.height = '0';
+  iframe.style.border = '0';
+  document.body.appendChild(iframe);
+  const doc = iframe.contentWindow?.document;
+  if (doc) {
+    doc.open();
+    doc.write(html);
+    doc.close();
+    setTimeout(() => {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+      setTimeout(() => iframe.remove(), 1500);
+    }, 250);
+  } else {
+    iframe.remove();
+  }
+  return { ok: true };
 }

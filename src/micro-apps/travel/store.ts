@@ -1,6 +1,8 @@
 import { loadMicroAppData, saveMicroAppData } from '../../core/db';
 import { loadFinanceDB, saveFinanceDB } from '../finance/store';
 import type { SplitExpense, SplitGroup } from '../finance/types';
+import { loadTasksDB, saveTasksDB } from '../tasks/store';
+import type { CalendarReminder } from '../tasks/types';
 import type { TravelDatabase, TravelTrip, TripSplitExpense, TripStop } from './types';
 
 export const TRAVEL_APP_ID = 'travel';
@@ -180,6 +182,74 @@ export async function copyTripSplitsToFinances(
   });
 
   return groupId;
+}
+
+export function classifyTripBucket(trip: TravelTrip): 'active' | 'planned' | 'inactive' {
+  if (trip.status === 'inactive' || trip.status === 'completed') return 'inactive';
+  const today = new Date().toISOString().slice(0, 10);
+  if (trip.status === 'active') return 'active';
+  if (trip.startDate <= today && trip.endDate >= today) return 'active';
+  if (trip.endDate < today) return 'inactive';
+  return 'planned';
+}
+
+export function daysUntilTrip(startDate: string): number {
+  const today = new Date();
+  const todayMid = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  const startMid = new Date(`${startDate}T00:00:00`).getTime();
+  return Math.round((startMid - todayMid) / 86400000);
+}
+
+/**
+ * Syncs a trip's departure date + 2-day pre-trip packing reminder into Life Desk -> Calendar & Reminders.
+ */
+export async function syncTripToCalendar(profileId: string, trip: TravelTrip): Promise<void> {
+  const tasksDb = await loadTasksDB(profileId);
+  const existing = tasksDb.reminders || [];
+  const startId = `rem_trip_${trip.id}`;
+  const packId = `rem_trip_pack_${trip.id}`;
+
+  const travelersText =
+    trip.travelerNames && trip.travelerNames.length > 0
+      ? ` · Travelers: ${trip.travelerNames.join(', ')}`
+      : ` · ${trip.travelers} traveler(s)`;
+
+  const startRem: CalendarReminder = {
+    id: startId,
+    title: `Trip: ${trip.title} (${trip.destination})`,
+    date: trip.startDate,
+    time: '08:00',
+    repeat: 'none',
+    category: 'personal',
+    notes: `${trip.numDays} Days (${trip.startDate} to ${trip.endDate})${travelersText}`,
+    done: false,
+    createdAt: new Date().toISOString(),
+  };
+
+  const packDateObj = new Date(`${trip.startDate}T00:00:00`);
+  packDateObj.setDate(packDateObj.getDate() - 2);
+  const packDate = `${packDateObj.getFullYear()}-${String(packDateObj.getMonth() + 1).padStart(
+    2,
+    '0'
+  )}-${String(packDateObj.getDate()).padStart(2, '0')}`;
+
+  const packRem: CalendarReminder = {
+    id: packId,
+    title: `Pack & Confirm Bookings: ${trip.title}`,
+    date: packDate,
+    time: '18:00',
+    repeat: 'none',
+    category: 'personal',
+    notes: `2 days before ${trip.destination} trip (${trip.stays.length} stays, ${trip.transports.length} transit items)`,
+    done: false,
+    createdAt: new Date().toISOString(),
+  };
+
+  const filtered = existing.filter((r) => r.id !== startId && r.id !== packId);
+  await saveTasksDB(profileId, {
+    ...tasksDb,
+    reminders: [startRem, packRem, ...filtered],
+  });
 }
 
 export const ESSENTIAL_PACKING_ITEMS = [

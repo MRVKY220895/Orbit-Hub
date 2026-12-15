@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Kanban,
+  LayoutDashboard,
   ListTodo,
   CalendarClock,
   CalendarDays,
@@ -30,7 +31,7 @@ import { NotesPanel } from './components/NotesPanel';
 import { FocusPanel } from './components/FocusPanel';
 import { CalendarRemindersPanel } from './components/CalendarRemindersPanel';
 
-type TasksTab = 'kanban' | 'list' | 'deadlines' | 'calendar' | 'notes' | 'focus' | 'vault';
+type TasksTab = 'dashboard' | 'kanban' | 'list' | 'deadlines' | 'calendar' | 'notes' | 'focus' | 'vault';
 
 const COLUMNS: Array<{ id: TaskStatus; title: string; accent: string }> = [
   { id: 'backlog', title: 'Backlog', accent: '#94A3B8' },
@@ -55,7 +56,7 @@ export const TasksApp: React.FC<MicroAppProps> = ({
   const dbRef = useRef<TasksDatabase | null>(null);
   const persistChainRef = useRef<Promise<void>>(Promise.resolve());
 
-  const [tab, setTab] = useState<TasksTab>('kanban');
+  const [tab, setTab] = useState<TasksTab>('dashboard');
   const [scope, setScope] = useState<'all' | TaskWorkspace>('all');
   const [priorityFilter, setPriorityFilter] = useState<'all' | TaskPriority>('all');
   const [search, setSearch] = useState('');
@@ -338,6 +339,7 @@ export const TasksApp: React.FC<MicroAppProps> = ({
         <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
           {(
             [
+              { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard className="w-4 h-4 text-indigo-400" /> },
               { id: 'kanban', label: 'Kanban Board', icon: <Kanban className="w-4 h-4" /> },
               { id: 'list', label: 'To-Do List', icon: <ListTodo className="w-4 h-4" /> },
               { id: 'deadlines', label: 'Deadlines', icon: <CalendarClock className="w-4 h-4" /> },
@@ -362,7 +364,7 @@ export const TasksApp: React.FC<MicroAppProps> = ({
           ))}
         </div>
 
-        {tab !== 'vault' && tab !== 'notes' && tab !== 'focus' && tab !== 'calendar' && (
+        {tab !== 'dashboard' && tab !== 'vault' && tab !== 'notes' && tab !== 'focus' && tab !== 'calendar' && (
           <div className="flex flex-wrap items-center gap-2 ml-auto">
             {/* Personal / Work Scope Filter */}
             <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-[#12151E] border border-white/8">
@@ -406,7 +408,158 @@ export const TasksApp: React.FC<MicroAppProps> = ({
 
       {/* Main Content */}
       <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 pb-24 sm:pb-8 max-w-7xl w-full mx-auto space-y-5">
-        {tab === 'vault' ? (
+        {tab === 'dashboard' ? (
+          <div className="space-y-5">
+            {/* Life Desk KPI Row */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <button
+                type="button"
+                onClick={() => setTab('kanban')}
+                className="text-left rounded-2xl bg-[#12151E] border border-indigo-500/25 p-4 hover:border-indigo-400/60 transition"
+              >
+                <div className="text-[10px] uppercase font-bold text-slate-400">Open Tasks</div>
+                <div className="text-2xl font-mono-num font-extrabold text-white mt-1">{stats.open}</div>
+                <div className="text-[10px] text-amber-300 mt-0.5">
+                  {stats.inProgress} in progress · {stats.urgentOrOverdue} due/overdue
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('calendar')}
+                className="text-left rounded-2xl bg-[#12151E] border border-cyan-500/25 p-4 hover:border-cyan-400/60 transition"
+              >
+                <div className="text-[10px] uppercase font-bold text-slate-400">Calendar Reminders</div>
+                <div className="text-2xl font-mono-num font-extrabold text-cyan-300 mt-1">
+                  {(db.reminders || []).filter((r) => !r.done).length}
+                </div>
+                <div className="text-[10px] text-slate-500 mt-0.5">Includes synced trips & events</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('focus')}
+                className="text-left rounded-2xl bg-[#12151E] border border-amber-500/25 p-4 hover:border-amber-400/60 transition"
+              >
+                <div className="text-[10px] uppercase font-bold text-slate-400">Focus Logged</div>
+                <div className="text-2xl font-mono-num font-extrabold text-amber-300 mt-1">
+                  {(db.focusSessions || []).reduce((a, b) => a + b.minutes, 0)}m
+                </div>
+                <div className="text-[10px] text-slate-500 mt-0.5">
+                  {(db.focusSessions || []).length} Pomodoro sessions
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('notes')}
+                className="text-left rounded-2xl bg-[#12151E] border border-emerald-500/25 p-4 hover:border-emerald-400/60 transition"
+              >
+                <div className="text-[10px] uppercase font-bold text-slate-400">Notes & Vault</div>
+                <div className="text-2xl font-mono-num font-extrabold text-emerald-300 mt-1">
+                  {(db.notePages || []).length} notes
+                </div>
+                <div className="text-[10px] text-slate-500 mt-0.5">
+                  Vault: {db.encryptedVault ? 'AES-256 Encrypted ✓' : 'Not set up'}
+                </div>
+              </button>
+            </div>
+
+            {/* Actionable Panels: Priority Deadlines + Upcoming Calendar Reminders */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <div className="lg:col-span-6 rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                    Due Today & Overdue ({deadlineGroups.overdue.length + deadlineGroups.today.length})
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingTask(null);
+                      setModalDefaultStatus('todo');
+                      setModalOpen(true);
+                    }}
+                    className="text-[11px] font-semibold text-emerald-400 hover:underline"
+                  >
+                    + New Task
+                  </button>
+                </div>
+                {deadlineGroups.overdue.length + deadlineGroups.today.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-4">All clear for today! No overdue tasks.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {[...deadlineGroups.overdue, ...deadlineGroups.today].slice(0, 6).map((task) => {
+                      const dl = getDeadlineBadge(task.dueDate);
+                      return (
+                        <div
+                          key={task.id}
+                          className="p-2.5 rounded-xl bg-[#0B0D12] border border-white/6 flex items-center justify-between gap-2"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <button
+                              type="button"
+                              onClick={() => handleMoveStatus(task.id, 'done')}
+                              className="text-slate-400 hover:text-emerald-400 shrink-0"
+                            >
+                              <Circle className="w-4 h-4" />
+                            </button>
+                            <span className="text-xs font-semibold text-white truncate">{task.title}</span>
+                          </div>
+                          <span
+                            className={`text-[10px] font-mono-num font-bold px-2 py-0.5 rounded ${
+                              dl.tone === 'overdue'
+                                ? 'bg-rose-500/20 text-rose-400'
+                                : 'bg-amber-500/20 text-amber-300'
+                            }`}
+                          >
+                            {dl.label}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div className="lg:col-span-6 rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                    Upcoming Reminders & Events
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setTab('calendar')}
+                    className="text-[11px] font-semibold text-cyan-300 hover:underline"
+                  >
+                    Open Calendar →
+                  </button>
+                </div>
+                {(db.reminders || []).filter((r) => !r.done).length === 0 ? (
+                  <p className="text-xs text-slate-400 py-4">No upcoming reminders yet.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {(db.reminders || [])
+                      .filter((r) => !r.done)
+                      .slice()
+                      .sort((a, b) => a.date.localeCompare(b.date))
+                      .slice(0, 6)
+                      .map((r) => (
+                        <div
+                          key={r.id}
+                          className="p-2.5 rounded-xl bg-[#0B0D12] border border-white/6 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-white truncate">{r.title}</div>
+                            {r.notes && <div className="text-[10px] text-slate-400 truncate">{r.notes}</div>}
+                          </div>
+                          <span className="text-[10px] font-mono-num text-cyan-300 shrink-0">
+                            {r.date} {r.time ? `· ${r.time}` : ''}
+                          </span>
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        ) : tab === 'vault' ? (
           <PersonalVaultPanel
             encryptedVault={db.encryptedVault}
             onSaveEncryptedVault={handleSaveEncryptedVault}
