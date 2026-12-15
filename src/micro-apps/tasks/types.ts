@@ -94,9 +94,30 @@ export interface FocusSessionLog {
   completedAt: string;
 }
 
+export type ReminderRepeat = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly';
+export type ReminderCategory = 'personal' | 'work' | 'birthday' | 'bill' | 'health' | 'other';
+
+export interface CalendarReminder {
+  id: string;
+  title: string;
+  /** YYYY-MM-DD */
+  date: string;
+  /** Optional HH:mm */
+  time?: string;
+  repeat: ReminderRepeat;
+  category: ReminderCategory;
+  notes?: string;
+  done?: boolean;
+  /** Tracks which YYYY-MM-DD occurrences were checked off for repeating reminders */
+  completedDates?: string[];
+  createdAt: string;
+}
+
 export interface TasksDatabase {
   version: number;
   tasks: TaskItem[];
+  /** Calendar & recurring reminders */
+  reminders?: CalendarReminder[];
   /** OneNote-style notebooks/sections and rich pages */
   noteSections?: NoteSection[];
   notePages?: NotePage[];

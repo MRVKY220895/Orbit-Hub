@@ -9,7 +9,7 @@ interface UpdateModalProps {
 }
 
 export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose }) => {
-  const [appVersion, setAppVersion] = useState('3.3.0');
+  const [appVersion, setAppVersion] = useState('3.4.0');
   const [feedUrl, setFeedUrl] = useState('');
   const [status, setStatus] = useState<UpdateStatusPayload>({ state: 'idle' });
   const isElectron = Boolean(window.orbitDesktop?.isElectron);

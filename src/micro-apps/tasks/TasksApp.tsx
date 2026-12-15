@@ -3,6 +3,7 @@ import {
   Kanban,
   ListTodo,
   CalendarClock,
+  CalendarDays,
   ShieldCheck,
   BookOpen,
   Flame,
@@ -22,13 +23,14 @@ import {
 import type { MicroAppProps } from '../../core/types';
 import type { EncryptedVaultBlob } from '../../core/vaultCrypto';
 import { getDeadlineBadge, loadTasksDB, saveTasksDB } from './store';
-import type { NotePage, NoteSection, TaskItem, TaskPriority, TaskStatus, TasksDatabase, TaskWorkspace } from './types';
+import type { CalendarReminder, NotePage, NoteSection, TaskItem, TaskPriority, TaskStatus, TasksDatabase, TaskWorkspace } from './types';
 import { TaskModal } from './components/TaskModal';
 import { PersonalVaultPanel } from './components/PersonalVaultPanel';
 import { NotesPanel } from './components/NotesPanel';
 import { FocusPanel } from './components/FocusPanel';
+import { CalendarRemindersPanel } from './components/CalendarRemindersPanel';
 
-type TasksTab = 'kanban' | 'list' | 'deadlines' | 'notes' | 'focus' | 'vault';
+type TasksTab = 'kanban' | 'list' | 'deadlines' | 'calendar' | 'notes' | 'focus' | 'vault';
 
 const COLUMNS: Array<{ id: TaskStatus; title: string; accent: string }> = [
   { id: 'backlog', title: 'Backlog', accent: '#94A3B8' },
@@ -220,6 +222,10 @@ export const TasksApp: React.FC<MicroAppProps> = ({
     await persistPatch((curr) => ({ ...curr, noteSections, notePages }));
   };
 
+  const handleSaveReminders = async (reminders: CalendarReminder[]) => {
+    await persistPatch((curr) => ({ ...curr, reminders }));
+  };
+
   const handleCompleteFocusSession = async (minutes: number, taskId?: string, taskTitle?: string) => {
     const now = new Date();
     const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -335,6 +341,7 @@ export const TasksApp: React.FC<MicroAppProps> = ({
               { id: 'kanban', label: 'Kanban Board', icon: <Kanban className="w-4 h-4" /> },
               { id: 'list', label: 'To-Do List', icon: <ListTodo className="w-4 h-4" /> },
               { id: 'deadlines', label: 'Deadlines', icon: <CalendarClock className="w-4 h-4" /> },
+              { id: 'calendar', label: 'Calendar & Reminders', icon: <CalendarDays className="w-4 h-4 text-cyan-400" /> },
               { id: 'notes', label: 'Notes', icon: <BookOpen className="w-4 h-4 text-indigo-400" /> },
               { id: 'focus', label: 'Focus & Pomodoro', icon: <Flame className="w-4 h-4 text-amber-400" /> },
               { id: 'vault', label: 'Personal Vault', icon: <ShieldCheck className="w-4 h-4 text-emerald-400" /> },
@@ -355,7 +362,7 @@ export const TasksApp: React.FC<MicroAppProps> = ({
           ))}
         </div>
 
-        {tab !== 'vault' && tab !== 'notes' && tab !== 'focus' && (
+        {tab !== 'vault' && tab !== 'notes' && tab !== 'focus' && tab !== 'calendar' && (
           <div className="flex flex-wrap items-center gap-2 ml-auto">
             {/* Personal / Work Scope Filter */}
             <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-[#12151E] border border-white/8">
@@ -403,6 +410,13 @@ export const TasksApp: React.FC<MicroAppProps> = ({
           <PersonalVaultPanel
             encryptedVault={db.encryptedVault}
             onSaveEncryptedVault={handleSaveEncryptedVault}
+          />
+        ) : tab === 'calendar' ? (
+          <CalendarRemindersPanel
+            reminders={db.reminders || []}
+            tasks={activeTasks}
+            onSaveReminders={handleSaveReminders}
+            onMarkTaskDone={(id) => handleMoveStatus(id, 'done')}
           />
         ) : tab === 'notes' ? (
           <NotesPanel

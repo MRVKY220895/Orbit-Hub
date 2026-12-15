@@ -54,7 +54,16 @@ export interface MicroAppDefinition {
   name: string;
   tagline: string;
   description: string;
-  iconName: 'wallet' | 'check-square' | 'flame' | 'file-text' | 'heart-pulse' | 'sparkles';
+  iconName:
+    | 'wallet'
+    | 'check-square'
+    | 'flame'
+    | 'file-text'
+    | 'heart-pulse'
+    | 'sparkles'
+    | 'compass'
+    | 'gamepad'
+    | 'dumbbell';
   accent: string;
   status: 'active' | 'coming-soon';
   version: string;

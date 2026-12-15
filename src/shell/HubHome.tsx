@@ -9,6 +9,9 @@ import {
   ArrowRight,
   Cloud,
   PlusCircle,
+  Compass,
+  Gamepad2,
+  Dumbbell,
 } from 'lucide-react';
 import { MICRO_APPS } from '../core/registry';
 import type { MicroAppDefinition } from '../core/types';
@@ -30,6 +33,12 @@ export function renderMicroAppIcon(name: MicroAppDefinition['iconName'], classNa
       return <FileText className={className} />;
     case 'heart-pulse':
       return <HeartPulse className={className} />;
+    case 'compass':
+      return <Compass className={className} />;
+    case 'gamepad':
+      return <Gamepad2 className={className} />;
+    case 'dumbbell':
+      return <Dumbbell className={className} />;
     default:
       return <Sparkles className={className} />;
   }
