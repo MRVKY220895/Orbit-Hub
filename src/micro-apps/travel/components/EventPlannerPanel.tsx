@@ -119,6 +119,10 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
   };
 
   const handleDeleteEvent = (id: string) => {
+    const ev = events.find((e) => e.id === id);
+    if (!window.confirm(`Delete event "${ev?.title || 'this event'}" and remove it from Calendar?`)) {
+      return;
+    }
     onSaveEvents(events.filter((e) => e.id !== id));
     onRemoveEventCalendar(id);
     if (selectedId === id) setSelectedId('');

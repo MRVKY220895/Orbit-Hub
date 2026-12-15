@@ -174,12 +174,20 @@ export const HabitsApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
     return arr;
   }, [db]);
 
-  // Personal Records per exercise (max weight kg)
-  const exercisePRs = useMemo(() => {
-    if (!db) return [];
+  // Personal Records per exercise (max weight kg) + Last Session set-by-set reference
+  const { exercisePRs, lastExerciseMap } = useMemo(() => {
+    if (!db) return { exercisePRs: [], lastExerciseMap: new Map<string, string>() };
     const map = new Map<string, { weightKg: number; reps: number; date: string }>();
+    const lastMap = new Map<string, string>();
     for (const sess of db.workoutSessions) {
       for (const ex of sess.exercises) {
+        if (!lastMap.has(ex.exerciseName)) {
+          const doneSets = ex.sets.filter((st) => st.done && st.reps > 0);
+          if (doneSets.length > 0) {
+            const summary = doneSets.map((st) => `${st.weightKg}kg×${st.reps}`).join(', ');
+            lastMap.set(ex.exerciseName, `${summary} (${sess.date.slice(5)})`);
+          }
+        }
         for (const st of ex.sets) {
           if (!st.done || st.weightKg <= 0) continue;
           const prev = map.get(ex.exerciseName);
@@ -189,9 +197,12 @@ export const HabitsApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
         }
       }
     }
-    return Array.from(map.entries())
-      .map(([name, pr]) => ({ name, ...pr }))
-      .sort((a, b) => b.weightKg - a.weightKg);
+    return {
+      exercisePRs: Array.from(map.entries())
+        .map(([name, pr]) => ({ name, ...pr }))
+        .sort((a, b) => b.weightKg - a.weightKg),
+      lastExerciseMap: lastMap,
+    };
   }, [db]);
 
   // Running stats
@@ -260,6 +271,8 @@ export const HabitsApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
   };
 
   const handleDeleteHabit = async (habitId: string) => {
+    const h = db.habits.find((x) => x.id === habitId);
+    if (!window.confirm(`Delete habit "${h?.name || 'this habit'}" and its streak history?`)) return;
     await persistPatch((curr) => ({
       ...curr,
       habits: curr.habits.filter((h) => h.id !== habitId),
@@ -449,6 +462,10 @@ export const HabitsApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
   };
 
   const handleDeletePlan = async (planId: string) => {
+    const p = db.workoutPlans.find((x) => x.id === planId);
+    if (!window.confirm(`Delete workout split "${p?.name || 'this split'}" and remove it from Calendar?`)) {
+      return;
+    }
     await persistPatch((curr) => ({
       ...curr,
       workoutPlans: curr.workoutPlans.filter((p) => p.id !== planId),
@@ -469,6 +486,7 @@ export const HabitsApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
   };
 
   const handleDeleteWorkoutSession = async (id: string) => {
+    if (!window.confirm('Delete this logged gym session?')) return;
     await persistPatch((curr) => ({
       ...curr,
       workoutSessions: curr.workoutSessions.filter((s) => s.id !== id),
@@ -1001,8 +1019,15 @@ export const HabitsApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
                   <div className="space-y-3">
                     {activeWorkout.exercises.map((ex, exIdx) => (
                       <div key={exIdx} className="rounded-xl bg-[#0B0D12] border border-white/8 p-3 space-y-2">
-                        <div className="flex items-center justify-between">
-                          <h3 className="text-xs font-bold text-white">{ex.exerciseName}</h3>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <h3 className="text-xs font-bold text-white">{ex.exerciseName}</h3>
+                            {lastExerciseMap.get(ex.exerciseName) && (
+                              <div className="text-[10px] font-mono-num text-indigo-300 mt-0.5">
+                                Last: {lastExerciseMap.get(ex.exerciseName)}
+                              </div>
+                            )}
+                          </div>
                           <button
                             type="button"
                             onClick={() => {

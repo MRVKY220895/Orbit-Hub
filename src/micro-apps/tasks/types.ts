@@ -142,6 +142,10 @@ export interface LifeGoal {
   horizon: GoalHorizon;
   category: GoalCategory;
   targetDate?: string;
+  /** Optional measurable target (e.g., 15 / 50 km, 4 / 12 books) */
+  currentValue?: number;
+  targetValue?: number;
+  unit?: string;
   progressPct: number; // 0..100
   milestones: GoalMilestone[];
   notes?: string;

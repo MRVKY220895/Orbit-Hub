@@ -41,6 +41,7 @@ import {
   daysUntilTrip,
   ESSENTIAL_PACKING_ITEMS,
   loadTravelDB,
+  logPlannerExpenseToFinances,
   removeEventFromCalendar,
   removeTripFromCalendar,
   saveTravelDB,
@@ -371,11 +372,35 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
   };
 
   const handleDeleteTrip = async (id: string) => {
+    const t = db.trips.find((x) => x.id === id);
+    if (
+      !window.confirm(
+        `Delete trip "${t?.title || 'this trip'}" and remove its reminders from Calendar?`
+      )
+    ) {
+      return;
+    }
     await persistPatch((curr) => ({ ...curr, trips: curr.trips.filter((t) => t.id !== id) }));
     await removeTripFromCalendar(profile.id, id).catch(() => {});
     onDataMutated();
     setSelectedTripId('');
     showToast('Trip deleted & removed from Calendar');
+  };
+
+  const handleLogToLedger = async (title: string, amount: number, date?: string) => {
+    if (!amount || amount <= 0) {
+      showToast('Enter an Estimated or Actual amount first');
+      return;
+    }
+    const { accountName } = await logPlannerExpenseToFinances(profile.id, {
+      title,
+      amount,
+      category: 'Travel',
+      date,
+      notes: activeTrip ? `Trip: ${activeTrip.title}` : undefined,
+    });
+    onDataMutated();
+    showToast(`Logged ₹${amount.toLocaleString()} to Finances Ledger (${accountName})`);
   };
 
   const handleSaveEvents = async (events: PlannerEvent[]) => {
@@ -1678,6 +1703,19 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
                           {st.booked ? 'Booked ✓' : 'Pending Booking'}
                         </button>
                         <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleLogToLedger(
+                                `Stay: ${st.name}`,
+                                st.actualCost && st.actualCost > 0 ? st.actualCost : st.costTotal,
+                                st.checkIn
+                              )
+                            }
+                            className="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-[11px] font-semibold text-emerald-300"
+                          >
+                            Log to Ledger
+                          </button>
                           <a
                             href={buildGoogleMapsPlaceUrl(st.address || `${st.name}, ${activeTrip.destination}`)}
                             target="_blank"
@@ -1844,6 +1882,19 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
                             className="w-20 px-1.5 py-0.5 rounded bg-[#0B0D12] border border-white/10 text-xs text-white"
                           />
                         </label>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleLogToLedger(
+                              `Transit: ${tr.title}`,
+                              tr.actualCost && tr.actualCost > 0 ? tr.actualCost : tr.cost,
+                              activeTrip.startDate
+                            )
+                          }
+                          className="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-[11px] font-semibold text-emerald-300"
+                        >
+                          Log to Ledger
+                        </button>
                         <a
                           href={buildGoogleMapsLegUrl(tr.fromPlace, tr.toPlace)}
                           target="_blank"

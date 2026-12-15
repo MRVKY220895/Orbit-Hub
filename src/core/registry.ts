@@ -1,15 +1,24 @@
+import { lazy } from 'react';
 import type { MicroAppDefinition } from './types';
-import { FinanceApp } from '../micro-apps/finance/FinanceApp';
-import { TasksApp } from '../micro-apps/tasks/TasksApp';
-import { HabitsApp } from '../micro-apps/habits/HabitsApp';
-import { TravelApp } from '../micro-apps/travel/TravelApp';
-import { ArcadeApp } from '../micro-apps/arcade/ArcadeApp';
+
+const FinanceApp = lazy(() =>
+  import('../micro-apps/finance/FinanceApp').then((m) => ({ default: m.FinanceApp }))
+);
+const TasksApp = lazy(() =>
+  import('../micro-apps/tasks/TasksApp').then((m) => ({ default: m.TasksApp }))
+);
+const HabitsApp = lazy(() =>
+  import('../micro-apps/habits/HabitsApp').then((m) => ({ default: m.HabitsApp }))
+);
+const TravelApp = lazy(() =>
+  import('../micro-apps/travel/TravelApp').then((m) => ({ default: m.TravelApp }))
+);
+const ArcadeApp = lazy(() =>
+  import('../micro-apps/arcade/ArcadeApp').then((m) => ({ default: m.ArcadeApp }))
+);
 
 /**
- * Orbit Micro-App Registry
- * To add a new micro-app later, create its folder under `src/micro-apps/<id>/`
- * and register it in this array — it will automatically appear in the Desktop Dock,
- * Mobile Nav, Hub Launcher, and participate in Google Drive & Offline Folder Sync.
+ * Orbit Micro-App Registry (Code-Split via React.lazy for instant startup)
  */
 export const MICRO_APPS: MicroAppDefinition[] = [
   {
@@ -21,19 +30,19 @@ export const MICRO_APPS: MicroAppDefinition[] = [
     iconName: 'wallet',
     accent: '#10B981',
     status: 'active',
-    version: '3.4.0',
+    version: '3.8.0',
     component: FinanceApp,
   },
   {
     id: 'tasks',
     name: 'Life Desk',
-    tagline: 'Kanban, Calendar Reminders, Notes, Focus & Vault',
+    tagline: 'Tasks, Calendar Reminders, Goals, Notes, Focus & Vault',
     description:
-      'All-in-one personal desk: Kanban & To-Do boards, Calendar & Recurring Reminders, OneNote-style Notes, Pomodoro Focus, and AES-256 Encrypted Vault.',
+      'All-in-one personal desk: unified Tasks (Board/List/Agenda), Calendar & Reminders, Life Goals, OneNote-style Notes, Pomodoro Focus, and AES-256 Vault.',
     iconName: 'check-square',
     accent: '#6366F1',
     status: 'active',
-    version: '3.4.0',
+    version: '3.8.0',
     component: TasksApp,
   },
   {
@@ -41,11 +50,11 @@ export const MICRO_APPS: MicroAppDefinition[] = [
     name: 'Habits & Fitness',
     tagline: 'Daily Streaks, Gym Planner & Running Log',
     description:
-      'Track daily habits with a 12-week heatmap, plan gym splits with live sets/reps/weights, PRs & body weight, and log running pace & distance.',
+      'Track daily habits with a 12-week heatmap, plan gym splits with live sets/reps/weights & last-session reference, PRs, and running pace.',
     iconName: 'dumbbell',
     accent: '#F59E0B',
     status: 'active',
-    version: '3.4.0',
+    version: '3.8.0',
     component: HabitsApp,
   },
   {
@@ -57,7 +66,7 @@ export const MICRO_APPS: MicroAppDefinition[] = [
     iconName: 'compass',
     accent: '#06B6D4',
     status: 'active',
-    version: '3.7.0',
+    version: '3.8.0',
     component: TravelApp,
   },
   {
@@ -69,7 +78,7 @@ export const MICRO_APPS: MicroAppDefinition[] = [
     iconName: 'gamepad',
     accent: '#A855F7',
     status: 'active',
-    version: '3.4.0',
+    version: '3.8.0',
     component: ArcadeApp,
   },
 ];

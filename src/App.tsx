@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import {
   createProfile,
   deleteProfile,
@@ -14,8 +14,10 @@ import {
 } from './core/db';
 import { hasValidDriveToken, syncWithGoogleDrive, syncWithLocalFolder } from './core/driveSync';
 import { MICRO_APPS } from './core/registry';
+import { startReminderWatcher } from './core/reminderNotifier';
 import type { FontStyleMode, SyncState, TextSizeMode, ThemeMode, UserProfile } from './core/types';
 import { AppShell } from './shell/AppShell';
+import { CommandPalette } from './shell/CommandPalette';
 import { HubHome } from './shell/HubHome';
 import { ProfileModal } from './shell/ProfileModal';
 import { SyncModal } from './shell/SyncModal';
@@ -35,6 +37,9 @@ export default function App() {
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [privacyBlur, setPrivacyBlur] = useState(false);
+  const [liveReminderBanner, setLiveReminderBanner] = useState<{ title: string; body: string } | null>(null);
   const [syncVersion, setSyncVersion] = useState(0);
   const autoSyncTimer = useRef<number | null>(null);
 
@@ -64,11 +69,36 @@ export default function App() {
     const root = document.documentElement;
     root.classList.remove('dark', 'light');
     root.classList.add(theme);
+    root.classList.toggle('privacy-blur', privacyBlur);
     root.setAttribute('data-font', fontStyle);
     root.setAttribute('data-text-size', textSize);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', theme === 'dark' ? '#0B0D12' : '#F4F6FA');
-  }, [theme, fontStyle, textSize]);
+  }, [theme, fontStyle, textSize, privacyBlur]);
+
+  // Global keyboard shortcuts: Ctrl+K (Command Palette) & Ctrl+Shift+L (Privacy Blur)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandPaletteOpen((v) => !v);
+      } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'l') {
+        e.preventDefault();
+        setPrivacyBlur((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Live Desktop Notifications watcher for Calendar Reminders
+  useEffect(() => {
+    if (!activeProfileId) return;
+    return startReminderWatcher(activeProfileId, (title, body) => {
+      setLiveReminderBanner({ title, body });
+      setTimeout(() => setLiveReminderBanner(null), 9000);
+    });
+  }, [activeProfileId, syncVersion]);
 
   const handleToggleTheme = () => {
     const next: ThemeMode = theme === 'dark' ? 'light' : 'dark';
@@ -246,7 +276,10 @@ export default function App() {
         activeProfile={activeProfile}
         syncState={syncState}
         theme={theme}
+        privacyBlur={privacyBlur}
         onToggleTheme={handleToggleTheme}
+        onTogglePrivacyBlur={() => setPrivacyBlur((v) => !v)}
+        onOpenCommandPalette={() => setCommandPaletteOpen(true)}
         onSelectApp={setActiveAppId}
         onOpenSync={() => setSyncModalOpen(true)}
         onOpenUpdates={() => setUpdateModalOpen(true)}
@@ -258,24 +291,61 @@ export default function App() {
           </div>
         ) : activeAppId === 'hub' || !ActiveComponent ? (
           <HubHome
+            profile={activeProfile}
+            syncVersion={syncVersion}
             onSelectApp={setActiveAppId}
             onOpenSync={() => setSyncModalOpen(true)}
+            onOpenSearch={() => setCommandPaletteOpen(true)}
           />
         ) : (
-          <ActiveComponent
-            key={activeProfile.id}
-            profile={activeProfile}
-            onDataMutated={handleDataMutated}
-            syncVersion={syncVersion}
-            theme={theme}
-            fontStyle={fontStyle}
-            textSize={textSize}
-            onToggleTheme={handleToggleTheme}
-            onChangeFontStyle={handleChangeFontStyle}
-            onChangeTextSize={handleChangeTextSize}
-          />
+          <Suspense
+            fallback={
+              <div className="flex-1 flex items-center justify-center text-xs text-slate-400">
+                Loading {activeApp?.name || 'module'}...
+              </div>
+            }
+          >
+            <ActiveComponent
+              key={activeProfile.id}
+              profile={activeProfile}
+              onDataMutated={handleDataMutated}
+              syncVersion={syncVersion}
+              theme={theme}
+              fontStyle={fontStyle}
+              textSize={textSize}
+              onToggleTheme={handleToggleTheme}
+              onChangeFontStyle={handleChangeFontStyle}
+              onChangeTextSize={handleChangeTextSize}
+            />
+          </Suspense>
         )}
       </AppShell>
+
+      <CommandPalette
+        isOpen={commandPaletteOpen}
+        profileId={activeProfileId}
+        onClose={() => setCommandPaletteOpen(false)}
+        onSelectApp={setActiveAppId}
+      />
+
+      {liveReminderBanner && (
+        <div className="fixed top-14 right-4 z-50 max-w-sm rounded-2xl bg-[#12151E] border border-emerald-500/50 shadow-2xl p-3.5 flex items-start justify-between gap-3">
+          <div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+              Reminder Alert
+            </div>
+            <div className="text-xs font-bold text-white mt-0.5">{liveReminderBanner.title}</div>
+            <div className="text-[11px] text-slate-400 mt-0.5">{liveReminderBanner.body}</div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setLiveReminderBanner(null)}
+            className="text-xs text-slate-400 hover:text-white"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       <ProfileModal
         isOpen={profileModalOpen}

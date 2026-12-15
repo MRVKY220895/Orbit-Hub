@@ -304,6 +304,53 @@ export async function removeEventFromCalendar(profileId: string, eventId: string
   });
 }
 
+/**
+ * Logs a Trip or Event expense directly into Finances -> Ledger as an Expense transaction.
+ */
+export async function logPlannerExpenseToFinances(
+  profileId: string,
+  payload: {
+    title: string;
+    amount: number;
+    category?: string;
+    date?: string;
+    notes?: string;
+  }
+): Promise<{ accountName: string }> {
+  const finDb = await loadFinanceDB(profileId);
+  const defaultAccount = finDb.accounts?.[0]?.name || 'Bank';
+  const now = new Date();
+  const dateObj = payload.date ? new Date(`${payload.date}T12:00:00`) : now;
+  const iso = dateObj.toISOString();
+  const displayTime = dateObj.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+
+  const tx = {
+    id: `tx_pln_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+    timestamp: iso,
+    displayTime,
+    type: 'expense' as const,
+    amount: Math.abs(payload.amount),
+    account: defaultAccount,
+    category: payload.category || 'Travel',
+    notes: `${payload.title}${payload.notes ? ` · ${payload.notes}` : ''}`,
+    updatedAt: now.toISOString(),
+  };
+
+  await saveFinanceDB(profileId, {
+    ...finDb,
+    transactions: [tx, ...(finDb.transactions || [])],
+  });
+
+  return { accountName: defaultAccount };
+}
+
 export const ESSENTIAL_PACKING_ITEMS = [
   'ID Proof / Passport & Tickets',
   'Phone Charger & Power Bank',

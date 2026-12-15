@@ -277,3 +277,13 @@ html.light .recharts-cartesian-grid line {
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
+
+/* Global Privacy Blur Mode (Ctrl+Shift+L or Top Bar Eye Icon) */
+html.privacy-blur .font-mono-num {
+  filter: blur(7px);
+  transition: filter 180ms ease;
+  user-select: none;
+}
+html.privacy-blur .font-mono-num:hover {
+  filter: blur(0px);
+}

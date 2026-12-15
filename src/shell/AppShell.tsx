@@ -12,6 +12,9 @@ import {
   Sun,
   Moon,
   DownloadCloud,
+  Search,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { MICRO_APPS } from '../core/registry';
 import type { SyncState, ThemeMode, UserProfile } from '../core/types';
@@ -22,7 +25,10 @@ interface AppShellProps {
   activeProfile: UserProfile | null;
   syncState: SyncState;
   theme: ThemeMode;
+  privacyBlur: boolean;
   onToggleTheme: () => void;
+  onTogglePrivacyBlur: () => void;
+  onOpenCommandPalette: () => void;
   onSelectApp: (appId: string) => void;
   onOpenSync: () => void;
   onOpenUpdates: () => void;
@@ -35,7 +41,10 @@ export const AppShell: React.FC<AppShellProps> = ({
   activeProfile,
   syncState,
   theme,
+  privacyBlur,
   onToggleTheme,
+  onTogglePrivacyBlur,
+  onOpenCommandPalette,
   onSelectApp,
   onOpenSync,
   onOpenUpdates,
@@ -101,6 +110,29 @@ export const AppShell: React.FC<AppShellProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 app-no-drag relative">
+          <button
+            onClick={onOpenCommandPalette}
+            title="Quick Search & Jump (Ctrl+K)"
+            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-emerald-500/40 text-[11px] transition"
+          >
+            <Search className="w-3.5 h-3.5" />
+            <span>Search</span>
+            <kbd className="px-1 py-0.2 rounded bg-white/8 text-[9px] font-mono-num">Ctrl K</kbd>
+          </button>
+
+          <button
+            onClick={onTogglePrivacyBlur}
+            title={privacyBlur ? 'Disable Privacy Blur (Ctrl+Shift+L)' : 'Enable Privacy Blur — Hide Numbers (Ctrl+Shift+L)'}
+            className={`p-1.5 rounded-lg border transition ${
+              privacyBlur
+                ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
+                : 'border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-amber-500/40'
+            }`}
+            aria-label="Toggle Privacy Blur"
+          >
+            {privacyBlur ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+          </button>
+
           <button
             onClick={onOpenUpdates}
             title="Check for App Updates"

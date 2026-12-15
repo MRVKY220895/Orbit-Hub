@@ -46,14 +46,13 @@ import { GoalsPanel } from './components/GoalsPanel';
 
 type TasksTab =
   | 'dashboard'
-  | 'kanban'
-  | 'list'
-  | 'deadlines'
+  | 'tasks'
   | 'calendar'
   | 'goals'
   | 'notes'
   | 'focus'
   | 'vault';
+type TasksViewMode = 'kanban' | 'list' | 'deadlines';
 
 const COLUMNS: Array<{ id: TaskStatus; title: string; accent: string }> = [
   { id: 'backlog', title: 'Backlog', accent: '#94A3B8' },
@@ -79,6 +78,7 @@ export const TasksApp: React.FC<MicroAppProps> = ({
   const persistChainRef = useRef<Promise<void>>(Promise.resolve());
 
   const [tab, setTab] = useState<TasksTab>('dashboard');
+  const [tasksView, setTasksView] = useState<TasksViewMode>('kanban');
   const [scope, setScope] = useState<'all' | TaskWorkspace>('all');
   const [priorityFilter, setPriorityFilter] = useState<'all' | TaskPriority>('all');
   const [search, setSearch] = useState('');
@@ -392,9 +392,7 @@ export const TasksApp: React.FC<MicroAppProps> = ({
           {(
             [
               { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard className="w-4 h-4 text-indigo-400" /> },
-              { id: 'kanban', label: 'Kanban Board', icon: <Kanban className="w-4 h-4" /> },
-              { id: 'list', label: 'To-Do List', icon: <ListTodo className="w-4 h-4" /> },
-              { id: 'deadlines', label: 'Deadlines', icon: <CalendarClock className="w-4 h-4" /> },
+              { id: 'tasks', label: 'Tasks', icon: <Kanban className="w-4 h-4 text-emerald-400" /> },
               { id: 'calendar', label: 'Calendar & Reminders', icon: <CalendarDays className="w-4 h-4 text-cyan-400" /> },
               { id: 'goals', label: 'Goals', icon: <Target className="w-4 h-4 text-amber-400" /> },
               { id: 'notes', label: 'Notes', icon: <BookOpen className="w-4 h-4 text-indigo-400" /> },
@@ -417,13 +415,32 @@ export const TasksApp: React.FC<MicroAppProps> = ({
           ))}
         </div>
 
-        {tab !== 'dashboard' &&
-          tab !== 'vault' &&
-          tab !== 'notes' &&
-          tab !== 'focus' &&
-          tab !== 'calendar' &&
-          tab !== 'goals' && (
+        {tab === 'tasks' && (
           <div className="flex flex-wrap items-center gap-2 ml-auto">
+            {/* Board / List / Agenda Switcher */}
+            <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-[#12151E] border border-white/8">
+              {(
+                [
+                  { id: 'kanban', label: 'Board', icon: <Kanban className="w-3 h-3" /> },
+                  { id: 'list', label: 'List', icon: <ListTodo className="w-3 h-3" /> },
+                  { id: 'deadlines', label: 'Agenda', icon: <CalendarClock className="w-3 h-3" /> },
+                ] as const
+              ).map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => setTasksView(v.id)}
+                  className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
+                    tasksView === v.id
+                      ? 'bg-emerald-500/20 text-emerald-300'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {v.icon}
+                  {v.label}
+                </button>
+              ))}
+            </div>
             {/* Personal / Work Scope Filter */}
             <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-[#12151E] border border-white/8">
               {(
@@ -472,7 +489,7 @@ export const TasksApp: React.FC<MicroAppProps> = ({
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
               <button
                 type="button"
-                onClick={() => setTab('kanban')}
+                onClick={() => setTab('tasks')}
                 className="text-left rounded-2xl bg-[#12151E] border border-indigo-500/25 p-4 hover:border-indigo-400/60 transition"
               >
                 <div className="text-[10px] uppercase font-bold text-slate-400">Open Tasks</div>
@@ -814,7 +831,7 @@ export const TasksApp: React.FC<MicroAppProps> = ({
             </form>
 
             {/* ================= VIEW 1: KANBAN BOARD ================= */}
-            {tab === 'kanban' && (
+            {tasksView === 'kanban' && (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
                 {COLUMNS.map((col, colIdx) => {
                   const colTasks = filteredTasks.filter((t) => t.status === col.id);
@@ -982,7 +999,7 @@ export const TasksApp: React.FC<MicroAppProps> = ({
             )}
 
             {/* ================= VIEW 2: TO-DO LIST ================= */}
-            {tab === 'list' && (
+            {tasksView === 'list' && (
               <div className="rounded-2xl bg-[#12151E] border border-white/8 divide-y divide-white/6 overflow-hidden">
                 {filteredTasks.length === 0 ? (
                   <p className="text-xs text-slate-500 py-10 text-center">
@@ -1075,7 +1092,7 @@ export const TasksApp: React.FC<MicroAppProps> = ({
             )}
 
             {/* ================= VIEW 3: DEADLINES AGENDA ================= */}
-            {tab === 'deadlines' && (
+            {tasksView === 'deadlines' && (
               <div className="space-y-4">
                 {(
                   [
