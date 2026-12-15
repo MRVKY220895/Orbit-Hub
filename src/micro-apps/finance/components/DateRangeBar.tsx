@@ -1,5 +1,5 @@
-import React from 'react';
-import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
+import React, { useState } from 'react';
+import { Calendar, ChevronDown, ChevronLeft, ChevronRight, SlidersHorizontal } from 'lucide-react';
 import { formatMonthLabel, getMonthKey } from '../store';
 import type { Transaction } from '../types';
 
@@ -81,6 +81,7 @@ interface DateRangeBarProps {
 }
 
 export const DateRangeBar: React.FC<DateRangeBarProps> = ({ filter, availableMonths, onChange }) => {
+  const [expanded, setExpanded] = useState(false);
   const monthIdx = availableMonths.indexOf(filter.month);
   const canPrev = filter.preset === 'month' && monthIdx >= 0 && monthIdx < availableMonths.length - 1;
   const canNext = filter.preset === 'month' && monthIdx > 0;
@@ -105,27 +106,48 @@ export const DateRangeBar: React.FC<DateRangeBarProps> = ({ filter, availableMon
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {/* Preset Pills */}
-      <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-[#12151E] border border-white/8">
-        {presets.map((p) => {
-          const active = filter.preset === p.id;
-          return (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => handlePreset(p.id)}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
-                active
-                  ? 'bg-emerald-500/20 text-emerald-400'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              {p.label}
-            </button>
-          );
-        })}
-      </div>
+    <div className="flex flex-wrap items-center gap-1.5">
+      {/* Compact Collapsed Filter Trigger */}
+      <button
+        type="button"
+        onClick={() => setExpanded((v) => !v)}
+        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] font-semibold transition ${
+          expanded
+            ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+            : 'bg-[#12151E] border-white/8 text-slate-300 hover:border-white/20'
+        }`}
+        title="Expand or collapse date range presets"
+      >
+        <SlidersHorizontal className="w-3 h-3 text-emerald-400" />
+        <span>{presets.find((p) => p.id === filter.preset)?.label || 'Month'}</span>
+        <ChevronDown className={`w-3 h-3 transition-transform ${expanded ? 'rotate-180' : ''}`} />
+      </button>
+
+      {/* Expanded Preset Pills */}
+      {expanded && (
+        <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-[#12151E] border border-white/8">
+          {presets.map((p) => {
+            const active = filter.preset === p.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => {
+                  handlePreset(p.id);
+                  if (p.id !== 'custom') setExpanded(false);
+                }}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
+                  active
+                    ? 'bg-emerald-500/20 text-emerald-400'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {p.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Month Stepper when preset === 'month' */}
       {filter.preset === 'month' && (

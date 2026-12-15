@@ -1,0 +1,309 @@
+import React, { useEffect, useState } from 'react';
+import { X, Camera, Sun, Moon, Type, Volume2, Upload, Trash2, Home } from 'lucide-react';
+import { loadSetting, saveSetting } from '../core/db';
+import { playReminderTone, REMINDER_TONES } from '../core/reminderNotifier';
+import type {
+  FontStyleMode,
+  ReminderToneId,
+  TextSizeMode,
+  ThemeMode,
+  UserProfile,
+} from '../core/types';
+
+interface AppSettingsModalProps {
+  isOpen: boolean;
+  profile: UserProfile | null;
+  theme: ThemeMode;
+  fontStyle: FontStyleMode;
+  textSize: TextSizeMode;
+  onClose: () => void;
+  onToggleTheme: () => void;
+  onChangeFontStyle: (mode: FontStyleMode) => void;
+  onChangeTextSize: (size: TextSizeMode) => void;
+  onUpdateProfilePhoto: (dataUrl: string | undefined) => Promise<void>;
+}
+
+function resizeAvatar(file: File, maxDim = 220): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        const size = Math.min(img.width, img.height);
+        const sx = (img.width - size) / 2;
+        const sy = (img.height - size) / 2;
+        const canvas = document.createElement('canvas');
+        canvas.width = maxDim;
+        canvas.height = maxDim;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return reject(new Error('Canvas error'));
+        ctx.drawImage(img, sx, sy, size, size, 0, 0, maxDim, maxDim);
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
+  isOpen,
+  profile,
+  theme,
+  fontStyle,
+  textSize,
+  onClose,
+  onToggleTheme,
+  onChangeFontStyle,
+  onChangeTextSize,
+  onUpdateProfilePhoto,
+}) => {
+  const [defaultTone, setDefaultTone] = useState<ReminderToneId>('chime');
+  const [customToneName, setCustomToneName] = useState('');
+  const [customToneUrl, setCustomToneUrl] = useState('');
+  const [startupPage, setStartupPage] = useState('hub');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    Promise.all([
+      loadSetting<ReminderToneId>('reminderTone', 'chime'),
+      loadSetting<string>('customReminderToneName', ''),
+      loadSetting<string>('customReminderToneDataUrl', ''),
+      loadSetting<string>('startupAppId', 'hub'),
+    ]).then(([t, cn, cu, sp]) => {
+      setDefaultTone(t);
+      setCustomToneName(cn);
+      setCustomToneUrl(cu);
+      setStartupPage(sp);
+    });
+  }, [isOpen]);
+
+  if (!isOpen) return null;
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const dataUrl = await resizeAvatar(file, 220);
+      await onUpdateProfilePhoto(dataUrl);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleToneChange = async (next: ReminderToneId) => {
+    setDefaultTone(next);
+    await saveSetting('reminderTone', next);
+    playReminderTone(next, customToneUrl || undefined);
+  };
+
+  const handleCustomAudioUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || file.size > 2 * 1024 * 1024) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const url = String(reader.result);
+      setCustomToneUrl(url);
+      setCustomToneName(file.name);
+      setDefaultTone('custom');
+      await saveSetting('customReminderToneDataUrl', url);
+      await saveSetting('customReminderToneName', file.name);
+      await saveSetting('reminderTone', 'custom');
+      playReminderTone('custom', url);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleStartupChange = async (next: string) => {
+    setStartupPage(next);
+    await saveSetting('startupAppId', next);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-lg rounded-2xl bg-[#12151E] border border-white/12 shadow-2xl overflow-hidden max-h-[88vh] flex flex-col"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="px-5 py-4 border-b border-white/8 flex items-center justify-between">
+          <div>
+            <h2 className="text-sm font-extrabold text-white">App Settings & Appearance</h2>
+            <p className="text-[11px] text-slate-400">Applies globally across all Orbit Hub micro-apps</p>
+          </div>
+          <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-white">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-5 space-y-5 overflow-y-auto">
+          {/* Profile Photo */}
+          {profile && (
+            <div className="space-y-2.5">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Profile Photo ({profile.name})
+              </div>
+              <div className="flex items-center gap-4 p-3 rounded-xl bg-[#0B0D12] border border-white/8">
+                {profile.avatarDataUrl ? (
+                  <img
+                    src={profile.avatarDataUrl}
+                    alt={profile.name}
+                    className="w-14 h-14 rounded-full object-cover border-2 border-emerald-500/50 shrink-0"
+                  />
+                ) : (
+                  <div
+                    className="w-14 h-14 rounded-full flex items-center justify-center text-base font-extrabold text-slate-950 shrink-0"
+                    style={{ backgroundColor: profile.avatarColor }}
+                  >
+                    {profile.name.slice(0, 2).toUpperCase()}
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-bold text-slate-950 cursor-pointer">
+                    <Camera className="w-3.5 h-3.5" /> Upload Photo
+                    <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
+                  </label>
+                  {profile.avatarDataUrl && (
+                    <button
+                      type="button"
+                      onClick={() => onUpdateProfilePhoto(undefined)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-rose-500/20 text-xs text-slate-300 hover:text-rose-300"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" /> Remove
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Theme */}
+          <div className="space-y-2">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Theme</div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => theme !== 'dark' && onToggleTheme()}
+                className={`flex items-center justify-center gap-2 py-2.5 rounded-xl border text-xs font-bold transition ${
+                  theme === 'dark'
+                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                    : 'bg-[#0B0D12] border-white/8 text-slate-400'
+                }`}
+              >
+                <Moon className="w-4 h-4" /> Dark Mode
+              </button>
+              <button
+                type="button"
+                onClick={() => theme !== 'light' && onToggleTheme()}
+                className={`flex items-center justify-center gap-2 py-2.5 rounded-xl border text-xs font-bold transition ${
+                  theme === 'light'
+                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                    : 'bg-[#0B0D12] border-white/8 text-slate-400'
+                }`}
+              >
+                <Sun className="w-4 h-4" /> Light Mode
+              </button>
+            </div>
+          </div>
+
+          {/* Font Family & Text Size */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                <Type className="w-3.5 h-3.5" /> Font Style
+              </div>
+              <select
+                value={fontStyle}
+                onChange={(e) => onChangeFontStyle(e.target.value as FontStyleMode)}
+                className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              >
+                <option value="jakarta" className="bg-[#12151E]">Plus Jakarta Sans</option>
+                <option value="outfit" className="bg-[#12151E]">Outfit Geometric</option>
+                <option value="editorial" className="bg-[#12151E]">Editorial Serif</option>
+                <option value="mono" className="bg-[#12151E]">JetBrains Mono</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Text Size</div>
+              <div className="grid grid-cols-3 gap-1">
+                {(['compact', 'default', 'large'] as TextSizeMode[]).map((sz) => (
+                  <button
+                    key={sz}
+                    type="button"
+                    onClick={() => onChangeTextSize(sz)}
+                    className={`py-2 rounded-xl border text-xs font-semibold capitalize transition ${
+                      textSize === sz
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                        : 'bg-[#0B0D12] border-white/8 text-slate-400'
+                    }`}
+                  >
+                    {sz}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Startup Page */}
+          <div className="space-y-1.5">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+              <Home className="w-3.5 h-3.5" /> Default Startup Page (Faster Launch)
+            </div>
+            <select
+              value={startupPage}
+              onChange={(e) => handleStartupChange(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+            >
+              <option value="hub" className="bg-[#12151E]">Today Command Center (Fastest)</option>
+              <option value="finance" className="bg-[#12151E]">Finances</option>
+              <option value="tasks" className="bg-[#12151E]">Life Desk</option>
+              <option value="habits" className="bg-[#12151E]">Habits & Fitness</option>
+              <option value="travel" className="bg-[#12151E]">Planner (Trips & Events)</option>
+            </select>
+          </div>
+
+          {/* Default Reminder Alert Tone + Custom Upload */}
+          <div className="space-y-2">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+              <Volume2 className="w-3.5 h-3.5" /> Default Reminder Alert Tone
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <select
+                value={defaultTone}
+                onChange={(e) => handleToneChange(e.target.value as ReminderToneId)}
+                className="flex-1 min-w-[160px] px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              >
+                {REMINDER_TONES.map((t) => (
+                  <option key={t.id} value={t.id} className="bg-[#12151E]">
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => playReminderTone(defaultTone, customToneUrl || undefined)}
+                className="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-xs font-semibold text-amber-300"
+              >
+                Test Tone
+              </button>
+              <label className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-200 cursor-pointer">
+                <Upload className="w-3.5 h-3.5" /> Custom MP3/WAV
+                <input type="file" accept="audio/*" onChange={handleCustomAudioUpload} className="hidden" />
+              </label>
+            </div>
+            {customToneName && (
+              <div className="text-[10px] text-emerald-300">Custom tone loaded: {customToneName}</div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

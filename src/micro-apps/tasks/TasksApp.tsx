@@ -43,6 +43,7 @@ import { NotesPanel } from './components/NotesPanel';
 import { FocusPanel } from './components/FocusPanel';
 import { CalendarRemindersPanel } from './components/CalendarRemindersPanel';
 import { GoalsPanel } from './components/GoalsPanel';
+import { MouseWigglerCard } from './components/MouseWigglerCard';
 
 type TasksTab =
   | 'dashboard'
@@ -85,7 +86,8 @@ export const TasksApp: React.FC<MicroAppProps> = ({
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOverCol, setDragOverCol] = useState<TaskStatus | null>(null);
 
-  // Quick-add bar state (for List & Kanban speed)
+  // Quick-add bar state (collapsed by default for clean board room)
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [quickTitle, setQuickTitle] = useState('');
   const [quickDue, setQuickDue] = useState('');
   const [quickPriority, setQuickPriority] = useState<TaskPriority>('medium');
@@ -247,6 +249,11 @@ export const TasksApp: React.FC<MicroAppProps> = ({
 
   const handleSaveReminders = async (reminders: CalendarReminder[]) => {
     await persistPatch((curr) => ({ ...curr, reminders }));
+  };
+
+  const handleSaveCalendarImages = async (calendarImages: Record<string, string>) => {
+    await persistPatch((curr) => ({ ...curr, calendarImages }));
+    showToast('Calendar photo updated');
   };
 
   const handleSaveGoals = async (goals: LifeGoal[]) => {
@@ -634,6 +641,9 @@ export const TasksApp: React.FC<MicroAppProps> = ({
               </div>
             </div>
 
+            {/* Mouse Wiggler & Keep Awake Utility */}
+            <MouseWigglerCard />
+
             {/* Life Desk Analytics Graphs */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
               <div className="lg:col-span-6 rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-2">
@@ -714,8 +724,10 @@ export const TasksApp: React.FC<MicroAppProps> = ({
         ) : tab === 'calendar' ? (
           <CalendarRemindersPanel
             reminders={db.reminders || []}
+            calendarImages={db.calendarImages || {}}
             tasks={activeTasks}
             onSaveReminders={handleSaveReminders}
+            onSaveCalendarImages={handleSaveCalendarImages}
             onMarkTaskDone={(id) => handleMoveStatus(id, 'done')}
           />
         ) : tab === 'notes' ? (
@@ -793,42 +805,63 @@ export const TasksApp: React.FC<MicroAppProps> = ({
               </div>
             </div>
 
-            {/* Quick-Add Bar */}
-            <form
-              onSubmit={handleQuickAdd}
-              className="rounded-2xl bg-[#12151E] border border-white/8 p-2.5 flex flex-wrap items-center gap-2"
-            >
-              <input
-                type="text"
-                placeholder={`Quick add ${scope === 'work' ? 'Work' : 'Personal'} task and press Enter...`}
-                value={quickTitle}
-                onChange={(e) => setQuickTitle(e.target.value)}
-                className="flex-1 min-w-[200px] px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/8 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500/60 focus:outline-none"
-              />
-              <input
-                type="date"
-                value={quickDue}
-                onChange={(e) => setQuickDue(e.target.value)}
-                className="px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/8 text-xs font-mono-num text-slate-200 focus:outline-none"
-              />
-              <select
-                value={quickPriority}
-                onChange={(e) => setQuickPriority(e.target.value as TaskPriority)}
-                className="px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/8 text-xs text-slate-200 focus:outline-none"
-              >
-                <option value="urgent" className="bg-[#12151E]">Urgent</option>
-                <option value="high" className="bg-[#12151E]">High</option>
-                <option value="medium" className="bg-[#12151E]">Medium</option>
-                <option value="low" className="bg-[#12151E]">Low</option>
-              </select>
-              <button
-                type="submit"
-                disabled={!quickTitle.trim()}
-                className="px-4 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-semibold text-xs transition"
-              >
-                Add
-              </button>
-            </form>
+            {/* Collapsible Quick-Add Bar */}
+            <div>
+              {!quickAddOpen ? (
+                <button
+                  type="button"
+                  onClick={() => setQuickAddOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#12151E] border border-white/8 hover:border-emerald-500/40 text-xs font-semibold text-slate-300 transition"
+                >
+                  <Plus className="w-3.5 h-3.5 text-emerald-400" /> Quick Add Task
+                </button>
+              ) : (
+                <form
+                  onSubmit={handleQuickAdd}
+                  className="rounded-2xl bg-[#12151E] border border-white/8 p-2.5 flex flex-wrap items-center gap-2"
+                >
+                  <input
+                    type="text"
+                    autoFocus
+                    placeholder={`Quick add ${scope === 'work' ? 'Work' : 'Personal'} task and press Enter...`}
+                    value={quickTitle}
+                    onChange={(e) => setQuickTitle(e.target.value)}
+                    className="flex-1 min-w-[200px] px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/8 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500/60 focus:outline-none"
+                  />
+                  <input
+                    type="date"
+                    value={quickDue}
+                    onChange={(e) => setQuickDue(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/8 text-xs font-mono-num text-slate-200 focus:outline-none"
+                  />
+                  <select
+                    value={quickPriority}
+                    onChange={(e) => setQuickPriority(e.target.value as TaskPriority)}
+                    className="px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/8 text-xs text-slate-200 focus:outline-none"
+                  >
+                    <option value="urgent" className="bg-[#12151E]">Urgent</option>
+                    <option value="high" className="bg-[#12151E]">High</option>
+                    <option value="medium" className="bg-[#12151E]">Medium</option>
+                    <option value="low" className="bg-[#12151E]">Low</option>
+                  </select>
+                  <button
+                    type="submit"
+                    disabled={!quickTitle.trim()}
+                    className="px-4 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-55 text-slate-950 font-semibold text-xs transition"
+                  >
+                    Add
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQuickAddOpen(false)}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-white"
+                    title="Collapse Quick Add"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </form>
+              )}
+            </div>
 
             {/* ================= VIEW 1: KANBAN BOARD ================= */}
             {tasksView === 'kanban' && (

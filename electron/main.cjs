@@ -1,4 +1,5 @@
-const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, powerSaveBlocker } = require('electron');
+const { execFile } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -71,6 +72,7 @@ function createWindow() {
     height: 880,
     minWidth: 960,
     minHeight: 640,
+    show: false,
     frame: false,
     titleBarStyle: 'hidden',
     backgroundColor: '#0B0D12',
@@ -79,6 +81,12 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
     },
+  });
+
+  mainWindow.once('ready-to-show', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.show();
+    }
   });
 
   if (isDev) {
@@ -529,4 +537,79 @@ ipcMain.handle('export:pdf', async (_event, { html, defaultFileName }) => {
       pdfWin.destroy();
     }
   }
+});
+
+// ================= MOUSE WIGGLER / KEEP-AWAKE =================
+let wigglerBlockerId = null;
+let wigglerInterval = null;
+let wigglerStopTimeout = null;
+let wigglerNudges = 0;
+let wigglerActive = false;
+
+function nudgeCursorOnce() {
+  wigglerNudges += 1;
+  if (process.platform === 'win32') {
+    const ps = [
+      'Add-Type -TypeDefinition @"',
+      'using System; using System.Runtime.InteropServices;',
+      'public class OrbitCursor {',
+      '  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X; public int Y; }',
+      '  [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);',
+      '  [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);',
+      '}',
+      '"@;',
+      '$p = New-Object OrbitCursor+POINT;',
+      '[OrbitCursor]::GetCursorPos([ref]$p) | Out-Null;',
+      '[OrbitCursor]::SetCursorPos($p.X + 1, $p.Y) | Out-Null;',
+      'Start-Sleep -Milliseconds 60;',
+      '[OrbitCursor]::SetCursorPos($p.X, $p.Y) | Out-Null;',
+    ].join(' ');
+    execFile('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps], () => {});
+  }
+}
+
+function stopWigglerInternal() {
+  wigglerActive = false;
+  if (wigglerInterval) {
+    clearInterval(wigglerInterval);
+    wigglerInterval = null;
+  }
+  if (wigglerStopTimeout) {
+    clearTimeout(wigglerStopTimeout);
+    wigglerStopTimeout = null;
+  }
+  if (wigglerBlockerId !== null && powerSaveBlocker.isStarted(wigglerBlockerId)) {
+    powerSaveBlocker.stop(wigglerBlockerId);
+  }
+  wigglerBlockerId = null;
+}
+
+ipcMain.handle('wiggler:start', (_event, { intervalSec = 60, nudgeMouse = true, durationMin = 0 }) => {
+  stopWigglerInternal();
+  wigglerActive = true;
+  wigglerNudges = 0;
+  wigglerBlockerId = powerSaveBlocker.start('prevent-display-sleep');
+  if (nudgeMouse) {
+    const ms = Math.max(15, Number(intervalSec) || 60) * 1000;
+    wigglerInterval = setInterval(nudgeCursorOnce, ms);
+  }
+  if (durationMin && Number(durationMin) > 0) {
+    wigglerStopTimeout = setTimeout(() => {
+      stopWigglerInternal();
+    }, Number(durationMin) * 60 * 1000);
+  }
+  return { active: true, nudges: wigglerNudges };
+});
+
+ipcMain.handle('wiggler:stop', () => {
+  stopWigglerInternal();
+  return { active: false, nudges: wigglerNudges };
+});
+
+ipcMain.handle('wiggler:status', () => {
+  return { active: wigglerActive, nudges: wigglerNudges };
+});
+
+app.on('before-quit', () => {
+  stopWigglerInternal();
 });

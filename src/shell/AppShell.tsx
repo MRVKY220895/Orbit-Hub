@@ -15,6 +15,7 @@ import {
   Search,
   Eye,
   EyeOff,
+  Settings,
 } from 'lucide-react';
 import { MICRO_APPS } from '../core/registry';
 import type { SyncState, ThemeMode, UserProfile } from '../core/types';
@@ -29,6 +30,7 @@ interface AppShellProps {
   onToggleTheme: () => void;
   onTogglePrivacyBlur: () => void;
   onOpenCommandPalette: () => void;
+  onOpenSettings: () => void;
   onSelectApp: (appId: string) => void;
   onOpenSync: () => void;
   onOpenUpdates: () => void;
@@ -45,6 +47,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   onToggleTheme,
   onTogglePrivacyBlur,
   onOpenCommandPalette,
+  onOpenSettings,
   onSelectApp,
   onOpenSync,
   onOpenUpdates,
@@ -134,6 +137,15 @@ export const AppShell: React.FC<AppShellProps> = ({
           </button>
 
           <button
+            onClick={onOpenSettings}
+            title="App Settings & Appearance"
+            className="p-1.5 rounded-lg border border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-emerald-500/40 transition"
+            aria-label="App Settings"
+          >
+            <Settings className="w-3.5 h-3.5" />
+          </button>
+
+          <button
             onClick={onOpenUpdates}
             title="Check for App Updates"
             className="p-1.5 rounded-lg border border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-indigo-500/40 transition"
@@ -166,17 +178,25 @@ export const AppShell: React.FC<AppShellProps> = ({
               title={`Active Profile: ${activeProfile.name} (Click to switch or create profile)`}
               className="flex items-center gap-1.5 pl-1 pr-2.5 py-0.5 rounded-full border border-white/10 bg-white/[0.04] hover:border-emerald-500/40 transition"
             >
-              <span
-                className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-slate-950 shrink-0"
-                style={{ backgroundColor: activeProfile.avatarColor }}
-              >
-                {activeProfile.name
-                  .split(' ')
-                  .map((w) => w[0])
-                  .join('')
-                  .toUpperCase()
-                  .slice(0, 2)}
-              </span>
+              {activeProfile.avatarDataUrl ? (
+                <img
+                  src={activeProfile.avatarDataUrl}
+                  alt={activeProfile.name}
+                  className="w-5 h-5 rounded-full object-cover shrink-0"
+                />
+              ) : (
+                <span
+                  className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-slate-950 shrink-0"
+                  style={{ backgroundColor: activeProfile.avatarColor }}
+                >
+                  {activeProfile.name
+                    .split(' ')
+                    .map((w) => w[0])
+                    .join('')
+                    .toUpperCase()
+                    .slice(0, 2)}
+                </span>
+              )}
               <span className="text-[11px] font-semibold text-slate-200 max-w-[84px] truncate hidden sm:inline">
                 {activeProfile.name}
               </span>

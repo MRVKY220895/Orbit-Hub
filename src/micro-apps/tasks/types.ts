@@ -1,4 +1,5 @@
 import type { EncryptedVaultBlob } from '../../core/vaultCrypto';
+import type { ReminderToneId } from '../../core/types';
 
 export type TaskStatus = 'backlog' | 'todo' | 'in_progress' | 'done';
 export type TaskPriority = 'urgent' | 'high' | 'medium' | 'low';
@@ -120,6 +121,12 @@ export interface CalendarReminder {
   icon?: ReminderIconType;
   sourceType?: 'trip' | 'event' | 'gym' | 'goal' | 'manual';
   sourceId?: string;
+  /** Alert tone to play when this reminder fires */
+  tone?: ReminderToneId;
+  /** Optional Scheduled WhatsApp message */
+  whatsappPhone?: string;
+  whatsappMessage?: string;
+  whatsappAutoOpen?: boolean;
   notes?: string;
   done?: boolean;
   /** Tracks which YYYY-MM-DD occurrences were checked off for repeating reminders */
@@ -159,6 +166,8 @@ export interface TasksDatabase {
   tasks: TaskItem[];
   /** Calendar & recurring reminders */
   reminders?: CalendarReminder[];
+  /** Optional photo/image per YYYY-MM-DD calendar date (compressed JPEG data URL) */
+  calendarImages?: Record<string, string>;
   /** Long-term & short-term life goals */
   goals?: LifeGoal[];
   /** OneNote-style notebooks/sections and rich pages */

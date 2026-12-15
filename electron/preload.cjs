@@ -23,6 +23,9 @@ contextBridge.exposeInMainWorld('orbitDesktop', {
   readFullBackup: (folderPath) => ipcRenderer.invoke('backup:readFullBackup', { folderPath }),
   exportHtmlToPdf: (html, defaultFileName) =>
     ipcRenderer.invoke('export:pdf', { html, defaultFileName }),
+  wigglerStart: (opts) => ipcRenderer.invoke('wiggler:start', opts),
+  wigglerStop: () => ipcRenderer.invoke('wiggler:stop'),
+  wigglerStatus: () => ipcRenderer.invoke('wiggler:status'),
   onBeforeCloseBackup: (callback) => {
     const listener = () => callback();
     ipcRenderer.on('app:before-close-backup', listener);

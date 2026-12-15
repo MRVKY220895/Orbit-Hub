@@ -14,9 +14,10 @@ import {
 } from './core/db';
 import { hasValidDriveToken, syncWithGoogleDrive, syncWithLocalFolder } from './core/driveSync';
 import { MICRO_APPS } from './core/registry';
-import { startReminderWatcher } from './core/reminderNotifier';
+import { startReminderWatcher, type LiveAlertPayload } from './core/reminderNotifier';
 import type { FontStyleMode, SyncState, TextSizeMode, ThemeMode, UserProfile } from './core/types';
 import { AppShell } from './shell/AppShell';
+import { AppSettingsModal } from './shell/AppSettingsModal';
 import { CommandPalette } from './shell/CommandPalette';
 import { HubHome } from './shell/HubHome';
 import { ProfileModal } from './shell/ProfileModal';
@@ -28,7 +29,7 @@ export default function App() {
   const [activeProfileId, setActiveId] = useState<string | null>(null);
   const [profilesLoaded, setProfilesLoaded] = useState(false);
 
-  const [activeAppId, setActiveAppId] = useState<string>('finance');
+  const [activeAppId, setActiveAppId] = useState<string>('hub');
   const [theme, setTheme] = useState<ThemeMode>('dark');
   const [fontStyle, setFontStyle] = useState<FontStyleMode>('jakarta');
   const [textSize, setTextSize] = useState<TextSizeMode>('default');
@@ -37,9 +38,10 @@ export default function App() {
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
+  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [privacyBlur, setPrivacyBlur] = useState(false);
-  const [liveReminderBanner, setLiveReminderBanner] = useState<{ title: string; body: string } | null>(null);
+  const [liveReminderBanner, setLiveReminderBanner] = useState<LiveAlertPayload | null>(null);
   const [syncVersion, setSyncVersion] = useState(0);
   const autoSyncTimer = useRef<number | null>(null);
 
@@ -53,7 +55,8 @@ export default function App() {
       loadSetting<ThemeMode>('themeMode', 'dark'),
       loadSetting<FontStyleMode>('fontStyle', 'jakarta'),
       loadSetting<TextSizeMode>('textSize', 'default'),
-    ]).then(([profs, activeId, savedTheme, savedFont, savedSize]) => {
+      loadSetting<string>('startupAppId', 'hub'),
+    ]).then(([profs, activeId, savedTheme, savedFont, savedSize, savedStartup]) => {
       setProfiles(profs);
       setActiveId(
         activeId && profs.some((p) => p.id === activeId) ? activeId : profs[0]?.id || null
@@ -61,6 +64,7 @@ export default function App() {
       setTheme(savedTheme);
       setFontStyle(savedFont);
       setTextSize(savedSize);
+      if (savedStartup) setActiveAppId(savedStartup);
       setProfilesLoaded(true);
     });
   }, []);
@@ -94,9 +98,9 @@ export default function App() {
   // Live Desktop Notifications watcher for Calendar Reminders
   useEffect(() => {
     if (!activeProfileId) return;
-    return startReminderWatcher(activeProfileId, (title, body) => {
-      setLiveReminderBanner({ title, body });
-      setTimeout(() => setLiveReminderBanner(null), 9000);
+    return startReminderWatcher(activeProfileId, (alert) => {
+      setLiveReminderBanner(alert);
+      setTimeout(() => setLiveReminderBanner(null), 12000);
     });
   }, [activeProfileId, syncVersion]);
 
@@ -280,6 +284,7 @@ export default function App() {
         onToggleTheme={handleToggleTheme}
         onTogglePrivacyBlur={() => setPrivacyBlur((v) => !v)}
         onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+        onOpenSettings={() => setSettingsModalOpen(true)}
         onSelectApp={setActiveAppId}
         onOpenSync={() => setSyncModalOpen(true)}
         onOpenUpdates={() => setUpdateModalOpen(true)}
@@ -336,6 +341,16 @@ export default function App() {
             </div>
             <div className="text-xs font-bold text-white mt-0.5">{liveReminderBanner.title}</div>
             <div className="text-[11px] text-slate-400 mt-0.5">{liveReminderBanner.body}</div>
+            {liveReminderBanner.whatsappUrl && (
+              <a
+                href={liveReminderBanner.whatsappUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-block mt-2 px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 text-[11px] font-bold"
+              >
+                Send on WhatsApp →
+              </a>
+            )}
           </div>
           <button
             type="button"
@@ -346,6 +361,24 @@ export default function App() {
           </button>
         </div>
       )}
+
+      <AppSettingsModal
+        isOpen={settingsModalOpen}
+        profile={activeProfile}
+        theme={theme}
+        fontStyle={fontStyle}
+        textSize={textSize}
+        onClose={() => setSettingsModalOpen(false)}
+        onToggleTheme={handleToggleTheme}
+        onChangeFontStyle={handleChangeFontStyle}
+        onChangeTextSize={handleChangeTextSize}
+        onUpdateProfilePhoto={async (dataUrl) => {
+          if (!activeProfile) return;
+          const updated = await updateProfileMeta({ ...activeProfile, avatarDataUrl: dataUrl });
+          setProfiles(updated);
+          handleDataMutated();
+        }}
+      />
 
       <ProfileModal
         isOpen={profileModalOpen}

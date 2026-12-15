@@ -4,12 +4,16 @@ export type SyncState = 'disconnected' | 'idle' | 'syncing' | 'synced' | 'error'
 export type ThemeMode = 'dark' | 'light';
 export type FontStyleMode = 'jakarta' | 'outfit' | 'editorial' | 'mono';
 export type TextSizeMode = 'compact' | 'default' | 'large';
+export type AccentThemeMode = 'emerald' | 'indigo' | 'cyan' | 'amber' | 'rose';
+export type ReminderToneId = 'chime' | 'bell' | 'pulse' | 'alarm' | 'harp' | 'custom';
 
 export interface UserProfile {
   id: string;
   name: string;
   email?: string;
   avatarColor: string;
+  /** Optional profile photo data URL */
+  avatarDataUrl?: string;
   currency: string;
   createdAt: string;
 }
@@ -116,6 +120,13 @@ declare global {
         html: string,
         defaultFileName: string
       ) => Promise<{ ok: boolean; canceled?: boolean; filePath?: string; error?: string }>;
+      wigglerStart?: (opts: {
+        intervalSec: number;
+        nudgeMouse: boolean;
+        durationMin: number;
+      }) => Promise<{ active: boolean; nudges: number }>;
+      wigglerStop?: () => Promise<{ active: boolean; nudges: number }>;
+      wigglerStatus?: () => Promise<{ active: boolean; nudges: number }>;
       onBeforeCloseBackup: (cb: () => void) => () => void;
       notifyCloseBackupDone: () => void;
       onUpdateStatus: (cb: (payload: UpdateStatusPayload) => void) => () => void;

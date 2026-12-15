@@ -18,7 +18,13 @@ import {
   Cake,
   Receipt,
   Briefcase,
+  ImagePlus,
+  Volume2,
+  MessageCircle,
+  X,
 } from 'lucide-react';
+import { buildWhatsAppUrl, playReminderTone, REMINDER_TONES } from '../../../core/reminderNotifier';
+import type { ReminderToneId } from '../../../core/types';
 import type {
   CalendarReminder,
   ReminderCategory,
@@ -29,9 +35,36 @@ import type {
 
 interface CalendarRemindersPanelProps {
   reminders: CalendarReminder[];
+  calendarImages: Record<string, string>;
   tasks: TaskItem[];
   onSaveReminders: (next: CalendarReminder[]) => void;
+  onSaveCalendarImages: (next: Record<string, string>) => void;
   onMarkTaskDone: (id: string) => void;
+}
+
+function resizeImageToDataUrl(file: File, maxDim = 360): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return reject(new Error('Canvas unavailable'));
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', 0.8));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -145,8 +178,10 @@ function isReminderDoneOn(rem: CalendarReminder, dateKey: string): boolean {
 
 export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
   reminders,
+  calendarImages,
   tasks,
   onSaveReminders,
+  onSaveCalendarImages,
   onMarkTaskDone,
 }) => {
   const todayKey = useMemo(() => toDateKey(new Date()), []);
@@ -161,7 +196,12 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
   const [time, setTime] = useState('09:00');
   const [repeat, setRepeat] = useState<ReminderRepeat>('none');
   const [category, setCategory] = useState<ReminderCategory>('personal');
+  const [tone, setTone] = useState<ReminderToneId>('chime');
   const [notes, setNotes] = useState('');
+  const [waEnabled, setWaEnabled] = useState(false);
+  const [waPhone, setWaPhone] = useState('');
+  const [waMsg, setWaMsg] = useState('');
+  const [waAutoOpen, setWaAutoOpen] = useState(true);
 
   const year = viewDate.getFullYear();
   const month = viewDate.getMonth();
@@ -247,6 +287,10 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
       time: time || undefined,
       repeat,
       category,
+      tone,
+      whatsappPhone: waEnabled && waPhone.trim() ? waPhone.trim() : undefined,
+      whatsappMessage: waEnabled && waMsg.trim() ? waMsg.trim() : undefined,
+      whatsappAutoOpen: waEnabled ? waAutoOpen : undefined,
       sourceType: 'manual',
       notes: notes.trim() || undefined,
       done: false,
@@ -256,6 +300,26 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
     onSaveReminders([next, ...reminders]);
     setTitle('');
     setNotes('');
+    setWaMsg('');
+    setWaEnabled(false);
+  };
+
+  const handleUploadDateImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const dataUrl = await resizeImageToDataUrl(file, 360);
+      onSaveCalendarImages({ ...calendarImages, [selectedDate]: dataUrl });
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleRemoveDateImage = (dateKey: string) => {
+    const next = { ...calendarImages };
+    delete next[dateKey];
+    onSaveCalendarImages(next);
   };
 
   const handleToggleDone = (rem: CalendarReminder, dateKey: string) => {
@@ -371,13 +435,14 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
             const iconBadges = Array.from(
               new Map(dayRems.map((r) => [resolveIconType(r), getIconStyle(resolveIconType(r))])).entries()
             );
+            const datePhoto = calendarImages[cell.dateKey];
 
             return (
               <button
                 key={cell.dateKey}
                 type="button"
                 onClick={() => setSelectedDate(cell.dateKey!)}
-                className={`h-18 sm:h-20 rounded-xl p-1.5 flex flex-col justify-between text-left border transition ${
+                className={`relative overflow-hidden h-18 sm:h-20 rounded-xl p-1.5 flex flex-col justify-between text-left border transition ${
                   isSelected
                     ? 'bg-emerald-500/20 border-emerald-500 ring-2 ring-emerald-500/40'
                     : isToday
@@ -385,10 +450,22 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
                     : `${highlightCls} hover:border-white/30`
                 }`}
               >
-                <div className="flex items-center justify-between">
+                {datePhoto && (
+                  <>
+                    <img
+                      src={datePhoto}
+                      alt=""
+                      className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/20 to-black/65 pointer-events-none" />
+                  </>
+                )}
+                <div className="relative z-10 flex items-center justify-between">
                   <span
                     className={`text-xs font-mono-num font-bold ${
-                      isSelected
+                      datePhoto
+                        ? 'text-white drop-shadow'
+                        : isSelected
                         ? 'text-emerald-300'
                         : isToday
                         ? 'text-indigo-300'
@@ -398,14 +475,14 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
                     {cell.day}
                   </span>
                   {openCount > 0 && (
-                    <span className="text-[9px] font-mono-num font-bold px-1 rounded bg-white/15 text-white">
+                    <span className="text-[9px] font-mono-num font-bold px-1 rounded bg-black/40 text-white">
                       {openCount}
                     </span>
                   )}
                 </div>
 
                 {/* Small Icons Strip */}
-                <div className="flex flex-wrap items-center gap-1">
+                <div className="relative z-10 flex flex-wrap items-center gap-1">
                   {iconBadges.slice(0, 3).map(([k, meta]) => (
                     <span
                       key={k}
@@ -471,12 +548,38 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
       {/* Right: Selected Day Details + Quick Add Reminder */}
       <div className="lg:col-span-5 space-y-4">
         <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 sm:p-5 space-y-3.5">
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-              Selected Date
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+                Selected Date
+              </div>
+              <h3 className="text-sm font-bold text-white">{selectedLabel}</h3>
             </div>
-            <h3 className="text-sm font-bold text-white">{selectedLabel}</h3>
+            <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-cyan-300 cursor-pointer shrink-0">
+              <ImagePlus className="w-3.5 h-3.5" />
+              {calendarImages[selectedDate] ? 'Change Photo' : 'Add Photo'}
+              <input type="file" accept="image/*" onChange={handleUploadDateImage} className="hidden" />
+            </label>
           </div>
+
+          {/* Date Photo Preview */}
+          {calendarImages[selectedDate] && (
+            <div className="relative rounded-xl overflow-hidden border border-white/10 h-32">
+              <img
+                src={calendarImages[selectedDate]}
+                alt="Calendar date photo"
+                className="w-full h-full object-cover"
+              />
+              <button
+                type="button"
+                onClick={() => handleRemoveDateImage(selectedDate)}
+                title="Remove date photo"
+                className="absolute top-2 right-2 p-1 rounded-full bg-black/70 text-white hover:bg-rose-500"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
 
           <form onSubmit={handleAddReminder} className="space-y-2.5 pt-1">
             <input
@@ -516,6 +619,69 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
                 ))}
               </select>
             </div>
+
+            {/* Alert Tone Selector + Test */}
+            <div className="flex items-center gap-2">
+              <select
+                value={tone}
+                onChange={(e) => setTone(e.target.value as ReminderToneId)}
+                className="flex-1 px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200 focus:outline-none"
+              >
+                {REMINDER_TONES.map((rt) => (
+                  <option key={rt.id} value={rt.id} className="bg-[#12151E]">
+                    Tone: {rt.label}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => playReminderTone(tone)}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-amber-300"
+              >
+                <Volume2 className="w-3.5 h-3.5" /> Test
+              </button>
+              <button
+                type="button"
+                onClick={() => setWaEnabled((v) => !v)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition ${
+                  waEnabled
+                    ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+                    : 'bg-white/5 border-white/10 text-slate-300'
+                }`}
+              >
+                <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
+              </button>
+            </div>
+
+            {/* Scheduled WhatsApp Message Fields */}
+            {waEnabled && (
+              <div className="p-2.5 rounded-xl bg-[#0B0D12] border border-emerald-500/30 space-y-2">
+                <input
+                  type="text"
+                  placeholder="Recipient WhatsApp phone with country code (e.g. 919876543210, optional)"
+                  value={waPhone}
+                  onChange={(e) => setWaPhone(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-[11px] font-mono-num text-white"
+                />
+                <textarea
+                  rows={2}
+                  placeholder="Scheduled WhatsApp message to send at reminder time..."
+                  value={waMsg}
+                  onChange={(e) => setWaMsg(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white"
+                />
+                <label className="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={waAutoOpen}
+                    onChange={(e) => setWaAutoOpen(e.target.checked)}
+                    className="accent-emerald-500"
+                  />
+                  Auto-open WhatsApp chat when scheduled time hits
+                </label>
+              </div>
+            )}
+
             <div className="flex gap-2">
               <input
                 type="text"
@@ -593,6 +759,26 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
                           </span>
                         </div>
                         {rem.notes && <p className="text-[11px] text-slate-400 mt-1">{rem.notes}</p>}
+                        {rem.whatsappMessage && (
+                          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                window.open(
+                                  buildWhatsAppUrl(rem.whatsappPhone, rem.whatsappMessage!),
+                                  '_blank',
+                                  'noopener'
+                                )
+                              }
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-[10px] font-bold text-emerald-300"
+                            >
+                              <MessageCircle className="w-3 h-3" /> Send WhatsApp Now
+                            </button>
+                            <span className="text-[10px] text-slate-400 truncate max-w-[180px]">
+                              "{rem.whatsappMessage}"
+                            </span>
+                          </div>
+                        )}
                       </div>
                     </div>
                     <button

@@ -1,5 +1,3 @@
-import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
-import pdfWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import type { LiabilityItem } from './types';
 
 // Polyfill ES2025 Uint8Array.prototype.toHex for Chromium < 140 / Electron 36
@@ -12,8 +10,6 @@ if (typeof (Uint8Array.prototype as unknown as { toHex?: () => string }).toHex !
     return out;
   };
 }
-
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 const MONTH_MAP: Record<string, number> = {
   jan: 0,
@@ -71,6 +67,11 @@ function parseFlexibleDate(raw: string | undefined): string | undefined {
 }
 
 export async function extractTextFromPDF(file: File): Promise<string> {
+  const [pdfjsLib, workerMod] = await Promise.all([
+    import('pdfjs-dist/legacy/build/pdf.mjs'),
+    import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'),
+  ]);
+  pdfjsLib.GlobalWorkerOptions.workerSrc = workerMod.default;
   const arrayBuffer = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
   const pages: string[] = [];
