@@ -142,8 +142,9 @@ html.light .border-white\/15 {
   border-color: rgba(15, 23, 42, 0.1) !important;
 }
 
-html.light .divide-white\/5 > :not(:last-child) {
-  border-color: rgba(15, 23, 42, 0.07) !important;
+html.light .divide-white\/5 > :not(:last-child),
+html.light .divide-white\/6 > :not(:last-child) {
+  border-color: rgba(15, 23, 42, 0.08) !important;
 }
 
 html.light .bg-white\/5,
@@ -176,6 +177,7 @@ html.light option {
   color: #0F172A !important;
 }
 
+html.light .text-emerald-200,
 html.light .text-emerald-300 {
   color: #047857 !important;
 }
@@ -186,17 +188,42 @@ html.light .text-rose-400,
 html.light .text-rose-300 {
   color: #E11D48 !important;
 }
+html.light .text-indigo-200,
 html.light .text-indigo-300,
 html.light .text-indigo-400 {
-  color: #4F46E5 !important;
+  color: #4338CA !important;
 }
+html.light .text-amber-200,
 html.light .text-amber-300,
 html.light .text-amber-400 {
   color: #B45309 !important;
 }
 html.light .text-sky-300,
-html.light .text-sky-400 {
-  color: #0369A1 !important;
+html.light .text-sky-400,
+html.light .text-cyan-200,
+html.light .text-cyan-300,
+html.light .text-cyan-400 {
+  color: #0E7490 !important;
+}
+html.light .text-purple-200,
+html.light .text-purple-300,
+html.light .text-purple-400 {
+  color: #7E22CE !important;
+}
+html.light .text-pink-200,
+html.light .text-pink-300,
+html.light .text-pink-400 {
+  color: #BE185D !important;
+}
+
+/* Keep dark overlays over game canvases crisp white even in Light Mode */
+html.light .game-overlay,
+html.light .game-overlay .text-white {
+  color: #FFFFFF !important;
+}
+html.light .game-overlay .text-slate-300,
+html.light .game-overlay .text-slate-400 {
+  color: #E2E8F0 !important;
 }
 
 /* Recharts light mode readability (Pie labels, Axis ticks, Tooltips, Legends) */

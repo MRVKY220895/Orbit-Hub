@@ -1,6 +1,6 @@
 {
   "name": "orbit-hub",
-  "version": "3.4.0",
+  "version": "3.5.0",
   "description": "Orbit — Modular Windows Desktop & Android PWA Micro-App Hub with Google Drive Sync",
   "author": "Orbit",
   "main": "electron/main.cjs",

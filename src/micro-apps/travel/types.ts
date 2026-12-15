@@ -3,14 +3,19 @@ export type StopCategory = 'sightseeing' | 'food' | 'nature' | 'shopping' | 'tra
 export interface TripStop {
   id: string;
   dayNumber: number; // 1-based
+  /** Starting point for this leg (e.g., hotel or previous stop) */
+  fromPlace?: string;
   placeName: string;
   addressOrQuery?: string;
+  /** Optional custom Google Maps URL pasted by user */
+  mapLink?: string;
   visitTime?: string; // e.g., "09:30" or "Sunset"
   durationHrs?: number;
   category: StopCategory;
   distanceFromPrevKm?: number;
   travelMinsFromPrev?: number;
   estimatedCost?: number;
+  actualCost?: number;
   notes?: string;
   visited?: boolean;
 }
@@ -19,9 +24,11 @@ export interface TripStay {
   id: string;
   name: string;
   address?: string;
+  mapLink?: string;
   checkIn: string;
   checkOut: string;
-  costTotal: number;
+  costTotal: number; // Estimated
+  actualCost?: number;
   bookingRef?: string;
   booked: boolean;
   notes?: string;
@@ -34,7 +41,8 @@ export interface TripTransport {
   fromPlace: string;
   toPlace: string;
   dateTime?: string;
-  cost: number;
+  cost: number; // Estimated
+  actualCost?: number;
   bookingRef?: string;
   booked: boolean;
 }
@@ -43,6 +51,16 @@ export interface TripChecklistItem {
   id: string;
   text: string;
   packed: boolean;
+}
+
+export interface TripSplitExpense {
+  id: string;
+  title: string;
+  amount: number;
+  paidBy: string;
+  date: string;
+  shares: Record<string, number>;
+  notes?: string;
 }
 
 export interface TravelTrip {
@@ -59,6 +77,10 @@ export interface TravelTrip {
   stays: TripStay[];
   transports: TripTransport[];
   checklist: TripChecklistItem[];
+  /** Trip expense splitting synced to Finances Splits on 1 click */
+  splitMembers?: string[];
+  splitExpenses?: TripSplitExpense[];
+  syncedFinanceSplitGroupId?: string;
   notes?: string;
   createdAt: string;
   updatedAt: string;

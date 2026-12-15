@@ -18,27 +18,37 @@ import {
   Users,
   Wallet,
   Sparkles,
+  FileSpreadsheet,
+  FileText,
+  Split,
+  ArrowRight,
+  Send,
 } from 'lucide-react';
 import type { MicroAppProps } from '../../core/types';
 import {
   buildGoogleMapsDayRouteUrl,
+  buildGoogleMapsLegUrl,
   buildGoogleMapsPlaceUrl,
   calcDaysBetween,
+  computeTripSettlements,
+  copyTripSplitsToFinances,
   ESSENTIAL_PACKING_ITEMS,
   loadTravelDB,
   saveTravelDB,
 } from './store';
+import { exportTripToExcel, exportTripToPDF } from './exportTrip';
 import type {
   StopCategory,
   TravelDatabase,
   TravelTrip,
   TripChecklistItem,
+  TripSplitExpense,
   TripStay,
   TripStop,
   TripTransport,
 } from './types';
 
-type TripTab = 'itinerary' | 'stays' | 'transport' | 'checklist';
+type TripTab = 'itinerary' | 'stays' | 'transport' | 'budget' | 'splits' | 'checklist';
 
 const STOP_CAT_META: Record<StopCategory, { label: string; cls: string }> = {
   sightseeing: { label: 'Sightseeing', cls: 'bg-indigo-500/15 text-indigo-300' },
@@ -72,14 +82,16 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
   const [ntTravelers, setNtTravelers] = useState(2);
   const [ntBudget, setNtBudget] = useState('25000');
 
-  // New Stop form
+  // New Stop form (with From -> To & Map Link & Est/Actual)
+  const [stFrom, setStFrom] = useState('');
   const [stPlace, setStPlace] = useState('');
+  const [stMapLink, setStMapLink] = useState('');
   const [stTime, setStTime] = useState('09:30');
-  const [stDur, setStDur] = useState('2');
   const [stCat, setStCat] = useState<StopCategory>('sightseeing');
   const [stDistKm, setStDistKm] = useState('');
   const [stTravelMins, setStTravelMins] = useState('');
   const [stCost, setStCost] = useState('');
+  const [stActual, setStActual] = useState('');
   const [stNotes, setStNotes] = useState('');
 
   // New Stay form
@@ -88,6 +100,7 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
   const [stayIn, setStayIn] = useState('');
   const [stayOut, setStayOut] = useState('');
   const [stayCost, setStayCost] = useState('');
+  const [stayActual, setStayActual] = useState('');
   const [stayRef, setStayRef] = useState('');
 
   // New Transport form
@@ -97,14 +110,22 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
   const [trTo, setTrTo] = useState('');
   const [trDateTime, setTrDateTime] = useState('');
   const [trCost, setTrCost] = useState('');
+  const [trActual, setTrActual] = useState('');
   const [trRef, setTrRef] = useState('');
+
+  // Splits form
+  const [newMemberName, setNewMemberName] = useState('');
+  const [spTitle, setSpTitle] = useState('');
+  const [spAmount, setSpAmount] = useState('');
+  const [spPaidBy, setSpPaidBy] = useState('Me');
+  const [spNotes, setSpNotes] = useState('');
 
   // Checklist input
   const [checkText, setCheckText] = useState('');
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 2400);
+    setTimeout(() => setToast(null), 2800);
   }, []);
 
   useEffect(() => {
@@ -161,25 +182,68 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
     return activeTrip.stops.filter((s) => s.dayNumber === selectedDay);
   }, [activeTrip, selectedDay]);
 
+  // Suggest default "From" location = last stop on this day OR first stay
+  const suggestedFrom = useMemo(() => {
+    if (dayStops.length > 0) return dayStops[dayStops.length - 1].placeName;
+    if (activeTrip?.stays[0]?.name) return activeTrip.stays[0].name;
+    return '';
+  }, [dayStops, activeTrip]);
+
   const dayTotals = useMemo(() => {
     let km = 0;
     let mins = 0;
-    let cost = 0;
+    let est = 0;
+    let act = 0;
     for (const s of dayStops) {
       km += s.distanceFromPrevKm || 0;
       mins += s.travelMinsFromPrev || 0;
-      cost += s.estimatedCost || 0;
+      est += s.estimatedCost || 0;
+      act += s.actualCost ?? 0;
     }
-    return { km, mins, cost };
+    return { km, mins, est, act };
   }, [dayStops]);
 
-  const tripBudgetTotals = useMemo(() => {
-    if (!activeTrip) return { stays: 0, transport: 0, activities: 0, total: 0 };
-    const stays = activeTrip.stays.reduce((a, b) => a + (b.costTotal || 0), 0);
-    const transport = activeTrip.transports.reduce((a, b) => a + (b.cost || 0), 0);
-    const activities = activeTrip.stops.reduce((a, b) => a + (b.estimatedCost || 0), 0);
-    return { stays, transport, activities, total: stays + transport + activities };
+  const budgetSummary = useMemo(() => {
+    if (!activeTrip) {
+      return {
+        estStays: 0,
+        actStays: 0,
+        estTr: 0,
+        actTr: 0,
+        estStops: 0,
+        actStops: 0,
+        totalEst: 0,
+        totalAct: 0,
+      };
+    }
+    const estStays = activeTrip.stays.reduce((a, b) => a + (b.costTotal || 0), 0);
+    const actStays = activeTrip.stays.reduce((a, b) => a + (b.actualCost ?? 0), 0);
+    const estTr = activeTrip.transports.reduce((a, b) => a + (b.cost || 0), 0);
+    const actTr = activeTrip.transports.reduce((a, b) => a + (b.actualCost ?? 0), 0);
+    const estStops = activeTrip.stops.reduce((a, b) => a + (b.estimatedCost || 0), 0);
+    const actStops = activeTrip.stops.reduce((a, b) => a + (b.actualCost ?? 0), 0);
+    return {
+      estStays,
+      actStays,
+      estTr,
+      actTr,
+      estStops,
+      actStops,
+      totalEst: estStays + estTr + estStops,
+      totalAct: actStays + actTr + actStops,
+    };
   }, [activeTrip]);
+
+  const splitMembers = useMemo(() => {
+    if (!activeTrip) return ['Me'];
+    return activeTrip.splitMembers && activeTrip.splitMembers.length > 0
+      ? activeTrip.splitMembers
+      : ['Me'];
+  }, [activeTrip]);
+
+  const splitCalc = useMemo(() => {
+    return computeTripSettlements(splitMembers, activeTrip?.splitExpenses || []);
+  }, [splitMembers, activeTrip]);
 
   if (!db) {
     return (
@@ -208,6 +272,8 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
       stays: [],
       transports: [],
       checklist: [],
+      splitMembers: ['Me'],
+      splitExpenses: [],
       createdAt: now,
       updatedAt: now,
     };
@@ -232,23 +298,28 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
     const stop: TripStop = {
       id: `stp_${Date.now().toString(36)}`,
       dayNumber: selectedDay,
+      fromPlace: stFrom.trim() || suggestedFrom || undefined,
       placeName: stPlace.trim(),
+      mapLink: stMapLink.trim() || undefined,
       visitTime: stTime.trim() || undefined,
-      durationHrs: parseFloat(stDur) || undefined,
       category: stCat,
       distanceFromPrevKm: parseFloat(stDistKm) || undefined,
       travelMinsFromPrev: parseInt(stTravelMins, 10) || undefined,
       estimatedCost: parseFloat(stCost) || undefined,
+      actualCost: stActual ? parseFloat(stActual) || 0 : undefined,
       notes: stNotes.trim() || undefined,
       visited: false,
     };
     await updateActiveTrip((t) => ({ ...t, stops: [...t.stops, stop] }));
+    setStFrom(stop.placeName);
     setStPlace('');
+    setStMapLink('');
     setStDistKm('');
     setStTravelMins('');
     setStCost('');
+    setStActual('');
     setStNotes('');
-    showToast(`Added to Day ${selectedDay}`);
+    showToast(`Added leg to Day ${selectedDay}`);
   };
 
   const handleMoveStop = async (stopId: string, dir: -1 | 1) => {
@@ -273,6 +344,7 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
       checkIn: stayIn || activeTrip.startDate,
       checkOut: stayOut || activeTrip.endDate,
       costTotal: parseFloat(stayCost) || 0,
+      actualCost: stayActual ? parseFloat(stayActual) || 0 : undefined,
       bookingRef: stayRef.trim() || undefined,
       booked: false,
     };
@@ -280,6 +352,7 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
     setStayName('');
     setStayAddr('');
     setStayCost('');
+    setStayActual('');
     setStayRef('');
     showToast('Stay added');
   };
@@ -295,6 +368,7 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
       toPlace: trTo.trim() || activeTrip.destination,
       dateTime: trDateTime.trim() || undefined,
       cost: parseFloat(trCost) || 0,
+      actualCost: trActual ? parseFloat(trActual) || 0 : undefined,
       bookingRef: trRef.trim() || undefined,
       booked: false,
     };
@@ -304,8 +378,107 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
     setTrTo('');
     setTrDateTime('');
     setTrCost('');
+    setTrActual('');
     setTrRef('');
     showToast('Transport added');
+  };
+
+  // ===== SPLITS HANDLERS =====
+  const handleAddSplitMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = newMemberName.trim();
+    if (!activeTrip || !name) return;
+    if (splitMembers.some((m) => m.toLowerCase() === name.toLowerCase())) return;
+    await updateActiveTrip((t) => ({
+      ...t,
+      splitMembers: [...splitMembers, name],
+    }));
+    setNewMemberName('');
+    showToast(`Added ${name} to trip splits`);
+  };
+
+  const handleAddSplitExpense = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const amt = parseFloat(spAmount);
+    if (!activeTrip || !spTitle.trim() || !Number.isFinite(amt) || amt <= 0) return;
+    const perHead = Math.round((amt / splitMembers.length) * 100) / 100;
+    const shares: Record<string, number> = {};
+    for (const m of splitMembers) shares[m] = perHead;
+    const exp: TripSplitExpense = {
+      id: `tsp_${Date.now().toString(36)}`,
+      title: spTitle.trim(),
+      amount: amt,
+      paidBy: spPaidBy || splitMembers[0],
+      date: new Date().toISOString().slice(0, 10),
+      shares,
+      notes: spNotes.trim() || undefined,
+    };
+    await updateActiveTrip((t) => ({
+      ...t,
+      splitMembers,
+      splitExpenses: [exp, ...(t.splitExpenses || [])],
+    }));
+    setSpTitle('');
+    setSpAmount('');
+    setSpNotes('');
+    showToast('Trip split expense added');
+  };
+
+  const handleImportCostsToSplits = async () => {
+    if (!activeTrip) return;
+    const existingTitles = new Set((activeTrip.splitExpenses || []).map((e) => e.title.toLowerCase()));
+    const toAdd: TripSplitExpense[] = [];
+    const perHead = (amt: number) => {
+      const share = Math.round((amt / splitMembers.length) * 100) / 100;
+      const obj: Record<string, number> = {};
+      for (const m of splitMembers) obj[m] = share;
+      return obj;
+    };
+
+    for (const st of activeTrip.stays) {
+      const amt = st.actualCost && st.actualCost > 0 ? st.actualCost : st.costTotal;
+      if (amt > 0 && !existingTitles.has(`stay: ${st.name}`.toLowerCase())) {
+        toAdd.push({
+          id: `tsp_st_${st.id}`,
+          title: `Stay: ${st.name}`,
+          amount: amt,
+          paidBy: splitMembers[0],
+          date: st.checkIn || activeTrip.startDate,
+          shares: perHead(amt),
+        });
+      }
+    }
+    for (const tr of activeTrip.transports) {
+      const amt = tr.actualCost && tr.actualCost > 0 ? tr.actualCost : tr.cost;
+      if (amt > 0 && !existingTitles.has(`transport: ${tr.title}`.toLowerCase())) {
+        toAdd.push({
+          id: `tsp_tr_${tr.id}`,
+          title: `Transport: ${tr.title}`,
+          amount: amt,
+          paidBy: splitMembers[0],
+          date: activeTrip.startDate,
+          shares: perHead(amt),
+        });
+      }
+    }
+    if (toAdd.length === 0) {
+      showToast('All stays & transport are already in Splits');
+      return;
+    }
+    await updateActiveTrip((t) => ({
+      ...t,
+      splitMembers,
+      splitExpenses: [...toAdd, ...(t.splitExpenses || [])],
+    }));
+    showToast(`Imported ${toAdd.length} trip costs into Splits`);
+  };
+
+  const handleCopySplitsToFinances = async () => {
+    if (!activeTrip) return;
+    const groupId = await copyTripSplitsToFinances(profile.id, activeTrip);
+    await updateActiveTrip((t) => ({ ...t, syncedFinanceSplitGroupId: groupId }));
+    onDataMutated();
+    showToast('Copied to Finances → Splits! Open Finances to settle or share UPI links.');
   };
 
   const handleAddChecklist = async (e: React.FormEvent) => {
@@ -360,7 +533,7 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
                   : 'bg-[#12151E] border-white/8 text-slate-400 hover:text-white'
               }`}
             >
-              {t.destination} <span className="text-[10px] opacity-70">({t.numDays}d)</span>
+              {t.destination} <span className="text-[10px] opacity-80">({t.numDays}d)</span>
             </button>
           ))}
         </div>
@@ -386,7 +559,7 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
                 <Compass className="w-5 h-5 text-cyan-400" /> Plan a New Trip
               </h2>
               <p className="text-xs text-slate-400 mt-0.5">
-                Set your destination, travel dates (auto-calculates number of days), and budget.
+                Set your destination, travel dates (auto-calculates number of days), travelers, and target budget.
               </p>
             </div>
 
@@ -398,7 +571,7 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
                 <input
                   type="text"
                   required
-                  placeholder="e.g., Munnar, Goa, Kyoto..."
+                  placeholder="e.g., Goa, Munnar, Kyoto..."
                   value={ntDest}
                   onChange={(e) => setNtDest(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
@@ -410,7 +583,7 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g., Year-End Hill Retreat"
+                  placeholder="e.g., Feb Goa Getaway"
                   value={ntTitle}
                   onChange={(e) => setNtTitle(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
@@ -483,39 +656,59 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
         {/* Active Trip Workspace */}
         {activeTrip && !creatingTrip && (
           <>
-            {/* Trip Overview Banner */}
+            {/* Trip Overview Banner + Export Excel / PDF */}
             <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="text-lg font-extrabold text-white">{activeTrip.title}</h1>
-                  <span className="px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 text-[10px] font-bold">
+                  <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 text-[11px] font-bold">
                     {activeTrip.destination}
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 font-mono-num">
                   <span className="inline-flex items-center gap-1">
                     <Calendar className="w-3.5 h-3.5 text-emerald-400" />
-                    {activeTrip.startDate} → {activeTrip.endDate} ({activeTrip.numDays} Days / {Math.max(0, activeTrip.numDays - 1)} Nights)
+                    {activeTrip.startDate} → {activeTrip.endDate} ({activeTrip.numDays} Days /{' '}
+                    {Math.max(0, activeTrip.numDays - 1)} Nights)
                   </span>
                   <span className="inline-flex items-center gap-1">
                     <Users className="w-3.5 h-3.5 text-indigo-400" />
-                    {activeTrip.travelers} traveler{activeTrip.travelers > 1 ? 's' : ''}
+                    {activeTrip.travelers} travelers
                   </span>
                   <span className="inline-flex items-center gap-1">
                     <Wallet className="w-3.5 h-3.5 text-amber-400" />
-                    ₹{tripBudgetTotals.total.toLocaleString()} / ₹{activeTrip.budgetTarget.toLocaleString()}
+                    Est ₹{budgetSummary.totalEst.toLocaleString()} · Actual ₹
+                    {budgetSummary.totalAct.toLocaleString()} / Target ₹
+                    {activeTrip.budgetTarget.toLocaleString()}
                   </span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    exportTripToExcel(activeTrip);
+                    showToast('Exported multi-sheet Excel (.xls)');
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-xs font-semibold text-emerald-300"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" /> Export Excel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => exportTripToPDF(activeTrip)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-xs font-semibold text-indigo-300"
+                >
+                  <FileText className="w-3.5 h-3.5" /> Export PDF
+                </button>
                 <a
                   href={buildGoogleMapsPlaceUrl(activeTrip.destination)}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold text-cyan-300"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-cyan-300"
                 >
-                  <MapPin className="w-3.5 h-3.5" /> Explore on Maps <ExternalLink className="w-3 h-3" />
+                  <MapPin className="w-3.5 h-3.5" /> Maps <ExternalLink className="w-3 h-3" />
                 </a>
                 <button
                   type="button"
@@ -533,9 +726,11 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
               {(
                 [
                   { id: 'itinerary', label: `Day-by-Day Route (${activeTrip.stops.length})`, icon: <Navigation className="w-3.5 h-3.5" /> },
-                  { id: 'stays', label: `Stays & Hotels (${activeTrip.stays.length})`, icon: <Hotel className="w-3.5 h-3.5" /> },
+                  { id: 'stays', label: `Stays (${activeTrip.stays.length})`, icon: <Hotel className="w-3.5 h-3.5" /> },
                   { id: 'transport', label: `Transport (${activeTrip.transports.length})`, icon: <Plane className="w-3.5 h-3.5" /> },
-                  { id: 'checklist', label: `Packing & Budget`, icon: <CheckSquare className="w-3.5 h-3.5" /> },
+                  { id: 'budget', label: `Budget vs Actuals`, icon: <Wallet className="w-3.5 h-3.5" /> },
+                  { id: 'splits', label: `Trip Splits (${(activeTrip.splitExpenses || []).length})`, icon: <Split className="w-3.5 h-3.5" /> },
+                  { id: 'checklist', label: `Packing (${activeTrip.checklist.filter((c) => c.packed).length}/${activeTrip.checklist.length})`, icon: <CheckSquare className="w-3.5 h-3.5" /> },
                 ] as const
               ).map((t) => (
                 <button
@@ -554,10 +749,9 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
               ))}
             </div>
 
-            {/* ================= TAB 1: DAY-BY-DAY ROUTE & PLACES ================= */}
+            {/* ================= TAB 1: DAY-BY-DAY ROUTE & FROM->TO MAPS ================= */}
             {tripTab === 'itinerary' && (
               <div className="space-y-4">
-                {/* Day Pills + Open Day Route in Google Maps */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                     {Array.from({ length: activeTrip.numDays }, (_, i) => i + 1).map((dayNum) => {
@@ -569,11 +763,11 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
                           onClick={() => setSelectedDay(dayNum)}
                           className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
                             selectedDay === dayNum
-                              ? 'bg-indigo-500/20 border-indigo-500/50 text-indigo-200'
+                              ? 'bg-indigo-500/20 border-indigo-500/50 text-indigo-300'
                               : 'bg-[#12151E] border-white/8 text-slate-400 hover:text-white'
                           }`}
                         >
-                          Day {dayNum} <span className="text-[10px] opacity-65">({count})</span>
+                          Day {dayNum} <span className="text-[10px] opacity-80">({count})</span>
                         </button>
                       );
                     })}
@@ -586,7 +780,7 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
                       rel="noreferrer"
                       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-bold text-slate-950 transition"
                     >
-                      <Navigation className="w-3.5 h-3.5" /> Open Day {selectedDay} Route in Google Maps
+                      <Navigation className="w-3.5 h-3.5" /> Open Full Day {selectedDay} Route in Maps
                       <ExternalLink className="w-3 h-3" />
                     </a>
                   )}
@@ -604,27 +798,42 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
                     Drive Time: <strong>{dayTotals.mins} min</strong>
                   </span>
                   <span className="px-3 py-1 rounded-xl bg-[#12151E] border border-white/8 text-emerald-300">
-                    Day Est. Cost: <strong>₹{dayTotals.cost.toLocaleString()}</strong>
+                    Est: <strong>₹{dayTotals.est.toLocaleString()}</strong> · Actual:{' '}
+                    <strong>₹{dayTotals.act.toLocaleString()}</strong>
                   </span>
                 </div>
 
-                {/* Add Place to Selected Day */}
+                {/* Add Leg / Stop Form */}
                 <form
                   onSubmit={handleAddStop}
                   className="rounded-2xl bg-[#12151E] border border-white/8 p-4 grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-end"
                 >
                   <div className="col-span-2 sm:col-span-3">
-                    <label className="text-[10px] text-slate-400 block mb-1">Place / Location to Visit *</label>
+                    <label className="text-[10px] font-semibold text-slate-400 block mb-1">
+                      From (Starting Place)
+                    </label>
                     <input
                       type="text"
-                      placeholder="e.g., Echo Point, Tea Museum..."
+                      placeholder={suggestedFrom || 'Hotel / Airport / Previous stop...'}
+                      value={stFrom}
+                      onChange={(e) => setStFrom(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                    />
+                  </div>
+                  <div className="col-span-2 sm:col-span-3">
+                    <label className="text-[10px] font-semibold text-slate-400 block mb-1">
+                      To (Place to Visit) *
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g., Baga Beach, Chapora Fort..."
                       value={stPlace}
                       onChange={(e) => setStPlace(e.target.value)}
                       className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-2">
-                    <label className="text-[10px] text-slate-400 block mb-1">When to Visit</label>
+                    <label className="text-[10px] font-semibold text-slate-400 block mb-1">When</label>
                     <input
                       type="text"
                       placeholder="09:30 AM / Sunset"
@@ -634,11 +843,11 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-2">
-                    <label className="text-[10px] text-slate-400 block mb-1">Category</label>
+                    <label className="text-[10px] font-semibold text-slate-400 block mb-1">Category</label>
                     <select
                       value={stCat}
                       onChange={(e) => setStCat(e.target.value as StopCategory)}
-                      className="w-full px-2 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
                     >
                       {(Object.keys(STOP_CAT_META) as StopCategory[]).map((k) => (
                         <option key={k} value={k} className="bg-[#12151E]">
@@ -648,7 +857,7 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
                     </select>
                   </div>
                   <div className="col-span-1 sm:col-span-1">
-                    <label className="text-[10px] text-slate-400 block mb-1">Dist (km)</label>
+                    <label className="text-[10px] font-semibold text-slate-400 block mb-1">Dist km</label>
                     <input
                       type="number"
                       step="0.5"
@@ -659,7 +868,7 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-1">
-                    <label className="text-[10px] text-slate-400 block mb-1">Drive (m)</label>
+                    <label className="text-[10px] font-semibold text-slate-400 block mb-1">Drive m</label>
                     <input
                       type="number"
                       placeholder="25"
@@ -668,165 +877,225 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
                       className="w-full px-2 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
                     />
                   </div>
-                  <div className="col-span-1 sm:col-span-1">
-                    <label className="text-[10px] text-slate-400 block mb-1">Cost ₹</label>
+
+                  <div className="col-span-1 sm:col-span-2">
+                    <label className="text-[10px] font-semibold text-slate-400 block mb-1">Est. Cost ₹</label>
                     <input
                       type="number"
                       placeholder="500"
                       value={stCost}
                       onChange={(e) => setStCost(e.target.value)}
-                      className="w-full px-2 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-2">
+                    <label className="text-[10px] font-semibold text-slate-400 block mb-1">Actual ₹</label>
+                    <input
+                      type="number"
+                      placeholder="Optional"
+                      value={stActual}
+                      onChange={(e) => setStActual(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+                    />
+                  </div>
+                  <div className="col-span-2 sm:col-span-3">
+                    <label className="text-[10px] font-semibold text-slate-400 block mb-1">
+                      Custom Maps Link (optional)
+                    </label>
+                    <input
+                      type="url"
+                      placeholder="https://maps.app.goo.gl/..."
+                      value={stMapLink}
+                      onChange={(e) => setStMapLink(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                    />
+                  </div>
+                  <div className="col-span-2 sm:col-span-3">
+                    <label className="text-[10px] font-semibold text-slate-400 block mb-1">Tips / Notes</label>
+                    <input
+                      type="text"
+                      placeholder="Best at sunset, parking info..."
+                      value={stNotes}
+                      onChange={(e) => setStNotes(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                    />
+                  </div>
+                  <div className="col-span-2 sm:col-span-2">
                     <button
                       type="submit"
                       disabled={!stPlace.trim()}
-                      className="w-full py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-xs font-bold text-slate-950"
+                      className="w-full py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-55 text-xs font-bold text-slate-950"
                     >
                       + Add Stop
                     </button>
-                  </div>
-                  <div className="col-span-2 sm:col-span-12 flex gap-2">
-                    <input
-                      type="text"
-                      placeholder="Tips / notes (e.g., Buy tickets online, best lighting at 5 PM...)"
-                      value={stNotes}
-                      onChange={(e) => setStNotes(e.target.value)}
-                      className="flex-1 px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white placeholder:text-slate-500"
-                    />
-                    <input
-                      type="number"
-                      step="0.5"
-                      value={stDur}
-                      onChange={(e) => setStDur(e.target.value)}
-                      placeholder="Hrs"
-                      title="Duration in hours"
-                      className="w-20 px-2 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
-                    />
                   </div>
                 </form>
 
                 {/* Route Timeline List */}
                 <div className="space-y-2.5">
                   {dayStops.length === 0 ? (
-                    <div className="rounded-2xl bg-[#12151E] border border-white/8 py-10 text-center text-xs text-slate-500">
-                      No places planned for Day {selectedDay} yet. Add your first stop above!
+                    <div className="rounded-2xl bg-[#12151E] border border-white/8 py-10 text-center text-xs text-slate-400">
+                      No places planned for Day {selectedDay} yet. Add your first From → To stop above!
                     </div>
                   ) : (
-                    dayStops.map((stop, idx) => (
-                      <div
-                        key={stop.id}
-                        className="rounded-2xl bg-[#12151E] border border-white/8 p-3.5 flex flex-wrap items-start justify-between gap-3"
-                      >
-                        <div className="flex items-start gap-3 min-w-0 flex-1">
-                          <div className="flex flex-col items-center gap-1 pt-0.5">
-                            <span className="w-6 h-6 rounded-full bg-indigo-500/20 text-indigo-300 font-mono-num text-xs font-bold flex items-center justify-center">
-                              {idx + 1}
-                            </span>
+                    dayStops.map((stop, idx) => {
+                      const prevName =
+                        stop.fromPlace || (idx > 0 ? dayStops[idx - 1].placeName : activeTrip.stays[0]?.name);
+                      const legUrl = prevName
+                        ? buildGoogleMapsLegUrl(
+                            `${prevName}, ${activeTrip.destination}`,
+                            `${stop.placeName}, ${activeTrip.destination}`
+                          )
+                        : null;
+                      const placeUrl =
+                        stop.mapLink ||
+                        buildGoogleMapsPlaceUrl(`${stop.placeName}, ${activeTrip.destination}`);
+
+                      return (
+                        <div
+                          key={stop.id}
+                          className="rounded-2xl bg-[#12151E] border border-white/8 p-3.5 flex flex-wrap items-start justify-between gap-3"
+                        >
+                          <div className="flex items-start gap-3 min-w-0 flex-1">
+                            <div className="flex flex-col items-center gap-1 pt-0.5">
+                              <span className="w-6 h-6 rounded-full bg-indigo-500/20 text-indigo-300 font-mono-num text-xs font-bold flex items-center justify-center">
+                                {idx + 1}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateActiveTrip((t) => ({
+                                    ...t,
+                                    stops: t.stops.map((s) =>
+                                      s.id === stop.id ? { ...s, visited: !s.visited } : s
+                                    ),
+                                  }))
+                                }
+                                className="text-slate-400 hover:text-emerald-400"
+                              >
+                                {stop.visited ? (
+                                  <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                                ) : (
+                                  <Circle className="w-4 h-4" />
+                                )}
+                              </button>
+                            </div>
+
+                            <div className="min-w-0 flex-1 space-y-1.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {prevName && (
+                                  <span className="text-xs text-slate-400 inline-flex items-center gap-1">
+                                    {prevName} <ArrowRight className="w-3 h-3" />
+                                  </span>
+                                )}
+                                <span
+                                  className={`text-sm font-bold ${
+                                    stop.visited ? 'line-through text-slate-500' : 'text-white'
+                                  }`}
+                                >
+                                  {stop.placeName}
+                                </span>
+                                <span
+                                  className={`text-[10px] font-bold px-2 py-0.5 rounded ${STOP_CAT_META[stop.category].cls}`}
+                                >
+                                  {STOP_CAT_META[stop.category].label}
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-slate-400 font-mono-num">
+                                {stop.visitTime && (
+                                  <span className="inline-flex items-center gap-1 text-emerald-300">
+                                    <Clock className="w-3 h-3" /> {stop.visitTime}
+                                  </span>
+                                )}
+                                {stop.distanceFromPrevKm && (
+                                  <span className="text-cyan-300">{stop.distanceFromPrevKm} km</span>
+                                )}
+                                {stop.travelMinsFromPrev && <span>{stop.travelMinsFromPrev}m drive</span>}
+                                <span className="text-slate-300">
+                                  Est ₹{(stop.estimatedCost || 0).toLocaleString()}
+                                </span>
+                                <label className="inline-flex items-center gap-1 text-amber-300">
+                                  Actual ₹
+                                  <input
+                                    type="number"
+                                    value={stop.actualCost ?? ''}
+                                    placeholder="0"
+                                    onChange={(e) => {
+                                      const val = e.target.value ? parseFloat(e.target.value) : undefined;
+                                      updateActiveTrip((t) => ({
+                                        ...t,
+                                        stops: t.stops.map((s) =>
+                                          s.id === stop.id ? { ...s, actualCost: val } : s
+                                        ),
+                                      }));
+                                    }}
+                                    className="w-16 px-1.5 py-0.5 rounded bg-[#0B0D12] border border-white/10 text-[11px] text-white"
+                                  />
+                                </label>
+                              </div>
+                              {stop.notes && <p className="text-xs text-slate-400">{stop.notes}</p>}
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                            {legUrl && (
+                              <a
+                                href={legUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                title={`Directions from ${prevName} to ${stop.placeName}`}
+                                className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-[11px] font-semibold text-emerald-300 inline-flex items-center gap-1"
+                              >
+                                <Navigation className="w-3 h-3" /> Route
+                              </a>
+                            )}
+                            <a
+                              href={placeUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              title="Open Place on Google Maps"
+                              className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-cyan-300 inline-flex items-center gap-1"
+                            >
+                              <MapPin className="w-3 h-3" /> Map
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => handleMoveStop(stop.id, -1)}
+                              disabled={idx === 0}
+                              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 disabled:opacity-30 text-slate-300"
+                            >
+                              <ArrowUp className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleMoveStop(stop.id, 1)}
+                              disabled={idx === dayStops.length - 1}
+                              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 disabled:opacity-30 text-slate-300"
+                            >
+                              <ArrowDown className="w-3.5 h-3.5" />
+                            </button>
                             <button
                               type="button"
                               onClick={() =>
                                 updateActiveTrip((t) => ({
                                   ...t,
-                                  stops: t.stops.map((s) =>
-                                    s.id === stop.id ? { ...s, visited: !s.visited } : s
-                                  ),
+                                  stops: t.stops.filter((s) => s.id !== stop.id),
                                 }))
                               }
-                              className="text-slate-400 hover:text-emerald-400"
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400"
                             >
-                              {stop.visited ? (
-                                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                              ) : (
-                                <Circle className="w-4 h-4" />
-                              )}
+                              <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           </div>
-
-                          <div className="min-w-0 flex-1 space-y-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span
-                                className={`text-sm font-bold ${
-                                  stop.visited ? 'line-through text-slate-500' : 'text-white'
-                                }`}
-                              >
-                                {stop.placeName}
-                              </span>
-                              <span
-                                className={`text-[10px] font-bold px-2 py-0.5 rounded ${STOP_CAT_META[stop.category].cls}`}
-                              >
-                                {STOP_CAT_META[stop.category].label}
-                              </span>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-slate-400 font-mono-num">
-                              {stop.visitTime && (
-                                <span className="inline-flex items-center gap-1 text-emerald-300">
-                                  <Clock className="w-3 h-3" /> {stop.visitTime}
-                                </span>
-                              )}
-                              {stop.durationHrs && <span>~{stop.durationHrs}h visit</span>}
-                              {stop.distanceFromPrevKm && (
-                                <span className="text-cyan-300">
-                                  {stop.distanceFromPrevKm} km from prev
-                                </span>
-                              )}
-                              {stop.travelMinsFromPrev && <span>{stop.travelMinsFromPrev}m drive</span>}
-                              {stop.estimatedCost && (
-                                <span className="text-amber-300">₹{stop.estimatedCost.toLocaleString()}</span>
-                              )}
-                            </div>
-                            {stop.notes && <p className="text-xs text-slate-400">{stop.notes}</p>}
-                          </div>
                         </div>
-
-                        <div className="flex items-center gap-1 shrink-0">
-                          <a
-                            href={buildGoogleMapsPlaceUrl(`${stop.placeName}, ${activeTrip.destination}`)}
-                            target="_blank"
-                            rel="noreferrer"
-                            title="Open in Google Maps"
-                            className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] text-cyan-300 inline-flex items-center gap-1"
-                          >
-                            <MapPin className="w-3 h-3" /> Map
-                          </a>
-                          <button
-                            type="button"
-                            onClick={() => handleMoveStop(stop.id, -1)}
-                            disabled={idx === 0}
-                            className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 disabled:opacity-30 text-slate-300"
-                          >
-                            <ArrowUp className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleMoveStop(stop.id, 1)}
-                            disabled={idx === dayStops.length - 1}
-                            className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 disabled:opacity-30 text-slate-300"
-                          >
-                            <ArrowDown className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateActiveTrip((t) => ({
-                                ...t,
-                                stops: t.stops.filter((s) => s.id !== stop.id),
-                              }))
-                            }
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
               </div>
             )}
 
-            {/* ================= TAB 2: STAYS & HOTELS ================= */}
+            {/* ================= TAB 2: STAYS ================= */}
             {tripTab === 'stays' && (
               <div className="space-y-4">
                 <form
@@ -872,7 +1141,7 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-1">
-                    <label className="text-[10px] text-slate-400 block mb-1">Total ₹</label>
+                    <label className="text-[10px] text-slate-400 block mb-1">Est ₹</label>
                     <input
                       type="number"
                       placeholder="8000"
@@ -882,22 +1151,32 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-1">
-                    <button
-                      type="submit"
-                      disabled={!stayName.trim()}
-                      className="w-full py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-xs font-bold text-slate-950"
-                    >
-                      + Add
-                    </button>
+                    <label className="text-[10px] text-slate-400 block mb-1">Actual ₹</label>
+                    <input
+                      type="number"
+                      placeholder="0"
+                      value={stayActual}
+                      onChange={(e) => setStayActual(e.target.value)}
+                      className="w-full px-2 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+                    />
                   </div>
-                  <div className="col-span-2 sm:col-span-12">
+                  <div className="col-span-2 sm:col-span-10">
                     <input
                       type="text"
                       placeholder="Booking Reference / Confirmation ID (optional)"
                       value={stayRef}
                       onChange={(e) => setStayRef(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white placeholder:text-slate-500"
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
                     />
+                  </div>
+                  <div className="col-span-2 sm:col-span-2">
+                    <button
+                      type="submit"
+                      disabled={!stayName.trim()}
+                      className="w-full py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-55 text-xs font-bold text-slate-950"
+                    >
+                      + Add Stay
+                    </button>
                   </div>
                 </form>
 
@@ -914,9 +1193,27 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
                             {st.checkIn} → {st.checkOut}
                           </div>
                         </div>
-                        <span className="text-sm font-mono-num font-bold text-emerald-300">
-                          ₹{st.costTotal.toLocaleString()}
-                        </span>
+                        <div className="text-right font-mono-num">
+                          <div className="text-xs text-slate-400">Est ₹{st.costTotal.toLocaleString()}</div>
+                          <label className="inline-flex items-center gap-1 text-xs font-bold text-emerald-300">
+                            Act ₹
+                            <input
+                              type="number"
+                              value={st.actualCost ?? ''}
+                              placeholder="0"
+                              onChange={(e) => {
+                                const val = e.target.value ? parseFloat(e.target.value) : undefined;
+                                updateActiveTrip((t) => ({
+                                  ...t,
+                                  stays: t.stays.map((x) =>
+                                    x.id === st.id ? { ...x, actualCost: val } : x
+                                  ),
+                                }));
+                              }}
+                              className="w-20 px-1.5 py-0.5 rounded bg-[#0B0D12] border border-white/10 text-xs text-white"
+                            />
+                          </label>
+                        </div>
                       </div>
                       {st.address && <p className="text-xs text-slate-400">{st.address}</p>}
                       {st.bookingRef && (
@@ -946,7 +1243,7 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
                             href={buildGoogleMapsPlaceUrl(st.address || `${st.name}, ${activeTrip.destination}`)}
                             target="_blank"
                             rel="noreferrer"
-                            className="px-2.5 py-1 rounded-lg bg-white/5 text-[11px] text-cyan-300 inline-flex items-center gap-1"
+                            className="px-2.5 py-1 rounded-lg bg-white/5 text-[11px] font-semibold text-cyan-300 inline-flex items-center gap-1"
                           >
                             <MapPin className="w-3 h-3" /> Maps
                           </a>
@@ -992,7 +1289,7 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
                     </select>
                   </div>
                   <div className="col-span-1 sm:col-span-3">
-                    <label className="text-[10px] text-slate-400 block mb-1">Title / Carrier *</label>
+                    <label className="text-[10px] text-slate-400 block mb-1">Carrier / Title *</label>
                     <input
                       type="text"
                       placeholder="e.g., IndiGo 6E-204"
@@ -1021,42 +1318,52 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
                       className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
                     />
                   </div>
-                  <div className="col-span-1 sm:col-span-2">
-                    <label className="text-[10px] text-slate-400 block mb-1">Cost ₹</label>
+                  <div className="col-span-1 sm:col-span-1">
+                    <label className="text-[10px] text-slate-400 block mb-1">Est ₹</label>
                     <input
                       type="number"
                       placeholder="4500"
                       value={trCost}
                       onChange={(e) => setTrCost(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+                      className="w-full px-2 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
                     />
                   </div>
-                  <div className="col-span-1 sm:col-span-1">
-                    <button
-                      type="submit"
-                      disabled={!trTitle.trim()}
-                      className="w-full py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-xs font-bold text-slate-950"
-                    >
-                      + Add
-                    </button>
+                  <div className="col-span-1 sm:col-span-2">
+                    <label className="text-[10px] text-slate-400 block mb-1">Actual ₹</label>
+                    <input
+                      type="number"
+                      placeholder="Optional"
+                      value={trActual}
+                      onChange={(e) => setTrActual(e.target.value)}
+                      className="w-full px-2 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+                    />
                   </div>
-                  <div className="col-span-1 sm:col-span-6">
+                  <div className="col-span-1 sm:col-span-5">
                     <input
                       type="text"
                       placeholder="Departure Date & Time (e.g., Dec 20, 06:30 AM)"
                       value={trDateTime}
                       onChange={(e) => setTrDateTime(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white placeholder:text-slate-500"
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
                     />
                   </div>
-                  <div className="col-span-1 sm:col-span-6">
+                  <div className="col-span-1 sm:col-span-5">
                     <input
                       type="text"
                       placeholder="PNR / Booking Ref (optional)"
                       value={trRef}
                       onChange={(e) => setTrRef(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white placeholder:text-slate-500"
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
                     />
+                  </div>
+                  <div className="col-span-2 sm:col-span-2">
+                    <button
+                      type="submit"
+                      disabled={!trTitle.trim()}
+                      className="w-full py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-55 text-xs font-bold text-slate-950"
+                    >
+                      + Add Transit
+                    </button>
                   </div>
                 </form>
 
@@ -1078,10 +1385,34 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
                           {tr.bookingRef ? `· PNR: ${tr.bookingRef}` : ''}
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-mono-num font-bold text-emerald-300">
-                          ₹{tr.cost.toLocaleString()}
-                        </span>
+                      <div className="flex items-center gap-3 font-mono-num text-xs">
+                        <span className="text-slate-400">Est ₹{tr.cost.toLocaleString()}</span>
+                        <label className="inline-flex items-center gap-1 text-emerald-300 font-bold">
+                          Act ₹
+                          <input
+                            type="number"
+                            value={tr.actualCost ?? ''}
+                            placeholder="0"
+                            onChange={(e) => {
+                              const val = e.target.value ? parseFloat(e.target.value) : undefined;
+                              updateActiveTrip((t) => ({
+                                ...t,
+                                transports: t.transports.map((x) =>
+                                  x.id === tr.id ? { ...x, actualCost: val } : x
+                                ),
+                              }));
+                            }}
+                            className="w-20 px-1.5 py-0.5 rounded bg-[#0B0D12] border border-white/10 text-xs text-white"
+                          />
+                        </label>
+                        <a
+                          href={buildGoogleMapsLegUrl(tr.fromPlace, tr.toPlace)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-2 py-1 rounded-lg bg-white/5 text-[11px] font-semibold text-cyan-300"
+                        >
+                          Route
+                        </a>
                         <button
                           type="button"
                           onClick={() =>
@@ -1101,127 +1432,381 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
               </div>
             )}
 
-            {/* ================= TAB 4: PACKING & BUDGET ================= */}
-            {tripTab === 'checklist' && (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-                <div className="lg:col-span-7 rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                      Packing Checklist ({activeTrip.checklist.filter((c) => c.packed).length}/
-                      {activeTrip.checklist.length})
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={handleSeedEssentials}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-[11px] font-semibold text-indigo-300"
-                    >
-                      <Sparkles className="w-3 h-3" /> Add Essentials
-                    </button>
+            {/* ================= TAB 4: BUDGET VS ACTUALS ================= */}
+            {tripTab === 'budget' && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4">
+                    <div className="text-[10px] uppercase font-bold text-slate-400">Target Budget</div>
+                    <div className="text-lg font-mono-num font-extrabold text-white mt-1">
+                      ₹{activeTrip.budgetTarget.toLocaleString()}
+                    </div>
                   </div>
-
-                  <form onSubmit={handleAddChecklist} className="flex gap-2">
-                    <input
-                      type="text"
-                      placeholder="Add item to pack..."
-                      value={checkText}
-                      onChange={(e) => setCheckText(e.target.value)}
-                      className="flex-1 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
-                    />
-                    <button
-                      type="submit"
-                      disabled={!checkText.trim()}
-                      className="px-3.5 py-1.5 rounded-xl bg-emerald-500 text-xs font-bold text-slate-950"
-                    >
-                      Add
-                    </button>
-                  </form>
-
-                  <div className="space-y-1.5">
-                    {activeTrip.checklist.map((item) => (
-                      <div
-                        key={item.id}
-                        className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/6 flex items-center justify-between gap-2"
-                      >
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateActiveTrip((t) => ({
-                              ...t,
-                              checklist: t.checklist.map((c) =>
-                                c.id === item.id ? { ...c, packed: !c.packed } : c
-                              ),
-                            }))
-                          }
-                          className="flex items-center gap-2 text-left flex-1"
-                        >
-                          {item.packed ? (
-                            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                          ) : (
-                            <Circle className="w-4 h-4 text-slate-500 shrink-0" />
-                          )}
-                          <span
-                            className={`text-xs ${
-                              item.packed ? 'line-through text-slate-500' : 'text-slate-200'
-                            }`}
-                          >
-                            {item.text}
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateActiveTrip((t) => ({
-                              ...t,
-                              checklist: t.checklist.filter((c) => c.id !== item.id),
-                            }))
-                          }
-                          className="text-slate-500 hover:text-rose-400"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
+                  <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4">
+                    <div className="text-[10px] uppercase font-bold text-slate-400">Planned Estimate</div>
+                    <div className="text-lg font-mono-num font-extrabold text-indigo-300 mt-1">
+                      ₹{budgetSummary.totalEst.toLocaleString()}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4">
+                    <div className="text-[10px] uppercase font-bold text-slate-400">Actual Spent</div>
+                    <div className="text-lg font-mono-num font-extrabold text-emerald-300 mt-1">
+                      ₹{budgetSummary.totalAct.toLocaleString()}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4">
+                    <div className="text-[10px] uppercase font-bold text-slate-400">
+                      Per Person ({activeTrip.travelers})
+                    </div>
+                    <div className="text-lg font-mono-num font-extrabold text-amber-300 mt-1">
+                      ₹
+                      {Math.round(
+                        (budgetSummary.totalAct > 0 ? budgetSummary.totalAct : budgetSummary.totalEst) /
+                          Math.max(1, activeTrip.travelers)
+                      ).toLocaleString()}
+                    </div>
                   </div>
                 </div>
 
-                {/* Budget Summary Card */}
-                <div className="lg:col-span-5 rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-3">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                    Trip Budget Summary
-                  </h3>
-                  <div className="space-y-2 text-xs">
-                    <div className="flex justify-between p-2.5 rounded-xl bg-[#0B0D12]">
-                      <span className="text-slate-400">Stays & Hotels</span>
-                      <span className="font-mono-num font-bold text-white">
-                        ₹{tripBudgetTotals.stays.toLocaleString()}
-                      </span>
-                    </div>
-                    <div className="flex justify-between p-2.5 rounded-xl bg-[#0B0D12]">
-                      <span className="text-slate-400">Transport & Transit</span>
-                      <span className="font-mono-num font-bold text-white">
-                        ₹{tripBudgetTotals.transport.toLocaleString()}
-                      </span>
-                    </div>
-                    <div className="flex justify-between p-2.5 rounded-xl bg-[#0B0D12]">
-                      <span className="text-slate-400">Activities & Food Stops</span>
-                      <span className="font-mono-num font-bold text-white">
-                        ₹{tripBudgetTotals.activities.toLocaleString()}
-                      </span>
-                    </div>
-                    <div className="flex justify-between p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
-                      <span className="font-bold text-emerald-300">Planned Total</span>
-                      <span className="font-mono-num font-extrabold text-emerald-300">
-                        ₹{tripBudgetTotals.total.toLocaleString()}
-                      </span>
-                    </div>
-                    {activeTrip.budgetTarget > 0 && (
-                      <div className="text-[11px] font-mono-num text-slate-400 text-right">
-                        {tripBudgetTotals.total <= activeTrip.budgetTarget
-                          ? `₹${(activeTrip.budgetTarget - tripBudgetTotals.total).toLocaleString()} under target budget`
-                          : `₹${(tripBudgetTotals.total - activeTrip.budgetTarget).toLocaleString()} over target budget`}
+                <div className="rounded-2xl bg-[#12151E] border border-white/8 overflow-hidden">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-white/8 text-[10px] uppercase text-slate-400">
+                        <th className="py-3 px-4">Category</th>
+                        <th className="py-3 px-4 text-right">Estimated ₹</th>
+                        <th className="py-3 px-4 text-right">Actual Spent ₹</th>
+                        <th className="py-3 px-4 text-right">Variance</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/6 font-mono-num">
+                      {[
+                        { label: 'Stays & Hotels', est: budgetSummary.estStays, act: budgetSummary.actStays },
+                        { label: 'Transport & Transit', est: budgetSummary.estTr, act: budgetSummary.actTr },
+                        { label: 'Activities & Food Stops', est: budgetSummary.estStops, act: budgetSummary.actStops },
+                      ].map((row) => {
+                        const diff = row.est - row.act;
+                        return (
+                          <tr key={row.label}>
+                            <td className="py-3 px-4 font-sans font-semibold text-white">{row.label}</td>
+                            <td className="py-3 px-4 text-right text-slate-300">₹{row.est.toLocaleString()}</td>
+                            <td className="py-3 px-4 text-right text-white font-bold">₹{row.act.toLocaleString()}</td>
+                            <td
+                              className={`py-3 px-4 text-right font-bold ${
+                                diff >= 0 ? 'text-emerald-300' : 'text-rose-400'
+                              }`}
+                            >
+                              {diff >= 0 ? `+₹${diff.toLocaleString()} saved` : `-₹${Math.abs(diff).toLocaleString()} over`}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      <tr className="bg-white/[0.03] font-extrabold">
+                        <td className="py-3.5 px-4 font-sans text-white">TOTAL</td>
+                        <td className="py-3.5 px-4 text-right text-indigo-300">
+                          ₹{budgetSummary.totalEst.toLocaleString()}
+                        </td>
+                        <td className="py-3.5 px-4 text-right text-emerald-300">
+                          ₹{budgetSummary.totalAct.toLocaleString()}
+                        </td>
+                        <td
+                          className={`py-3.5 px-4 text-right ${
+                            budgetSummary.totalEst - budgetSummary.totalAct >= 0
+                              ? 'text-emerald-300'
+                              : 'text-rose-400'
+                          }`}
+                        >
+                          {budgetSummary.totalEst - budgetSummary.totalAct >= 0
+                            ? `₹${(budgetSummary.totalEst - budgetSummary.totalAct).toLocaleString()} under est`
+                            : `₹${Math.abs(budgetSummary.totalEst - budgetSummary.totalAct).toLocaleString()} over est`}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* ================= TAB 5: TRIP SPLITS + COPY TO FINANCES ================= */}
+            {tripTab === 'splits' && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                <div className="lg:col-span-7 space-y-4">
+                  {/* Members & Actions */}
+                  <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                        Trip Group Members ({splitMembers.length})
+                      </h3>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={handleImportCostsToSplits}
+                          className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-indigo-300"
+                        >
+                          Import Stays & Transport
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleCopySplitsToFinances}
+                          className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[11px] font-bold text-slate-950"
+                        >
+                          <Send className="w-3 h-3" />
+                          {activeTrip.syncedFinanceSplitGroupId
+                            ? 'Update in Finances Splits'
+                            : 'Copy to Finances Splits'}
+                        </button>
                       </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {splitMembers.map((m) => (
+                        <span
+                          key={m}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 text-xs font-semibold"
+                        >
+                          {m}
+                          {m !== 'Me' && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateActiveTrip((t) => ({
+                                  ...t,
+                                  splitMembers: splitMembers.filter((x) => x !== m),
+                                }))
+                              }
+                              className="hover:text-rose-400"
+                            >
+                              ×
+                            </button>
+                          )}
+                        </span>
+                      ))}
+                    </div>
+
+                    <form onSubmit={handleAddSplitMember} className="flex gap-2">
+                      <input
+                        type="text"
+                        placeholder="Add friend / traveler name..."
+                        value={newMemberName}
+                        onChange={(e) => setNewMemberName(e.target.value)}
+                        className="flex-1 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!newMemberName.trim()}
+                        className="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 disabled:opacity-50 text-xs font-semibold text-white"
+                      >
+                        + Add Person
+                      </button>
+                    </form>
+                  </div>
+
+                  {/* Add Split Expense */}
+                  <form
+                    onSubmit={handleAddSplitExpense}
+                    className="rounded-2xl bg-[#12151E] border border-white/8 p-4 grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-end"
+                  >
+                    <div className="col-span-2 sm:col-span-4">
+                      <label className="text-[10px] text-slate-400 block mb-1">Expense Title *</label>
+                      <input
+                        type="text"
+                        placeholder="e.g., Dinner, Scooter Rent..."
+                        value={spTitle}
+                        onChange={(e) => setSpTitle(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                      />
+                    </div>
+                    <div className="col-span-1 sm:col-span-3">
+                      <label className="text-[10px] text-slate-400 block mb-1">Amount ₹ *</label>
+                      <input
+                        type="number"
+                        placeholder="2400"
+                        value={spAmount}
+                        onChange={(e) => setSpAmount(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+                      />
+                    </div>
+                    <div className="col-span-1 sm:col-span-3">
+                      <label className="text-[10px] text-slate-400 block mb-1">Paid By</label>
+                      <select
+                        value={spPaidBy}
+                        onChange={(e) => setSpPaidBy(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                      >
+                        {splitMembers.map((m) => (
+                          <option key={m} value={m} className="bg-[#12151E]">
+                            {m}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="col-span-2 sm:col-span-2">
+                      <button
+                        type="submit"
+                        disabled={!spTitle.trim() || !spAmount}
+                        className="w-full py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-55 text-xs font-bold text-slate-950"
+                      >
+                        + Split
+                      </button>
+                    </div>
+                  </form>
+
+                  {/* Split Expenses List */}
+                  <div className="rounded-2xl bg-[#12151E] border border-white/8 divide-y divide-white/6 overflow-hidden">
+                    {(activeTrip.splitExpenses || []).length === 0 ? (
+                      <p className="text-xs text-slate-400 text-center py-8">
+                        No split expenses yet. Add one above or click "Import Stays & Transport".
+                      </p>
+                    ) : (
+                      (activeTrip.splitExpenses || []).map((exp) => (
+                        <div key={exp.id} className="px-4 py-3 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="text-xs font-bold text-white">{exp.title}</div>
+                            <div className="text-[10px] text-slate-400">
+                              Paid by <strong>{exp.paidBy}</strong> · Split equally across{' '}
+                              {Object.keys(exp.shares).length} people
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-mono-num font-bold text-emerald-300">
+                              ₹{exp.amount.toLocaleString()}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateActiveTrip((t) => ({
+                                  ...t,
+                                  splitExpenses: (t.splitExpenses || []).filter((x) => x.id !== exp.id),
+                                }))
+                              }
+                              className="p-1 text-slate-500 hover:text-rose-400"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))
                     )}
                   </div>
+                </div>
+
+                {/* Right: Settlements Summary */}
+                <div className="lg:col-span-5 rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                      Who Owes Whom
+                    </h3>
+                    <span className="text-xs font-mono-num font-bold text-emerald-300">
+                      Total: ₹{splitCalc.totalSpent.toLocaleString()}
+                    </span>
+                  </div>
+
+                  {splitCalc.settlements.length === 0 ? (
+                    <p className="text-xs text-slate-400 py-4">Everyone is settled up!</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {splitCalc.settlements.map((s, idx) => (
+                        <div
+                          key={idx}
+                          className="p-3 rounded-xl bg-[#0B0D12] border border-white/8 flex items-center justify-between text-xs"
+                        >
+                          <span className="text-white">
+                            <strong>{s.from}</strong> → <strong>{s.to}</strong>
+                          </span>
+                          <span className="font-mono-num font-extrabold text-amber-300">
+                            ₹{s.amount.toLocaleString()}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <p className="text-[11px] text-slate-400 pt-2 border-t border-white/8">
+                    Click <strong>Copy to Finances Splits</strong> anytime to push this trip group directly into
+                    your Finances → Splits tab for UPI payment links & ledger sync.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* ================= TAB 6: PACKING CHECKLIST ================= */}
+            {tripTab === 'checklist' && (
+              <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-3 max-w-3xl">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                    Packing Checklist ({activeTrip.checklist.filter((c) => c.packed).length}/
+                    {activeTrip.checklist.length})
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={handleSeedEssentials}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-[11px] font-semibold text-indigo-300"
+                  >
+                    <Sparkles className="w-3 h-3" /> Add Essentials
+                  </button>
+                </div>
+
+                <form onSubmit={handleAddChecklist} className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="Add item to pack..."
+                    value={checkText}
+                    onChange={(e) => setCheckText(e.target.value)}
+                    className="flex-1 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!checkText.trim()}
+                    className="px-3.5 py-1.5 rounded-xl bg-emerald-500 text-xs font-bold text-slate-950"
+                  >
+                    Add
+                  </button>
+                </form>
+
+                <div className="space-y-1.5">
+                  {activeTrip.checklist.map((item) => (
+                    <div
+                      key={item.id}
+                      className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/6 flex items-center justify-between gap-2"
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateActiveTrip((t) => ({
+                            ...t,
+                            checklist: t.checklist.map((c) =>
+                              c.id === item.id ? { ...c, packed: !c.packed } : c
+                            ),
+                          }))
+                        }
+                        className="flex items-center gap-2 text-left flex-1"
+                      >
+                        {item.packed ? (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                        ) : (
+                          <Circle className="w-4 h-4 text-slate-500 shrink-0" />
+                        )}
+                        <span
+                          className={`text-xs ${
+                            item.packed ? 'line-through text-slate-500' : 'text-slate-200'
+                          }`}
+                        >
+                          {item.text}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateActiveTrip((t) => ({
+                            ...t,
+                            checklist: t.checklist.filter((c) => c.id !== item.id),
+                          }))
+                        }
+                        className="text-slate-500 hover:text-rose-400"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
                 </div>
               </div>
             )}

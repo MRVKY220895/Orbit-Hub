@@ -8,7 +8,7 @@ interface SnakeXenziaGameProps {
 
 const COLS = 20;
 const ROWS = 16;
-const CELL = 20;
+const CELL = 28;
 
 type Point = { x: number; y: number };
 type Dir = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT';
@@ -183,7 +183,7 @@ export const SnakeXenziaGame: React.FC<SnakeXenziaGameProps> = ({ highScore, onN
   return (
     <div className="flex flex-col items-center gap-4">
       {/* Header & Controls */}
-      <div className="w-full max-w-[440px] flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="w-full max-w-[568px] flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-2 font-mono-num">
           <span className="px-3 py-1 rounded-xl bg-[#0B0D12] border border-white/10 text-white font-bold">
             Score: {score}
@@ -222,9 +222,9 @@ export const SnakeXenziaGame: React.FC<SnakeXenziaGameProps> = ({ highScore, onN
 
       {/* Canvas */}
       <div className="relative rounded-2xl overflow-hidden border-4 border-white/10 shadow-2xl">
-        <canvas ref={canvasRef} width={COLS * CELL} height={ROWS * CELL} className="block" />
+        <canvas ref={canvasRef} width={COLS * CELL} height={ROWS * CELL} className="block max-w-full h-auto" />
         {(!running || gameOver) && (
-          <div className="absolute inset-0 bg-black/65 backdrop-blur-xs flex flex-col items-center justify-center gap-3 p-4 text-center">
+          <div className="game-overlay absolute inset-0 bg-black/75 backdrop-blur-xs flex flex-col items-center justify-center gap-3 p-4 text-center">
             <div className="text-lg font-extrabold text-white">
               {gameOver ? `Game Over · Score ${score}` : 'Snake Xenzia'}
             </div>

@@ -8,7 +8,7 @@ interface TetrisGameProps {
 
 const COLS = 10;
 const ROWS = 20;
-const CELL = 22;
+const CELL = 30;
 
 const SHAPES: Array<{ color: string; matrix: number[][] }> = [
   { color: '#06B6D4', matrix: [[1, 1, 1, 1]] }, // I
@@ -56,10 +56,11 @@ export const TetrisGame: React.FC<TetrisGameProps> = ({ highScore, onNewHighScor
   const [score, setScore] = useState(0);
   const [lines, setLines] = useState(0);
   const [level, setLevel] = useState(1);
+  const [nextPreview, setNextPreview] = useState<Piece>(() => randomPiece());
 
   const boardRef = useRef<(string | null)[][]>(createBoard());
   const pieceRef = useRef<Piece>(randomPiece());
-  const nextRef = useRef<Piece>(randomPiece());
+  const nextRef = useRef<Piece>(nextPreview);
   const scoreRef = useRef(0);
   const linesRef = useRef(0);
 
@@ -170,7 +171,9 @@ export const TetrisGame: React.FC<TetrisGameProps> = ({ highScore, onNewHighScor
     }
 
     pieceRef.current = nextRef.current;
-    nextRef.current = randomPiece();
+    const freshNext = randomPiece();
+    nextRef.current = freshNext;
+    setNextPreview(freshNext);
     if (collides(b, pieceRef.current)) {
       setRunning(false);
       setGameOver(true);
@@ -191,7 +194,9 @@ export const TetrisGame: React.FC<TetrisGameProps> = ({ highScore, onNewHighScor
   const resetGame = useCallback(() => {
     boardRef.current = createBoard();
     pieceRef.current = randomPiece();
-    nextRef.current = randomPiece();
+    const freshNext = randomPiece();
+    nextRef.current = freshNext;
+    setNextPreview(freshNext);
     scoreRef.current = 0;
     linesRef.current = 0;
     setScore(0);
@@ -253,19 +258,19 @@ export const TetrisGame: React.FC<TetrisGameProps> = ({ highScore, onNewHighScor
   return (
     <div className="flex flex-wrap items-start justify-center gap-6">
       <div className="relative rounded-2xl overflow-hidden border-4 border-white/10 shadow-2xl">
-        <canvas ref={canvasRef} width={COLS * CELL} height={ROWS * CELL} className="block" />
+        <canvas ref={canvasRef} width={COLS * CELL} height={ROWS * CELL} className="block max-w-full h-auto" />
         {(!running || gameOver) && (
-          <div className="absolute inset-0 bg-black/70 backdrop-blur-xs flex flex-col items-center justify-center gap-3 p-4 text-center">
-            <div className="text-lg font-extrabold text-white">
+          <div className="game-overlay absolute inset-0 bg-black/75 backdrop-blur-xs flex flex-col items-center justify-center gap-3 p-4 text-center">
+            <div className="text-xl font-extrabold text-white">
               {gameOver ? `Game Over · ${score}` : 'Tetris'}
             </div>
-            <p className="text-[11px] text-slate-300">
+            <p className="text-xs text-slate-300">
               Arrows / WASD to move & rotate · Space for Hard Drop
             </p>
             <button
               type="button"
               onClick={gameOver ? resetGame : () => setRunning(true)}
-              className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-bold text-slate-950"
+              className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-bold text-slate-950"
             >
               <Play className="w-4 h-4" /> {gameOver ? 'Play Again' : 'Start Tetris'}
             </button>
@@ -273,7 +278,25 @@ export const TetrisGame: React.FC<TetrisGameProps> = ({ highScore, onNewHighScor
         )}
       </div>
 
-      <div className="w-52 space-y-3">
+      <div className="w-56 space-y-3">
+        {/* Next Piece Preview */}
+        <div className="rounded-2xl bg-[#0B0D12] border border-white/8 p-3.5 space-y-2">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Next Piece</div>
+          <div className="flex items-center justify-center h-16">
+            <div
+              className="grid gap-1"
+              style={{ gridTemplateColumns: `repeat(${nextPreview.matrix[0].length}, 18px)` }}
+            >
+              {nextPreview.matrix.flat().map((cell, idx) => (
+                <div
+                  key={idx}
+                  className="w-[18px] h-[18px] rounded-[3px]"
+                  style={{ backgroundColor: cell ? nextPreview.color : 'transparent' }}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
         <div className="rounded-2xl bg-[#0B0D12] border border-white/8 p-3.5 space-y-2 text-xs font-mono-num">
           <div className="flex justify-between">
             <span className="text-slate-400">Score</span>

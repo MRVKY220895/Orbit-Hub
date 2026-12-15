@@ -141,7 +141,7 @@ export const Game2048: React.FC<Game2048Props> = ({ highScore, onNewHighScore })
 
   return (
     <div className="flex flex-col items-center gap-4">
-      <div className="w-full max-w-[320px] flex items-center justify-between text-xs font-mono-num">
+      <div className="w-full max-w-[440px] flex items-center justify-between text-xs font-mono-num">
         <span className="px-3 py-1 rounded-xl bg-[#0B0D12] border border-white/10 text-white font-bold">
           Score: {score}
         </span>
@@ -157,11 +157,11 @@ export const Game2048: React.FC<Game2048Props> = ({ highScore, onNewHighScore })
         </button>
       </div>
 
-      <div className="p-3 rounded-2xl bg-[#0B0D12] border border-white/10 grid grid-cols-4 gap-2.5 w-[320px] h-[320px]">
+      <div className="p-3.5 rounded-2xl bg-[#0B0D12] border border-white/10 grid grid-cols-4 gap-3 w-[440px] max-w-full aspect-square">
         {grid.flat().map((val, idx) => (
           <div
             key={idx}
-            className={`rounded-xl flex items-center justify-center font-mono-num font-extrabold text-xl transition-all ${tileStyle(
+            className={`rounded-xl flex items-center justify-center font-mono-num font-extrabold text-2xl sm:text-3xl transition-all ${tileStyle(
               val
             )}`}
           >
