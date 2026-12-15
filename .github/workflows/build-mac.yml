@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-mac:
     runs-on: macos-latest
@@ -34,3 +37,17 @@ jobs:
             release/*.dmg
             release/*.zip
           retention-days: 30
+
+      - name: Publish Public GitHub Release (Direct Download Links)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v3.9.0-mac
+          name: Orbit Hub v3.9.0 (macOS)
+          body: |
+            Direct macOS installers for Orbit Hub v3.9.0 (Apple Silicon & Intel).
+            After dragging Orbit Hub.app to Applications, run once in Terminal:
+            `xattr -cr "/Applications/Orbit Hub.app"`
+          files: |
+            release/*.dmg
+            release/*.zip
+          make_latest: true
