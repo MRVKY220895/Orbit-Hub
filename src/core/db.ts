@@ -1,0 +1,272 @@
+import { openDB, type IDBPDatabase } from 'idb';
+import type { DriveSyncConfig, UserProfile } from './types';
+
+const DB_NAME = 'orbit_hub_db';
+const DB_VERSION = 1;
+
+interface OrbitDBSchema {
+  microApps: {
+    key: string;
+    value: {
+      appId: string;
+      payload: unknown;
+      updatedAt: string;
+    };
+  };
+  settings: {
+    key: string;
+    value: unknown;
+  };
+}
+
+let dbPromise: Promise<IDBPDatabase<OrbitDBSchema>> | null = null;
+
+function getDB() {
+  if (!dbPromise) {
+    dbPromise = openDB<OrbitDBSchema>(DB_NAME, DB_VERSION, {
+      upgrade(db) {
+        if (!db.objectStoreNames.contains('microApps')) {
+          db.createObjectStore('microApps', { keyPath: 'appId' });
+        }
+        if (!db.objectStoreNames.contains('settings')) {
+          db.createObjectStore('settings');
+        }
+      },
+    });
+  }
+  return dbPromise;
+}
+
+const PROFILE_COLORS = ['#10B981', '#6366F1', '#F59E0B', '#EC4899', '#06B6D4', '#8B5CF6'];
+
+function scopedKey(profileId: string, appId: string): string {
+  return `${profileId}::${appId}`;
+}
+
+/**
+ * Load all user profiles.
+ * Seamless migration: if legacy unscoped 'finance' data exists from v1.x,
+ * it is automatically migrated into a default profile so existing data is preserved;
+ * on a brand-new installation, returns an empty list so the user starts clean!
+ */
+export async function loadProfiles(): Promise<UserProfile[]> {
+  const db = await getDB();
+  const stored = (await db.get('settings', 'userProfiles')) as UserProfile[] | undefined;
+  if (Array.isArray(stored) && stored.length > 0) {
+    return stored;
+  }
+
+  // Check for legacy v1.x unscoped finance data to migrate cleanly
+  const legacyFinance = await db.get('microApps', 'finance');
+  if (legacyFinance) {
+    const defaultProfile: UserProfile = {
+      id: 'prof_primary',
+      name: 'Primary',
+      avatarColor: '#10B981',
+      currency: 'INR',
+      createdAt: new Date().toISOString(),
+    };
+    await db.put('microApps', {
+      appId: scopedKey(defaultProfile.id, 'finance'),
+      payload: legacyFinance.payload,
+      updatedAt: legacyFinance.updatedAt,
+    });
+    await db.delete('microApps', 'finance');
+
+    // Migrate legacy driveSyncConfig if present
+    const legacySync = await db.get('settings', 'driveSyncConfig');
+    if (legacySync) {
+      await db.put('settings', legacySync, `driveSyncConfig::${defaultProfile.id}`);
+    }
+
+    await db.put('settings', [defaultProfile], 'userProfiles');
+    await db.put('settings', defaultProfile.id, 'activeProfileId');
+    return [defaultProfile];
+  }
+
+  return [];
+}
+
+export async function saveProfiles(profiles: UserProfile[]): Promise<void> {
+  const db = await getDB();
+  await db.put('settings', profiles, 'userProfiles');
+}
+
+export async function createProfile(name: string, currency = 'INR', email?: string): Promise<UserProfile> {
+  const existing = await loadProfiles();
+  const profile: UserProfile = {
+    id: `prof_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    name: name.trim() || 'User',
+    email: email?.trim() || undefined,
+    avatarColor: PROFILE_COLORS[existing.length % PROFILE_COLORS.length],
+    currency,
+    createdAt: new Date().toISOString(),
+  };
+  await saveProfiles([...existing, profile]);
+  await setActiveProfileId(profile.id);
+  return profile;
+}
+
+export async function updateProfileMeta(updated: UserProfile): Promise<UserProfile[]> {
+  const existing = await loadProfiles();
+  const next = existing.map((p) => (p.id === updated.id ? updated : p));
+  await saveProfiles(next);
+  return next;
+}
+
+export async function deleteProfile(profileId: string): Promise<UserProfile[]> {
+  const db = await getDB();
+  const existing = await loadProfiles();
+  const next = existing.filter((p) => p.id !== profileId);
+  await saveProfiles(next);
+
+  // Clean up all micro-app records for this profile
+  const allRows = await db.getAll('microApps');
+  const prefix = `${profileId}::`;
+  for (const row of allRows) {
+    if (row.appId.startsWith(prefix)) {
+      await db.delete('microApps', row.appId);
+    }
+  }
+  await db.delete('settings', `driveSyncConfig::${profileId}`);
+  localStorage.removeItem(`orbit_gdrive_token_${profileId}`);
+
+  if (next.length > 0) {
+    await setActiveProfileId(next[0].id);
+  } else {
+    await db.delete('settings', 'activeProfileId');
+  }
+  return next;
+}
+
+export async function getActiveProfileId(): Promise<string | null> {
+  const db = await getDB();
+  const id = (await db.get('settings', 'activeProfileId')) as string | undefined;
+  return id || null;
+}
+
+export async function setActiveProfileId(profileId: string): Promise<void> {
+  const db = await getDB();
+  await db.put('settings', profileId, 'activeProfileId');
+}
+
+export async function loadMicroAppData<T>(profileId: string, appId: string): Promise<T | null> {
+  const db = await getDB();
+  const row = await db.get('microApps', scopedKey(profileId, appId));
+  return row ? (row.payload as T) : null;
+}
+
+export async function saveMicroAppData<T>(profileId: string, appId: string, payload: T): Promise<void> {
+  const db = await getDB();
+  await db.put('microApps', {
+    appId: scopedKey(profileId, appId),
+    payload,
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+export async function getAllMicroAppPayloads(profileId: string): Promise<Record<string, unknown>> {
+  const db = await getDB();
+  const all = await db.getAll('microApps');
+  const prefix = `${profileId}::`;
+  const map: Record<string, unknown> = {};
+  for (const row of all) {
+    if (row.appId.startsWith(prefix)) {
+      map[row.appId.slice(prefix.length)] = row.payload;
+    }
+  }
+  return map;
+}
+
+const DEFAULT_SYNC_CONFIG: DriveSyncConfig = {
+  clientId: '',
+  autoSync: true,
+  folderPath: 'Orbit Hub',
+  fileName: 'orbit-hub-database.json',
+};
+
+export async function loadSyncConfig(profileId: string): Promise<DriveSyncConfig> {
+  const db = await getDB();
+  const stored = (await db.get('settings', `driveSyncConfig::${profileId}`)) as Partial<DriveSyncConfig> | undefined;
+  // Share OAuth Client ID globally as a convenience default if the user already entered one on this device
+  const sharedClientId = (await db.get('settings', 'sharedOAuthClientId')) as string | undefined;
+  return {
+    ...DEFAULT_SYNC_CONFIG,
+    clientId: stored?.clientId || sharedClientId || '',
+    ...(stored || {}),
+  };
+}
+
+export async function saveSyncConfig(profileId: string, config: DriveSyncConfig): Promise<void> {
+  const db = await getDB();
+  await db.put('settings', config, `driveSyncConfig::${profileId}`);
+  if (config.clientId.trim()) {
+    await db.put('settings', config.clientId.trim(), 'sharedOAuthClientId');
+  }
+}
+
+export async function loadSetting<T>(key: string, fallback: T): Promise<T> {
+  const db = await getDB();
+  const val = await db.get('settings', key);
+  return val !== undefined ? (val as T) : fallback;
+}
+
+export async function saveSetting<T>(key: string, value: T): Promise<void> {
+  const db = await getDB();
+  await db.put('settings', value, key);
+}
+
+/**
+ * Export 100% of Orbit Hub (all profiles, all micro-app databases, all settings & preferences)
+ * into a single portable JSON snapshot for full system backup / migration to a new PC.
+ */
+export async function exportCompleteOrbitSnapshot(appVersion: string): Promise<string> {
+  const db = await getDB();
+  const microApps = await db.getAll('microApps');
+  const settingKeys = await db.getAllKeys('settings');
+  const settings: Record<string, unknown> = {};
+  for (const key of settingKeys) {
+    settings[String(key)] = await db.get('settings', key);
+  }
+  return JSON.stringify(
+    {
+      format: 'orbit-hub-complete-backup-v1',
+      appVersion,
+      backedUpAt: new Date().toISOString(),
+      microApps,
+      settings,
+    },
+    null,
+    2
+  );
+}
+
+/**
+ * Restore a complete Orbit Hub backup snapshot (profiles + all micro-app data + settings)
+ * onto this machine.
+ */
+export async function restoreCompleteOrbitSnapshot(jsonText: string): Promise<{
+  profileCount: number;
+  microAppCount: number;
+}> {
+  const parsed = JSON.parse(jsonText);
+  if (parsed?.format !== 'orbit-hub-complete-backup-v1' || !Array.isArray(parsed.microApps)) {
+    throw new Error('Invalid Orbit Hub full backup file.');
+  }
+  const db = await getDB();
+  for (const row of parsed.microApps) {
+    if (row && typeof row.appId === 'string') {
+      await db.put('microApps', row);
+    }
+  }
+  if (parsed.settings && typeof parsed.settings === 'object') {
+    for (const [k, v] of Object.entries(parsed.settings)) {
+      await db.put('settings', v, k);
+    }
+  }
+  const profiles = Array.isArray(parsed.settings?.userProfiles) ? parsed.settings.userProfiles : [];
+  return {
+    profileCount: profiles.length,
+    microAppCount: parsed.microApps.length,
+  };
+}

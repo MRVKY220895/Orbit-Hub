@@ -1,0 +1,608 @@
+import { loadMicroAppData, saveMicroAppData } from '../../core/db';
+import type {
+  AccountMeta,
+  CategoryBudget,
+  CategoryKind,
+  FinanceDatabase,
+  PaydayPlan,
+  SavingsGoal,
+  Transaction,
+  WealthProfile,
+} from './types';
+
+export const FINANCE_APP_ID = 'finance';
+const CURRENT_DB_VERSION = 3;
+
+const STARTER_CATEGORIES = [
+  'Salary',
+  'Refunds',
+  'Rent',
+  'Grocery',
+  'Food',
+  'Bills',
+  'Transport',
+  'Health',
+  'Entertainment',
+  'Shopping',
+  'Savings',
+  'Others',
+];
+
+const ACCOUNT_PALETTE = [
+  '#10B981',
+  '#6366F1',
+  '#F59E0B',
+  '#06B6D4',
+  '#EC4899',
+  '#8B5CF6',
+  '#F97316',
+  '#14B8A6',
+];
+
+/** Infer 50/30/20 bucket (Need / Want / Savings) for any category */
+export function inferCategoryKind(category: string, customKinds?: Record<string, CategoryKind>): CategoryKind {
+  if (customKinds?.[category]) return customKinds[category];
+  const c = category.trim().toLowerCase();
+  if (
+    c.includes('gold') ||
+    c.includes('emergency') ||
+    c.includes('saving') ||
+    c.includes('sip') ||
+    c.includes('mutual') ||
+    c.includes('loan') ||
+    c.includes('emi')
+  ) {
+    return 'savings';
+  }
+  if (
+    c.includes('entertainment') ||
+    c.includes('ott') ||
+    c.includes('spotify') ||
+    c.includes('hotel') ||
+    c.includes('snack') ||
+    c.includes('dress') ||
+    c.includes('shopping') ||
+    c.includes('others')
+  ) {
+    return 'want';
+  }
+  return 'need';
+}
+
+export function createDefaultWealthProfile(profileName = 'My Household'): WealthProfile {
+  return {
+    householdName: profileName,
+    members: [{ name: profileName, role: 'Primary' }],
+    expectedSipReturnPct: 12,
+    sips: [],
+    assets: [],
+    liabilities: [],
+    insurances: [],
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export function createDefaultGoals(): SavingsGoal[] {
+  return [];
+}
+
+export function createDefaultPaydayPlan(profileName = 'Primary', defaultHub = ''): PaydayPlan {
+  return {
+    hubAccount: defaultHub,
+    upiDailyLimit: 100000,
+    transferSourceOverrides: {},
+    contributors: [
+      {
+        id: 'primary',
+        name: `${profileName} Salary`,
+        sourceAccount: defaultHub,
+        originalSalary: 0,
+        budgetedShare: 0,
+      },
+    ],
+    envelopes: [],
+    completedTransfers: {},
+    completedTimestamps: {},
+    monthlyOverrides: {},
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export const DEFAULT_SUBCATEGORIES: Record<string, string[]> = {
+  Food: ['Milk', 'Grocery', 'Veggies & Meat', 'Dining / Hotel', 'Snacks & Coffee'],
+  Bills: ['Rent', 'Electricity', 'Internet / Wi-Fi', 'Sewage / Water', 'Gas', 'Phone Recharge', 'Loan / EMI'],
+  Loan: ['Personal Loan', 'Home Loan', 'Vehicle Loan', 'Credit Card EMI'],
+  Transport: ['Petrol / Fuel', 'Cab / Auto', 'Vehicle Service', 'Public Transit'],
+  Health: ['Insurance', 'Medicine', 'Doctor / Hospital', 'Fitness'],
+  Entertainment: ['Movies', 'OTT Subscriptions', 'Music / Spotify', 'Outings'],
+  Shopping: ['Clothing', 'Electronics', 'Home Essentials', 'Gifts'],
+  Family: ['Parents Support', 'Kids / School', 'Family Events'],
+  Savings: ['Emergency Fund', 'Gold', 'Mutual Funds / SIP', 'Fixed Deposit'],
+  Salary: ['Primary Salary', 'Bonus', 'Freelance / Refund'],
+};
+
+export function getEffectiveSubCategories(
+  db: FinanceDatabase | null
+): Record<string, string[]> {
+  const map: Record<string, Set<string>> = {};
+  const add = (parent: string, sub: string) => {
+    const p = parent.trim();
+    const s = sub.trim();
+    if (!p || !s) return;
+    if (!map[p]) map[p] = new Set();
+    map[p].add(s);
+  };
+
+  for (const [p, subs] of Object.entries(DEFAULT_SUBCATEGORIES)) {
+    for (const s of subs) add(p, s);
+  }
+  if (db?.subCategories) {
+    for (const [p, subs] of Object.entries(db.subCategories)) {
+      // If user explicitly configured a parent's subCategories, replace defaults for that parent
+      map[p] = new Set(subs.filter(Boolean));
+    }
+  }
+  if (db?.transactions) {
+    for (const t of db.transactions) {
+      if (!t.deletedAt && t.category && t.subCategory) {
+        add(t.category, t.subCategory);
+      }
+    }
+  }
+  if (db?.paydayPlan?.envelopes) {
+    for (const env of db.paydayPlan.envelopes) {
+      if (env.category && env.subCategory) {
+        add(env.category, env.subCategory);
+      }
+    }
+  }
+
+  const result: Record<string, string[]> = {};
+  for (const [p, set] of Object.entries(map)) {
+    result[p] = Array.from(set).sort((a, b) => a.localeCompare(b));
+  }
+  return result;
+}
+
+export function getEnvelopeMonthAmount(plan: PaydayPlan, envId: string, monthKey: string): number {
+  const override = plan.monthlyOverrides?.[monthKey]?.[envId];
+  if (override !== undefined) return override;
+  const env = plan.envelopes.find((e) => e.id === envId);
+  return env?.amount ?? 0;
+}
+
+/**
+ * Unified Category + Sub-Category + Budget Bucket matcher.
+ * Strict on Sub-Category so unrelated buckets under the same parent category
+ * (e.g. Bills › Rent vs Bills › Gas, or Food › Milk vs Food › Veggies & Meat)
+ * NEVER collide or bleed into each other.
+ */
+export function doesTransactionMatchEnvelope(
+  t: {
+    account: string;
+    type: string;
+    category: string;
+    subCategory?: string;
+    notes?: string;
+    deletedAt?: string;
+  },
+  env: { account: string; category: string; subCategory?: string; label: string }
+): boolean {
+  if (t.deletedAt || t.type !== 'expense') return false;
+  if (t.account !== env.account) return false;
+
+  const tCat = t.category.trim().toLowerCase();
+  const tSub = (t.subCategory || '').trim().toLowerCase();
+  const tNotes = (t.notes || '').trim().toLowerCase();
+  const eCat = env.category.trim().toLowerCase();
+  const eSub = (env.subCategory || '').trim().toLowerCase();
+  const eLabel = env.label.trim().toLowerCase();
+
+  // Case 1: Bucket is bound to a specific Sub-Category (e.g. Food › Milk, Bills › Gas)
+  if (eSub) {
+    // Exact Category + Sub-Category match
+    if (tCat === eCat && tSub === eSub) return true;
+    // Legacy transaction that used the sub-category name as a top-level category (no subCategory set)
+    if (!tSub && (tCat === eSub || (eLabel && tCat === eLabel))) return true;
+    // Legacy transaction under the same parent category with no subCategory, whose note names this exact bucket
+    if (!tSub && tCat === eCat && tNotes && (tNotes.includes(eSub) || (eLabel.length >= 3 && tNotes.includes(eLabel)))) {
+      return true;
+    }
+    return false;
+  }
+
+  // Case 2: Whole-category bucket (e.g. label "Loan" + category "Loan", or label "Food" + category "Food")
+  if (!eLabel || eLabel === eCat) {
+    return tCat === eCat;
+  }
+
+  // Case 3: Unaligned bucket where label differs from category (e.g. label "Milk", category "Food", no subCategory)
+  if (tSub) {
+    // Never match a different sub-category like Veggies & Meat to Milk!
+    return tSub === eLabel || eLabel.includes(tSub) || tSub.includes(eLabel);
+  }
+  if (tCat === eLabel) return true;
+  if (tCat === eCat && tNotes && eLabel.length >= 3 && tNotes.includes(eLabel)) return true;
+  return false;
+}
+
+const BUCKET_ALIGNMENT_RULES: Array<{ match: RegExp; category: string; subCategory?: string }> = [
+  { match: /\b(gas)\b/i, category: 'Bills', subCategory: 'Gas' },
+  { match: /\b(current|electric|electricity|eb bill)\b/i, category: 'Bills', subCategory: 'Electricity' },
+  { match: /\b(internet|wi-?fi|broadband|fiber)\b/i, category: 'Bills', subCategory: 'Internet / Wi-Fi' },
+  { match: /\b(sewage|water)\b/i, category: 'Bills', subCategory: 'Sewage / Water' },
+  { match: /\b(phone|mobile|recharge)\b/i, category: 'Bills', subCategory: 'Phone Recharge' },
+  { match: /\b(rent|house rent)\b/i, category: 'Bills', subCategory: 'Rent' },
+  { match: /\b(milk)\b/i, category: 'Food', subCategory: 'Milk' },
+  { match: /\b(grocer|grocery)\b/i, category: 'Food', subCategory: 'Grocery' },
+  { match: /\b(veggie|vegetable|meat|chicken|fish)\b/i, category: 'Food', subCategory: 'Veggies & Meat' },
+  { match: /\b(dining|hotel|restaurant|swiggy|zomato)\b/i, category: 'Food', subCategory: 'Dining / Hotel' },
+  { match: /\b(snack|coffee|tea)\b/i, category: 'Food', subCategory: 'Snacks & Coffee' },
+  { match: /\b(petrol|fuel|diesel)\b/i, category: 'Transport', subCategory: 'Petrol / Fuel' },
+  { match: /\b(ott|netflix|spotify|prime|hotstar)\b/i, category: 'Entertainment', subCategory: 'OTT Subscriptions' },
+  { match: /\b(insurance)\b/i, category: 'Health', subCategory: 'Insurance' },
+  { match: /\b(loan|emi)\b/i, category: 'Loan' },
+];
+
+/**
+ * Automatically aligns legacy buckets that had no subCategory set so each bucket
+ * maps cleanly to its exact Category + Sub-Category (and registers its subCategory).
+ */
+export function alignEnvelopesWithSubCategories(db: FinanceDatabase): { db: FinanceDatabase; changed: boolean } {
+  if (!db.paydayPlan?.envelopes?.length) return { db, changed: false };
+  let changed = false;
+  const nextEnvelopes = db.paydayPlan.envelopes.map((env) => {
+    if (env.subCategory) return env;
+    const label = env.label.trim();
+    const cat = env.category.trim();
+    if (!label || label.toLowerCase() === cat.toLowerCase()) return env;
+
+    // Check known keyword rules first
+    for (const rule of BUCKET_ALIGNMENT_RULES) {
+      if (rule.match.test(label)) {
+        changed = true;
+        return {
+          ...env,
+          category: rule.category,
+          subCategory: rule.subCategory,
+        };
+      }
+    }
+
+    // For custom buckets (e.g. "Family Support", "Cloud Storage", "Emergency Fund"),
+    // bind subCategory = label under its parent category so it never collides with sibling buckets
+    changed = true;
+    return {
+      ...env,
+      subCategory: label,
+    };
+  });
+
+  if (!changed) return { db, changed: false };
+  return {
+    changed: true,
+    db: {
+      ...db,
+      paydayPlan: {
+        ...db.paydayPlan,
+        envelopes: nextEnvelopes,
+      },
+    },
+  };
+}
+
+export function computeEnvelopeMonthStatus(
+  plan: PaydayPlan,
+  envId: string,
+  monthKey: string,
+  allTransactions: Transaction[]
+): { allocated: number; carryIn: number; spent: number; remaining: number; pct: number } {
+  const env = plan.envelopes.find((e) => e.id === envId);
+  if (!env) return { allocated: 0, carryIn: 0, spent: 0, remaining: 0, pct: 0 };
+
+  const allocated = getEnvelopeMonthAmount(plan, envId, monthKey);
+  const matchesEnv = (t: Transaction) => doesTransactionMatchEnvelope(t, env);
+
+  let spent = 0;
+  for (const t of allTransactions) {
+    if (!matchesEnv(t)) continue;
+    if (getMonthKey(t.timestamp) === monthKey) spent += t.amount;
+  }
+
+  let carryIn = env.startingBalance || 0;
+  if (env.rollover !== false) {
+    // Accumulate unspent balances from up to 12 prior months where transactions exist
+    const txnMonths = new Set<string>();
+    for (const t of allTransactions) {
+      if (!t.deletedAt) txnMonths.add(getMonthKey(t.timestamp));
+    }
+    const [y, m] = monthKey.split('-').map(Number);
+    for (let offset = 1; offset <= 12; offset++) {
+      const prevDate = new Date(y, (m || 1) - 1 - offset, 1);
+      const pmKey = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+      // Only accumulate months where user had ledger activity or explicit overrides
+      const hasOverride = plan.monthlyOverrides?.[pmKey]?.[envId] !== undefined;
+      if (!txnMonths.has(pmKey) && !hasOverride) continue;
+      const pAlloc = getEnvelopeMonthAmount(plan, envId, pmKey);
+      let pSpent = 0;
+      for (const t of allTransactions) {
+        if (!matchesEnv(t)) continue;
+        if (getMonthKey(t.timestamp) === pmKey) pSpent += t.amount;
+      }
+      carryIn += pAlloc - pSpent;
+    }
+    carryIn = Math.max(0, Math.round(carryIn * 100) / 100);
+  }
+
+  const totalAvailable = allocated + carryIn;
+  const remaining = Math.round((totalAvailable - spent) * 100) / 100;
+  const pct = totalAvailable > 0 ? (spent / totalAvailable) * 100 : 0;
+  return { allocated, carryIn, spent, remaining, pct };
+}
+
+function inferAccountGroup(name: string): AccountMeta['group'] {
+  const lower = name.toLowerCase();
+  if (lower.includes('loan')) return 'loan';
+  if (lower.includes('saving') || lower.includes('emergency')) return 'savings';
+  if (lower.includes('wallet') || lower.includes('paytm') || lower.includes('cash')) return 'wallet';
+  return 'bank';
+}
+
+export function extractAccountsFromTransactions(
+  transactions: Transaction[],
+  existing: AccountMeta[] = []
+): AccountMeta[] {
+  const byName = new Map<string, AccountMeta>();
+  for (const acc of existing) {
+    byName.set(acc.name, acc);
+  }
+  const now = new Date().toISOString();
+  let colorIdx = existing.length;
+
+  for (const t of transactions) {
+    if (t.deletedAt) continue;
+    const names = [t.account, t.toAccount].filter((n): n is string => Boolean(n && n.trim()));
+    for (const name of names) {
+      if (!byName.has(name)) {
+        byName.set(name, {
+          name,
+          openingBalance: 0,
+          color: ACCOUNT_PALETTE[colorIdx % ACCOUNT_PALETTE.length],
+          group: inferAccountGroup(name),
+          updatedAt: now,
+        });
+        colorIdx++;
+      }
+    }
+  }
+  return Array.from(byName.values());
+}
+
+/**
+ * Clean-slate empty Finance database for any new user profile
+ */
+export function createEmptyFinanceDB(profileName = 'My Workspace', currency = 'INR'): FinanceDatabase {
+  return {
+    version: CURRENT_DB_VERSION,
+    currency,
+    transactions: [],
+    accounts: [],
+    budgets: [],
+    customCategories: [...STARTER_CATEGORIES],
+    archivedCategories: [],
+    categoryKinds: {},
+    customCategoryIcons: {},
+    customAccountIcons: {},
+    paydayPlan: createDefaultPaydayPlan(profileName, ''),
+    goals: [],
+    wealthProfile: createDefaultWealthProfile(profileName),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export async function loadFinanceDB(
+  profileId: string,
+  profileName = 'My Workspace',
+  currency = 'INR'
+): Promise<FinanceDatabase> {
+  const existing = await loadMicroAppData<FinanceDatabase>(profileId, FINANCE_APP_ID);
+  if (existing && Array.isArray(existing.transactions)) {
+    const aligned = alignEnvelopesWithSubCategories(existing);
+    if (aligned.changed) {
+      await saveMicroAppData(profileId, FINANCE_APP_ID, aligned.db);
+      return aligned.db;
+    }
+    return existing;
+  }
+
+  // Brand-new profile: start 100% blank and clean!
+  const clean = createEmptyFinanceDB(profileName, currency);
+  await saveMicroAppData(profileId, FINANCE_APP_ID, clean);
+  return clean;
+}
+
+export async function saveFinanceDB(profileId: string, db: FinanceDatabase): Promise<FinanceDatabase> {
+  const next: FinanceDatabase = {
+    ...db,
+    updatedAt: new Date().toISOString(),
+  };
+  await saveMicroAppData(profileId, FINANCE_APP_ID, next);
+  return next;
+}
+
+export function mergeFinanceDatabases(local: FinanceDatabase, remote: FinanceDatabase): FinanceDatabase {
+  const txnMap = new Map<string, Transaction>();
+  for (const t of local.transactions) txnMap.set(t.id, t);
+  for (const t of remote.transactions) {
+    const existing = txnMap.get(t.id);
+    if (!existing || new Date(t.updatedAt).getTime() > new Date(existing.updatedAt).getTime()) {
+      txnMap.set(t.id, t);
+    }
+  }
+
+  const accMap = new Map<string, AccountMeta>();
+  for (const a of local.accounts) accMap.set(a.name, a);
+  for (const a of remote.accounts) {
+    const existing = accMap.get(a.name);
+    if (!existing || new Date(a.updatedAt).getTime() > new Date(existing.updatedAt).getTime()) {
+      accMap.set(a.name, a);
+    }
+  }
+
+  const budgetMap = new Map<string, CategoryBudget>();
+  for (const b of local.budgets) budgetMap.set(b.category, b);
+  for (const b of remote.budgets) {
+    const existing = budgetMap.get(b.category);
+    if (!existing || new Date(b.updatedAt).getTime() > new Date(existing.updatedAt).getTime()) {
+      budgetMap.set(b.category, b);
+    }
+  }
+
+  const mergedTxns = Array.from(txnMap.values()).sort(
+    (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+  );
+
+  const mergedAccounts = extractAccountsFromTransactions(mergedTxns, Array.from(accMap.values()));
+  const customCategories = Array.from(new Set([...(local.customCategories || []), ...(remote.customCategories || [])]));
+  const archivedCategories = Array.from(new Set([...(local.archivedCategories || []), ...(remote.archivedCategories || [])]));
+
+  // Timestamp-authoritative selection for deletable lists (splitGroups, splitContacts, recurringBills, subCategories)
+  // so deleting a Split Group, Friend/UPI contact, or Recurring Bill is NEVER resurrected from the older sync copy!
+  const localTs = new Date(local.updatedAt || 0).getTime();
+  const remoteTs = new Date(remote.updatedAt || 0).getTime();
+  const preferLocal = localTs >= remoteTs;
+
+  const mergedSubCategories = preferLocal
+    ? local.subCategories ?? remote.subCategories
+    : remote.subCategories ?? local.subCategories;
+
+  const mergedRecurringBills = preferLocal
+    ? local.recurringBills ?? remote.recurringBills ?? []
+    : remote.recurringBills ?? local.recurringBills ?? [];
+
+  const mergedSplitGroups = preferLocal
+    ? local.splitGroups ?? remote.splitGroups ?? []
+    : remote.splitGroups ?? local.splitGroups ?? [];
+
+  const mergedSplitContacts = preferLocal
+    ? local.splitContacts ?? remote.splitContacts ?? []
+    : remote.splitContacts ?? local.splitContacts ?? [];
+
+  return {
+    version: Math.max(local.version || 1, remote.version || 1),
+    currency: local.currency || remote.currency || 'INR',
+    transactions: mergedTxns,
+    accounts: mergedAccounts,
+    budgets: Array.from(budgetMap.values()),
+    customCategories,
+    subCategories: mergedSubCategories,
+    archivedCategories,
+    categoryKinds: { ...(remote.categoryKinds || {}), ...(local.categoryKinds || {}) },
+    customCategoryIcons: { ...(remote.customCategoryIcons || {}), ...(local.customCategoryIcons || {}) },
+    customAccountIcons: { ...(remote.customAccountIcons || {}), ...(local.customAccountIcons || {}) },
+    paydayPlan:
+      local.paydayPlan && remote.paydayPlan
+        ? new Date(remote.paydayPlan.updatedAt).getTime() > new Date(local.paydayPlan.updatedAt).getTime()
+          ? remote.paydayPlan
+          : local.paydayPlan
+        : local.paydayPlan || remote.paydayPlan,
+    goals: local.goals?.length ? local.goals : remote.goals || [],
+    recurringBills: mergedRecurringBills,
+    wealthProfile:
+      local.wealthProfile && remote.wealthProfile
+        ? new Date(remote.wealthProfile.updatedAt).getTime() > new Date(local.wealthProfile.updatedAt).getTime()
+          ? remote.wealthProfile
+          : local.wealthProfile
+        : local.wealthProfile || remote.wealthProfile,
+    splitGroups: mergedSplitGroups,
+    splitContacts: mergedSplitContacts,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export function formatINR(amount: number, compact = false): string {
+  const abs = Math.abs(amount);
+  const sign = amount < 0 ? '-' : '';
+  if (compact) {
+    if (abs >= 10000000) return `${sign}₹${(abs / 10000000).toFixed(2)}Cr`;
+    if (abs >= 100000) return `${sign}₹${(abs / 100000).toFixed(2)}L`;
+    if (abs >= 1000) return `${sign}₹${(abs / 1000).toFixed(1)}k`;
+  }
+  return `${sign}₹${abs.toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+export interface ComputedAccount extends AccountMeta {
+  balance: number;
+  totalIn: number;
+  totalOut: number;
+  txCount: number;
+}
+
+export function computeAccountBalances(db: FinanceDatabase): ComputedAccount[] {
+  const map = new Map<string, ComputedAccount>();
+  for (const acc of db.accounts) {
+    map.set(acc.name, {
+      ...acc,
+      balance: acc.openingBalance || 0,
+      totalIn: 0,
+      totalOut: 0,
+      txCount: 0,
+    });
+  }
+
+  for (const t of db.transactions) {
+    if (t.deletedAt) continue;
+
+    if (t.type === 'income') {
+      const a = map.get(t.account);
+      if (a) {
+        a.balance += t.amount;
+        a.totalIn += t.amount;
+        a.txCount++;
+      }
+    } else if (t.type === 'expense') {
+      const a = map.get(t.account);
+      if (a) {
+        a.balance -= t.amount;
+        a.totalOut += t.amount;
+        a.txCount++;
+      }
+    } else if (t.type === 'transfer') {
+      const from = map.get(t.account);
+      if (from) {
+        from.balance -= t.amount;
+        from.totalOut += t.amount;
+        from.txCount++;
+      }
+      if (t.toAccount) {
+        const to = map.get(t.toAccount);
+        if (to) {
+          to.balance += t.amount;
+          to.totalIn += t.amount;
+          to.txCount++;
+        }
+      }
+    }
+  }
+
+  return Array.from(map.values())
+    .map((a) => ({
+      ...a,
+      balance: Math.abs(a.balance) < 0.005 ? 0 : Math.round(a.balance * 100) / 100,
+    }))
+    .sort((a, b) => b.balance - a.balance);
+}
+
+export function getMonthKey(isoTimestamp: string): string {
+  const d = new Date(isoTimestamp);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export function formatMonthLabel(monthKey: string): string {
+  const [y, m] = monthKey.split('-').map(Number);
+  const date = new Date(y, (m || 1) - 1, 1);
+  return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+}

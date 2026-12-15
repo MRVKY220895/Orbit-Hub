@@ -1,0 +1,760 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Kanban,
+  ListTodo,
+  CalendarClock,
+  ShieldCheck,
+  Plus,
+  Search,
+  CheckCircle2,
+  Circle,
+  Clock,
+  AlertTriangle,
+  Briefcase,
+  User,
+  ChevronRight,
+  ChevronLeft,
+  CheckSquare,
+  X,
+} from 'lucide-react';
+import type { MicroAppProps } from '../../core/types';
+import type { EncryptedVaultBlob } from '../../core/vaultCrypto';
+import { getDeadlineBadge, loadTasksDB, saveTasksDB } from './store';
+import type { TaskItem, TaskPriority, TaskStatus, TasksDatabase, TaskWorkspace } from './types';
+import { TaskModal } from './components/TaskModal';
+import { PersonalVaultPanel } from './components/PersonalVaultPanel';
+
+type TasksTab = 'kanban' | 'list' | 'deadlines' | 'vault';
+
+const COLUMNS: Array<{ id: TaskStatus; title: string; accent: string }> = [
+  { id: 'backlog', title: 'Backlog', accent: '#94A3B8' },
+  { id: 'todo', title: 'To Do', accent: '#6366F1' },
+  { id: 'in_progress', title: 'In Progress', accent: '#F59E0B' },
+  { id: 'done', title: 'Done', accent: '#10B981' },
+];
+
+const PRIORITY_STYLE: Record<TaskPriority, { label: string; cls: string; order: number }> = {
+  urgent: { label: 'Urgent', cls: 'bg-rose-500/20 text-rose-400', order: 0 },
+  high: { label: 'High', cls: 'bg-amber-500/20 text-amber-300', order: 1 },
+  medium: { label: 'Medium', cls: 'bg-indigo-500/20 text-indigo-300', order: 2 },
+  low: { label: 'Low', cls: 'bg-white/8 text-slate-400', order: 3 },
+};
+
+export const TasksApp: React.FC<MicroAppProps> = ({
+  profile,
+  onDataMutated,
+  syncVersion,
+}) => {
+  const [db, setDb] = useState<TasksDatabase | null>(null);
+  const dbRef = useRef<TasksDatabase | null>(null);
+  const persistChainRef = useRef<Promise<void>>(Promise.resolve());
+
+  const [tab, setTab] = useState<TasksTab>('kanban');
+  const [scope, setScope] = useState<'all' | TaskWorkspace>('all');
+  const [priorityFilter, setPriorityFilter] = useState<'all' | TaskPriority>('all');
+  const [search, setSearch] = useState('');
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragOverCol, setDragOverCol] = useState<TaskStatus | null>(null);
+
+  // Quick-add bar state (for List & Kanban speed)
+  const [quickTitle, setQuickTitle] = useState('');
+  const [quickDue, setQuickDue] = useState('');
+  const [quickPriority, setQuickPriority] = useState<TaskPriority>('medium');
+
+  // Task Modal state
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState<TaskItem | null>(null);
+  const [modalDefaultStatus, setModalDefaultStatus] = useState<TaskStatus>('todo');
+
+  const [toast, setToast] = useState<string | null>(null);
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2600);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    loadTasksDB(profile.id).then((loaded) => {
+      if (!active) return;
+      dbRef.current = loaded;
+      setDb(loaded);
+    });
+    return () => {
+      active = false;
+    };
+  }, [profile.id, syncVersion]);
+
+  const persistPatch = useCallback(
+    async (updater: (current: TasksDatabase) => TasksDatabase) => {
+      const current = dbRef.current;
+      if (!current) return;
+      const next = updater(current);
+      dbRef.current = next;
+      setDb(next);
+      persistChainRef.current = persistChainRef.current
+        .then(async () => {
+          const saved = await saveTasksDB(profile.id, next);
+          dbRef.current = saved;
+          onDataMutated();
+        })
+        .catch(() => {});
+      await persistChainRef.current;
+    },
+    [profile.id, onDataMutated]
+  );
+
+  const activeTasks = useMemo(() => {
+    if (!db) return [];
+    return db.tasks.filter((t) => !t.deletedAt);
+  }, [db]);
+
+  const filteredTasks = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return activeTasks
+      .filter((t) => {
+        if (scope !== 'all' && t.workspace !== scope) return false;
+        if (priorityFilter !== 'all' && t.priority !== priorityFilter) return false;
+        if (q) {
+          const hay = `${t.title} ${t.description || ''} ${t.tags.join(' ')} ${t.workspace}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const pa = PRIORITY_STYLE[a.priority].order;
+        const pb = PRIORITY_STYLE[b.priority].order;
+        if (pa !== pb) return pa - pb;
+        if (a.dueDate && b.dueDate) return a.dueDate.localeCompare(b.dueDate);
+        if (a.dueDate) return -1;
+        if (b.dueDate) return 1;
+        return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+      });
+  }, [activeTasks, scope, priorityFilter, search]);
+
+  const stats = useMemo(() => {
+    const open = activeTasks.filter((t) => t.status !== 'done');
+    const done = activeTasks.filter((t) => t.status === 'done');
+    const inProgress = activeTasks.filter((t) => t.status === 'in_progress');
+    const urgentOrOverdue = open.filter((t) => {
+      const dl = getDeadlineBadge(t.dueDate);
+      return dl.tone === 'overdue' || dl.tone === 'today';
+    });
+    return {
+      open: open.length,
+      done: done.length,
+      inProgress: inProgress.length,
+      urgentOrOverdue: urgentOrOverdue.length,
+    };
+  }, [activeTasks]);
+
+  const handleSaveTask = async (item: TaskItem) => {
+    await persistPatch((curr) => {
+      const exists = curr.tasks.some((t) => t.id === item.id);
+      const tasks = exists
+        ? curr.tasks.map((t) => (t.id === item.id ? item : t))
+        : [item, ...curr.tasks];
+      return { ...curr, tasks };
+    });
+    showToast(editingTask ? 'Task updated' : 'Task created');
+  };
+
+  const handleDeleteTask = async (id: string) => {
+    const now = new Date().toISOString();
+    await persistPatch((curr) => ({
+      ...curr,
+      tasks: curr.tasks.map((t) => (t.id === id ? { ...t, deletedAt: now, updatedAt: now } : t)),
+    }));
+    showToast('Task deleted');
+  };
+
+  const handleMoveStatus = async (id: string, nextStatus: TaskStatus) => {
+    const now = new Date().toISOString();
+    await persistPatch((curr) => ({
+      ...curr,
+      tasks: curr.tasks.map((t) =>
+        t.id === id
+          ? {
+              ...t,
+              status: nextStatus,
+              completedAt: nextStatus === 'done' ? now : undefined,
+              updatedAt: now,
+            }
+          : t
+      ),
+    }));
+  };
+
+  const handleQuickAdd = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!quickTitle.trim()) return;
+    const now = new Date().toISOString();
+    const item: TaskItem = {
+      id: `tsk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+      title: quickTitle.trim(),
+      workspace: scope === 'work' ? 'work' : 'personal',
+      status: 'todo',
+      priority: quickPriority,
+      dueDate: quickDue || undefined,
+      tags: [],
+      subtasks: [],
+      recurring: 'none',
+      createdAt: now,
+      updatedAt: now,
+    };
+    await persistPatch((curr) => ({ ...curr, tasks: [item, ...curr.tasks] }));
+    setQuickTitle('');
+    setQuickDue('');
+    showToast('Task added');
+  };
+
+  const handleSaveEncryptedVault = async (blob: EncryptedVaultBlob) => {
+    await persistPatch((curr) => ({ ...curr, encryptedVault: blob }));
+    showToast('Vault encrypted & saved');
+  };
+
+  // Deadlines agenda buckets
+  const deadlineGroups = useMemo(() => {
+    const overdue: TaskItem[] = [];
+    const today: TaskItem[] = [];
+    const upcoming: TaskItem[] = [];
+    const noDate: TaskItem[] = [];
+
+    for (const t of filteredTasks) {
+      if (t.status === 'done') continue;
+      const dl = getDeadlineBadge(t.dueDate);
+      if (dl.tone === 'overdue') overdue.push(t);
+      else if (dl.tone === 'today') today.push(t);
+      else if (dl.tone === 'soon' || dl.tone === 'future') upcoming.push(t);
+      else noDate.push(t);
+    }
+    upcoming.sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || ''));
+    return { overdue, today, upcoming, noDate };
+  }, [filteredTasks]);
+
+  if (!db) {
+    return (
+      <div className="h-full flex items-center justify-center text-sm text-slate-400">
+        Loading workspace...
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col h-full">
+      {/* Sub-navigation bar */}
+      <div className="sticky top-0 z-20 bg-[#0B0D12]/90 backdrop-blur-md border-b border-white/6 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+          {(
+            [
+              { id: 'kanban', label: 'Kanban Board', icon: <Kanban className="w-4 h-4" /> },
+              { id: 'list', label: 'To-Do List', icon: <ListTodo className="w-4 h-4" /> },
+              { id: 'deadlines', label: 'Deadlines', icon: <CalendarClock className="w-4 h-4" /> },
+              { id: 'vault', label: 'Personal Vault', icon: <ShieldCheck className="w-4 h-4 text-emerald-400" /> },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setTab(t.id)}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition ${
+                tab === t.id
+                  ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                  : 'text-slate-400 hover:text-white hover:bg-white/5 border border-transparent'
+              }`}
+            >
+              {t.icon}
+              <span>{t.label}</span>
+            </button>
+          ))}
+        </div>
+
+        {tab !== 'vault' && (
+          <div className="flex flex-wrap items-center gap-2 ml-auto">
+            {/* Personal / Work Scope Filter */}
+            <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-[#12151E] border border-white/8">
+              {(
+                [
+                  { id: 'all', label: 'All' },
+                  { id: 'personal', label: 'Personal', icon: <User className="w-3 h-3" /> },
+                  { id: 'work', label: 'Work', icon: <Briefcase className="w-3 h-3" /> },
+                ] as const
+              ).map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setScope(s.id)}
+                  className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
+                    scope === s.id
+                      ? 'bg-indigo-500/20 text-indigo-300'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {'icon' in s && s.icon}
+                  {s.label}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setEditingTask(null);
+                setModalDefaultStatus('todo');
+                setModalOpen(true);
+              }}
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-semibold text-slate-950 transition shrink-0"
+            >
+              <Plus className="w-4 h-4" /> New Task
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Main Content */}
+      <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 pb-24 sm:pb-8 max-w-7xl w-full mx-auto space-y-5">
+        {tab === 'vault' ? (
+          <PersonalVaultPanel
+            encryptedVault={db.encryptedVault}
+            onSaveEncryptedVault={handleSaveEncryptedVault}
+          />
+        ) : (
+          <>
+            {/* Compact KPI Strip + Search / Priority Filter */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="px-3 py-1.5 rounded-xl bg-[#12151E] border border-white/8 text-slate-300 font-mono-num">
+                  Open: <strong className="text-white">{stats.open}</strong>
+                </span>
+                <span className="px-3 py-1.5 rounded-xl bg-[#12151E] border border-amber-500/25 text-amber-300 font-mono-num">
+                  In Progress: <strong>{stats.inProgress}</strong>
+                </span>
+                {stats.urgentOrOverdue > 0 && (
+                  <span className="px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400 font-mono-num flex items-center gap-1">
+                    <AlertTriangle className="w-3.5 h-3.5" /> Due / Overdue: <strong>{stats.urgentOrOverdue}</strong>
+                  </span>
+                )}
+                <span className="px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 font-mono-num">
+                  Done: <strong>{stats.done}</strong>
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    placeholder="Search tasks or tags..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    className="pl-8 pr-7 py-1.5 rounded-xl bg-[#12151E] border border-white/8 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500/60 focus:outline-none w-44"
+                  />
+                  {search && (
+                    <button
+                      type="button"
+                      onClick={() => setSearch('')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+
+                <select
+                  value={priorityFilter}
+                  onChange={(e) => setPriorityFilter(e.target.value as 'all' | TaskPriority)}
+                  className="px-2.5 py-1.5 rounded-xl bg-[#12151E] border border-white/8 text-xs text-slate-200 focus:outline-none"
+                >
+                  <option value="all" className="bg-[#12151E]">All Priorities</option>
+                  <option value="urgent" className="bg-[#12151E]">Urgent</option>
+                  <option value="high" className="bg-[#12151E]">High</option>
+                  <option value="medium" className="bg-[#12151E]">Medium</option>
+                  <option value="low" className="bg-[#12151E]">Low</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Quick-Add Bar */}
+            <form
+              onSubmit={handleQuickAdd}
+              className="rounded-2xl bg-[#12151E] border border-white/8 p-2.5 flex flex-wrap items-center gap-2"
+            >
+              <input
+                type="text"
+                placeholder={`Quick add ${scope === 'work' ? 'Work' : 'Personal'} task and press Enter...`}
+                value={quickTitle}
+                onChange={(e) => setQuickTitle(e.target.value)}
+                className="flex-1 min-w-[200px] px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/8 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500/60 focus:outline-none"
+              />
+              <input
+                type="date"
+                value={quickDue}
+                onChange={(e) => setQuickDue(e.target.value)}
+                className="px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/8 text-xs font-mono-num text-slate-200 focus:outline-none"
+              />
+              <select
+                value={quickPriority}
+                onChange={(e) => setQuickPriority(e.target.value as TaskPriority)}
+                className="px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/8 text-xs text-slate-200 focus:outline-none"
+              >
+                <option value="urgent" className="bg-[#12151E]">Urgent</option>
+                <option value="high" className="bg-[#12151E]">High</option>
+                <option value="medium" className="bg-[#12151E]">Medium</option>
+                <option value="low" className="bg-[#12151E]">Low</option>
+              </select>
+              <button
+                type="submit"
+                disabled={!quickTitle.trim()}
+                className="px-4 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-semibold text-xs transition"
+              >
+                Add
+              </button>
+            </form>
+
+            {/* ================= VIEW 1: KANBAN BOARD ================= */}
+            {tab === 'kanban' && (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
+                {COLUMNS.map((col, colIdx) => {
+                  const colTasks = filteredTasks.filter((t) => t.status === col.id);
+                  const isOver = dragOverCol === col.id;
+                  return (
+                    <div
+                      key={col.id}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setDragOverCol(col.id);
+                      }}
+                      onDragLeave={() => setDragOverCol((prev) => (prev === col.id ? null : prev))}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        setDragOverCol(null);
+                        if (draggingId) {
+                          handleMoveStatus(draggingId, col.id);
+                          setDraggingId(null);
+                        }
+                      }}
+                      className={`rounded-2xl bg-[#12151E] border p-3.5 space-y-3 min-h-[260px] transition ${
+                        isOver ? 'border-emerald-500/60 ring-2 ring-emerald-500/20' : 'border-white/8'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/6">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
+                            style={{ backgroundColor: col.accent }}
+                          />
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200">
+                            {col.title}
+                          </h3>
+                          <span className="text-[10px] font-mono-num px-1.5 py-0.5 rounded-full bg-white/5 text-slate-400">
+                            {colTasks.length}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingTask(null);
+                            setModalDefaultStatus(col.id);
+                            setModalOpen(true);
+                          }}
+                          title={`Add task to ${col.title}`}
+                          className="p-1 rounded-lg hover:bg-white/10 text-slate-400 hover:text-emerald-400"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="space-y-2.5">
+                        {colTasks.length === 0 ? (
+                          <p className="text-[11px] text-slate-500 text-center py-6">
+                            Drop task here or click +
+                          </p>
+                        ) : (
+                          colTasks.map((task) => {
+                            const dl = getDeadlineBadge(task.dueDate);
+                            const doneSubs = task.subtasks.filter((s) => s.done).length;
+                            const pri = PRIORITY_STYLE[task.priority];
+                            return (
+                              <div
+                                key={task.id}
+                                draggable
+                                onDragStart={() => setDraggingId(task.id)}
+                                onDragEnd={() => {
+                                  setDraggingId(null);
+                                  setDragOverCol(null);
+                                }}
+                                onClick={() => {
+                                  setEditingTask(task);
+                                  setModalOpen(true);
+                                }}
+                                className="p-3 rounded-xl bg-[#0B0D12] border border-white/6 hover:border-emerald-500/40 cursor-pointer space-y-2 transition group"
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <span
+                                    className={`text-xs font-semibold leading-snug ${
+                                      task.status === 'done'
+                                        ? 'line-through text-slate-500'
+                                        : 'text-slate-100'
+                                    }`}
+                                  >
+                                    {task.title}
+                                  </span>
+                                  <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0 ${pri.cls}`}>
+                                    {pri.label}
+                                  </span>
+                                </div>
+
+                                {task.description && (
+                                  <p className="text-[11px] text-slate-400 line-clamp-2">
+                                    {task.description}
+                                  </p>
+                                )}
+
+                                <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded font-semibold ${
+                                      task.workspace === 'work'
+                                        ? 'bg-indigo-500/15 text-indigo-300'
+                                        : 'bg-emerald-500/15 text-emerald-400'
+                                    }`}
+                                  >
+                                    {task.workspace === 'work' ? 'Work' : 'Personal'}
+                                  </span>
+
+                                  {dl.tone !== 'none' && (
+                                    <span
+                                      className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded font-mono-num font-semibold ${
+                                        dl.tone === 'overdue'
+                                          ? 'bg-rose-500/20 text-rose-400'
+                                          : dl.tone === 'today'
+                                          ? 'bg-amber-500/20 text-amber-300'
+                                          : 'bg-white/5 text-slate-400'
+                                      }`}
+                                    >
+                                      <Clock className="w-2.5 h-2.5" /> {dl.label}
+                                    </span>
+                                  )}
+
+                                  {task.subtasks.length > 0 && (
+                                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white/5 text-slate-400 font-mono-num">
+                                      <CheckSquare className="w-2.5 h-2.5" /> {doneSubs}/{task.subtasks.length}
+                                    </span>
+                                  )}
+                                </div>
+
+                                {/* 1-Click Stage Arrows */}
+                                <div
+                                  className="flex items-center justify-between pt-1.5 border-t border-white/5 opacity-70 group-hover:opacity-100"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  {colIdx > 0 ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleMoveStatus(task.id, COLUMNS[colIdx - 1].id)}
+                                      className="text-[10px] text-slate-400 hover:text-white flex items-center gap-0.5"
+                                    >
+                                      <ChevronLeft className="w-3 h-3" /> {COLUMNS[colIdx - 1].title}
+                                    </button>
+                                  ) : (
+                                    <span />
+                                  )}
+                                  {colIdx < COLUMNS.length - 1 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleMoveStatus(task.id, COLUMNS[colIdx + 1].id)}
+                                      className="text-[10px] text-emerald-400 hover:text-emerald-300 font-semibold flex items-center gap-0.5"
+                                    >
+                                      {COLUMNS[colIdx + 1].title} <ChevronRight className="w-3 h-3" />
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* ================= VIEW 2: TO-DO LIST ================= */}
+            {tab === 'list' && (
+              <div className="rounded-2xl bg-[#12151E] border border-white/8 divide-y divide-white/6 overflow-hidden">
+                {filteredTasks.length === 0 ? (
+                  <p className="text-xs text-slate-500 py-10 text-center">
+                    No tasks match your filter. Add one above!
+                  </p>
+                ) : (
+                  filteredTasks.map((task) => {
+                    const dl = getDeadlineBadge(task.dueDate);
+                    const pri = PRIORITY_STYLE[task.priority];
+                    const isDone = task.status === 'done';
+                    return (
+                      <div
+                        key={task.id}
+                        className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 hover:bg-white/[0.02] transition"
+                      >
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <button
+                            type="button"
+                            onClick={() => handleMoveStatus(task.id, isDone ? 'todo' : 'done')}
+                            className="text-slate-400 hover:text-emerald-400 shrink-0"
+                          >
+                            {isDone ? (
+                              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                            ) : (
+                              <Circle className="w-4 h-4" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingTask(task);
+                              setModalOpen(true);
+                            }}
+                            className="text-left min-w-0 flex-1"
+                          >
+                            <div
+                              className={`text-xs font-semibold truncate ${
+                                isDone ? 'line-through text-slate-500' : 'text-white'
+                              }`}
+                            >
+                              {task.title}
+                            </div>
+                            {task.description && (
+                              <div className="text-[11px] text-slate-400 truncate">{task.description}</div>
+                            )}
+                          </button>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 shrink-0 text-[10px]">
+                          <span
+                            className={`px-2 py-0.5 rounded font-semibold ${
+                              task.workspace === 'work'
+                                ? 'bg-indigo-500/15 text-indigo-300'
+                                : 'bg-emerald-500/15 text-emerald-400'
+                            }`}
+                          >
+                            {task.workspace === 'work' ? 'Work' : 'Personal'}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded font-bold ${pri.cls}`}>{pri.label}</span>
+                          {dl.tone !== 'none' && (
+                            <span
+                              className={`px-2 py-0.5 rounded font-mono-num font-semibold ${
+                                dl.tone === 'overdue'
+                                  ? 'bg-rose-500/20 text-rose-400'
+                                  : dl.tone === 'today'
+                                  ? 'bg-amber-500/20 text-amber-300'
+                                  : 'bg-white/5 text-slate-300'
+                              }`}
+                            >
+                              {dl.label}
+                            </span>
+                          )}
+                          <select
+                            value={task.status}
+                            onChange={(e) => handleMoveStatus(task.id, e.target.value as TaskStatus)}
+                            className="px-2 py-1 rounded-lg bg-[#0B0D12] border border-white/10 text-[11px] text-slate-200 focus:outline-none"
+                          >
+                            {COLUMNS.map((c) => (
+                              <option key={c.id} value={c.id} className="bg-[#12151E]">
+                                {c.title}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
+
+            {/* ================= VIEW 3: DEADLINES AGENDA ================= */}
+            {tab === 'deadlines' && (
+              <div className="space-y-4">
+                {(
+                  [
+                    { key: 'overdue', title: 'Overdue', items: deadlineGroups.overdue, tone: 'text-rose-400 border-rose-500/30' },
+                    { key: 'today', title: 'Due Today', items: deadlineGroups.today, tone: 'text-amber-300 border-amber-500/30' },
+                    { key: 'upcoming', title: 'Upcoming Deadlines', items: deadlineGroups.upcoming, tone: 'text-indigo-300 border-indigo-500/25' },
+                    { key: 'nodate', title: 'No Deadline Set', items: deadlineGroups.noDate, tone: 'text-slate-400 border-white/8' },
+                  ] as const
+                ).map((grp) => (
+                  <div key={grp.key} className={`rounded-2xl bg-[#12151E] border ${grp.tone.split(' ')[1]} p-4 space-y-2.5`}>
+                    <div className="flex items-center justify-between">
+                      <h3 className={`text-xs font-bold uppercase tracking-wider ${grp.tone.split(' ')[0]}`}>
+                        {grp.title} ({grp.items.length})
+                      </h3>
+                    </div>
+                    {grp.items.length === 0 ? (
+                      <p className="text-[11px] text-slate-500">All clear here.</p>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        {grp.items.map((task) => {
+                          const dl = getDeadlineBadge(task.dueDate);
+                          return (
+                            <div
+                              key={task.id}
+                              className="p-3 rounded-xl bg-[#0B0D12] border border-white/6 flex items-center justify-between gap-2"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <button
+                                  type="button"
+                                  onClick={() => handleMoveStatus(task.id, 'done')}
+                                  className="text-slate-400 hover:text-emerald-400 shrink-0"
+                                >
+                                  <Circle className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingTask(task);
+                                    setModalOpen(true);
+                                  }}
+                                  className="text-left min-w-0"
+                                >
+                                  <div className="text-xs font-semibold text-white truncate">{task.title}</div>
+                                  <div className="text-[10px] text-slate-500">
+                                    {task.workspace === 'work' ? 'Work' : 'Personal'} · {task.dueDate || 'No date'}
+                                    {task.dueTime ? ` at ${task.dueTime}` : ''}
+                                  </div>
+                                </button>
+                              </div>
+                              {dl.tone !== 'none' && (
+                                <span className="text-[10px] font-mono-num font-semibold text-slate-300 shrink-0">
+                                  {dl.label}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {/* Add / Edit Task Modal */}
+      <TaskModal
+        isOpen={modalOpen}
+        editing={editingTask}
+        defaultStatus={modalDefaultStatus}
+        defaultWorkspace={scope === 'work' ? 'work' : 'personal'}
+        onClose={() => setModalOpen(false)}
+        onSave={handleSaveTask}
+        onDelete={handleDeleteTask}
+      />
+
+      {toast && (
+        <div className="fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-emerald-500 text-slate-950 font-semibold text-xs shadow-xl">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+};

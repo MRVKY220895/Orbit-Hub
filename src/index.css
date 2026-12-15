@@ -1,0 +1,252 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-heading: var(--font-sans);
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  html[data-font='jakarta'] {
+    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-heading: 'Plus Jakarta Sans', sans-serif;
+  }
+  html[data-font='outfit'] {
+    --font-sans: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-heading: 'Outfit', sans-serif;
+  }
+  html[data-font='editorial'] {
+    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-heading: 'Newsreader', Georgia, serif;
+  }
+  html[data-font='mono'] {
+    --font-sans: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    --font-heading: 'JetBrains Mono', monospace;
+  }
+
+  html[data-text-size='compact'] {
+    font-size: 14.5px;
+  }
+  html[data-text-size='default'] {
+    font-size: 16px;
+  }
+  html[data-text-size='large'] {
+    font-size: 17.5px;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  html.light {
+    color-scheme: light;
+  }
+
+  .font-mono-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes macUnfold {
+  0% {
+    opacity: 0;
+    transform: perspective(1100px) translateY(-18px) scaleY(0.72) scaleX(0.94) rotateX(-8deg);
+    filter: blur(2px);
+  }
+  60% {
+    opacity: 1;
+    transform: perspective(1100px) translateY(2px) scaleY(1.012) scaleX(1.003) rotateX(0.8deg);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1100px) translateY(0) scaleY(1) scaleX(1) rotateX(0deg);
+    filter: blur(0px);
+  }
+}
+
+.animate-mac-unfold {
+  transform-origin: top center;
+  animation: macUnfold 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+/* ============================================================================
+   LIGHT MODE — Crisp Paper Utilitarian Theme
+   Cleanly remaps Obsidian dark surfaces/borders/text when html.light is active
+   ============================================================================ */
+html.light body,
+html.light [class*="bg-[#0B0D12]"] {
+  background-color: #F4F6FA !important;
+  color: #0F172A !important;
+}
+
+html.light [class*="bg-[#0E1118]"] {
+  background-color: #F8FAFC !important;
+  color: #0F172A !important;
+}
+
+html.light [class*="bg-[#12151E]"],
+html.light [class*="bg-[#141824]"],
+html.light [class*="bg-[#151924]"],
+html.light [class*="bg-[#181C27]"],
+html.light [class*="bg-[#10131B]"] {
+  background-color: #FFFFFF !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+html.light .from-\[\#151B28\] {
+  --tw-gradient-from: #ECFDF5 !important;
+  --tw-gradient-to: #FFFFFF !important;
+}
+html.light .to-\[\#11141D\],
+html.light .to-\[\#12151E\] {
+  --tw-gradient-to: #FFFFFF !important;
+}
+
+html.light .text-white,
+html.light .text-slate-100,
+html.light .text-slate-200 {
+  color: #0F172A !important;
+}
+html.light .text-slate-300 {
+  color: #334155 !important;
+}
+html.light .text-slate-400 {
+  color: #475569 !important;
+}
+html.light .text-slate-500 {
+  color: #64748B !important;
+}
+
+html.light .border-white\/5,
+html.light .border-white\/6,
+html.light .border-white\/8,
+html.light .border-white\/10,
+html.light .border-white\/15 {
+  border-color: rgba(15, 23, 42, 0.1) !important;
+}
+
+html.light .divide-white\/5 > :not(:last-child) {
+  border-color: rgba(15, 23, 42, 0.07) !important;
+}
+
+html.light .bg-white\/5,
+html.light .bg-white\/\[0\.02\],
+html.light .bg-white\/\[0\.03\] {
+  background-color: rgba(15, 23, 42, 0.04) !important;
+}
+html.light .bg-white\/10,
+html.light .bg-white\/12 {
+  background-color: rgba(15, 23, 42, 0.08) !important;
+}
+html.light .hover\:bg-white\/5:hover,
+html.light .hover\:bg-white\/6:hover,
+html.light .hover\:bg-white\/8:hover,
+html.light .hover\:bg-white\/10:hover,
+html.light .hover\:bg-white\/\[0\.02\]:hover,
+html.light .hover\:bg-white\/\[0\.025\]:hover {
+  background-color: rgba(15, 23, 42, 0.06) !important;
+}
+html.light .hover\:bg-\[\#141824\]:hover,
+html.light .hover\:bg-\[\#151924\]:hover {
+  background-color: #F8FAFC !important;
+}
+html.light .hover\:text-white:hover {
+  color: #0F172A !important;
+}
+
+html.light option {
+  background-color: #FFFFFF !important;
+  color: #0F172A !important;
+}
+
+html.light .text-emerald-300 {
+  color: #047857 !important;
+}
+html.light .text-emerald-400 {
+  color: #059669 !important;
+}
+html.light .text-rose-400,
+html.light .text-rose-300 {
+  color: #E11D48 !important;
+}
+html.light .text-indigo-300,
+html.light .text-indigo-400 {
+  color: #4F46E5 !important;
+}
+html.light .text-amber-300,
+html.light .text-amber-400 {
+  color: #B45309 !important;
+}
+html.light .text-sky-300,
+html.light .text-sky-400 {
+  color: #0369A1 !important;
+}
+
+/* Recharts light mode readability (Pie labels, Axis ticks, Tooltips, Legends) */
+html.light .recharts-default-tooltip {
+  background-color: #FFFFFF !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+  color: #0F172A !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12) !important;
+}
+html.light .recharts-tooltip-label,
+html.light .recharts-tooltip-item,
+html.light .recharts-tooltip-item-name,
+html.light .recharts-tooltip-item-value,
+html.light .recharts-legend-item-text {
+  color: #0F172A !important;
+}
+html.light .recharts-text,
+html.light .recharts-pie-label-text,
+html.light .recharts-cartesian-axis-tick-value {
+  fill: #1E293B !important;
+}
+html.light .recharts-cartesian-grid line {
+  stroke: rgba(15, 23, 42, 0.08) !important;
+}
+
+/* Electron frameless titlebar drag regions */
+.app-drag {
+  -webkit-app-region: drag;
+}
+.app-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.45);
+}
+
+/* Safe area padding for Android/iOS PWA */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
