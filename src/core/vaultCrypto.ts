@@ -15,7 +15,7 @@ export interface EncryptedVaultBlob {
   updatedAt: string;
 }
 
-const ITERATIONS = 120_000;
+const ITERATIONS = 310_000;
 
 function toBase64(bytes: Uint8Array): string {
   let binary = '';

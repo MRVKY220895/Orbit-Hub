@@ -4,6 +4,8 @@ import {
   ListTodo,
   CalendarClock,
   ShieldCheck,
+  BookOpen,
+  Flame,
   Plus,
   Search,
   CheckCircle2,
@@ -20,11 +22,13 @@ import {
 import type { MicroAppProps } from '../../core/types';
 import type { EncryptedVaultBlob } from '../../core/vaultCrypto';
 import { getDeadlineBadge, loadTasksDB, saveTasksDB } from './store';
-import type { TaskItem, TaskPriority, TaskStatus, TasksDatabase, TaskWorkspace } from './types';
+import type { NotePage, NoteSection, TaskItem, TaskPriority, TaskStatus, TasksDatabase, TaskWorkspace } from './types';
 import { TaskModal } from './components/TaskModal';
 import { PersonalVaultPanel } from './components/PersonalVaultPanel';
+import { NotesPanel } from './components/NotesPanel';
+import { FocusPanel } from './components/FocusPanel';
 
-type TasksTab = 'kanban' | 'list' | 'deadlines' | 'vault';
+type TasksTab = 'kanban' | 'list' | 'deadlines' | 'notes' | 'focus' | 'vault';
 
 const COLUMNS: Array<{ id: TaskStatus; title: string; accent: string }> = [
   { id: 'backlog', title: 'Backlog', accent: '#94A3B8' },
@@ -212,6 +216,88 @@ export const TasksApp: React.FC<MicroAppProps> = ({
     showToast('Vault encrypted & saved');
   };
 
+  const handleSaveNotes = async (noteSections: NoteSection[], notePages: NotePage[]) => {
+    await persistPatch((curr) => ({ ...curr, noteSections, notePages }));
+  };
+
+  const handleCompleteFocusSession = async (minutes: number, taskId?: string, taskTitle?: string) => {
+    const now = new Date();
+    const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const entry = {
+      id: `foc_${Date.now().toString(36)}`,
+      date,
+      completedAt: now.toISOString(),
+      minutes,
+      taskId,
+      taskTitle,
+    };
+    await persistPatch((curr) => ({
+      ...curr,
+      focusSessions: [entry, ...(curr.focusSessions || [])].slice(0, 200),
+    }));
+    showToast(`Logged ${minutes}m focus session`);
+  };
+
+  const handleSaveTop3 = async (dailyTop3Ids: string[]) => {
+    await persistPatch((curr) => ({ ...curr, dailyTop3Ids }));
+  };
+
+  const handleSaveScratchpad = async (scratchpad: string) => {
+    await persistPatch((curr) => ({ ...curr, scratchpad }));
+  };
+
+  const handleConvertScratchToTask = async (title: string) => {
+    const now = new Date().toISOString();
+    const item: TaskItem = {
+      id: `tsk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+      title: title.trim(),
+      workspace: 'personal',
+      status: 'todo',
+      priority: 'medium',
+      tags: ['quick-capture'],
+      subtasks: [],
+      recurring: 'none',
+      createdAt: now,
+      updatedAt: now,
+    };
+    await persistPatch((curr) => ({ ...curr, tasks: [item, ...curr.tasks] }));
+    showToast('Converted to task');
+  };
+
+  const handleSendScratchToNote = async (content: string) => {
+    const now = new Date().toISOString();
+    const safeHtml = content
+      .split('\n')
+      .map((line) => line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'))
+      .join('<br/>');
+    const firstLine = content.split('\n')[0]?.trim().slice(0, 60) || 'Quick Scratchpad Note';
+    await persistPatch((curr) => {
+      const sections: NoteSection[] =
+        curr.noteSections && curr.noteSections.length > 0
+          ? curr.noteSections
+          : [
+              { id: 'sec_personal', name: 'Personal', color: '#10B981' },
+              { id: 'sec_work', name: 'Work', color: '#6366F1' },
+              { id: 'sec_ideas', name: 'Ideas & Plans', color: '#F59E0B' },
+            ];
+      const newPage: NotePage = {
+        id: `pg_${Date.now().toString(36)}`,
+        sectionId: sections[0].id,
+        title: firstLine,
+        contentHtml: `<p>${safeHtml}</p>`,
+        tags: ['scratchpad'],
+        createdAt: now,
+        updatedAt: now,
+      };
+      return {
+        ...curr,
+        noteSections: sections,
+        notePages: [newPage, ...(curr.notePages || [])],
+      };
+    });
+    showToast('Saved to Notes');
+  };
+
   // Deadlines agenda buckets
   const deadlineGroups = useMemo(() => {
     const overdue: TaskItem[] = [];
@@ -249,6 +335,8 @@ export const TasksApp: React.FC<MicroAppProps> = ({
               { id: 'kanban', label: 'Kanban Board', icon: <Kanban className="w-4 h-4" /> },
               { id: 'list', label: 'To-Do List', icon: <ListTodo className="w-4 h-4" /> },
               { id: 'deadlines', label: 'Deadlines', icon: <CalendarClock className="w-4 h-4" /> },
+              { id: 'notes', label: 'Notes', icon: <BookOpen className="w-4 h-4 text-indigo-400" /> },
+              { id: 'focus', label: 'Focus & Pomodoro', icon: <Flame className="w-4 h-4 text-amber-400" /> },
               { id: 'vault', label: 'Personal Vault', icon: <ShieldCheck className="w-4 h-4 text-emerald-400" /> },
             ] as const
           ).map((t) => (
@@ -267,7 +355,7 @@ export const TasksApp: React.FC<MicroAppProps> = ({
           ))}
         </div>
 
-        {tab !== 'vault' && (
+        {tab !== 'vault' && tab !== 'notes' && tab !== 'focus' && (
           <div className="flex flex-wrap items-center gap-2 ml-auto">
             {/* Personal / Work Scope Filter */}
             <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-[#12151E] border border-white/8">
@@ -315,6 +403,25 @@ export const TasksApp: React.FC<MicroAppProps> = ({
           <PersonalVaultPanel
             encryptedVault={db.encryptedVault}
             onSaveEncryptedVault={handleSaveEncryptedVault}
+          />
+        ) : tab === 'notes' ? (
+          <NotesPanel
+            sections={db.noteSections || []}
+            pages={db.notePages || []}
+            onSaveNotes={handleSaveNotes}
+          />
+        ) : tab === 'focus' ? (
+          <FocusPanel
+            tasks={activeTasks}
+            focusSessions={db.focusSessions || []}
+            dailyTop3Ids={db.dailyTop3Ids || []}
+            scratchpad={db.scratchpad || ''}
+            onCompleteSession={handleCompleteFocusSession}
+            onSaveTop3={handleSaveTop3}
+            onSaveScratchpad={handleSaveScratchpad}
+            onMarkTaskDone={(id) => handleMoveStatus(id, 'done')}
+            onConvertScratchToTask={handleConvertScratchToTask}
+            onSendScratchToNote={handleSendScratchToNote}
           />
         ) : (
           <>

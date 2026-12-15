@@ -18,15 +18,24 @@ import {
   IdCard,
   MapPin,
   Briefcase,
-  Wifi,
   FolderLock,
+  Paperclip,
+  Wand2,
+  Download,
+  Timer,
 } from 'lucide-react';
 import {
   decryptVaultPayload,
   encryptVaultPayload,
   type EncryptedVaultBlob,
 } from '../../../core/vaultCrypto';
-import type { VaultCard, VaultCategory, VaultField, VaultPlaintextData } from '../types';
+import type { VaultAttachment, VaultCard, VaultCategory, VaultField, VaultPlaintextData } from '../types';
+
+function generateStrongPassword(length = 16): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*';
+  const arr = crypto.getRandomValues(new Uint8Array(length));
+  return Array.from(arr, (n) => chars[n % chars.length]).join('');
+}
 
 interface PersonalVaultPanelProps {
   encryptedVault?: EncryptedVaultBlob;
@@ -39,12 +48,12 @@ const VAULT_CATEGORIES: Array<{
   icon: React.ReactNode;
   color: string;
 }> = [
-  { id: 'identity', label: 'Identity & IDs', icon: <IdCard className="w-3.5 h-3.5" />, color: '#10B981' },
-  { id: 'banking', label: 'Banking & UPI', icon: <CreditCard className="w-3.5 h-3.5" />, color: '#6366F1' },
-  { id: 'address', label: 'Addresses & Family', icon: <MapPin className="w-3.5 h-3.5" />, color: '#F59E0B' },
+  { id: 'passwords', label: 'Passwords', icon: <KeyRound className="w-3.5 h-3.5" />, color: '#EC4899' },
+  { id: 'banking', label: 'Account Infos', icon: <CreditCard className="w-3.5 h-3.5" />, color: '#6366F1' },
+  { id: 'identity', label: 'ID Proofs', icon: <IdCard className="w-3.5 h-3.5" />, color: '#10B981' },
+  { id: 'address', label: 'Addresses', icon: <MapPin className="w-3.5 h-3.5" />, color: '#F59E0B' },
   { id: 'work', label: 'Work & Tax', icon: <Briefcase className="w-3.5 h-3.5" />, color: '#06B6D4' },
-  { id: 'logins', label: 'Logins & Wi-Fi', icon: <Wifi className="w-3.5 h-3.5" />, color: '#EC4899' },
-  { id: 'other', label: 'Other', icon: <FolderLock className="w-3.5 h-3.5" />, color: '#94A3B8' },
+  { id: 'other', label: 'Quick Access', icon: <FolderLock className="w-3.5 h-3.5" />, color: '#94A3B8' },
 ];
 
 const QUICK_TEMPLATES: Array<{
@@ -54,8 +63,19 @@ const QUICK_TEMPLATES: Array<{
   fields: Array<{ label: string; sensitive?: boolean }>;
 }> = [
   {
-    label: 'Govt IDs (PAN / Aadhaar)',
-    title: 'Government IDs',
+    label: 'Login / Password',
+    title: 'Website / App Login',
+    category: 'passwords',
+    fields: [
+      { label: 'Website / App' },
+      { label: 'Username / Email' },
+      { label: 'Password', sensitive: true },
+      { label: 'Recovery / PIN', sensitive: true },
+    ],
+  },
+  {
+    label: 'ID Proofs (PAN / Aadhaar)',
+    title: 'Government ID Proofs',
     category: 'identity',
     fields: [
       { label: 'PAN Number', sensitive: true },
@@ -65,14 +85,14 @@ const QUICK_TEMPLATES: Array<{
     ],
   },
   {
-    label: 'Bank Account Details',
-    title: 'Primary Bank Account',
+    label: 'Bank Account Info',
+    title: 'Bank Account Info',
     category: 'banking',
     fields: [
       { label: 'Account Holder' },
       { label: 'Account Number', sensitive: true },
       { label: 'IFSC Code' },
-      { label: 'Branch' },
+      { label: 'Customer ID', sensitive: true },
       { label: 'UPI ID' },
     ],
   },
@@ -122,11 +142,27 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = ({
   const [showCardForm, setShowCardForm] = useState(false);
   const [editingCardId, setEditingCardId] = useState<string | null>(null);
   const [cTitle, setCTitle] = useState('');
-  const [cCategory, setCCategory] = useState<VaultCategory>('identity');
+  const [cCategory, setCCategory] = useState<VaultCategory>('passwords');
   const [cNotes, setCNotes] = useState('');
   const [cFields, setCFields] = useState<VaultField[]>([
     { id: 'f1', label: '', value: '', sensitive: false },
   ]);
+  const [cAttachments, setCAttachments] = useState<VaultAttachment[]>([]);
+  const [previewAttachment, setPreviewAttachment] = useState<VaultAttachment | null>(null);
+  const [autoLockMins, setAutoLockMins] = useState<number>(15);
+
+  // Auto-lock timer when unlocked
+  React.useEffect(() => {
+    if (!unlocked || autoLockMins <= 0) return;
+    const timer = window.setTimeout(() => {
+      setUnlocked(false);
+      setPassphrase('');
+      setCards([]);
+      setRevealedFields({});
+      setPreviewAttachment(null);
+    }, autoLockMins * 60 * 1000);
+    return () => window.clearTimeout(timer);
+  }, [unlocked, autoLockMins, cards, search, catFilter]);
 
   // Change passphrase form
   const [showChangePass, setShowChangePass] = useState(false);
@@ -207,8 +243,9 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = ({
   const openNewCard = (template?: (typeof QUICK_TEMPLATES)[number]) => {
     setEditingCardId(null);
     setCTitle(template ? template.title : '');
-    setCCategory(template ? template.category : 'identity');
+    setCCategory(template ? template.category : 'passwords');
     setCNotes('');
+    setCAttachments([]);
     setCFields(
       template
         ? template.fields.map((f, i) => ({
@@ -227,12 +264,38 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = ({
     setCTitle(card.title);
     setCCategory(card.category);
     setCNotes(card.notes || '');
+    setCAttachments(card.attachments ? card.attachments.map((a) => ({ ...a })) : []);
     setCFields(
       card.fields.length > 0
         ? card.fields.map((f) => ({ ...f }))
         : [{ id: `f_${Date.now()}`, label: '', value: '', sensitive: false }]
     );
     setShowCardForm(true);
+  };
+
+  const handleAttachProofFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 4 * 1024 * 1024) {
+      window.alert('Please choose a proof file under 4 MB so sync stays fast.');
+      e.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        const att: VaultAttachment = {
+          id: `att_${Date.now().toString(36)}`,
+          name: file.name,
+          mimeType: file.type || 'application/octet-stream',
+          dataUrl: reader.result,
+          sizeBytes: file.size,
+        };
+        setCAttachments((prev) => [...prev, att]);
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
   };
 
   const handleSaveCard = async (e: React.FormEvent) => {
@@ -250,7 +313,15 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = ({
     if (editingCardId) {
       nextCards = cards.map((c) =>
         c.id === editingCardId
-          ? { ...c, title: cTitle.trim(), category: cCategory, fields: cleanFields, notes: cNotes.trim() || undefined, updatedAt: nowIso }
+          ? {
+              ...c,
+              title: cTitle.trim(),
+              category: cCategory,
+              fields: cleanFields,
+              attachments: cAttachments.length > 0 ? cAttachments : undefined,
+              notes: cNotes.trim() || undefined,
+              updatedAt: nowIso,
+            }
           : c
       );
     } else {
@@ -259,6 +330,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = ({
         title: cTitle.trim(),
         category: cCategory,
         fields: cleanFields,
+        attachments: cAttachments.length > 0 ? cAttachments : undefined,
         notes: cNotes.trim() || undefined,
         pinned: false,
         updatedAt: nowIso,
@@ -434,6 +506,20 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = ({
           >
             <Plus className="w-3.5 h-3.5" /> Add Detail Card
           </button>
+          <div className="flex items-center gap-1 px-2 py-1 rounded-xl bg-[#0B0D12] border border-white/10 text-[11px] text-slate-400">
+            <Timer className="w-3 h-3 text-indigo-400" />
+            <select
+              value={autoLockMins}
+              onChange={(e) => setAutoLockMins(Number(e.target.value))}
+              title="Auto-lock vault after inactivity"
+              className="bg-transparent text-slate-200 focus:outline-none text-[11px]"
+            >
+              <option value={5} className="bg-[#12151E]">Lock 5m</option>
+              <option value={15} className="bg-[#12151E]">Lock 15m</option>
+              <option value={30} className="bg-[#12151E]">Lock 30m</option>
+              <option value={0} className="bg-[#12151E]">No auto-lock</option>
+            </select>
+          </div>
           <button
             type="button"
             onClick={() => setShowChangePass((v) => !v)}
@@ -604,15 +690,33 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = ({
                   }
                   className="sm:col-span-4 px-2.5 py-1.5 rounded-lg bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
                 />
-                <input
-                  type="text"
-                  placeholder="Value..."
-                  value={f.value}
-                  onChange={(e) =>
-                    setCFields(cFields.map((x, i) => (i === idx ? { ...x, value: e.target.value } : x)))
-                  }
-                  className="sm:col-span-5 px-2.5 py-1.5 rounded-lg bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
-                />
+                <div className="sm:col-span-5 flex items-center gap-1">
+                  <input
+                    type="text"
+                    placeholder="Value..."
+                    value={f.value}
+                    onChange={(e) =>
+                      setCFields(cFields.map((x, i) => (i === idx ? { ...x, value: e.target.value } : x)))
+                    }
+                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                  />
+                  {f.label.toLowerCase().includes('pass') && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCFields(
+                          cFields.map((x, i) =>
+                            i === idx ? { ...x, value: generateStrongPassword(16), sensitive: true } : x
+                          )
+                        )
+                      }
+                      title="Generate strong 16-char password"
+                      className="p-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 shrink-0"
+                    >
+                      <Wand2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
                 <label className="sm:col-span-2 flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
                   <input
                     type="checkbox"
@@ -633,6 +737,44 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = ({
                 </button>
               </div>
             ))}
+          </div>
+
+          {/* Encrypted Proof File / Image Attachments */}
+          <div className="space-y-2 pt-1 border-t border-white/6">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold flex items-center gap-1">
+                <Paperclip className="w-3 h-3 text-emerald-400" /> Encrypted Proof Attachments (Image / PDF, max 4 MB)
+              </span>
+              <label className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-semibold text-emerald-400 cursor-pointer">
+                + Attach Proof
+                <input
+                  type="file"
+                  accept="image/*,application/pdf"
+                  onChange={handleAttachProofFile}
+                  className="hidden"
+                />
+              </label>
+            </div>
+            {cAttachments.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {cAttachments.map((att) => (
+                  <span
+                    key={att.id}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0B0D12] border border-white/10 text-[11px] text-slate-200"
+                  >
+                    <Paperclip className="w-3 h-3 text-indigo-400" />
+                    <span className="truncate max-w-[160px]">{att.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => setCAttachments((prev) => prev.filter((a) => a.id !== att.id))}
+                      className="text-slate-500 hover:text-rose-400"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
           <input
@@ -789,12 +931,69 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = ({
                   })}
                 </div>
 
+                {card.attachments && card.attachments.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1 border-t border-white/5">
+                    {card.attachments.map((att) => (
+                      <button
+                        key={att.id}
+                        type="button"
+                        onClick={() => setPreviewAttachment(att)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 text-[10px] font-semibold transition"
+                      >
+                        <Paperclip className="w-3 h-3" /> {att.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 {card.notes && (
                   <p className="text-[11px] text-slate-400 pt-1 border-t border-white/5">{card.notes}</p>
                 )}
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Encrypted Proof Lightbox Preview Modal */}
+      {previewAttachment && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="w-full max-w-2xl rounded-2xl bg-[#12151E] border border-white/10 overflow-hidden shadow-2xl">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-white/8">
+              <span className="text-xs font-bold text-white truncate">{previewAttachment.name}</span>
+              <div className="flex items-center gap-2">
+                <a
+                  href={previewAttachment.dataUrl}
+                  download={previewAttachment.name}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 text-[11px] font-semibold"
+                >
+                  <Download className="w-3 h-3" /> Download
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPreviewAttachment(null)}
+                  className="p-1 text-slate-400 hover:text-white"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <div className="p-4 max-h-[75vh] overflow-auto flex items-center justify-center bg-[#0B0D12]">
+              {previewAttachment.mimeType.startsWith('image/') ? (
+                <img
+                  src={previewAttachment.dataUrl}
+                  alt={previewAttachment.name}
+                  className="max-w-full max-h-[68vh] rounded-xl object-contain"
+                />
+              ) : (
+                <iframe
+                  src={previewAttachment.dataUrl}
+                  title={previewAttachment.name}
+                  className="w-full h-[68vh] rounded-xl border border-white/10 bg-white"
+                />
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>
