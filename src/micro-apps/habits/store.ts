@@ -1,4 +1,6 @@
 import { loadMicroAppData, saveMicroAppData } from '../../core/db';
+import { loadTasksDB, saveTasksDB } from '../tasks/store';
+import type { CalendarReminder } from '../tasks/types';
 import type { HabitsDatabase, WorkoutPlan } from './types';
 
 export const HABITS_APP_ID = 'habits';
@@ -99,4 +101,65 @@ export function formatPace(minPerKm: number): string {
   const mins = Math.floor(minPerKm);
   const secs = Math.round((minPerKm - mins) * 60);
   return `${mins}:${String(secs === 60 ? 0 : secs).padStart(2, '0')} /km`;
+}
+
+const WEEKDAY_MAP: Array<{ keys: string[]; dow: number; label: string }> = [
+  { keys: ['sun'], dow: 0, label: 'Sun' },
+  { keys: ['mon'], dow: 1, label: 'Mon' },
+  { keys: ['tue'], dow: 2, label: 'Tue' },
+  { keys: ['wed'], dow: 3, label: 'Wed' },
+  { keys: ['thu'], dow: 4, label: 'Thu' },
+  { keys: ['fri'], dow: 5, label: 'Fri' },
+  { keys: ['sat'], dow: 6, label: 'Sat' },
+];
+
+function nextDateForWeekday(dow: number): string {
+  const d = new Date();
+  const diff = (dow - d.getDay() + 7) % 7;
+  d.setDate(d.getDate() + diff);
+  return toDateKey(d);
+}
+
+/**
+ * Syncs a Gym Workout Split's scheduled weekdays (e.g. "Mon / Thu") to Life Desk -> Calendar & Reminders
+ * with a Dumbbell icon. Pass plan=null & deletedPlanId to remove its reminders on delete.
+ */
+export async function syncGymSplitToCalendar(
+  profileId: string,
+  plan: WorkoutPlan | null,
+  deletedPlanId?: string
+): Promise<void> {
+  const targetId = plan ? plan.id : deletedPlanId;
+  if (!targetId) return;
+  const tasksDb = await loadTasksDB(profileId);
+  const prefix = `rem_gym_${targetId}_`;
+  const kept = (tasksDb.reminders || []).filter((r) => !r.id.startsWith(prefix));
+
+  if (!plan) {
+    await saveTasksDB(profileId, { ...tasksDb, reminders: kept });
+    return;
+  }
+
+  const lower = (plan.dayLabel || '').toLowerCase();
+  const matchedDays = WEEKDAY_MAP.filter((w) => w.keys.some((k) => lower.includes(k)));
+  const newRems: CalendarReminder[] = matchedDays.map((w) => ({
+    id: `${prefix}${w.dow}`,
+    title: `Gym: ${plan.name}`,
+    date: nextDateForWeekday(w.dow),
+    time: '07:00',
+    repeat: 'weekly',
+    category: 'health',
+    icon: 'dumbbell',
+    sourceType: 'gym',
+    sourceId: plan.id,
+    notes: `${plan.exercises.length} planned exercises (${plan.dayLabel})`,
+    done: false,
+    completedDates: [],
+    createdAt: new Date().toISOString(),
+  }));
+
+  await saveTasksDB(profileId, {
+    ...tasksDb,
+    reminders: [...newRems, ...kept],
+  });
 }

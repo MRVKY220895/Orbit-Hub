@@ -11,8 +11,21 @@ import {
   Clock,
   Repeat,
   CheckSquare,
+  Palmtree,
+  Dumbbell,
+  PartyPopper,
+  Target,
+  Cake,
+  Receipt,
+  Briefcase,
 } from 'lucide-react';
-import type { CalendarReminder, ReminderCategory, ReminderRepeat, TaskItem } from '../types';
+import type {
+  CalendarReminder,
+  ReminderCategory,
+  ReminderIconType,
+  ReminderRepeat,
+  TaskItem,
+} from '../types';
 
 interface CalendarRemindersPanelProps {
   reminders: CalendarReminder[];
@@ -32,11 +45,86 @@ const CATEGORY_META: Record<ReminderCategory, { label: string; badge: string; do
   other: { label: 'Other', badge: 'bg-white/10 text-slate-300', dot: '#94A3B8' },
 };
 
+function resolveIconType(rem: CalendarReminder): ReminderIconType {
+  if (rem.icon) return rem.icon;
+  if (rem.sourceType === 'trip' || rem.id.startsWith('rem_trip_')) return 'vacation';
+  if (rem.sourceType === 'gym' || rem.id.startsWith('rem_gym_')) return 'dumbbell';
+  if (rem.sourceType === 'event' || rem.id.startsWith('rem_event_')) return 'event';
+  if (rem.sourceType === 'goal' || rem.id.startsWith('rem_goal_')) return 'goal';
+  if (rem.category === 'birthday') return 'birthday';
+  if (rem.category === 'bill') return 'bill';
+  if (rem.category === 'health') return 'dumbbell';
+  if (rem.category === 'work') return 'work';
+  return 'bell';
+}
+
+function getIconStyle(icon: ReminderIconType): {
+  cellBg: string;
+  chipCls: string;
+  el: React.ReactNode;
+} {
+  switch (icon) {
+    case 'vacation':
+      return {
+        cellBg: 'bg-cyan-500/12 border-cyan-500/35',
+        chipCls: 'bg-cyan-500/20 text-cyan-300',
+        el: <Palmtree className="w-3 h-3" />,
+      };
+    case 'dumbbell':
+      return {
+        cellBg: 'bg-emerald-500/12 border-emerald-500/35',
+        chipCls: 'bg-emerald-500/20 text-emerald-300',
+        el: <Dumbbell className="w-3 h-3" />,
+      };
+    case 'event':
+      return {
+        cellBg: 'bg-purple-500/12 border-purple-500/35',
+        chipCls: 'bg-purple-500/20 text-purple-300',
+        el: <PartyPopper className="w-3 h-3" />,
+      };
+    case 'goal':
+      return {
+        cellBg: 'bg-amber-500/12 border-amber-500/35',
+        chipCls: 'bg-amber-500/20 text-amber-300',
+        el: <Target className="w-3 h-3" />,
+      };
+    case 'birthday':
+      return {
+        cellBg: 'bg-pink-500/12 border-pink-500/35',
+        chipCls: 'bg-pink-500/20 text-pink-300',
+        el: <Cake className="w-3 h-3" />,
+      };
+    case 'bill':
+      return {
+        cellBg: 'bg-amber-500/12 border-amber-500/35',
+        chipCls: 'bg-amber-500/20 text-amber-300',
+        el: <Receipt className="w-3 h-3" />,
+      };
+    case 'work':
+      return {
+        cellBg: 'bg-indigo-500/12 border-indigo-500/35',
+        chipCls: 'bg-indigo-500/20 text-indigo-300',
+        el: <Briefcase className="w-3 h-3" />,
+      };
+    default:
+      return {
+        cellBg: 'bg-emerald-500/10 border-emerald-500/30',
+        chipCls: 'bg-emerald-500/15 text-emerald-300',
+        el: <Bell className="w-3 h-3" />,
+      };
+  }
+}
+
 function toDateKey(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+    d.getDate()
+  ).padStart(2, '0')}`;
 }
 
 function reminderOccursOn(rem: CalendarReminder, dateKey: string): boolean {
+  if (rem.endDate && rem.endDate >= rem.date) {
+    if (dateKey >= rem.date && dateKey <= rem.endDate) return true;
+  }
   if (rem.date === dateKey) return true;
   if (rem.repeat === 'none') return false;
   if (dateKey < rem.date) return false;
@@ -78,6 +166,12 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
   const year = viewDate.getFullYear();
   const month = viewDate.getMonth();
 
+  const jumpToDate = (dateKey: string) => {
+    setSelectedDate(dateKey);
+    const d = new Date(`${dateKey}T00:00:00`);
+    setViewDate(new Date(d.getFullYear(), d.getMonth(), 1));
+  };
+
   const calendarCells = useMemo(() => {
     const firstDayIdx = new Date(year, month, 1).getDay();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -111,16 +205,17 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
     return tasksByDate.get(selectedDate) || [];
   }, [tasksByDate, selectedDate]);
 
-  // Next 7 days agenda
-  const upcoming7Days = useMemo(() => {
+  // Next 14 days agenda
+  const upcomingReminders = useMemo(() => {
     const items: Array<{
       dateKey: string;
       label: string;
       reminder: CalendarReminder;
       done: boolean;
     }> = [];
+    const seen = new Set<string>();
     const base = new Date();
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 14; i++) {
       const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
       const key = toDateKey(d);
       const label =
@@ -131,6 +226,10 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
           : d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
       for (const r of reminders) {
         if (reminderOccursOn(r, key)) {
+          // Deduplicate multi-day trip span in upcoming list
+          const dedupeKey = r.endDate ? `${r.id}` : `${key}_${r.id}`;
+          if (seen.has(dedupeKey)) continue;
+          seen.add(dedupeKey);
           items.push({ dateKey: key, label, reminder: r, done: isReminderDoneOn(r, key) });
         }
       }
@@ -148,6 +247,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
       time: time || undefined,
       repeat,
       category,
+      sourceType: 'manual',
       notes: notes.trim() || undefined,
       done: false,
       completedDates: [],
@@ -188,9 +288,9 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-      {/* Left: Interactive Monthly Calendar */}
+      {/* Left: Interactive Monthly Calendar with Pastel Highlights & Small Icons */}
       <div className="lg:col-span-7 rounded-2xl bg-[#12151E] border border-white/8 p-4 sm:p-5 space-y-4">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <CalendarIcon className="w-4 h-4 text-emerald-400" />
             <h2 className="text-sm font-bold text-white">{monthLabel}</h2>
@@ -198,11 +298,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => {
-                const now = new Date();
-                setViewDate(new Date(now.getFullYear(), now.getMonth(), 1));
-                setSelectedDate(todayKey);
-              }}
+              onClick={() => jumpToDate(todayKey)}
               className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-semibold text-slate-300"
             >
               Today
@@ -224,6 +320,25 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
           </div>
         </div>
 
+        {/* Legend Strip */}
+        <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-400">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300">
+            <Palmtree className="w-3 h-3" /> Trip
+          </span>
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300">
+            <Dumbbell className="w-3 h-3" /> Gym
+          </span>
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300">
+            <PartyPopper className="w-3 h-3" /> Event
+          </span>
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300">
+            <Target className="w-3 h-3" /> Goal / Bill
+          </span>
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-pink-500/15 text-pink-300">
+            <Cake className="w-3 h-3" /> Birthday
+          </span>
+        </div>
+
         {/* Weekday Headers */}
         <div className="grid grid-cols-7 gap-1.5 text-center">
           {WEEKDAYS.map((w) => (
@@ -237,7 +352,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
         <div className="grid grid-cols-7 gap-1.5">
           {calendarCells.map((cell, idx) => {
             if (!cell.dateKey) {
-              return <div key={`empty_${idx}`} className="h-16 sm:h-20 rounded-xl bg-white/[0.01]" />;
+              return <div key={`empty_${idx}`} className="h-18 sm:h-20 rounded-xl bg-white/[0.01]" />;
             }
             const dayRems = reminders.filter((r) => reminderOccursOn(r, cell.dateKey!));
             const dayTasks = tasksByDate.get(cell.dateKey) || [];
@@ -247,17 +362,27 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
               dayRems.filter((r) => !isReminderDoneOn(r, cell.dateKey!)).length +
               dayTasks.filter((t) => t.status !== 'done').length;
 
+            // Highlight cell with light pastel tint based on highest-priority item on this date
+            const primaryIcon =
+              dayRems.length > 0 ? resolveIconType(dayRems[0]) : dayTasks.length > 0 ? 'work' : null;
+            const highlightCls = primaryIcon ? getIconStyle(primaryIcon).cellBg : 'bg-[#0B0D12] border-white/6';
+
+            // Unique icons for this day
+            const iconBadges = Array.from(
+              new Map(dayRems.map((r) => [resolveIconType(r), getIconStyle(resolveIconType(r))])).entries()
+            );
+
             return (
               <button
                 key={cell.dateKey}
                 type="button"
                 onClick={() => setSelectedDate(cell.dateKey!)}
-                className={`h-16 sm:h-20 rounded-xl p-1.5 flex flex-col justify-between text-left border transition ${
+                className={`h-18 sm:h-20 rounded-xl p-1.5 flex flex-col justify-between text-left border transition ${
                   isSelected
-                    ? 'bg-emerald-500/15 border-emerald-500/60 ring-1 ring-emerald-500/40'
+                    ? 'bg-emerald-500/20 border-emerald-500 ring-2 ring-emerald-500/40'
                     : isToday
-                    ? 'bg-indigo-500/10 border-indigo-500/40'
-                    : 'bg-[#0B0D12] border-white/6 hover:border-white/20'
+                    ? `${highlightCls} ring-1 ring-indigo-500/60`
+                    : `${highlightCls} hover:border-white/30`
                 }`}
               >
                 <div className="flex items-center justify-between">
@@ -267,74 +392,77 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
                         ? 'text-emerald-300'
                         : isToday
                         ? 'text-indigo-300'
-                        : 'text-slate-300'
+                        : 'text-slate-200'
                     }`}
                   >
                     {cell.day}
                   </span>
                   {openCount > 0 && (
-                    <span className="text-[9px] font-mono-num px-1 rounded bg-white/10 text-slate-300">
+                    <span className="text-[9px] font-mono-num font-bold px-1 rounded bg-white/15 text-white">
                       {openCount}
                     </span>
                   )}
                 </div>
-                <div className="flex flex-wrap gap-1">
-                  {dayRems.slice(0, 4).map((r) => (
+
+                {/* Small Icons Strip */}
+                <div className="flex flex-wrap items-center gap-1">
+                  {iconBadges.slice(0, 3).map(([k, meta]) => (
                     <span
-                      key={r.id}
-                      className="w-2 h-2 rounded-full"
-                      style={{
-                        backgroundColor: CATEGORY_META[r.category].dot,
-                        opacity: isReminderDoneOn(r, cell.dateKey!) ? 0.3 : 1,
-                      }}
-                    />
+                      key={k}
+                      className={`p-0.5 rounded-md inline-flex items-center justify-center ${meta.chipCls}`}
+                    >
+                      {meta.el}
+                    </span>
                   ))}
-                  {dayTasks.slice(0, 2).map((t) => (
-                    <span
-                      key={t.id}
-                      className="w-2 h-2 rounded-sm bg-amber-400"
-                      style={{ opacity: t.status === 'done' ? 0.3 : 1 }}
-                    />
-                  ))}
+                  {dayTasks.length > 0 && (
+                    <span className="p-0.5 rounded-md inline-flex items-center justify-center bg-amber-500/20 text-amber-300">
+                      <CheckSquare className="w-3 h-3" />
+                    </span>
+                  )}
                 </div>
               </button>
             );
           })}
         </div>
 
-        {/* Upcoming 7 Days Strip */}
+        {/* Upcoming 14 Days Strip */}
         <div className="pt-3 border-t border-white/8 space-y-2">
           <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            <Bell className="w-3.5 h-3.5 text-amber-400" /> Next 7 Days Reminders ({upcoming7Days.length})
+            <Bell className="w-3.5 h-3.5 text-amber-400" /> Upcoming Reminders & Events ({upcomingReminders.length})
           </div>
-          {upcoming7Days.length === 0 ? (
-            <p className="text-xs text-slate-500">No upcoming reminders scheduled for the next 7 days.</p>
+          {upcomingReminders.length === 0 ? (
+            <p className="text-xs text-slate-500">No upcoming reminders scheduled for the next 14 days.</p>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {upcoming7Days.slice(0, 6).map((item) => (
-                <div
-                  key={`${item.dateKey}_${item.reminder.id}`}
-                  onClick={() => setSelectedDate(item.dateKey)}
-                  className="p-2.5 rounded-xl bg-[#0B0D12] border border-white/6 hover:border-emerald-500/40 cursor-pointer flex items-center justify-between gap-2"
-                >
-                  <div className="min-w-0">
-                    <div
-                      className={`text-xs font-semibold truncate ${
-                        item.done ? 'line-through text-slate-500' : 'text-white'
-                      }`}
-                    >
-                      {item.reminder.title}
-                    </div>
-                    <div className="text-[10px] text-slate-400">
-                      {item.label}
-                      {item.reminder.time ? ` · ${item.reminder.time}` : ''}
+              {upcomingReminders.slice(0, 8).map((item) => {
+                const iconMeta = getIconStyle(resolveIconType(item.reminder));
+                return (
+                  <div
+                    key={`${item.dateKey}_${item.reminder.id}`}
+                    onClick={() => jumpToDate(item.dateKey)}
+                    className="p-2.5 rounded-xl bg-[#0B0D12] border border-white/6 hover:border-emerald-500/40 cursor-pointer flex items-center justify-between gap-2"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className={`p-1.5 rounded-lg shrink-0 ${iconMeta.chipCls}`}>
+                        {iconMeta.el}
+                      </span>
+                      <div className="min-w-0">
+                        <div
+                          className={`text-xs font-semibold truncate ${
+                            item.done ? 'line-through text-slate-500' : 'text-white'
+                          }`}
+                        >
+                          {item.reminder.title}
+                        </div>
+                        <div className="text-[10px] text-slate-400">
+                          {item.label}
+                          {item.reminder.time ? ` · ${item.reminder.time}` : ''}
+                        </div>
+                      </div>
                     </div>
                   </div>
-                  <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0 ${CATEGORY_META[item.reminder.category].badge}`}>
-                    {CATEGORY_META[item.reminder.category].label}
-                  </span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -350,7 +478,6 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
             <h3 className="text-sm font-bold text-white">{selectedLabel}</h3>
           </div>
 
-          {/* Add Reminder Form */}
           <form onSubmit={handleAddReminder} className="space-y-2.5 pt-1">
             <input
               type="text"
@@ -400,7 +527,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
               <button
                 type="submit"
                 disabled={!title.trim()}
-                className="flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-xs font-semibold text-slate-950 transition"
+                className="flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-55 text-xs font-semibold text-slate-950 transition"
               >
                 <Plus className="w-3.5 h-3.5" /> Add
               </button>
@@ -411,7 +538,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
         {/* Reminders on Selected Date */}
         <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-2.5">
           <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            Reminders ({selectedDayReminders.length})
+            Reminders & Synced Events ({selectedDayReminders.length})
           </div>
           {selectedDayReminders.length === 0 ? (
             <p className="text-xs text-slate-500 py-3">No reminders for this date.</p>
@@ -419,6 +546,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
             <div className="space-y-2">
               {selectedDayReminders.map((rem) => {
                 const done = isReminderDoneOn(rem, selectedDate);
+                const iconMeta = getIconStyle(resolveIconType(rem));
                 return (
                   <div
                     key={rem.id}
@@ -437,8 +565,17 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
                         )}
                       </button>
                       <div className="min-w-0">
-                        <div className={`text-xs font-semibold ${done ? 'line-through text-slate-500' : 'text-white'}`}>
-                          {rem.title}
+                        <div className="flex items-center gap-1.5">
+                          <span className={`p-1 rounded-md shrink-0 ${iconMeta.chipCls}`}>
+                            {iconMeta.el}
+                          </span>
+                          <span
+                            className={`text-xs font-semibold ${
+                              done ? 'line-through text-slate-500' : 'text-white'
+                            }`}
+                          >
+                            {rem.title}
+                          </span>
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[10px]">
                           {rem.time && (
@@ -471,7 +608,6 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
             </div>
           )}
 
-          {/* Tasks Due on Selected Date */}
           {selectedDayTasks.length > 0 && (
             <div className="pt-3 border-t border-white/8 space-y-2">
               <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-300">

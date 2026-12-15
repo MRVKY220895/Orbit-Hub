@@ -96,16 +96,30 @@ export interface FocusSessionLog {
 
 export type ReminderRepeat = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly';
 export type ReminderCategory = 'personal' | 'work' | 'birthday' | 'bill' | 'health' | 'other';
+export type ReminderIconType =
+  | 'vacation'
+  | 'dumbbell'
+  | 'event'
+  | 'goal'
+  | 'birthday'
+  | 'bill'
+  | 'work'
+  | 'bell';
 
 export interface CalendarReminder {
   id: string;
   title: string;
   /** YYYY-MM-DD */
   date: string;
+  /** Optional YYYY-MM-DD end date for multi-day highlights (e.g., trips) */
+  endDate?: string;
   /** Optional HH:mm */
   time?: string;
   repeat: ReminderRepeat;
   category: ReminderCategory;
+  icon?: ReminderIconType;
+  sourceType?: 'trip' | 'event' | 'gym' | 'goal' | 'manual';
+  sourceId?: string;
   notes?: string;
   done?: boolean;
   /** Tracks which YYYY-MM-DD occurrences were checked off for repeating reminders */
@@ -113,11 +127,36 @@ export interface CalendarReminder {
   createdAt: string;
 }
 
+export type GoalHorizon = 'short' | 'long';
+export type GoalCategory = 'career' | 'finance' | 'health' | 'travel' | 'personal' | 'learning';
+
+export interface GoalMilestone {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+export interface LifeGoal {
+  id: string;
+  title: string;
+  horizon: GoalHorizon;
+  category: GoalCategory;
+  targetDate?: string;
+  progressPct: number; // 0..100
+  milestones: GoalMilestone[];
+  notes?: string;
+  completed?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface TasksDatabase {
   version: number;
   tasks: TaskItem[];
   /** Calendar & recurring reminders */
   reminders?: CalendarReminder[];
+  /** Long-term & short-term life goals */
+  goals?: LifeGoal[];
   /** OneNote-style notebooks/sections and rich pages */
   noteSections?: NoteSection[];
   notePages?: NotePage[];

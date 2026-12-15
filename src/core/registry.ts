@@ -50,14 +50,14 @@ export const MICRO_APPS: MicroAppDefinition[] = [
   },
   {
     id: 'travel',
-    name: 'Travel Planner',
-    tagline: 'E2E Trips, Day Routes, Maps & Stays',
+    name: 'Planner',
+    tagline: 'Trips, Routes, Stays & Event Planner',
     description:
-      'Plan trips end-to-end: dates & days, day-by-day places to visit, leg distances, 1-click Google Maps multi-stop routes, stays, transport & packing.',
+      'Complete Trip & Event Planner: day-by-day routes, Google Maps, budget vs actuals, trip splits, guest RSVPs, vendors, and Calendar sync.',
     iconName: 'compass',
     accent: '#06B6D4',
     status: 'active',
-    version: '3.4.0',
+    version: '3.7.0',
     component: TravelApp,
   },
   {

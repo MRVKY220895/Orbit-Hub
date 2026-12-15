@@ -15,8 +15,16 @@ import {
   LayoutDashboard,
   Pencil,
 } from 'lucide-react';
+import { ResponsiveContainer, AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
 import type { MicroAppProps } from '../../core/types';
-import { computeStreak, formatPace, loadHabitsDB, saveHabitsDB, toDateKey } from './store';
+import {
+  computeStreak,
+  formatPace,
+  loadHabitsDB,
+  saveHabitsDB,
+  syncGymSplitToCalendar,
+  toDateKey,
+} from './store';
 import type {
   BodyWeightEntry,
   HabitItem,
@@ -268,14 +276,16 @@ export const HabitsApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
     const plan: WorkoutPlan = {
       id: `plan_${Date.now().toString(36)}`,
       name: newPlanName.trim(),
-      dayLabel: newPlanDays.trim() || 'Custom',
+      dayLabel: newPlanDays.trim() || 'Mon / Thu',
       exercises: [],
     };
     await persistPatch((curr) => ({ ...curr, workoutPlans: [...curr.workoutPlans, plan] }));
+    await syncGymSplitToCalendar(profile.id, plan).catch(() => {});
+    onDataMutated();
     setSelectedPlanId(plan.id);
     setNewPlanName('');
     setNewPlanDays('');
-    showToast('Workout plan created');
+    showToast('Workout split added & synced to Calendar (Dumbbell)');
   };
 
   const handleAddExerciseToPlan = async (e: React.FormEvent) => {
@@ -423,16 +433,19 @@ export const HabitsApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
   const handleUpdatePlanMeta = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedPlan || !editPlanName.trim()) return;
+    const updatedPlan: WorkoutPlan = {
+      ...selectedPlan,
+      name: editPlanName.trim(),
+      dayLabel: editPlanDays.trim() || 'Custom',
+    };
     await persistPatch((curr) => ({
       ...curr,
-      workoutPlans: curr.workoutPlans.map((p) =>
-        p.id === selectedPlan.id
-          ? { ...p, name: editPlanName.trim(), dayLabel: editPlanDays.trim() || 'Custom' }
-          : p
-      ),
+      workoutPlans: curr.workoutPlans.map((p) => (p.id === selectedPlan.id ? updatedPlan : p)),
     }));
+    await syncGymSplitToCalendar(profile.id, updatedPlan).catch(() => {});
+    onDataMutated();
     setEditingPlan(false);
-    showToast('Workout split updated');
+    showToast('Workout split updated & synced to Calendar');
   };
 
   const handleDeletePlan = async (planId: string) => {
@@ -440,9 +453,19 @@ export const HabitsApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
       ...curr,
       workoutPlans: curr.workoutPlans.filter((p) => p.id !== planId),
     }));
+    await syncGymSplitToCalendar(profile.id, null, planId).catch(() => {});
+    onDataMutated();
     setSelectedPlanId('');
     setEditingPlan(false);
-    showToast('Workout split deleted');
+    showToast('Workout split deleted & removed from Calendar');
+  };
+
+  const handleSyncAllSplitsToCalendar = async () => {
+    for (const p of db.workoutPlans) {
+      await syncGymSplitToCalendar(profile.id, p).catch(() => {});
+    }
+    onDataMutated();
+    showToast('All gym workout splits synced to Calendar with Dumbbell icon!');
   };
 
   const handleDeleteWorkoutSession = async (id: string) => {
@@ -647,6 +670,84 @@ export const HabitsApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
                         </span>
                       </div>
                     ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Fitness Analytics Graphs */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-300">
+                  Body Weight Trend (kg)
+                </h3>
+                {db.bodyWeights.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-10 text-center">Log weights to see trend chart</p>
+                ) : (
+                  <div className="h-44">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart
+                        data={db.bodyWeights
+                          .slice(0, 12)
+                          .reverse()
+                          .map((bw) => ({ date: bw.date.slice(5), kg: bw.weightKg }))}
+                      >
+                        <XAxis dataKey="date" tick={{ fontSize: 10 }} />
+                        <YAxis domain={['auto', 'auto']} tick={{ fontSize: 10 }} width={32} />
+                        <Tooltip />
+                        <Area type="monotone" dataKey="kg" stroke="#6366F1" fill="#6366F1" fillOpacity={0.2} />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-300">
+                  Gym Volume (kg / session)
+                </h3>
+                {db.workoutSessions.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-10 text-center">Finish a workout to see volume chart</p>
+                ) : (
+                  <div className="h-44">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={db.workoutSessions
+                          .slice(0, 8)
+                          .reverse()
+                          .map((s) => ({ date: s.date.slice(5), vol: s.totalVolumeKg }))}
+                      >
+                        <XAxis dataKey="date" tick={{ fontSize: 10 }} />
+                        <YAxis tick={{ fontSize: 10 }} width={36} />
+                        <Tooltip />
+                        <Bar dataKey="vol" fill="#10B981" radius={[5, 5, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-cyan-300">
+                  Running Distance (km)
+                </h3>
+                {db.runs.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-10 text-center">Log runs to see distance chart</p>
+                ) : (
+                  <div className="h-44">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={db.runs
+                          .slice(0, 8)
+                          .reverse()
+                          .map((r) => ({ date: r.date.slice(5), km: r.distanceKm }))}
+                      >
+                        <XAxis dataKey="date" tick={{ fontSize: 10 }} />
+                        <YAxis tick={{ fontSize: 10 }} width={28} />
+                        <Tooltip />
+                        <Bar dataKey="km" fill="#06B6D4" radius={[5, 5, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
                   </div>
                 )}
               </div>
@@ -1022,40 +1123,49 @@ export const HabitsApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
                     <div>
                       <h2 className="text-sm font-bold text-white">Planned Workout Splits</h2>
                       <p className="text-[11px] text-slate-400">
-                        Select a split to customize exercises or launch a live sets/reps/weight session.
+                        Select, add, edit, or delete splits. Weekdays automatically sync with Calendar (Dumbbell icon).
                       </p>
                     </div>
-                    {selectedPlan && (
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditPlanName(selectedPlan.name);
-                            setEditPlanDays(selectedPlan.dayLabel);
-                            setEditingPlan((v) => !v);
-                          }}
-                          title="Edit Split Name & Days"
-                          className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeletePlan(selectedPlan.id)}
-                          title="Delete Split"
-                          className="p-2 rounded-xl bg-white/5 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => startWorkoutFromPlan(selectedPlan)}
-                          className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-bold text-slate-950 transition"
-                        >
-                          <Play className="w-3.5 h-3.5" /> Start "{selectedPlan.name.split('(')[0].trim()}"
-                        </button>
-                      </div>
-                    )}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={handleSyncAllSplitsToCalendar}
+                        className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-xs font-semibold text-indigo-300"
+                      >
+                        <Calendar className="w-3.5 h-3.5" /> Sync All to Calendar
+                      </button>
+                      {selectedPlan && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditPlanName(selectedPlan.name);
+                              setEditPlanDays(selectedPlan.dayLabel);
+                              setEditingPlan((v) => !v);
+                            }}
+                            title="Edit Split Name & Days"
+                            className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeletePlan(selectedPlan.id)}
+                            title="Delete Split"
+                            className="p-2 rounded-xl bg-white/5 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => startWorkoutFromPlan(selectedPlan)}
+                            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-bold text-slate-950 transition"
+                          >
+                            <Play className="w-3.5 h-3.5" /> Start "{selectedPlan.name.split('(')[0].trim()}"
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
 
                   {/* Inline Edit Split Name & Days */}
@@ -1178,29 +1288,55 @@ export const HabitsApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
                     </div>
                   )}
 
-                  {/* Create New Split */}
-                  <form onSubmit={handleAddPlan} className="pt-3 border-t border-white/8 flex flex-wrap gap-2">
-                    <input
-                      type="text"
-                      placeholder="New workout split name (e.g., Arms & Core)"
-                      value={newPlanName}
-                      onChange={(e) => setNewPlanName(e.target.value)}
-                      className="flex-1 min-w-[180px] px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white placeholder:text-slate-500"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Days (e.g., Sun)"
-                      value={newPlanDays}
-                      onChange={(e) => setNewPlanDays(e.target.value)}
-                      className="w-28 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white placeholder:text-slate-500"
-                    />
-                    <button
-                      type="submit"
-                      disabled={!newPlanName.trim()}
-                      className="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 disabled:opacity-40 text-xs font-semibold text-white"
-                    >
-                      + New Split
-                    </button>
+                  {/* Create New Planned Workout Split with Clickable Weekday Pills */}
+                  <form onSubmit={handleAddPlan} className="pt-3 border-t border-white/8 space-y-2">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+                      + Add New Planned Workout Split
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        placeholder="Split name (e.g., Arms & Core, Upper Body)"
+                        value={newPlanName}
+                        onChange={(e) => setNewPlanName(e.target.value)}
+                        className="flex-1 min-w-[180px] px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white placeholder:text-slate-500"
+                      />
+                      <div className="flex flex-wrap gap-1">
+                        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => {
+                          const active = newPlanDays.toLowerCase().includes(day.toLowerCase());
+                          return (
+                            <button
+                              key={day}
+                              type="button"
+                              onClick={() => {
+                                const parts = newPlanDays
+                                  .split(/[/,\s]+/)
+                                  .map((s) => s.trim())
+                                  .filter(Boolean);
+                                const next = active
+                                  ? parts.filter((p) => p.toLowerCase() !== day.toLowerCase())
+                                  : [...parts, day];
+                                setNewPlanDays(next.join(' / '));
+                              }}
+                              className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition ${
+                                active
+                                  ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300'
+                                  : 'bg-[#0B0D12] border-white/10 text-slate-400 hover:text-white'
+                              }`}
+                            >
+                              {day}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={!newPlanName.trim()}
+                        className="px-4 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-55 text-xs font-bold text-slate-950"
+                      >
+                        + Add Split
+                      </button>
+                    </div>
                   </form>
                 </div>
               )}

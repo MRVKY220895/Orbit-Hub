@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   BookOpen,
   Flame,
+  Target,
   Plus,
   Search,
   CheckCircle2,
@@ -21,17 +22,38 @@ import {
   CheckSquare,
   X,
 } from 'lucide-react';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, AreaChart, Area, Cell } from 'recharts';
 import type { MicroAppProps } from '../../core/types';
 import type { EncryptedVaultBlob } from '../../core/vaultCrypto';
 import { getDeadlineBadge, loadTasksDB, saveTasksDB } from './store';
-import type { CalendarReminder, NotePage, NoteSection, TaskItem, TaskPriority, TaskStatus, TasksDatabase, TaskWorkspace } from './types';
+import type {
+  CalendarReminder,
+  LifeGoal,
+  NotePage,
+  NoteSection,
+  TaskItem,
+  TaskPriority,
+  TaskStatus,
+  TasksDatabase,
+  TaskWorkspace,
+} from './types';
 import { TaskModal } from './components/TaskModal';
 import { PersonalVaultPanel } from './components/PersonalVaultPanel';
 import { NotesPanel } from './components/NotesPanel';
 import { FocusPanel } from './components/FocusPanel';
 import { CalendarRemindersPanel } from './components/CalendarRemindersPanel';
+import { GoalsPanel } from './components/GoalsPanel';
 
-type TasksTab = 'dashboard' | 'kanban' | 'list' | 'deadlines' | 'calendar' | 'notes' | 'focus' | 'vault';
+type TasksTab =
+  | 'dashboard'
+  | 'kanban'
+  | 'list'
+  | 'deadlines'
+  | 'calendar'
+  | 'goals'
+  | 'notes'
+  | 'focus'
+  | 'vault';
 
 const COLUMNS: Array<{ id: TaskStatus; title: string; accent: string }> = [
   { id: 'backlog', title: 'Backlog', accent: '#94A3B8' },
@@ -227,6 +249,36 @@ export const TasksApp: React.FC<MicroAppProps> = ({
     await persistPatch((curr) => ({ ...curr, reminders }));
   };
 
+  const handleSaveGoals = async (goals: LifeGoal[]) => {
+    await persistPatch((curr) => ({ ...curr, goals }));
+  };
+
+  const handleSyncGoalCalendar = async (goal: LifeGoal | null, deletedId?: string) => {
+    const targetId = goal ? goal.id : deletedId;
+    if (!targetId) return;
+    const remId = `rem_goal_${targetId}`;
+    await persistPatch((curr) => {
+      const existing = (curr.reminders || []).filter((r) => r.id !== remId);
+      if (!goal || !goal.targetDate) {
+        return { ...curr, reminders: existing };
+      }
+      const rem: CalendarReminder = {
+        id: remId,
+        title: `Goal Target: ${goal.title}`,
+        date: goal.targetDate,
+        repeat: 'none',
+        category: 'personal',
+        icon: 'goal',
+        sourceType: 'goal',
+        sourceId: goal.id,
+        notes: `${goal.horizon === 'short' ? 'Short-Term' : 'Long-Term'} Goal · Progress ${goal.progressPct}%`,
+        done: Boolean(goal.completed),
+        createdAt: new Date().toISOString(),
+      };
+      return { ...curr, reminders: [rem, ...existing] };
+    });
+  };
+
   const handleCompleteFocusSession = async (minutes: number, taskId?: string, taskTitle?: string) => {
     const now = new Date();
     const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -344,6 +396,7 @@ export const TasksApp: React.FC<MicroAppProps> = ({
               { id: 'list', label: 'To-Do List', icon: <ListTodo className="w-4 h-4" /> },
               { id: 'deadlines', label: 'Deadlines', icon: <CalendarClock className="w-4 h-4" /> },
               { id: 'calendar', label: 'Calendar & Reminders', icon: <CalendarDays className="w-4 h-4 text-cyan-400" /> },
+              { id: 'goals', label: 'Goals', icon: <Target className="w-4 h-4 text-amber-400" /> },
               { id: 'notes', label: 'Notes', icon: <BookOpen className="w-4 h-4 text-indigo-400" /> },
               { id: 'focus', label: 'Focus & Pomodoro', icon: <Flame className="w-4 h-4 text-amber-400" /> },
               { id: 'vault', label: 'Personal Vault', icon: <ShieldCheck className="w-4 h-4 text-emerald-400" /> },
@@ -364,7 +417,12 @@ export const TasksApp: React.FC<MicroAppProps> = ({
           ))}
         </div>
 
-        {tab !== 'dashboard' && tab !== 'vault' && tab !== 'notes' && tab !== 'focus' && tab !== 'calendar' && (
+        {tab !== 'dashboard' &&
+          tab !== 'vault' &&
+          tab !== 'notes' &&
+          tab !== 'focus' &&
+          tab !== 'calendar' &&
+          tab !== 'goals' && (
           <div className="flex flex-wrap items-center gap-2 ml-auto">
             {/* Personal / Work Scope Filter */}
             <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-[#12151E] border border-white/8">
@@ -558,7 +616,79 @@ export const TasksApp: React.FC<MicroAppProps> = ({
                 )}
               </div>
             </div>
+
+            {/* Life Desk Analytics Graphs */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <div className="lg:col-span-6 rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                  Tasks Pipeline Breakdown
+                </h3>
+                <div className="h-48">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={COLUMNS.map((c) => ({
+                        name: c.title,
+                        count: activeTasks.filter((t) => t.status === c.id).length,
+                        color: c.accent,
+                      }))}
+                    >
+                      <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                      <YAxis allowDecimals={false} tick={{ fontSize: 11 }} width={28} />
+                      <Tooltip />
+                      <Bar dataKey="count" radius={[6, 6, 0, 0]}>
+                        {COLUMNS.map((c) => (
+                          <Cell key={c.id} fill={c.accent} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              <div className="lg:col-span-6 rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                  Focus Minutes (Last 7 Days)
+                </h3>
+                <div className="h-48">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart
+                      data={Array.from({ length: 7 }, (_, i) => {
+                        const d = new Date();
+                        d.setDate(d.getDate() - (6 - i));
+                        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+                          d.getDate()
+                        ).padStart(2, '0')}`;
+                        const mins = (db.focusSessions || [])
+                          .filter((s) => s.date === key)
+                          .reduce((a, b) => a + b.minutes, 0);
+                        return {
+                          day: d.toLocaleDateString('en-IN', { weekday: 'short' }),
+                          minutes: mins,
+                        };
+                      })}
+                    >
+                      <XAxis dataKey="day" tick={{ fontSize: 11 }} />
+                      <YAxis allowDecimals={false} tick={{ fontSize: 11 }} width={32} />
+                      <Tooltip />
+                      <Area
+                        type="monotone"
+                        dataKey="minutes"
+                        stroke="#F59E0B"
+                        fill="#F59E0B"
+                        fillOpacity={0.2}
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </div>
           </div>
+        ) : tab === 'goals' ? (
+          <GoalsPanel
+            goals={db.goals || []}
+            onSaveGoals={handleSaveGoals}
+            onSyncGoalCalendar={handleSyncGoalCalendar}
+          />
         ) : tab === 'vault' ? (
           <PersonalVaultPanel
             encryptedVault={db.encryptedVault}

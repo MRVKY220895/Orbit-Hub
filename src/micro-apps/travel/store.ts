@@ -3,7 +3,7 @@ import { loadFinanceDB, saveFinanceDB } from '../finance/store';
 import type { SplitExpense, SplitGroup } from '../finance/types';
 import { loadTasksDB, saveTasksDB } from '../tasks/store';
 import type { CalendarReminder } from '../tasks/types';
-import type { TravelDatabase, TravelTrip, TripSplitExpense, TripStop } from './types';
+import type { PlannerEvent, TravelDatabase, TravelTrip, TripSplitExpense, TripStop } from './types';
 
 export const TRAVEL_APP_ID = 'travel';
 
@@ -218,9 +218,13 @@ export async function syncTripToCalendar(profileId: string, trip: TravelTrip): P
     id: startId,
     title: `Trip: ${trip.title} (${trip.destination})`,
     date: trip.startDate,
+    endDate: trip.endDate,
     time: '08:00',
     repeat: 'none',
     category: 'personal',
+    icon: 'vacation',
+    sourceType: 'trip',
+    sourceId: trip.id,
     notes: `${trip.numDays} Days (${trip.startDate} to ${trip.endDate})${travelersText}`,
     done: false,
     createdAt: new Date().toISOString(),
@@ -240,6 +244,9 @@ export async function syncTripToCalendar(profileId: string, trip: TravelTrip): P
     time: '18:00',
     repeat: 'none',
     category: 'personal',
+    icon: 'vacation',
+    sourceType: 'trip',
+    sourceId: trip.id,
     notes: `2 days before ${trip.destination} trip (${trip.stays.length} stays, ${trip.transports.length} transit items)`,
     done: false,
     createdAt: new Date().toISOString(),
@@ -249,6 +256,51 @@ export async function syncTripToCalendar(profileId: string, trip: TravelTrip): P
   await saveTasksDB(profileId, {
     ...tasksDb,
     reminders: [startRem, packRem, ...filtered],
+  });
+}
+
+export async function removeTripFromCalendar(profileId: string, tripId: string): Promise<void> {
+  const tasksDb = await loadTasksDB(profileId);
+  const startId = `rem_trip_${tripId}`;
+  const packId = `rem_trip_pack_${tripId}`;
+  await saveTasksDB(profileId, {
+    ...tasksDb,
+    reminders: (tasksDb.reminders || []).filter(
+      (r) => r.id !== startId && r.id !== packId && r.sourceId !== tripId
+    ),
+  });
+}
+
+export async function syncEventToCalendar(profileId: string, ev: PlannerEvent): Promise<void> {
+  const tasksDb = await loadTasksDB(profileId);
+  const remId = `rem_event_${ev.id}`;
+  const rem: CalendarReminder = {
+    id: remId,
+    title: `Event: ${ev.title}`,
+    date: ev.date,
+    time: ev.time || '18:00',
+    repeat: 'none',
+    category: ev.kind === 'birthday' ? 'birthday' : 'personal',
+    icon: ev.kind === 'birthday' ? 'birthday' : 'event',
+    sourceType: 'event',
+    sourceId: ev.id,
+    notes: `${ev.venue ? `Venue: ${ev.venue} · ` : ''}${ev.guests.length} guests invited`,
+    done: false,
+    createdAt: new Date().toISOString(),
+  };
+  const filtered = (tasksDb.reminders || []).filter((r) => r.id !== remId);
+  await saveTasksDB(profileId, {
+    ...tasksDb,
+    reminders: [rem, ...filtered],
+  });
+}
+
+export async function removeEventFromCalendar(profileId: string, eventId: string): Promise<void> {
+  const tasksDb = await loadTasksDB(profileId);
+  const remId = `rem_event_${eventId}`;
+  await saveTasksDB(profileId, {
+    ...tasksDb,
+    reminders: (tasksDb.reminders || []).filter((r) => r.id !== remId && r.sourceId !== eventId),
   });
 }
 

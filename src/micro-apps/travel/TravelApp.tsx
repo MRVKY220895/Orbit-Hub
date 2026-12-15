@@ -26,7 +26,9 @@ import {
   LayoutGrid,
   Bell,
   ChevronLeft,
+  PartyPopper,
 } from 'lucide-react';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
 import type { MicroAppProps } from '../../core/types';
 import {
   buildGoogleMapsDayRouteUrl,
@@ -39,11 +41,16 @@ import {
   daysUntilTrip,
   ESSENTIAL_PACKING_ITEMS,
   loadTravelDB,
+  removeEventFromCalendar,
+  removeTripFromCalendar,
   saveTravelDB,
+  syncEventToCalendar,
   syncTripToCalendar,
 } from './store';
 import { exportTripToExcel, exportTripToPDF } from './exportTrip';
+import { EventPlannerPanel } from './components/EventPlannerPanel';
 import type {
+  PlannerEvent,
   StopCategory,
   TravelDatabase,
   TravelTrip,
@@ -70,6 +77,7 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
   const dbRef = useRef<TravelDatabase | null>(null);
   const persistChainRef = useRef<Promise<void>>(Promise.resolve());
 
+  const [plannerMode, setPlannerMode] = useState<'trips' | 'events'>('trips');
   const [selectedTripId, setSelectedTripId] = useState<string>('');
   const [tripTab, setTripTab] = useState<TripTab>('itinerary');
   const [selectedDay, setSelectedDay] = useState<number>(1);
@@ -364,8 +372,14 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
 
   const handleDeleteTrip = async (id: string) => {
     await persistPatch((curr) => ({ ...curr, trips: curr.trips.filter((t) => t.id !== id) }));
+    await removeTripFromCalendar(profile.id, id).catch(() => {});
+    onDataMutated();
     setSelectedTripId('');
-    showToast('Trip removed');
+    showToast('Trip deleted & removed from Calendar');
+  };
+
+  const handleSaveEvents = async (events: PlannerEvent[]) => {
+    await persistPatch((curr) => ({ ...curr, events }));
   };
 
   const handleAddStop = async (e: React.FormEvent) => {
@@ -590,53 +604,104 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
 
   return (
     <div className="flex flex-col h-full">
-      {/* Top Bar: Dashboard Home + Trip Selector + New Trip */}
+      {/* Top Bar: Planner Mode Switcher (Trips | Events) + Trip Pills + New Trip */}
       <div className="sticky top-0 z-20 bg-[#0B0D12]/90 backdrop-blur-md border-b border-white/6 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedTripId('');
-              setCreatingTrip(false);
-            }}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap border transition ${
-              !selectedTripId && !creatingTrip
-                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                : 'bg-[#12151E] border-white/8 text-slate-400 hover:text-white'
-            }`}
-          >
-            <LayoutGrid className="w-3.5 h-3.5" /> All Trips ({db.trips.length})
-          </button>
-          {db.trips.map((t) => (
+          {/* Mode Switcher */}
+          <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-[#12151E] border border-white/10 shrink-0">
             <button
-              key={t.id}
               type="button"
               onClick={() => {
-                setSelectedTripId(t.id);
-                setSelectedDay(1);
+                setPlannerMode('trips');
+                setSelectedTripId('');
                 setCreatingTrip(false);
               }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition ${
-                activeTrip?.id === t.id && !creatingTrip
-                  ? 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300'
-                  : 'bg-[#12151E] border-white/8 text-slate-400 hover:text-white'
+              className={`inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold transition ${
+                plannerMode === 'trips'
+                  ? 'bg-cyan-500/20 text-cyan-300'
+                  : 'text-slate-400 hover:text-white'
               }`}
             >
-              {t.destination} <span className="text-[10px] opacity-80">({t.numDays}d)</span>
+              <Compass className="w-3.5 h-3.5" /> Trips ({db.trips.length})
             </button>
-          ))}
+            <button
+              type="button"
+              onClick={() => setPlannerMode('events')}
+              className={`inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold transition ${
+                plannerMode === 'events'
+                  ? 'bg-purple-500/20 text-purple-300'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <PartyPopper className="w-3.5 h-3.5" /> Events ({(db.events || []).length})
+            </button>
+          </div>
+
+          {plannerMode === 'trips' && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedTripId('');
+                  setCreatingTrip(false);
+                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap border transition ${
+                  !selectedTripId && !creatingTrip
+                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                    : 'bg-[#12151E] border-white/8 text-slate-400 hover:text-white'
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" /> Dashboard
+              </button>
+              {db.trips.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedTripId(t.id);
+                    setSelectedDay(1);
+                    setCreatingTrip(false);
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition ${
+                    activeTrip?.id === t.id && !creatingTrip
+                      ? 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300'
+                      : 'bg-[#12151E] border-white/8 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {t.destination} <span className="text-[10px] opacity-80">({t.numDays}d)</span>
+                </button>
+              ))}
+            </>
+          )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setCreatingTrip((v) => !v)}
-          className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-bold text-slate-950 transition shrink-0"
-        >
-          <Plus className="w-4 h-4" /> New Trip
-        </button>
+        {plannerMode === 'trips' && (
+          <button
+            type="button"
+            onClick={() => setCreatingTrip((v) => !v)}
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-bold text-slate-950 transition shrink-0"
+          >
+            <Plus className="w-4 h-4" /> New Trip
+          </button>
+        )}
       </div>
 
       <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 pb-24 sm:pb-8 max-w-7xl w-full mx-auto space-y-5">
+        {plannerMode === 'events' ? (
+          <EventPlannerPanel
+            events={db.events || []}
+            onSaveEvents={handleSaveEvents}
+            onSyncEventCalendar={(ev) => {
+              syncEventToCalendar(profile.id, ev).then(() => onDataMutated());
+              showToast(`Synced "${ev.title}" to Calendar & Reminders`);
+            }}
+            onRemoveEventCalendar={(eventId) => {
+              removeEventFromCalendar(profile.id, eventId).then(() => onDataMutated());
+              showToast('Event removed from Calendar');
+            }}
+          />
+        ) : (
+        <>
         {/* ================= TRAVEL DASHBOARD LANDING PAGE ================= */}
         {!activeTrip && !creatingTrip && (
           <div className="space-y-5">
@@ -679,6 +744,40 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
                 </div>
               </div>
             </div>
+
+            {/* Trip Budget vs Actuals Graph */}
+            {db.trips.length > 0 && (
+              <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                  Trip Budget vs Estimated vs Actual Spend (₹)
+                </h3>
+                <div className="h-48">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={db.trips.slice(0, 6).map((t) => ({
+                        name: t.destination,
+                        Target: t.budgetTarget || 0,
+                        Estimated:
+                          t.stays.reduce((a, x) => a + (x.costTotal || 0), 0) +
+                          t.transports.reduce((a, x) => a + (x.cost || 0), 0) +
+                          t.stops.reduce((a, x) => a + (x.estimatedCost || 0), 0),
+                        Actual:
+                          t.stays.reduce((a, x) => a + (x.actualCost ?? 0), 0) +
+                          t.transports.reduce((a, x) => a + (x.actualCost ?? 0), 0) +
+                          t.stops.reduce((a, x) => a + (x.actualCost ?? 0), 0),
+                      }))}
+                    >
+                      <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} width={48} />
+                      <Tooltip />
+                      <Bar dataKey="Target" fill="#6366F1" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="Estimated" fill="#F59E0B" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="Actual" fill="#10B981" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            )}
 
             {db.trips.length === 0 ? (
               <div className="rounded-2xl bg-[#12151E] border border-white/8 p-10 text-center space-y-3">
@@ -2151,6 +2250,8 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
               </div>
             )}
           </>
+        )}
+        </>
         )}
       </div>
 

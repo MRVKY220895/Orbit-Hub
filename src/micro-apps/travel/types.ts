@@ -88,8 +88,53 @@ export interface TravelTrip {
   updatedAt: string;
 }
 
+export type EventKind = 'birthday' | 'wedding' | 'party' | 'family' | 'corporate' | 'other';
+
+export interface EventGuest {
+  id: string;
+  name: string;
+  phone?: string;
+  partySize: number;
+  rsvp: 'invited' | 'confirmed' | 'declined';
+  note?: string;
+}
+
+export interface EventVendor {
+  id: string;
+  role: string; // e.g., Venue, Catering, Decor, Photography
+  name: string;
+  contact?: string;
+  estimatedCost: number;
+  actualCost?: number;
+  paid: boolean;
+}
+
+export interface EventChecklistItem {
+  id: string;
+  time?: string;
+  text: string;
+  done: boolean;
+}
+
+export interface PlannerEvent {
+  id: string;
+  title: string;
+  kind: EventKind;
+  date: string; // YYYY-MM-DD
+  time?: string;
+  venue: string;
+  budgetTarget: number;
+  guests: EventGuest[];
+  vendors: EventVendor[];
+  checklist: EventChecklistItem[];
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface TravelDatabase {
   version: number;
   trips: TravelTrip[];
+  events?: PlannerEvent[];
   updatedAt: string;
 }
