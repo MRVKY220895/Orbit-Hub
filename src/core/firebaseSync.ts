@@ -185,51 +185,84 @@ export function initCloudAuthListener(): void {
   }
 }
 
-export async function signUpWithEmail(email: string, password: string): Promise<void> {
-  const { auth } = getFirebaseInstances();
-  const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
-  if (cred.user && !cred.user.emailVerified) {
-    await sendEmailVerification(cred.user);
+function formatFriendlyAuthError(err: unknown): Error {
+  const raw = err instanceof Error ? err.message : String(err || 'Authentication failed');
+  if (raw.includes('auth/operation-not-allowed')) {
+    return new Error(
+      'This sign-in provider is not enabled yet in Firebase Console. Enable Email/Password (and Google) under Authentication → Sign-in method: https://console.firebase.google.com/project/orbit-hub-66a1c/authentication/providers'
+    );
   }
-  emitStatus({
-    user: {
-      uid: cred.user.uid,
-      email: cred.user.email,
-      displayName: cred.user.displayName,
-      emailVerified: cred.user.emailVerified,
-    },
-    lastError: null,
-  });
+  if (raw.includes('auth/unauthorized-domain')) {
+    return new Error(
+      'This domain is not authorized in Firebase Auth. Add it under Firebase Console → Authentication → Settings → Authorized domains.'
+    );
+  }
+  if (raw.includes('auth/invalid-credential') || raw.includes('auth/wrong-password')) {
+    return new Error('Incorrect email or password. If you are new, click "Create Account" / "Sign Up" first.');
+  }
+  if (raw.includes('auth/email-already-in-use')) {
+    return new Error('An account with this email already exists — switch to Sign In.');
+  }
+  return err instanceof Error ? err : new Error(raw);
+}
+
+export async function signUpWithEmail(email: string, password: string): Promise<void> {
+  try {
+    const { auth } = getFirebaseInstances();
+    const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+    if (cred.user && !cred.user.emailVerified) {
+      await sendEmailVerification(cred.user);
+    }
+    emitStatus({
+      user: {
+        uid: cred.user.uid,
+        email: cred.user.email,
+        displayName: cred.user.displayName,
+        emailVerified: cred.user.emailVerified,
+      },
+      lastError: null,
+    });
+  } catch (err) {
+    throw formatFriendlyAuthError(err);
+  }
 }
 
 export async function signInWithEmail(email: string, password: string): Promise<void> {
-  const { auth } = getFirebaseInstances();
-  const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-  emitStatus({
-    user: {
-      uid: cred.user.uid,
-      email: cred.user.email,
-      displayName: cred.user.displayName,
-      emailVerified: cred.user.emailVerified,
-    },
-    lastError: null,
-  });
+  try {
+    const { auth } = getFirebaseInstances();
+    const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+    emitStatus({
+      user: {
+        uid: cred.user.uid,
+        email: cred.user.email,
+        displayName: cred.user.displayName,
+        emailVerified: cred.user.emailVerified,
+      },
+      lastError: null,
+    });
+  } catch (err) {
+    throw formatFriendlyAuthError(err);
+  }
 }
 
 export async function signInWithGoogleCloud(): Promise<void> {
-  const { auth } = getFirebaseInstances();
-  const provider = new GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: 'select_account' });
-  const cred = await signInWithPopup(auth, provider);
-  emitStatus({
-    user: {
-      uid: cred.user.uid,
-      email: cred.user.email,
-      displayName: cred.user.displayName,
-      emailVerified: cred.user.emailVerified,
-    },
-    lastError: null,
-  });
+  try {
+    const { auth } = getFirebaseInstances();
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    const cred = await signInWithPopup(auth, provider);
+    emitStatus({
+      user: {
+        uid: cred.user.uid,
+        email: cred.user.email,
+        displayName: cred.user.displayName,
+        emailVerified: cred.user.emailVerified,
+      },
+      lastError: null,
+    });
+  } catch (err) {
+    throw formatFriendlyAuthError(err);
+  }
 }
 
 export async function requestPasswordReset(email: string): Promise<void> {

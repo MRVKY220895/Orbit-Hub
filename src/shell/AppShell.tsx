@@ -80,7 +80,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [pomo, setPomo] = useState<PomodoroState>(() => getPomodoroState());
   const [cloud, setCloud] = useState<CloudSyncStatus>(() => getCloudSyncStatus());
   const [isOnline, setIsOnline] = useState<boolean>(() => navigator.onLine);
-  const [appVersion, setAppVersion] = useState<string>('3.18.0');
+  const [appVersion, setAppVersion] = useState<string>('3.18.1');
   const [railPinned, setRailPinned] = useState<boolean>(
     () => localStorage.getItem('orbitSidebarPinned') === '1'
   );
