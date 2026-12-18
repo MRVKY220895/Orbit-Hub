@@ -250,7 +250,13 @@ export const OnboardingWalkthrough: React.FC<OnboardingWalkthroughProps> = ({
       )}
 
       {/* Walkthrough Card — transparent frosted glass */}
-      <div className="relative z-[72] w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl orbit-walkthrough-glass overflow-hidden">
+      <div
+        className="relative z-[72] w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl orbit-walkthrough-glass overflow-hidden"
+        style={{
+          backdropFilter: 'blur(24px) saturate(160%)',
+          WebkitBackdropFilter: 'blur(24px) saturate(160%)',
+        }}
+      >
         {/* Progress bar */}
         <div className="h-1 w-full bg-white/10">
           <div
@@ -370,7 +376,7 @@ export const OnboardingWalkthrough: React.FC<OnboardingWalkthroughProps> = ({
             </div>
           </div>
 
-          <div className="hidden sm:flex items-center justify-end gap-1.5 text-[10px] text-slate-300/80 -mt-1">
+          <div className="hidden sm:flex items-center justify-end gap-1.5 text-[10px] text-slate-400 -mt-1">
             <Keyboard className="w-3 h-3" /> Use ← → arrow keys or Esc
           </div>
         </div>

@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { formatINR } from '../store';
+import { compressImageFileToDataUrl } from '../../../core/imageCompress';
 import type { InsuranceDocument, InsurancePolicy } from '../types';
 
 interface InsuranceVaultSectionProps {
@@ -120,23 +121,24 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
     setShowForm(true);
   };
 
-  const handleDocUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleDocUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file || file.size > 4 * 1024 * 1024) return;
-    const reader = new FileReader();
-    reader.onload = () => {
+    try {
+      const processed = await compressImageFileToDataUrl(file, { maxDim: 1400, quality: 0.8 });
       const doc: InsuranceDocument = {
         id: `doc_${Date.now().toString(36)}`,
         name: file.name,
-        mimeType: file.type || 'application/octet-stream',
-        dataUrl: String(reader.result),
-        sizeBytes: file.size,
+        mimeType: processed.mimeType,
+        dataUrl: processed.dataUrl,
+        sizeBytes: processed.sizeBytes,
         uploadedAt: new Date().toISOString(),
       };
       setDocs((prev) => [...prev, doc]);
-    };
-    reader.readAsDataURL(file);
+    } catch {
+      // Ignore unreadable files
+    }
   };
 
   const handleSave = (e: React.FormEvent) => {

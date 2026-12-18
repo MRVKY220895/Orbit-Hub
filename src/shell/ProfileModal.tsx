@@ -103,8 +103,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               </h2>
               <p className="text-[11px] text-slate-400">
                 {isOnboarding
-                  ? 'Create a clean personal workspace backed by your own Google Drive'
-                  : 'Each profile has its own isolated apps & personal Google Drive path'}
+                  ? 'Local-first workspace · Optional Zero-Knowledge Cloud Sync & offline backups'
+                  : 'Each profile stays isolated with its own role, currency & backup settings'}
               </p>
             </div>
           </div>
@@ -402,7 +402,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
 
                 <div>
                   <label className="block text-[11px] text-slate-400 mb-1 flex items-center gap-1">
-                    <FolderOpen className="w-3 h-3 text-emerald-400" /> Google Drive Folder Path
+                    <FolderOpen className="w-3 h-3 text-emerald-400" /> Backup Folder (optional)
                   </label>
                   <input
                     type="text"
@@ -414,8 +414,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 </div>
               </div>
 
-              <p className="text-[11px] text-slate-500 leading-relaxed">
-                Starts 100% empty with zero pre-loaded data. You can connect your personal Google Drive next to sync or restore your existing database from <code className="text-emerald-400">{driveFolder || 'Drive Root'}/orbit-hub-database.json</code>.
+              <p className="text-[11px] text-slate-400 leading-relaxed">
+                Starts 100% empty on your device with zero tracking. Afterward, click the Cloud icon to enable encrypted real-time sync (Web, Windows &amp; macOS) or restore an existing backup file (<code className="text-emerald-400">{driveFolder || 'Orbit Hub'}/orbit-hub-database.json</code>).
               </p>
 
               <button

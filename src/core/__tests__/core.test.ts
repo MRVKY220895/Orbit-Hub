@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { APP_VERSION } from '../version';
+import { estimateDataUrlBytes, isCompressibleImage } from '../imageCompress';
 import { encryptVaultPayload, decryptVaultPayload } from '../vaultCrypto';
 import { mergeFinanceDatabases } from '../../micro-apps/finance/store';
 import {
@@ -347,5 +348,16 @@ describe('Release Integrity & CSP Compliance', () => {
     expect(scriptTags.length).toBe(1);
     expect(scriptTags[0][1]).toMatch(/src="\.\/keep-awake\.js"/);
     expect(scriptTags[0][2].trim()).toBe('');
+  });
+
+  it('correctly classifies compressible images and estimates base64 payload bytes', () => {
+    expect(isCompressibleImage('image/jpeg')).toBe(true);
+    expect(isCompressibleImage('image/png')).toBe(true);
+    expect(isCompressibleImage('image/webp')).toBe(true);
+    expect(isCompressibleImage('application/pdf')).toBe(false);
+    expect(isCompressibleImage('image/svg+xml')).toBe(false);
+    expect(isCompressibleImage('audio/mpeg')).toBe(false);
+    expect(estimateDataUrlBytes('data:image/png;base64,QUJD')).toBe(3);
+    expect(estimateDataUrlBytes('data:image/png;base64,QUI=')).toBe(2);
   });
 });

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'orbit-hub-v2';
+const CACHE_NAME = 'orbit-hub-v3';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg', './keep-awake.html', './keep-awake.js'];
 
 self.addEventListener('install', (event) => {
@@ -32,6 +32,10 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(event.request))
+      .catch(() =>
+        caches.match(event.request).then(
+          (hit) => hit || caches.match(event.request, { ignoreSearch: true })
+        )
+      )
   );
 });

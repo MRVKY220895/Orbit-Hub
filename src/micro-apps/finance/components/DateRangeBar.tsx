@@ -82,8 +82,11 @@ interface DateRangeBarProps {
 
 export const DateRangeBar: React.FC<DateRangeBarProps> = ({ filter, availableMonths, onChange }) => {
   const [expanded, setExpanded] = useState(false);
-  const monthIdx = availableMonths.indexOf(filter.month);
-  const canPrev = filter.preset === 'month' && monthIdx >= 0 && monthIdx < availableMonths.length - 1;
+  const monthOptions = availableMonths.includes(filter.month)
+    ? availableMonths
+    : [filter.month, ...availableMonths].filter(Boolean);
+  const monthIdx = monthOptions.indexOf(filter.month);
+  const canPrev = filter.preset === 'month' && monthIdx >= 0 && monthIdx < monthOptions.length - 1;
   const canNext = filter.preset === 'month' && monthIdx > 0;
 
   const presets: Array<{ id: DatePreset; label: string }> = [
@@ -155,18 +158,19 @@ export const DateRangeBar: React.FC<DateRangeBarProps> = ({ filter, availableMon
           <button
             type="button"
             disabled={!canPrev}
-            onClick={() => canPrev && onChange({ ...filter, month: availableMonths[monthIdx + 1] })}
+            onClick={() => canPrev && onChange({ ...filter, month: monthOptions[monthIdx + 1] })}
             className="p-1 rounded-lg text-slate-400 hover:text-white disabled:opacity-30 transition"
             title="Previous month"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
           </button>
           <select
+            aria-label="Active finance month"
             value={filter.month}
             onChange={(e) => onChange({ ...filter, month: e.target.value })}
             className="bg-transparent text-xs font-semibold text-white px-1.5 py-0.5 focus:outline-none cursor-pointer"
           >
-            {availableMonths.map((m) => (
+            {monthOptions.map((m) => (
               <option key={m} value={m} className="bg-[#12151E]">
                 {formatMonthLabel(m)}
               </option>
@@ -175,7 +179,7 @@ export const DateRangeBar: React.FC<DateRangeBarProps> = ({ filter, availableMon
           <button
             type="button"
             disabled={!canNext}
-            onClick={() => canNext && onChange({ ...filter, month: availableMonths[monthIdx - 1] })}
+            onClick={() => canNext && onChange({ ...filter, month: monthOptions[monthIdx - 1] })}
             className="p-1 rounded-lg text-slate-400 hover:text-white disabled:opacity-30 transition"
             title="Next month"
           >

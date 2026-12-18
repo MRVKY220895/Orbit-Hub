@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { orbitConfirm, orbitAlert } from '../../../shell/ConfirmDialog';
+import { compressImageFileToDataUrl } from '../../../core/imageCompress';
 import {
   Repeat,
   Users,
@@ -568,19 +569,24 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
     );
   };
 
-  const handleInvoiceFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleInvoiceFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
-      orbitAlert('Please attach a receipt/invoice under 2 MB.', 'warn');
+    if (file.size > 4 * 1024 * 1024) {
+      orbitAlert('Please attach a receipt/invoice under 4 MB.', 'warn');
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      setInvFile({ name: file.name, dataUrl: String(reader.result || '') });
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
+    try {
+      const processed = await compressImageFileToDataUrl(file, { maxDim: 1400, quality: 0.8 });
+      if (processed.sizeBytes > 2 * 1024 * 1024) {
+        orbitAlert('Please attach a smaller file (under 2 MB after compression).', 'warn');
+        return;
+      }
+      setInvFile({ name: file.name, dataUrl: processed.dataUrl });
+    } catch {
+      orbitAlert('Could not read the selected file.', 'warn');
+    }
   };
 
   return (

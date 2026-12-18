@@ -436,23 +436,23 @@ html.privacy-blur .font-mono-num:hover {
 
 /* Transparent frosted glass walkthrough — bypasses html.light solid card overrides */
 .orbit-walkthrough-glass {
-  background: rgba(18, 21, 30, 0.46);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  background: rgba(14, 17, 24, 0.68);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.36);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.40);
 }
 .orbit-walkthrough-subglass {
-  background: rgba(11, 13, 18, 0.30);
+  background: rgba(11, 13, 18, 0.42);
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
 html.light .orbit-walkthrough-glass {
-  background: rgba(255, 255, 255, 0.52);
+  background: rgba(255, 255, 255, 0.74);
   border: 1px solid rgba(15, 23, 42, 0.14);
-  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.14);
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.16);
 }
 html.light .orbit-walkthrough-subglass {
-  background: rgba(248, 250, 252, 0.46);
+  background: rgba(241, 245, 249, 0.62);
   border: 1px solid rgba(15, 23, 42, 0.10);
 }
 

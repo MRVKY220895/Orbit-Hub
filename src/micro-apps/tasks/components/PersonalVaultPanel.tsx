@@ -30,6 +30,7 @@ import {
   encryptVaultPayload,
   type EncryptedVaultBlob,
 } from '../../../core/vaultCrypto';
+import { compressImageFileToDataUrl } from '../../../core/imageCompress';
 import type { VaultAttachment, VaultCard, VaultCategory, VaultField, VaultPlaintextData } from '../types';
 
 function generateStrongPassword(length = 16): string {
@@ -339,29 +340,29 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = ({
     setShowCardForm(true);
   };
 
-  const handleAttachProofFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAttachProofFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     if (file.size > 4 * 1024 * 1024) {
       orbitAlert('Please choose a proof file under 4 MB so sync stays fast.', 'warn');
-      e.target.value = '';
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
+    try {
+      const processed = await compressImageFileToDataUrl(file, { maxDim: 1400, quality: 0.8 });
+      if (processed.dataUrl) {
         const att: VaultAttachment = {
           id: `att_${Date.now().toString(36)}`,
           name: file.name,
-          mimeType: file.type || 'application/octet-stream',
-          dataUrl: reader.result,
-          sizeBytes: file.size,
+          mimeType: processed.mimeType,
+          dataUrl: processed.dataUrl,
+          sizeBytes: processed.sizeBytes,
         };
         setCAttachments((prev) => [...prev, att]);
       }
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
+    } catch {
+      orbitAlert('Could not read the selected file.', 'warn');
+    }
   };
 
   const handleSaveCard = async (e: React.FormEvent) => {

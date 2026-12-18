@@ -12,3 +12,5 @@ Backups*/
 .env
 .env.local
 .firebase/
+test-results/
+playwright-report/
