@@ -157,29 +157,57 @@ export async function loadMicroAppData<T>(profileId: string, appId: string): Pro
   return row ? (row.payload as T) : null;
 }
 
-const localMutationListeners = new Set<() => void>();
+const localMutationListeners = new Set<(changedKey?: string) => void>();
 
-export function subscribeLocalDataMutations(listener: () => void): () => void {
+export function subscribeLocalDataMutations(listener: (changedKey?: string) => void): () => void {
   localMutationListeners.add(listener);
-  return () => localMutationListeners.delete(listener);
+  return () => {
+    localMutationListeners.delete(listener);
+  };
 }
 
-function notifyLocalDataMutated() {
+function notifyLocalDataMutated(changedKey?: string) {
   localMutationListeners.forEach((fn) => {
     try {
-      fn();
+      fn(changedKey);
     } catch {}
   });
 }
 
 export async function saveMicroAppData<T>(profileId: string, appId: string, payload: T): Promise<void> {
   const db = await getDB();
+  const key = scopedKey(profileId, appId);
   await db.put('microApps', {
-    appId: scopedKey(profileId, appId),
+    appId: key,
     payload,
     updatedAt: new Date().toISOString(),
   });
-  notifyLocalDataMutated();
+  notifyLocalDataMutated(key);
+}
+
+export async function exportSingleMicroAppRow(appId: string): Promise<{
+  appId: string;
+  payload: unknown;
+  updatedAt: string;
+} | null> {
+  const db = await getDB();
+  const row = await db.get('microApps', appId);
+  if (!row) return null;
+  return {
+    appId: row.appId,
+    payload: row.payload,
+    updatedAt: row.updatedAt || new Date().toISOString(),
+  };
+}
+
+export async function applySingleMicroAppRow(row: {
+  appId: string;
+  payload: unknown;
+  updatedAt: string;
+}): Promise<void> {
+  if (!row || typeof row.appId !== 'string') return;
+  const db = await getDB();
+  await db.put('microApps', row);
 }
 
 export async function getAllMicroAppPayloads(profileId: string): Promise<Record<string, unknown>> {

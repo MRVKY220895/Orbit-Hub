@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import { orbitConfirm } from '../../shell/ConfirmDialog';
 import {
   LayoutDashboard,
   ListOrdered,
@@ -845,9 +846,12 @@ export const FinanceApp: React.FC<MicroAppProps> = ({
         return;
       }
       if (
-        !window.confirm(
-          `Import complete Finance backup from "${file.name}" (${imported.transactions.length} transactions, ${imported.accounts?.length || 0} accounts)? This will replace the current profile's Finance data.`
-        )
+        !(await orbitConfirm({
+          title: 'Import Finance Backup',
+          message: `Import complete Finance backup from "${file.name}" (${imported.transactions.length} transactions, ${imported.accounts?.length || 0} accounts)? This will replace the current profile's Finance data.`,
+          confirmLabel: 'Import & Replace',
+          tone: 'primary',
+        }))
       ) {
         return;
       }
@@ -1096,8 +1100,8 @@ export const FinanceApp: React.FC<MicroAppProps> = ({
     { id: 'budgets', label: 'Bills & Goals', shortcut: '5', icon: <Trophy className="w-4 h-4" /> },
     { id: 'subs', label: 'Subs & Staff', shortcut: '6', icon: <Repeat className="w-4 h-4" /> },
     { id: 'analytics', label: 'Analytics', shortcut: '7', icon: <PieChart className="w-4 h-4" /> },
-    { id: 'profile', label: 'Wealth & Loans', shortcut: '7', icon: <UserCircle2 className="w-4 h-4" /> },
-    { id: 'settings', label: 'Settings', shortcut: '8', icon: <Settings className="w-4 h-4" /> },
+    { id: 'profile', label: 'Wealth & Loans', shortcut: '8', icon: <UserCircle2 className="w-4 h-4" /> },
+    { id: 'settings', label: 'Settings', shortcut: '9', icon: <Settings className="w-4 h-4" /> },
   ];
 
   const tabs = applyItemOrder(baseTabs, financeTabOrder).map((t, idx) => ({

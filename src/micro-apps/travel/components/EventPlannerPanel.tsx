@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { orbitConfirm } from '../../../shell/ConfirmDialog';
 import {
   PartyPopper,
   Plus,
@@ -118,9 +119,9 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
     setEvVenue('');
   };
 
-  const handleDeleteEvent = (id: string) => {
+  const handleDeleteEvent = async (id: string) => {
     const ev = events.find((e) => e.id === id);
-    if (!window.confirm(`Delete event "${ev?.title || 'this event'}" and remove it from Calendar?`)) {
+    if (!(await orbitConfirm({ title: 'Delete Event', message: `Delete event "${ev?.title || 'this event'}" and remove it from Calendar?` }))) {
       return;
     }
     onSaveEvents(events.filter((e) => e.id !== id));

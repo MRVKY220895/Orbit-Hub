@@ -37,6 +37,7 @@ import {
   loadTabOrderPreferences,
   TAB_ORDER_EVENT,
 } from '../core/tabOrder';
+import { APP_VERSION } from '../core/version';
 import type { SyncState, TabOrderPreferences, ThemeMode, UserProfile } from '../core/types';
 import { renderMicroAppIcon } from './HubHome';
 
@@ -81,7 +82,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [cloud, setCloud] = useState<CloudSyncStatus>(() => getCloudSyncStatus());
   const [userRole, setUserRole] = useState<OrbitUserRole>('local');
   const [isOnline, setIsOnline] = useState<boolean>(() => navigator.onLine);
-  const [appVersion, setAppVersion] = useState<string>('3.26.0');
+  const [appVersion, setAppVersion] = useState<string>(APP_VERSION);
   const [railPinned, setRailPinned] = useState<boolean>(
     () => localStorage.getItem('orbitSidebarPinned') === '1'
   );

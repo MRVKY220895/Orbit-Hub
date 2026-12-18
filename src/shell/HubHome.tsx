@@ -7,11 +7,9 @@ import {
   HeartPulse,
   Sparkles,
   ArrowRight,
-  Cloud,
   Compass,
   Gamepad2,
   Dumbbell,
-  Search,
   Bell,
   Calendar,
   MessageSquareHeart,
@@ -72,8 +70,6 @@ export const HubHome: React.FC<HubHomeProps> = ({
   profile,
   syncVersion,
   onSelectApp,
-  onOpenSync,
-  onOpenSearch,
 }) => {
   const [snap, setSnap] = useState<TodaySnapshot | null>(null);
 
@@ -184,21 +180,6 @@ export const HubHome: React.FC<HubHomeProps> = ({
             {greeting}, {profile.name}
           </h1>
         </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            onClick={onOpenSearch}
-            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#12151E] border border-white/10 hover:border-emerald-500/40 text-xs font-semibold text-slate-200 transition"
-          >
-            <Search className="w-3.5 h-3.5 text-emerald-400" /> Quick Search (Ctrl+K)
-          </button>
-          <button
-            onClick={onOpenSync}
-            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#12151E] border border-white/10 hover:border-emerald-500/40 text-xs font-semibold text-slate-200 transition"
-          >
-            <Cloud className="w-3.5 h-3.5 text-cyan-400" /> Sync
-          </button>
-        </div>
       </div>
 
       {/* Unified Live KPI Row */}
@@ -210,7 +191,11 @@ export const HubHome: React.FC<HubHomeProps> = ({
         >
           <div className="text-[10px] uppercase font-bold text-slate-400">Total Balances</div>
           <div className="text-xl font-mono-num font-extrabold text-emerald-300 mt-1">
-            ₹{Math.round(snap?.totalBalance || 0).toLocaleString()}
+            {new Intl.NumberFormat(profile.currency === 'INR' ? 'en-IN' : 'en-US', {
+              style: 'currency',
+              currency: profile.currency || 'INR',
+              maximumFractionDigits: 0,
+            }).format(Math.round(snap?.totalBalance || 0))}
           </div>
           <div className="text-[10px] text-slate-500 mt-0.5">Open Finances →</div>
         </button>

@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { orbitConfirm } from '../../../shell/ConfirmDialog';
 import {
   Landmark,
   Upload,
@@ -585,8 +586,8 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        if (window.confirm(`Delete loan "${loan.name}"?`)) {
+                      onClick={async () => {
+                        if (await orbitConfirm({ title: 'Delete Loan', message: `Delete loan "${loan.name}"?` })) {
                           onSaveLiabilities(liabilities.filter((x) => x.id !== loan.id));
                         }
                       }}

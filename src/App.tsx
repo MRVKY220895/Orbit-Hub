@@ -35,6 +35,7 @@ import { SyncModal } from './shell/SyncModal';
 import { UpdateModal } from './shell/UpdateModal';
 import { DownloadAppsModal } from './shell/DownloadAppsModal';
 import { OnboardingWalkthrough } from './shell/OnboardingWalkthrough';
+import { OrbitDialogHost } from './shell/ConfirmDialog';
 
 export default function App() {
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
@@ -131,8 +132,8 @@ export default function App() {
           setSyncVersion((v) => v + 1);
         });
     });
-    const unsubMutations = subscribeLocalDataMutations(() => {
-      scheduleCloudPush(2000);
+    const unsubMutations = subscribeLocalDataMutations((changedKey) => {
+      scheduleCloudPush(1800, changedKey);
     });
     return () => {
       unsubMutations();
@@ -529,6 +530,7 @@ export default function App() {
           }
         }}
       />
+      <OrbitDialogHost />
     </>
   );
 }

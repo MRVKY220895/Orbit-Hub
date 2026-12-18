@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { orbitConfirm } from '../../shell/ConfirmDialog';
 import {
   Flame,
   Dumbbell,
@@ -272,7 +273,7 @@ export const HabitsApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
 
   const handleDeleteHabit = async (habitId: string) => {
     const h = db.habits.find((x) => x.id === habitId);
-    if (!window.confirm(`Delete habit "${h?.name || 'this habit'}" and its streak history?`)) return;
+    if (!(await orbitConfirm({ title: 'Delete Habit', message: `Delete habit "${h?.name || 'this habit'}" and its streak history?` }))) return;
     await persistPatch((curr) => ({
       ...curr,
       habits: curr.habits.filter((h) => h.id !== habitId),
@@ -463,7 +464,7 @@ export const HabitsApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
 
   const handleDeletePlan = async (planId: string) => {
     const p = db.workoutPlans.find((x) => x.id === planId);
-    if (!window.confirm(`Delete workout split "${p?.name || 'this split'}" and remove it from Calendar?`)) {
+    if (!(await orbitConfirm({ title: 'Delete Workout Split', message: `Delete workout split "${p?.name || 'this split'}" and remove it from Calendar?` }))) {
       return;
     }
     await persistPatch((curr) => ({
@@ -486,7 +487,7 @@ export const HabitsApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
   };
 
   const handleDeleteWorkoutSession = async (id: string) => {
-    if (!window.confirm('Delete this logged gym session?')) return;
+    if (!(await orbitConfirm({ title: 'Delete Gym Session', message: 'Delete this logged gym session?' }))) return;
     await persistPatch((curr) => ({
       ...curr,
       workoutSessions: curr.workoutSessions.filter((s) => s.id !== id),

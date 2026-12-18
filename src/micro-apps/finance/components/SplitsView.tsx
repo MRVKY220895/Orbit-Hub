@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { orbitConfirm } from '../../../shell/ConfirmDialog';
 import {
   Users,
   Plus,
@@ -1049,8 +1050,8 @@ export const SplitsView: React.FC<SplitsViewProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        if (window.confirm(`Delete split group "${activeGroup.name}"?`)) {
+                      onClick={async () => {
+                        if (await orbitConfirm({ title: 'Delete Split Group', message: `Delete split group "${activeGroup.name}"?` })) {
                           const next = groups.filter((g) => g.id !== activeGroup.id);
                           onSaveGroups(next);
                           setSelectedGroupId(next[0]?.id || null);

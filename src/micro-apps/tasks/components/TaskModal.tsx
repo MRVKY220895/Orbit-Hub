@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { orbitConfirm } from '../../../shell/ConfirmDialog';
 import { X, Plus, Trash2, CheckSquare, Square, Calendar, Tag } from 'lucide-react';
 import type {
   TaskItem,
@@ -328,8 +329,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             {editing && onDelete ? (
               <button
                 type="button"
-                onClick={() => {
-                  if (window.confirm(`Delete task "${editing.title}"?`)) {
+                onClick={async () => {
+                  if (await orbitConfirm({ title: 'Delete Task', message: `Delete task "${editing.title}"?` })) {
                     onDelete(editing.id);
                     onClose();
                   }

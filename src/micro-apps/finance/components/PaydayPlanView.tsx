@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { orbitConfirm } from '../../../shell/ConfirmDialog';
 import {
   CheckCircle2,
   ArrowRight,
@@ -459,8 +460,8 @@ export const PaydayPlanView: React.FC<PaydayPlanViewProps> = ({
     });
   };
 
-  const handleRemoveBankGroup = (accountName: string) => {
-    if (!window.confirm(`Remove all transfer budget items for "${accountName}" from your payday plan?`)) return;
+  const handleRemoveBankGroup = async (accountName: string) => {
+    if (!(await orbitConfirm({ title: 'Remove Transfer Budgets', message: `Remove all transfer budget items for "${accountName}" from your payday plan?`, confirmLabel: 'Remove' }))) return;
     updatePlan({
       envelopes: plan.envelopes.filter((e) => !(e.mode === 'transfer' && e.account === accountName)),
     });
@@ -543,8 +544,8 @@ export const PaydayPlanView: React.FC<PaydayPlanViewProps> = ({
     setSalBudgeted('');
   };
 
-  const handleDeleteSalaryContributor = (id: string, name: string) => {
-    if (!window.confirm(`Remove "${name}" from Salary Pool?`)) return;
+  const handleDeleteSalaryContributor = async (id: string, name: string) => {
+    if (!(await orbitConfirm({ title: 'Remove Contributor', message: `Remove "${name}" from Salary Pool?`, confirmLabel: 'Remove' }))) return;
     updatePlan({
       contributors: plan.contributors.filter((c) => c.id !== id),
     });
@@ -1717,9 +1718,9 @@ export const PaydayPlanView: React.FC<PaydayPlanViewProps> = ({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => {
+                                onClick={async () => {
                                   if (step.kind === 'direct') {
-                                    if (window.confirm(`Delete direct payout "${step.item.label}"?`)) {
+                                    if (await orbitConfirm({ title: 'Delete Direct Payout', message: `Delete direct payout "${step.item.label}"?` })) {
                                       handleDeleteEnvelope(step.item.id);
                                     }
                                   } else {

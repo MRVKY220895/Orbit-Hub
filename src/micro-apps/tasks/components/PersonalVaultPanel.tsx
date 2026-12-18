@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { orbitConfirm, orbitAlert } from '../../../shell/ConfirmDialog';
 import {
   Lock,
   Unlock,
@@ -342,7 +343,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 4 * 1024 * 1024) {
-      window.alert('Please choose a proof file under 4 MB so sync stays fast.');
+      orbitAlert('Please choose a proof file under 4 MB so sync stays fast.', 'warn');
       e.target.value = '';
       return;
     }
@@ -408,7 +409,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = ({
   };
 
   const handleDeleteCard = async (id: string, title: string) => {
-    if (!window.confirm(`Delete encrypted card "${title}" permanently?`)) return;
+    if (!(await orbitConfirm({ title: 'Delete Encrypted Card', message: `Delete encrypted card "${title}" permanently?` }))) return;
     await persistEncrypted(cards.filter((c) => c.id !== id));
   };
 

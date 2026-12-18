@@ -41,6 +41,7 @@ import {
   arrayRemove,
 } from 'firebase/firestore';
 import { getFirebaseInstances, isFirebaseConfigured } from '../../core/firebaseConfig';
+import { orbitConfirm } from '../../shell/ConfirmDialog';
 import {
   clearRoleCache,
   isPrimaryCloudAdmin,
@@ -451,7 +452,7 @@ export const CommunityApp: React.FC<MicroAppProps> = ({ profile }) => {
   };
 
   const handleDeleteThread = async (threadId: string) => {
-    if (!window.confirm('Delete this thread? (Admin / Moderator action)')) return;
+    if (!(await orbitConfirm({ title: 'Delete Thread', message: 'Delete this thread? (Admin / Moderator action)' }))) return;
     try {
       const { db } = getFirebaseInstances();
       await deleteDoc(doc(db, 'communityThreads', threadId));
@@ -591,7 +592,7 @@ export const CommunityApp: React.FC<MicroAppProps> = ({ profile }) => {
   };
 
   const handleDeletePost = async (postId: string) => {
-    if (!window.confirm('Delete this post?')) return;
+    if (!(await orbitConfirm({ title: 'Delete Post', message: 'Delete this post permanently?' }))) return;
     const { db } = getFirebaseInstances();
     await deleteDoc(doc(db, 'communityPosts', postId));
     showToast('Post deleted.');

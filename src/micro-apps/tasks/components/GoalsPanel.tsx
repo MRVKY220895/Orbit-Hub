@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { orbitConfirm } from '../../../shell/ConfirmDialog';
 import {
   Target,
   Plus,
@@ -174,9 +175,9 @@ export const GoalsPanel: React.FC<GoalsPanelProps> = ({
     onSyncGoalCalendar(updated);
   };
 
-  const handleDeleteGoal = (id: string) => {
+  const handleDeleteGoal = async (id: string) => {
     const g = goals.find((x) => x.id === id);
-    if (!window.confirm(`Delete goal "${g?.title || 'this goal'}"? This also removes its Calendar target.`)) {
+    if (!(await orbitConfirm({ title: 'Delete Goal', message: `Delete goal "${g?.title || 'this goal'}"? This also removes its Calendar target.` }))) {
       return;
     }
     onSaveGoals(goals.filter((x) => x.id !== id));

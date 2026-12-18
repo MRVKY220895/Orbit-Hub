@@ -28,18 +28,22 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   onSnapshot,
   setDoc,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { getFirebaseInstances, isFirebaseConfigured } from './firebaseConfig';
+import { APP_VERSION } from './version';
 import {
   decryptVaultPayload,
   encryptVaultPayload,
   type EncryptedVaultBlob,
 } from './vaultCrypto';
 import {
+  applySingleMicroAppRow,
   exportCompleteOrbitSnapshot,
+  exportSingleMicroAppRow,
   restoreCompleteOrbitSnapshot,
 } from './db';
 
@@ -49,10 +53,30 @@ const DEVICE_ID_KEY = 'orbit_cloud_device_id';
 const SESSION_PASSPHRASE_KEY = 'orbit_cloud_session_passphrase';
 
 /**
+ * Counts real user records inside a single micro-app payload so an empty delta
+ * can NEVER overwrite a populated local module!
+ */
+export function countModulePayloadRecords(payload: unknown): number {
+  const p = payload as Record<string, unknown> | null | undefined;
+  if (!p || typeof p !== 'object') return 0;
+  let score = 0;
+  if (Array.isArray(p.transactions)) score += p.transactions.length * 5;
+  if (Array.isArray(p.accounts)) score += p.accounts.length * 3;
+  if (Array.isArray(p.tasks)) score += p.tasks.length;
+  if (Array.isArray(p.habits)) score += p.habits.length;
+  if (Array.isArray(p.events)) score += p.events.length;
+  if (Array.isArray(p.reminders)) score += p.reminders.length;
+  if (Array.isArray(p.trips)) score += p.trips.length;
+  if (Array.isArray(p.homeStaff)) score += p.homeStaff.length * 2;
+  if (Array.isArray(p.subscriptions)) score += p.subscriptions.length * 2;
+  return score;
+}
+
+/**
  * Counts real user records in a complete Orbit Hub snapshot so an empty device
  * can NEVER overwrite a populated device or cloud snapshot!
  */
-function countSnapshotRecords(snapshotJson: string): number {
+export function countSnapshotRecords(snapshotJson: string): number {
   try {
     const parsed = JSON.parse(snapshotJson) as {
       microApps?: Array<{ appId?: string; payload?: Record<string, unknown> }>;
@@ -60,22 +84,19 @@ function countSnapshotRecords(snapshotJson: string): number {
     if (!Array.isArray(parsed?.microApps)) return 0;
     let score = 0;
     for (const row of parsed.microApps) {
-      const p = row?.payload;
-      if (!p || typeof p !== 'object') continue;
-      if (Array.isArray(p.transactions)) score += p.transactions.length * 5;
-      if (Array.isArray(p.accounts)) score += p.accounts.length * 3;
-      if (Array.isArray(p.tasks)) score += p.tasks.length;
-      if (Array.isArray(p.habits)) score += p.habits.length;
-      if (Array.isArray(p.events)) score += p.events.length;
-      if (Array.isArray(p.reminders)) score += p.reminders.length;
-      if (Array.isArray(p.trips)) score += p.trips.length;
-      if (Array.isArray(p.homeStaff)) score += p.homeStaff.length * 2;
-      if (Array.isArray(p.subscriptions)) score += p.subscriptions.length * 2;
+      score += countModulePayloadRecords(row?.payload);
     }
     return score;
   } catch {
     return 0;
   }
+}
+
+export function toCloudModuleDocId(scopedAppId: string): string {
+  const sanitized = scopedAppId
+    .replace(/::/g, '__')
+    .replace(/[^a-zA-Z0-9_-]/g, '_');
+  return `mod_${sanitized.slice(0, 60)}`;
 }
 
 function getDeviceId(): string {
@@ -123,6 +144,9 @@ let inMemorySyncPassphrase: string | null = null;
 let activeSnapshotUnsub: Unsubscribe | null = null;
 let authUnsub: Unsubscribe | null = null;
 let lastKnownRemoteUpdatedAt = '';
+const lastKnownModuleUpdatedAt = new Map<string, string>();
+const dirtyModuleKeys = new Set<string>();
+let forceFullPushQueued = false;
 let pushDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 let remoteUpdateCallback: (() => void) | null = null;
 let isApplyingRemoteSnapshot = false;
@@ -438,13 +462,18 @@ export async function unlockAndStartRealtimeSync(passphrase: string): Promise<{ 
   }
 }
 
-async function decodeCloudDoc(uid: string, cloudDoc: EncryptedCloudDoc, passphrase: string): Promise<string> {
+async function decodeCloudDoc<T = { snapshotJson: string }>(
+  uid: string,
+  docId: string,
+  cloudDoc: EncryptedCloudDoc,
+  passphrase: string
+): Promise<T> {
   const { db } = getFirebaseInstances();
   let blob: EncryptedVaultBlob;
 
   if (cloudDoc.mode === 'chunked' && cloudDoc.chunkCount && cloudDoc.chunkCount > 0) {
     const chunkPromises = Array.from({ length: cloudDoc.chunkCount }, (_, idx) =>
-      getDoc(doc(db, 'users', uid, 'orbitChunks', `workspace_snapshot_${idx}`))
+      getDoc(doc(db, 'users', uid, 'orbitChunks', `${docId}_${idx}`))
     );
     const chunkSnaps = await Promise.all(chunkPromises);
     const parts = chunkSnaps.map((s, idx) => {
@@ -458,8 +487,58 @@ async function decodeCloudDoc(uid: string, cloudDoc: EncryptedCloudDoc, passphra
     throw new Error('Invalid cloud snapshot format.');
   }
 
-  const decrypted = await decryptVaultPayload<{ snapshotJson: string }>(blob, passphrase);
-  return decrypted.snapshotJson;
+  return decryptVaultPayload<T>(blob, passphrase);
+}
+
+async function writeEncryptedDoc(
+  uid: string,
+  docId: string,
+  plainObj: unknown,
+  passphrase: string
+): Promise<string> {
+  const { db } = getFirebaseInstances();
+  const encryptedBlob = await encryptVaultPayload(plainObj, passphrase);
+  const serializedBlob = JSON.stringify(encryptedBlob);
+  const byteLength = new TextEncoder().encode(serializedBlob).byteLength;
+  const nowIso = new Date().toISOString();
+  const deviceId = getDeviceId();
+  const targetRef = doc(db, 'users', uid, 'orbitDocs', docId);
+
+  if (byteLength > INLINE_LIMIT_BYTES) {
+    const chunks: string[] = [];
+    for (let i = 0; i < serializedBlob.length; i += CHUNK_CHAR_SIZE) {
+      chunks.push(serializedBlob.slice(i, i + CHUNK_CHAR_SIZE));
+    }
+    await Promise.all(
+      chunks.map((chunkData, idx) =>
+        setDoc(doc(db, 'users', uid, 'orbitChunks', `${docId}_${idx}`), {
+          index: idx,
+          updatedAt: nowIso,
+          data: chunkData,
+        })
+      )
+    );
+    const payload: EncryptedCloudDoc = {
+      version: 1,
+      deviceId,
+      updatedAt: nowIso,
+      mode: 'chunked',
+      chunkCount: chunks.length,
+      byteLength,
+    };
+    await setDoc(targetRef, payload);
+  } else {
+    const payload: EncryptedCloudDoc = {
+      version: 1,
+      deviceId,
+      updatedAt: nowIso,
+      mode: 'inline',
+      blob: encryptedBlob,
+      byteLength,
+    };
+    await setDoc(targetRef, payload);
+  }
+  return nowIso;
 }
 
 export async function pullEncryptedSnapshotFromCloud(force = false): Promise<boolean> {
@@ -482,8 +561,14 @@ export async function pullEncryptedSnapshotFromCloud(force = false): Promise<boo
       return false;
     }
 
-    const snapshotJson = await decodeCloudDoc(user.uid, cloudDoc, inMemorySyncPassphrase);
-    const localJson = await exportCompleteOrbitSnapshot('3.23.1');
+    const dec = await decodeCloudDoc<{ snapshotJson: string }>(
+      user.uid,
+      'workspace_snapshot',
+      cloudDoc,
+      inMemorySyncPassphrase
+    );
+    const snapshotJson = dec.snapshotJson;
+    const localJson = await exportCompleteOrbitSnapshot(APP_VERSION);
     const localScore = countSnapshotRecords(localJson);
     const remoteScore = countSnapshotRecords(snapshotJson);
 
@@ -513,9 +598,46 @@ export async function pullEncryptedSnapshotFromCloud(force = false): Promise<boo
   }
 }
 
+/**
+ * Fast per-module delta push — encrypts & uploads ONLY the changed micro-app
+ * (e.g. ~20 KB finance instead of 8.8 MB full snapshot!), dramatically cutting
+ * latency, mobile battery drain, and Firestore free-tier daily write usage.
+ */
+export async function pushModuleDeltaToCloud(scopedAppId: string): Promise<boolean> {
+  if (!inMemorySyncPassphrase) return false;
+  const { auth } = getFirebaseInstances();
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified) return false;
+
+  const row = await exportSingleMicroAppRow(scopedAppId);
+  if (!row) return false;
+
+  const docId = toCloudModuleDocId(scopedAppId);
+  emitStatus({ syncing: true, lastError: null });
+  try {
+    const nowIso = await writeEncryptedDoc(user.uid, docId, { row }, inMemorySyncPassphrase);
+    lastKnownModuleUpdatedAt.set(docId, nowIso);
+    emitStatus({ syncing: false, lastSyncedAt: nowIso, lastError: null });
+    return true;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    if (msg.includes('permission-denied') || msg.includes('Missing or insufficient permissions')) {
+      try {
+        await user.getIdToken(true);
+        const nowIso = await writeEncryptedDoc(user.uid, docId, { row }, inMemorySyncPassphrase);
+        lastKnownModuleUpdatedAt.set(docId, nowIso);
+        emitStatus({ syncing: false, lastSyncedAt: nowIso, lastError: null });
+        return true;
+      } catch {}
+    }
+    emitStatus({ syncing: false, lastError: msg || 'Delta cloud push failed' });
+    return false;
+  }
+}
+
 export async function pushEncryptedSnapshotToCloud(): Promise<boolean> {
   if (!inMemorySyncPassphrase) return false;
-  const { auth, db } = getFirebaseInstances();
+  const { auth } = getFirebaseInstances();
   const user = auth.currentUser;
   if (!user) return false;
   await user.reload();
@@ -524,52 +646,14 @@ export async function pushEncryptedSnapshotToCloud(): Promise<boolean> {
 
   emitStatus({ syncing: true, lastError: null });
   try {
-    const snapshotJson = await exportCompleteOrbitSnapshot('3.23.1');
-    const encryptedBlob = await encryptVaultPayload({ snapshotJson }, inMemorySyncPassphrase);
-    const serializedBlob = JSON.stringify(encryptedBlob);
-    const byteLength = new TextEncoder().encode(serializedBlob).byteLength;
-    const nowIso = new Date().toISOString();
-    const deviceId = getDeviceId();
-
-    const snapRef = doc(db, 'users', user.uid, 'orbitDocs', 'workspace_snapshot');
+    const snapshotJson = await exportCompleteOrbitSnapshot(APP_VERSION);
+    const nowIso = await writeEncryptedDoc(
+      user.uid,
+      'workspace_snapshot',
+      { snapshotJson },
+      inMemorySyncPassphrase
+    );
     lastKnownRemoteUpdatedAt = nowIso;
-
-    if (byteLength > INLINE_LIMIT_BYTES) {
-      // 100% Free Spark-plan friendly: split encrypted ciphertext into 550 KB Firestore chunks
-      const chunks: string[] = [];
-      for (let i = 0; i < serializedBlob.length; i += CHUNK_CHAR_SIZE) {
-        chunks.push(serializedBlob.slice(i, i + CHUNK_CHAR_SIZE));
-      }
-      await Promise.all(
-        chunks.map((chunkData, idx) =>
-          setDoc(doc(db, 'users', user.uid, 'orbitChunks', `workspace_snapshot_${idx}`), {
-            index: idx,
-            updatedAt: nowIso,
-            data: chunkData,
-          })
-        )
-      );
-      const payload: EncryptedCloudDoc = {
-        version: 1,
-        deviceId,
-        updatedAt: nowIso,
-        mode: 'chunked',
-        chunkCount: chunks.length,
-        byteLength,
-      };
-      await setDoc(snapRef, payload);
-    } else {
-      const payload: EncryptedCloudDoc = {
-        version: 1,
-        deviceId,
-        updatedAt: nowIso,
-        mode: 'inline',
-        blob: encryptedBlob,
-        byteLength,
-      };
-      await setDoc(snapRef, payload);
-    }
-
     emitStatus({ syncing: false, lastSyncedAt: nowIso, lastError: null });
     return true;
   } catch (err) {
@@ -582,7 +666,7 @@ export async function pushEncryptedSnapshotToCloud(): Promise<boolean> {
 }
 
 /**
- * Resets the user's Zero-Knowledge Cloud Vault (deletes keyCanary + encrypted workspace_snapshot)
+ * Resets the user's Zero-Knowledge Cloud Vault (deletes keyCanary + encrypted docs/deltas)
  * so a user who forgot their Sync Passphrase can start fresh with a new passphrase from this device.
  * Local data on this device is NEVER deleted.
  */
@@ -593,16 +677,15 @@ export async function resetCloudVault(): Promise<void> {
   stopRealtimeSync();
   inMemorySyncPassphrase = null;
   lastKnownRemoteUpdatedAt = '';
+  lastKnownModuleUpdatedAt.clear();
+  dirtyModuleKeys.clear();
   try {
     await deleteDoc(doc(db, 'users', user.uid, 'orbitMeta', 'keyCanary'));
-  } catch {
-    // Ignore if already absent
-  }
+  } catch {}
   try {
-    await deleteDoc(doc(db, 'users', user.uid, 'orbitDocs', 'workspace_snapshot'));
-  } catch {
-    // Ignore if already absent
-  }
+    const snap = await getDocs(collection(db, 'users', user.uid, 'orbitDocs'));
+    await Promise.all(snap.docs.map((d) => deleteDoc(d.ref).catch(() => {})));
+  } catch {}
   emitStatus({
     unlocked: false,
     liveConnected: false,
@@ -613,14 +696,32 @@ export async function resetCloudVault(): Promise<void> {
 }
 
 /**
- * Schedules a debounced encrypted push whenever local data changes while Cloud Sync is unlocked.
+ * Schedules a debounced encrypted delta push (when changedKey is provided)
+ * or full snapshot push (for profile/settings changes).
  */
-export function scheduleCloudPush(delayMs = 2000): void {
+export function scheduleCloudPush(delayMs = 2000, changedKey?: string): void {
   if (isApplyingRemoteSnapshot) return;
   if (!inMemorySyncPassphrase || !statusState.user || !statusState.unlocked) return;
+
+  if (changedKey) {
+    dirtyModuleKeys.add(changedKey);
+  } else {
+    forceFullPushQueued = true;
+  }
+
   if (pushDebounceTimer) clearTimeout(pushDebounceTimer);
-  pushDebounceTimer = setTimeout(() => {
-    pushEncryptedSnapshotToCloud().catch(() => {});
+  pushDebounceTimer = setTimeout(async () => {
+    if (forceFullPushQueued) {
+      forceFullPushQueued = false;
+      dirtyModuleKeys.clear();
+      await pushEncryptedSnapshotToCloud().catch(() => {});
+      return;
+    }
+    const keys = Array.from(dirtyModuleKeys);
+    dirtyModuleKeys.clear();
+    for (const k of keys) {
+      await pushModuleDeltaToCloud(k).catch(() => {});
+    }
   }, delayMs);
 }
 
@@ -637,36 +738,88 @@ function startRealtimeListener(uid: string): void {
       if (!inMemorySyncPassphrase) return;
 
       for (const change of snapshot.docChanges()) {
-        if (change.doc.id !== 'workspace_snapshot') continue;
+        const docId = change.doc.id;
         if (change.type !== 'added' && change.type !== 'modified') continue;
         const cloudDoc = change.doc.data() as EncryptedCloudDoc;
-        // Ignore our own echoes
-        if (cloudDoc.deviceId === myDeviceId || cloudDoc.updatedAt === lastKnownRemoteUpdatedAt) {
-          continue;
-        }
-        try {
-          emitStatus({ syncing: true });
-          const snapshotJson = await decodeCloudDoc(uid, cloudDoc, inMemorySyncPassphrase);
-          const localJson = await exportCompleteOrbitSnapshot('3.23.1');
-          if (countSnapshotRecords(localJson) > 0 && countSnapshotRecords(snapshotJson) === 0) {
-            // Never let an empty remote snapshot wipe populated local data
-            emitStatus({ syncing: false, lastError: null });
+
+        if (docId === 'workspace_snapshot') {
+          if (cloudDoc.deviceId === myDeviceId || cloudDoc.updatedAt === lastKnownRemoteUpdatedAt) {
             continue;
           }
-          isApplyingRemoteSnapshot = true;
           try {
-            await restoreCompleteOrbitSnapshot(snapshotJson);
-          } finally {
-            isApplyingRemoteSnapshot = false;
+            emitStatus({ syncing: true });
+            const dec = await decodeCloudDoc<{ snapshotJson: string }>(
+              uid,
+              docId,
+              cloudDoc,
+              inMemorySyncPassphrase
+            );
+            const localJson = await exportCompleteOrbitSnapshot(APP_VERSION);
+            if (countSnapshotRecords(localJson) > 0 && countSnapshotRecords(dec.snapshotJson) === 0) {
+              emitStatus({ syncing: false, lastError: null });
+              continue;
+            }
+            isApplyingRemoteSnapshot = true;
+            try {
+              await restoreCompleteOrbitSnapshot(dec.snapshotJson);
+            } finally {
+              isApplyingRemoteSnapshot = false;
+            }
+            lastKnownRemoteUpdatedAt = cloudDoc.updatedAt;
+            emitStatus({ syncing: false, lastSyncedAt: new Date().toISOString(), lastError: null });
+            remoteUpdateCallback?.();
+          } catch (err) {
+            emitStatus({
+              syncing: false,
+              lastError: err instanceof Error ? err.message : 'Real-time decrypt failed',
+            });
           }
-          lastKnownRemoteUpdatedAt = cloudDoc.updatedAt;
-          emitStatus({ syncing: false, lastSyncedAt: new Date().toISOString(), lastError: null });
-          remoteUpdateCallback?.();
-        } catch (err) {
-          emitStatus({
-            syncing: false,
-            lastError: err instanceof Error ? err.message : 'Real-time decrypt failed',
-          });
+        } else if (docId.startsWith('mod_')) {
+          if (cloudDoc.deviceId === myDeviceId || cloudDoc.updatedAt === lastKnownModuleUpdatedAt.get(docId)) {
+            continue;
+          }
+          try {
+            emitStatus({ syncing: true });
+            const dec = await decodeCloudDoc<{
+              row: { appId: string; payload: unknown; updatedAt: string };
+            }>(uid, docId, cloudDoc, inMemorySyncPassphrase);
+            const row = dec?.row;
+            if (!row?.appId) continue;
+
+            // Per-module Zero Data-Loss Guard
+            const existingRow = await exportSingleMicroAppRow(row.appId);
+            if (
+              existingRow &&
+              countModulePayloadRecords(existingRow.payload) > 0 &&
+              countModulePayloadRecords(row.payload) === 0
+            ) {
+              emitStatus({ syncing: false, lastError: null });
+              continue;
+            }
+            if (
+              existingRow &&
+              new Date(existingRow.updatedAt || 0).getTime() > new Date(row.updatedAt || 0).getTime()
+            ) {
+              lastKnownModuleUpdatedAt.set(docId, cloudDoc.updatedAt);
+              emitStatus({ syncing: false, lastError: null });
+              continue;
+            }
+
+            isApplyingRemoteSnapshot = true;
+            try {
+              await applySingleMicroAppRow(row);
+            } finally {
+              isApplyingRemoteSnapshot = false;
+            }
+            lastKnownModuleUpdatedAt.set(docId, cloudDoc.updatedAt);
+            emitStatus({ syncing: false, lastSyncedAt: new Date().toISOString(), lastError: null });
+            remoteUpdateCallback?.();
+          } catch (err) {
+            emitStatus({
+              syncing: false,
+              lastError: err instanceof Error ? err.message : 'Delta sync decrypt failed',
+            });
+          }
         }
       }
     },

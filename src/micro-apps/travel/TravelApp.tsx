@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { orbitConfirm } from '../../shell/ConfirmDialog';
 import {
   Compass,
   MapPin,
@@ -375,9 +376,10 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
   const handleDeleteTrip = async (id: string) => {
     const t = db.trips.find((x) => x.id === id);
     if (
-      !window.confirm(
-        `Delete trip "${t?.title || 'this trip'}" and remove its reminders from Calendar?`
-      )
+      !(await orbitConfirm({
+        title: 'Delete Trip',
+        message: `Delete trip "${t?.title || 'this trip'}" and remove its reminders from Calendar?`,
+      }))
     ) {
       return;
     }

@@ -62,6 +62,15 @@ interface InvoiceCreatorModalProps {
 const fmt = (n: number, currency = 'INR') =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: 2 }).format(n || 0);
 
+function escapeHtml(raw: unknown): string {
+  return String(raw ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
   isOpen,
   currency,
@@ -250,10 +259,10 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
       .map(
         (it) => `
       <tr>
-        <td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;">${it.description}</td>
-        <td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;text-align:right;">${it.qty}</td>
-        <td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;text-align:right;">${fmt(it.rate, currency)}</td>
-        <td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:600;">${fmt(it.qty * it.rate, currency)}</td>
+        <td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;">${escapeHtml(it.description)}</td>
+        <td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;text-align:right;">${Number(it.qty) || 0}</td>
+        <td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;text-align:right;">${escapeHtml(fmt(it.rate, currency))}</td>
+        <td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:600;">${escapeHtml(fmt(it.qty * it.rate, currency))}</td>
       </tr>`
       )
       .join('');
@@ -262,7 +271,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>${invoiceNo} — ${toName || 'Invoice'}</title>
+  <title>${escapeHtml(invoiceNo)} — ${escapeHtml(toName || 'Invoice')}</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0f172a; padding: 36px; max-width: 820px; margin: 0 auto; }
     .hdr { display:flex; justify-content:space-between; align-items:flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 16px; margin-bottom: 24px; gap: 16px; }
@@ -280,26 +289,26 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
   <div class="hdr">
     <div>
       <span class="badge">${kind === 'staff' ? 'Home Staff Salary Receipt' : 'Tax Invoice / Receipt'}</span>
-      <h1 style="margin:8px 0 2px;font-size:24px;">${issuer.name || 'Orbit Hub'}</h1>
+      <h1 style="margin:8px 0 2px;font-size:24px;">${escapeHtml(issuer.name || 'Orbit Hub')}</h1>
       <div class="meta">
-        ${issuer.address ? `<div>${issuer.address}</div>` : ''}
-        ${issuer.contact ? `<div>${issuer.contact}</div>` : ''}
-        ${issuer.gstin ? `<div><strong>GSTIN:</strong> ${issuer.gstin}</div>` : ''}
-        ${issuer.pan ? `<div><strong>PAN:</strong> ${issuer.pan}</div>` : ''}
+        ${issuer.address ? `<div>${escapeHtml(issuer.address)}</div>` : ''}
+        ${issuer.contact ? `<div>${escapeHtml(issuer.contact)}</div>` : ''}
+        ${issuer.gstin ? `<div><strong>GSTIN:</strong> ${escapeHtml(issuer.gstin)}</div>` : ''}
+        ${issuer.pan ? `<div><strong>PAN:</strong> ${escapeHtml(issuer.pan)}</div>` : ''}
       </div>
     </div>
     <div style="text-align:right;font-size:12px;color:#475569;">
-      <div style="font-size:14px;color:#0f172a;"><strong>Invoice #:</strong> ${invoiceNo}</div>
-      <div style="margin-top:4px;"><strong>Issue Date:</strong> ${issueDate}</div>
-      <div><strong>Due Date:</strong> ${dueDate || issueDate}</div>
+      <div style="font-size:14px;color:#0f172a;"><strong>Invoice #:</strong> ${escapeHtml(invoiceNo)}</div>
+      <div style="margin-top:4px;"><strong>Issue Date:</strong> ${escapeHtml(issueDate)}</div>
+      <div><strong>Due Date:</strong> ${escapeHtml(dueDate || issueDate)}</div>
     </div>
   </div>
   <div style="margin-bottom:20px;font-size:13px;">
     <div style="font-size:11px;text-transform:uppercase;color:#64748b;font-weight:700;">${kind === 'staff' ? 'Paid To (Staff)' : 'Bill To (Client)'}</div>
-    <div style="font-size:16px;font-weight:700;margin-top:2px;">${toName || 'Client / Recipient'}</div>
-    ${toAddress ? `<div style="color:#475569;margin-top:2px;">${toAddress}</div>` : ''}
-    ${toContact ? `<div style="color:#475569;margin-top:2px;">${toContact}</div>` : ''}
-    ${toGstinPan ? `<div style="color:#334155;margin-top:2px;"><strong>Client GSTIN / PAN:</strong> ${toGstinPan}</div>` : ''}
+    <div style="font-size:16px;font-weight:700;margin-top:2px;">${escapeHtml(toName || 'Client / Recipient')}</div>
+    ${toAddress ? `<div style="color:#475569;margin-top:2px;">${escapeHtml(toAddress)}</div>` : ''}
+    ${toContact ? `<div style="color:#475569;margin-top:2px;">${escapeHtml(toContact)}</div>` : ''}
+    ${toGstinPan ? `<div style="color:#334155;margin-top:2px;"><strong>Client GSTIN / PAN:</strong> ${escapeHtml(toGstinPan)}</div>` : ''}
   </div>
   <table>
     <thead>
@@ -313,19 +322,19 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
     <tbody>${rowsHtml}</tbody>
   </table>
   <div class="totals">
-    <div><span>Subtotal</span><span>${fmt(subtotal, currency)}</span></div>
-    ${Number(taxPct) > 0 ? `<div><span>Tax / GST (${taxPct}%)</span><span>${fmt(taxAmt, currency)}</span></div>` : ''}
-    ${Number(discount) > 0 ? `<div><span>Discount</span><span>-${fmt(Number(discount), currency)}</span></div>` : ''}
-    <div class="grand"><span>Total</span><span>${fmt(grandTotal, currency)}</span></div>
+    <div><span>Subtotal</span><span>${escapeHtml(fmt(subtotal, currency))}</span></div>
+    ${Number(taxPct) > 0 ? `<div><span>Tax / GST (${escapeHtml(taxPct)}%)</span><span>${escapeHtml(fmt(taxAmt, currency))}</span></div>` : ''}
+    ${Number(discount) > 0 ? `<div><span>Discount</span><span>-${escapeHtml(fmt(Number(discount), currency))}</span></div>` : ''}
+    <div class="grand"><span>Total</span><span>${escapeHtml(fmt(grandTotal, currency))}</span></div>
   </div>
   ${
     issuer.bankDetails || issuer.upiId
       ? `<div class="box"><strong>Payment Details:</strong><br/>${
-          issuer.bankDetails ? `Bank: ${issuer.bankDetails}<br/>` : ''
-        }${issuer.upiId ? `UPI ID: <strong>${issuer.upiId}</strong>` : ''}</div>`
+          issuer.bankDetails ? `Bank: ${escapeHtml(issuer.bankDetails)}<br/>` : ''
+        }${issuer.upiId ? `UPI ID: <strong>${escapeHtml(issuer.upiId)}</strong>` : ''}</div>`
       : ''
   }
-  ${notes ? `<div class="box"><strong>Notes:</strong> ${notes}</div>` : ''}
+  ${notes ? `<div class="box"><strong>Notes:</strong> ${escapeHtml(notes)}</div>` : ''}
 </body>
 </html>`;
   };

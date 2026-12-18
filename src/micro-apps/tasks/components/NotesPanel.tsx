@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { orbitConfirm } from '../../../shell/ConfirmDialog';
 import {
   BookOpen,
   Plus,
@@ -111,10 +112,10 @@ export const NotesPanel: React.FC<NotesPanelProps> = ({
     setShowAddSection(false);
   };
 
-  const handleDeleteSection = (sec: NoteSection) => {
+  const handleDeleteSection = async (sec: NoteSection) => {
     if (sections.length <= 1) return;
     const count = pages.filter((p) => p.sectionId === sec.id).length;
-    if (!window.confirm(`Delete section "${sec.name}"${count > 0 ? ` and its ${count} page(s)` : ''}?`)) return;
+    if (!(await orbitConfirm({ title: 'Delete Section', message: `Delete section "${sec.name}"${count > 0 ? ` and its ${count} page(s)` : ''}?` }))) return;
     const nextSections = sections.filter((s) => s.id !== sec.id);
     const nextPages = pages.filter((p) => p.sectionId !== sec.id);
     onSaveNotes(nextSections, nextPages);
@@ -148,8 +149,8 @@ export const NotesPanel: React.FC<NotesPanelProps> = ({
     onSaveNotes(sections, nextPages);
   };
 
-  const handleDeletePage = (id: string, title: string) => {
-    if (!window.confirm(`Delete page "${title || 'Untitled Page'}"?`)) return;
+  const handleDeletePage = async (id: string, title: string) => {
+    if (!(await orbitConfirm({ title: 'Delete Page', message: `Delete page "${title || 'Untitled Page'}"?` }))) return;
     const nextPages = pages.filter((p) => p.id !== id);
     onSaveNotes(sections, nextPages);
     if (activePageId === id) setActivePageId(null);

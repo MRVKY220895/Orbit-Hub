@@ -5,16 +5,28 @@ import {
   computeMonthlyStaffSalary,
   getCalendarDaysInMonth,
 } from '../../micro-apps/finance/components/SubscriptionsStaffView';
+import {
+  PERMANENT_ADMIN_EMAIL,
+  getProfileEffectiveRole,
+  isConfiguredAdminProfile,
+  isPrimaryCloudAdmin,
+} from '../rbac';
+import { applyItemOrder, mergeOrder } from '../tabOrder';
+import {
+  countModulePayloadRecords,
+  countSnapshotRecords,
+  toCloudModuleDocId,
+} from '../firebaseSync';
 import type { FinanceDatabase, HomeStaffMember } from '../../micro-apps/finance/types';
+import type { UserProfile } from '../types';
 
-function makeMinimalDb(): FinanceDatabase {
+function makeMinimalDb(overrides: Partial<FinanceDatabase> = {}): FinanceDatabase {
   return {
     version: 3,
     currency: 'INR',
     accounts: [],
     transactions: [],
     budgets: [],
-    goals: [],
     customCategories: [],
     archivedCategories: [],
     recurringBills: [],
@@ -22,12 +34,25 @@ function makeMinimalDb(): FinanceDatabase {
     homeStaff: [],
     invoices: [],
     updatedAt: new Date().toISOString(),
+    ...overrides,
   };
 }
 
-describe('Orbit Hub Core Security & Finance Logic', () => {
-  it('encrypts and decrypts payloads with AES-256-GCM and rejects wrong passphrases', async () => {
-    const secret = JSON.stringify({ accounts: [{ name: 'HDFC', balance: 125000 }] });
+function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
+  return {
+    id: 'prof_test',
+    name: 'Test User',
+    role: 'member',
+    avatarColor: '#10B981',
+    currency: 'INR',
+    createdAt: new Date().toISOString(),
+    ...overrides,
+  };
+}
+
+describe('Vault Encryption (AES-256-GCM + PBKDF2)', () => {
+  it('encrypts/decrypts round-trip including Unicode/INR/emoji', async () => {
+    const secret = JSON.stringify({ note: 'HDFC ₹1,25,000 🔐 தமிழ்' });
     const encrypted = await encryptVaultPayload(secret, 'StrongPassphrase#2026');
     expect(encrypted.encrypted).toBe(true);
     expect(encrypted.alg).toBe('AES-256-GCM');
@@ -36,16 +61,29 @@ describe('Orbit Hub Core Security & Finance Logic', () => {
 
     const decrypted = await decryptVaultPayload(encrypted, 'StrongPassphrase#2026');
     expect(decrypted).toBe(secret);
-
-    await expect(decryptVaultPayload(encrypted, 'WrongPassphrase')).rejects.toThrow();
   });
 
-  it('calculates exact calendar days per month (28, 29, 30, 31) for Home Staff salary', () => {
+  it('rejects wrong passphrase and tampered ciphertext', async () => {
+    const encrypted = await encryptVaultPayload({ secret: '42' }, 'CorrectPass#123');
+    await expect(decryptVaultPayload(encrypted, 'WrongPass#123')).rejects.toThrow();
+
+    const tampered = {
+      ...encrypted,
+      ciphertext: encrypted.ciphertext.slice(0, -2) + (encrypted.ciphertext.endsWith('AA') ? 'BB' : 'AA'),
+    };
+    await expect(decryptVaultPayload(tampered, 'CorrectPass#123')).rejects.toThrow();
+  });
+});
+
+describe('Home Staff Salary & Calendar Math', () => {
+  it('calculates exact calendar days per month (28, 29, 30, 31)', () => {
     expect(getCalendarDaysInMonth('2025-02')).toBe(28);
     expect(getCalendarDaysInMonth('2024-02')).toBe(29);
     expect(getCalendarDaysInMonth('2026-04')).toBe(30);
     expect(getCalendarDaysInMonth('2026-01')).toBe(31);
+  });
 
+  it('computes net salary with paid quota, excess paid overflow, and half-day deductions', () => {
     const staff: HomeStaffMember = {
       id: 'staff-1',
       name: 'Lakshmi',
@@ -58,65 +96,236 @@ describe('Orbit Hub Core Security & Finance Logic', () => {
       updatedAt: new Date().toISOString(),
       leaveRecords: [
         { id: 'l1', date: '2026-01-05', type: 'sick', salaryImpact: 'included' },
-        { id: 'l2', date: '2026-01-12', type: 'unplanned', salaryImpact: 'deducted' },
-        { id: 'l3', date: '2026-01-20', type: 'half_day', salaryImpact: 'deducted' },
+        { id: 'l2', date: '2026-01-06', type: 'planned', salaryImpact: 'included' },
+        { id: 'l3', date: '2026-01-07', type: 'sick', salaryImpact: 'included' }, // 3rd paid exceeds quota 2 => 1d cut
+        { id: 'l4', date: '2026-01-12', type: 'unplanned', salaryImpact: 'deducted' },
+        { id: 'l5', date: '2026-01-20', type: 'half_day', salaryImpact: 'deducted' },
       ],
     };
 
-    // Jan 2026 has 31 days => 9300 / 31 = 300/day; 1.5 deducted days = 450 deducted => 8850 net
+    // Jan 2026 = 31 days => 9300 / 31 = 300/day
+    // Paid quota = 2, paid = 3 => 1 extra deducted + 1.5 deducted = 2.5 days * 300 = 750 deducted => 8550 net
     const res = computeMonthlyStaffSalary(staff, '2026-01');
     expect(res.workingDays).toBe(31);
     expect(res.perDayRate).toBe(300);
-    expect(res.paidLeaveDays).toBe(1);
-    expect(res.deductedLeaveDays).toBe(1.5);
-    expect(res.deductionAmount).toBe(450);
-    expect(res.netPayable).toBe(8850);
+    expect(res.totalBillableDeductionDays).toBe(2.5);
+    expect(res.deductionAmount).toBe(750);
+    expect(res.netPayable).toBe(8550);
   });
+});
 
+describe('Finance Merge & Zero Data-Loss Guards', () => {
   it('preserves homeStaff, subscriptions, and invoices during mergeFinanceDatabases', () => {
     const now = new Date().toISOString();
-    const local = makeMinimalDb();
-    local.homeStaff = [
-      {
-        id: 's1',
-        name: 'Maid',
-        role: 'Maid / Housekeeping',
-        monthlySalary: 5000,
-        payDay: 5,
-        active: true,
-        payments: [],
-        updatedAt: now,
-      },
-    ];
-    local.subscriptions = [
-      {
-        id: 'sub1',
-        name: 'Spotify',
-        amount: 119,
-        billingCycle: 'monthly',
-        nextRenewalDate: '2026-02-01',
-        category: 'News & Music',
-        status: 'active',
-        updatedAt: now,
-      },
-    ];
-    local.invoices = [
-      {
-        id: 'inv1',
-        invoiceNo: 'INV-001',
-        vendor: 'Maid',
-        category: 'Home Staff',
-        amount: 5000,
-        issueDate: '2026-01-31',
-        status: 'paid',
-        updatedAt: now,
-      },
-    ];
+    const local = makeMinimalDb({
+      homeStaff: [
+        {
+          id: 's1',
+          name: 'Maid',
+          role: 'Maid / Housekeeping',
+          monthlySalary: 5000,
+          payDay: 5,
+          active: true,
+          payments: [],
+          updatedAt: now,
+        },
+      ],
+      subscriptions: [
+        {
+          id: 'sub1',
+          name: 'Spotify',
+          amount: 119,
+          billingCycle: 'monthly',
+          nextRenewalDate: '2026-02-01',
+          category: 'News & Music',
+          status: 'active',
+          updatedAt: now,
+        },
+      ],
+      invoices: [
+        {
+          id: 'inv1',
+          invoiceNo: 'INV-001',
+          vendor: 'Maid',
+          category: 'Home Staff',
+          amount: 5000,
+          issueDate: '2026-01-31',
+          status: 'paid',
+          updatedAt: now,
+        },
+      ],
+    });
 
     const remote = makeMinimalDb();
     const merged = mergeFinanceDatabases(local, remote);
     expect(merged.homeStaff?.length).toBe(1);
     expect(merged.subscriptions?.length).toBe(1);
     expect(merged.invoices?.length).toBe(1);
+  });
+
+  it('never lets a newer EMPTY local DB overwrite populated remote envelopes, wealth, or recurring bills', () => {
+    const oldTs = '2026-01-01T00:00:00.000Z';
+    const newTs = '2026-12-18T12:00:00.000Z';
+    const emptyLocal = makeMinimalDb({
+      updatedAt: newTs,
+      transactions: [],
+      recurringBills: [],
+      paydayPlan: {
+        hubAccount: '',
+        contributors: [],
+        envelopes: [],
+        completedTransfers: {},
+        completedTimestamps: {},
+        monthlyOverrides: {},
+        updatedAt: newTs,
+      },
+      wealthProfile: {
+        householdName: 'Empty',
+        members: [],
+        expectedSipReturnPct: 12,
+        sips: [],
+        assets: [],
+        liabilities: [],
+        insurances: [],
+        updatedAt: newTs,
+      },
+    });
+    const populatedRemote = makeMinimalDb({
+      updatedAt: oldTs,
+      transactions: [
+        {
+          id: 'tx1',
+          displayTime: 'Jan 01, 2026 12:00 PM',
+          type: 'expense',
+          amount: 500,
+          account: 'HDFC',
+          category: 'Food',
+          notes: 'Lunch',
+          timestamp: oldTs,
+          updatedAt: oldTs,
+        },
+      ],
+      recurringBills: [
+        {
+          id: 'b1',
+          name: 'Internet',
+          account: 'HDFC',
+          category: 'Bills',
+          amount: 999,
+          frequency: 'monthly',
+          anchorMonth: 1,
+          dueDay: 5,
+          paidMonths: {},
+          updatedAt: oldTs,
+        },
+      ],
+      paydayPlan: {
+        hubAccount: 'HDFC',
+        contributors: [],
+        envelopes: [
+          {
+            id: 'e1',
+            label: 'Rent',
+            account: 'HDFC',
+            category: 'Bills',
+            amount: 15000,
+            mode: 'stay',
+          },
+        ],
+        completedTransfers: {},
+        completedTimestamps: {},
+        monthlyOverrides: {},
+        updatedAt: oldTs,
+      },
+      wealthProfile: {
+        householdName: 'Vignesh',
+        members: [],
+        expectedSipReturnPct: 12,
+        sips: [],
+        assets: [
+          {
+            id: 'a1',
+            name: 'Digital Gold',
+            assetClass: 'Gold',
+            owner: 'Vignesh',
+            investedAmount: 20000,
+            currentValue: 25000,
+          },
+        ],
+        liabilities: [],
+        insurances: [
+          {
+            id: 'i1',
+            name: 'Term Life',
+            kind: 'Term Life',
+            provider: 'Max Life',
+            coveredPerson: 'Vignesh',
+            sumAssured: 10000000,
+            annualPremium: 12000,
+            renewalMonth: 'Jan',
+          },
+        ],
+        updatedAt: oldTs,
+      },
+    });
+
+    const merged = mergeFinanceDatabases(emptyLocal, populatedRemote);
+    expect(merged.transactions.length).toBe(1);
+    expect(merged.recurringBills?.length).toBe(1);
+    expect(merged.paydayPlan?.envelopes.length).toBe(1);
+    expect(merged.wealthProfile?.assets.length).toBe(1);
+    expect(merged.wealthProfile?.insurances.length).toBe(1);
+  });
+});
+
+describe('Strict Dual-Check RBAC', () => {
+  const adminCloud = {
+    uid: 'u1',
+    email: PERMANENT_ADMIN_EMAIL,
+    displayName: 'Vignesh R',
+    emailVerified: true,
+  };
+  const unverifiedAdminCloud = { ...adminCloud, emailVerified: false };
+  const memberCloud = {
+    uid: 'u2',
+    email: 'tester@example.com',
+    displayName: 'Tester',
+    emailVerified: true,
+  };
+
+  it('never grants Admin to newly created member profiles even under Primary Admin cloud login', () => {
+    const newProfile = makeProfile({ name: 'tse', role: 'member' });
+    const configuredAdmin = makeProfile({ name: 'Vignesh R', role: 'admin' });
+
+    expect(isPrimaryCloudAdmin(adminCloud)).toBe(true);
+    expect(isPrimaryCloudAdmin(unverifiedAdminCloud)).toBe(false);
+    expect(isConfiguredAdminProfile(newProfile)).toBe(false);
+    expect(isConfiguredAdminProfile(configuredAdmin)).toBe(true);
+
+    expect(getProfileEffectiveRole(newProfile, adminCloud)).toBe('member');
+    expect(getProfileEffectiveRole(configuredAdmin, adminCloud)).toBe('admin');
+    expect(getProfileEffectiveRole(configuredAdmin, unverifiedAdminCloud)).toBe('local');
+    expect(getProfileEffectiveRole(configuredAdmin, memberCloud)).toBe('member');
+  });
+});
+
+describe('Tab Order & Delta Sync Helpers', () => {
+  it('merges saved order while dropping deleted IDs and appending newly added IDs', () => {
+    expect(mergeOrder(['c', 'removed', 'a'], ['a', 'b', 'c', 'd'])).toEqual(['c', 'a', 'b', 'd']);
+    const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    expect(applyItemOrder(items, ['c', 'a', 'b']).map((x) => x.id)).toEqual(['c', 'a', 'b']);
+  });
+
+  it('sanitizes cloud delta module IDs and accurately scores populated snapshots', () => {
+    const docId = toCloudModuleDocId('prof_mxne4nca_mvg7::finance');
+    expect(docId).toMatch(/^mod_[a-zA-Z0-9_-]{1,64}$/);
+    expect(docId).toBe('mod_prof_mxne4nca_mvg7__finance');
+
+    expect(countModulePayloadRecords({ transactions: [{ id: 1 }], accounts: [{ id: 1 }] })).toBe(8);
+    expect(countModulePayloadRecords({})).toBe(0);
+    expect(
+      countSnapshotRecords(JSON.stringify({ microApps: [{ appId: 'p::finance', payload: { transactions: [{}] } }] }))
+    ).toBe(5);
+    expect(countSnapshotRecords('not-json')).toBe(0);
   });
 });

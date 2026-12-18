@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { orbitConfirm } from '../../../shell/ConfirmDialog';
 import { Plus, Archive, RotateCcw, Palette, Search, Trash2, GitMerge, X } from 'lucide-react';
 import { formatINR, inferCategoryKind } from '../store';
 import { getCategoryIcon } from '../icons';
@@ -99,13 +100,16 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
     setNewName('');
   };
 
-  const handleMergeSubmit = (e: React.FormEvent) => {
+  const handleMergeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!mergeSource || !mergeTarget || mergeSource === mergeTarget) return;
     if (
-      window.confirm(
-        `Merge all transactions from "${mergeSource}" into "${mergeTarget}"? Account balances will remain 100% unchanged.`
-      )
+      await orbitConfirm({
+        title: 'Merge Categories',
+        message: `Merge all transactions from "${mergeSource}" into "${mergeTarget}"? Account balances will remain 100% unchanged.`,
+        confirmLabel: 'Merge',
+        tone: 'primary',
+      })
     ) {
       onMergeCategories(mergeSource, mergeTarget);
       setShowMerge(false);
@@ -417,12 +421,12 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={async () => {
                         const msg =
                           stat && stat.count > 0
                             ? `Permanently delete "${cat}"? Its ${stat.count} historical transactions will be reassigned to "others" so your account balances stay untouched.`
                             : `Permanently delete "${cat}"?`;
-                        if (window.confirm(msg)) {
+                        if (await orbitConfirm({ title: 'Delete Category', message: msg })) {
                           onDeleteArchivedCategory(cat);
                         }
                       }}

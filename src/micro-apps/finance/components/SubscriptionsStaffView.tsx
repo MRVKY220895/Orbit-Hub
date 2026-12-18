@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { orbitConfirm, orbitAlert } from '../../../shell/ConfirmDialog';
 import {
   Repeat,
   Users,
@@ -415,8 +416,8 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
     );
   };
 
-  const handleClearMonthLeaves = (memberId: string) => {
-    if (!window.confirm(`Clear all leaves marked in ${selectedMonth}?`)) return;
+  const handleClearMonthLeaves = async (memberId: string) => {
+    if (!(await orbitConfirm({ title: 'Clear Leaves', message: `Clear all leaves marked in ${selectedMonth}?`, confirmLabel: 'Clear' }))) return;
     onSaveHomeStaff(
       homeStaff.map((m) =>
         m.id === memberId
@@ -571,7 +572,7 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 2 * 1024 * 1024) {
-      alert('Please attach a receipt/invoice under 2 MB.');
+      orbitAlert('Please attach a receipt/invoice under 2 MB.', 'warn');
       return;
     }
     const reader = new FileReader();

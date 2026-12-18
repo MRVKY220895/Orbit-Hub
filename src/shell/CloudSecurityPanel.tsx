@@ -19,6 +19,8 @@ import {
   Settings2,
   Info,
 } from 'lucide-react';
+import { APP_VERSION } from '../core/version';
+import { orbitConfirm } from './ConfirmDialog';
 import {
   clearCustomFirebaseConfig,
   getActiveFirebaseConfig,
@@ -227,7 +229,7 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
     }
     setBusy(true);
     try {
-      const snapshotJson = await exportCompleteOrbitSnapshot('3.21.0');
+      const snapshotJson = await exportCompleteOrbitSnapshot(APP_VERSION);
       const blob = await encryptVaultPayload({ snapshotJson }, encBackupPass.trim());
       const out = new Blob([JSON.stringify({ orbitEncryptedBackup: true, version: 1, blob }, null, 2)], {
         type: 'application/octet-stream',
@@ -823,9 +825,13 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
                 disabled={busy}
                 onClick={async () => {
                   if (
-                    !window.confirm(
-                      'Reset Cloud Vault?\n\nThis deletes the old encrypted cloud snapshot & key canary so you can set a brand-new Sync Passphrase and re-upload your current local data. Your local data on this device is NOT deleted.'
-                    )
+                    !(await orbitConfirm({
+                      title: 'Reset Cloud Vault?',
+                      message:
+                        'This deletes the old encrypted cloud snapshots & key canary so you can set a brand-new Sync Passphrase and re-upload your current local data. Your local data on this device is NOT deleted.',
+                      confirmLabel: 'Reset Vault',
+                      tone: 'danger',
+                    }))
                   ) {
                     return;
                   }

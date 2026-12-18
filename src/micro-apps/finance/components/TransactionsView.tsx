@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useRef } from 'react';
+import { orbitConfirm } from '../../../shell/ConfirmDialog';
 import {
   Search,
   Download,
@@ -480,8 +481,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
           <button
             type="button"
-            onClick={() => {
-              if (window.confirm(`Delete ${selectedIds.size} selected transactions?`)) {
+            onClick={async () => {
+              if (await orbitConfirm({ title: 'Delete Transactions', message: `Delete ${selectedIds.size} selected transactions?` })) {
                 onBulkDelete(Array.from(selectedIds));
                 exitSelectMode();
               }

@@ -1,4 +1,5 @@
 import { lazy } from 'react';
+import { APP_VERSION } from './version';
 import type { MicroAppDefinition } from './types';
 
 const FinanceApp = lazy(() =>
@@ -33,7 +34,7 @@ export const MICRO_APPS: MicroAppDefinition[] = [
     iconName: 'wallet',
     accent: '#10B981',
     status: 'active',
-    version: '3.8.0',
+    version: APP_VERSION,
     component: FinanceApp,
   },
   {
@@ -45,7 +46,7 @@ export const MICRO_APPS: MicroAppDefinition[] = [
     iconName: 'check-square',
     accent: '#6366F1',
     status: 'active',
-    version: '3.8.0',
+    version: APP_VERSION,
     component: TasksApp,
   },
   {
@@ -57,7 +58,7 @@ export const MICRO_APPS: MicroAppDefinition[] = [
     iconName: 'dumbbell',
     accent: '#F59E0B',
     status: 'active',
-    version: '3.8.0',
+    version: APP_VERSION,
     component: HabitsApp,
   },
   {
@@ -69,7 +70,7 @@ export const MICRO_APPS: MicroAppDefinition[] = [
     iconName: 'compass',
     accent: '#06B6D4',
     status: 'active',
-    version: '3.8.0',
+    version: APP_VERSION,
     component: TravelApp,
   },
   {
@@ -81,7 +82,7 @@ export const MICRO_APPS: MicroAppDefinition[] = [
     iconName: 'gamepad',
     accent: '#A855F7',
     status: 'active',
-    version: '3.15.0',
+    version: APP_VERSION,
     component: ArcadeApp,
   },
   {
@@ -93,7 +94,7 @@ export const MICRO_APPS: MicroAppDefinition[] = [
     iconName: 'message-square',
     accent: '#F59E0B',
     status: 'active',
-    version: '3.15.0',
+    version: APP_VERSION,
     component: CommunityApp,
   },
 ];

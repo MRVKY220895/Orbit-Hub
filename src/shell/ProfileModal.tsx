@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { X, Plus, Trash2, Check, Cloud, UserPlus, FolderOpen, RefreshCw, ShieldCheck, ArrowUpRight, Settings, Compass } from 'lucide-react';
+import { orbitConfirm } from './ConfirmDialog';
 import {
   getCloudSyncStatus,
   pushEncryptedSnapshotToCloud,
@@ -335,11 +336,13 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                         {profiles.length > 1 && (
                           <button
                             type="button"
-                            onClick={() => {
+                            onClick={async () => {
                               if (
-                                window.confirm(
-                                  `Remove profile "${p.name}" from this device? (Any data synced to their Google Drive remains safe in Drive.)`
-                                )
+                                await orbitConfirm({
+                                  title: 'Remove Local Profile',
+                                  message: `Remove profile "${p.name}" from this device? (Any data synced to Cloud or Drive remains safe.)`,
+                                  confirmLabel: 'Remove',
+                                })
                               ) {
                                 onDeleteProfile(p.id);
                               }
