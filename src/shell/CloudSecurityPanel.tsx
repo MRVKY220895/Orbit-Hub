@@ -35,6 +35,7 @@ import {
   refreshAuthUser,
   requestPasswordReset,
   resendVerificationEmail,
+  resetCloudVault,
   signInWithEmail,
   signInWithGoogleCloud,
   signOutCloud,
@@ -224,7 +225,7 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
     }
     setBusy(true);
     try {
-      const snapshotJson = await exportCompleteOrbitSnapshot('3.16.0');
+      const snapshotJson = await exportCompleteOrbitSnapshot('3.17.0');
       const blob = await encryptVaultPayload({ snapshotJson }, encBackupPass.trim());
       const out = new Blob([JSON.stringify({ orbitEncryptedBackup: true, version: 1, blob }, null, 2)], {
         type: 'application/octet-stream',
@@ -758,14 +759,43 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
             )}
           </div>
 
-          <div className="flex items-center justify-between pt-1">
-            <button
-              type="button"
-              onClick={() => signOutCloud()}
-              className="text-xs text-rose-400 hover:underline cursor-pointer"
-            >
-              Sign Out
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => signOutCloud()}
+                className="text-xs text-rose-400 hover:underline cursor-pointer"
+              >
+                Sign Out
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  if (
+                    !window.confirm(
+                      'Reset Cloud Vault?\n\nThis deletes the old encrypted cloud snapshot & key canary so you can set a brand-new Sync Passphrase and re-upload your current local data. Your local data on this device is NOT deleted.'
+                    )
+                  ) {
+                    return;
+                  }
+                  setBusy(true);
+                  setErr(null);
+                  try {
+                    await resetCloudVault();
+                    setSyncPassphrase('');
+                    setNotice('Cloud Vault reset! Enter a new Sync Passphrase above to encrypt & upload your local data.');
+                  } catch (e) {
+                    setErr(e instanceof Error ? e.message : 'Failed to reset Cloud Vault.');
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+                className="text-xs text-amber-400 hover:underline cursor-pointer"
+              >
+                Forgot Passphrase? Reset Cloud Vault
+              </button>
+            </div>
             <button
               type="submit"
               disabled={busy || syncPassphrase.trim().length < 8}

@@ -1,11 +1,12 @@
 {
   "name": "orbit-hub",
-  "version": "3.16.0",
+  "version": "3.17.0",
   "description": "Orbit — Modular Windows Desktop & Android PWA Micro-App Hub with Google Drive Sync",
   "author": "Orbit",
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite --host",
+    "test": "vitest run",
     "build": "tsc -b && vite build",
     "preview": "vite preview --host",
     "electron:dev": "concurrently -k \"vite --port 5173\" \"wait-on http://localhost:5173 && electron .\"",
@@ -25,6 +26,7 @@
       "electron/**/*"
     ],
     "win": {
+      "icon": "build/icon.ico",
       "target": [
         "nsis",
         "portable"
@@ -34,6 +36,7 @@
       "include": "build/installer.nsh"
     },
     "mac": {
+      "icon": "build/icon.png",
       "category": "public.app-category.productivity",
       "target": [
         {
@@ -85,6 +88,7 @@
     "tailwindcss": "^4.1.8",
     "typescript": "^5.8.3",
     "vite": "^6.3.5",
+    "vitest": "^5.1.2",
     "wait-on": "^8.0.3"
   }
 }

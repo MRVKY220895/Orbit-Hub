@@ -19,6 +19,11 @@ import {
   Plus,
   Lock,
   Unlock,
+  Search,
+  LogIn,
+  LogOut,
+  MailCheck,
+  RefreshCw,
 } from 'lucide-react';
 import {
   addDoc,
@@ -36,7 +41,18 @@ import {
   arrayRemove,
 } from 'firebase/firestore';
 import { getFirebaseInstances, isFirebaseConfigured } from '../../core/firebaseConfig';
-import { getCloudSyncStatus, subscribeCloudSyncStatus, type CloudSyncStatus } from '../../core/firebaseSync';
+import {
+  getCloudSyncStatus,
+  subscribeCloudSyncStatus,
+  signInWithEmail,
+  signUpWithEmail,
+  signInWithGoogleCloud,
+  signOutCloud,
+  resendVerificationEmail,
+  refreshAuthUser,
+  requestPasswordReset,
+  type CloudSyncStatus,
+} from '../../core/firebaseSync';
 import type { MicroAppProps } from '../../core/types';
 
 export const ADMIN_EMAIL = 'vickykalam34@gmail.com';
@@ -149,6 +165,17 @@ export const CommunityApp: React.FC<MicroAppProps> = ({ profile }) => {
   // Admin Roles Manager state
   const [roleEmail, setRoleEmail] = useState('');
   const [roleName, setRoleName] = useState('');
+
+  // Inline Cloud / Admin Sign-In state
+  const [showAuthCard, setShowAuthCard] = useState(false);
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authMessage, setAuthMessage] = useState<string | null>(null);
+
+  // Live Search across Threads & Bugs/Roadmap
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Bugs / Issues state
   const [filterTab, setFilterTab] = useState<'all' | 'bug' | 'feature' | 'roadmap' | 'fixed'>('all');
@@ -282,15 +309,103 @@ export const CommunityApp: React.FC<MicroAppProps> = ({ profile }) => {
     [threads, activeThreadId]
   );
 
+  const filteredThreads = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return threads;
+    return threads.filter(
+      (t) =>
+        t.title.toLowerCase().includes(q) ||
+        t.topic.toLowerCase().includes(q) ||
+        t.authorName.toLowerCase().includes(q)
+    );
+  }, [threads, searchQuery]);
+
   const filteredPosts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return posts.filter((p) => {
-      if (filterTab === 'bug') return p.type === 'bug' || p.type === 'issue';
-      if (filterTab === 'feature') return p.type === 'feature';
-      if (filterTab === 'roadmap') return Boolean(p.scheduledRelease) && p.status !== 'fixed';
-      if (filterTab === 'fixed') return p.status === 'fixed';
-      return true;
+      if (filterTab === 'bug' && p.type !== 'bug' && p.type !== 'issue') return false;
+      if (filterTab === 'feature' && p.type !== 'feature') return false;
+      if (filterTab === 'roadmap' && (!p.scheduledRelease || p.status === 'fixed')) return false;
+      if (filterTab === 'fixed' && p.status !== 'fixed') return false;
+      if (!q) return true;
+      return (
+        p.title.toLowerCase().includes(q) ||
+        p.body.toLowerCase().includes(q) ||
+        p.module.toLowerCase().includes(q) ||
+        p.authorName.toLowerCase().includes(q) ||
+        (p.scheduledRelease || '').toLowerCase().includes(q)
+      );
     });
-  }, [posts, filterTab]);
+  }, [posts, filterTab, searchQuery]);
+
+  const handleInlineAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!authEmail.trim() || !authPassword) return;
+    setAuthBusy(true);
+    setAuthMessage(null);
+    setError(null);
+    try {
+      if (authMode === 'signup') {
+        await signUpWithEmail(authEmail.trim(), authPassword);
+        setAuthMessage('Account created! Check your inbox to verify your email, then click "I Verified — Refresh".');
+      } else {
+        await signInWithEmail(authEmail.trim(), authPassword);
+        setAuthPassword('');
+        setShowAuthCard(false);
+        showToast('Signed in to Orbit Cloud!');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Sign-in failed.');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleInlineGoogleSignIn = async () => {
+    setAuthBusy(true);
+    setError(null);
+    try {
+      await signInWithGoogleCloud();
+      setShowAuthCard(false);
+      showToast('Signed in with Google!');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Google Sign-In failed.');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleInlinePasswordReset = async () => {
+    if (!authEmail.trim()) {
+      setError('Enter your email address first to receive a password reset link.');
+      return;
+    }
+    setAuthBusy(true);
+    setError(null);
+    try {
+      await requestPasswordReset(authEmail.trim());
+      setAuthMessage(`Password reset email sent to ${authEmail.trim()}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not send reset email.');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleInlineRefreshVerification = async () => {
+    setAuthBusy(true);
+    try {
+      const verified = await refreshAuthUser();
+      if (verified) {
+        setShowAuthCard(false);
+        showToast('Email verified! Full Community & Admin access unlocked.');
+      } else {
+        setAuthMessage('Still waiting for email verification. Check your inbox (and spam folder).');
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  };
 
   // ---- Thread Handlers ----
   const handleCreateThread = async (e: React.FormEvent) => {
@@ -516,20 +631,173 @@ export const CommunityApp: React.FC<MicroAppProps> = ({ profile }) => {
           </p>
         </div>
 
-        <a
-          href={BUY_ME_COFFEE_URL}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs shadow-lg shadow-amber-500/20 transition shrink-0"
-        >
-          <Coffee className="w-4 h-4" />
-          Buy Me a Coffee
-          <ExternalLink className="w-3.5 h-3.5" />
-        </a>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {!canPost ? (
+            <button
+              type="button"
+              onClick={() => setShowAuthCard((v) => !v)}
+              className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs shadow-lg shadow-emerald-500/20 transition cursor-pointer"
+            >
+              <LogIn className="w-4 h-4" />
+              {cloud.user && !cloud.user.emailVerified ? 'Verify Email' : 'Sign In / Admin Login'}
+            </button>
+          ) : (
+            <div className="inline-flex items-center gap-2 px-3 py-2 rounded-2xl bg-white/5 border border-white/10 text-[11px] text-slate-300">
+              <span className="truncate max-w-[170px]">{cloud.user?.email}</span>
+              <button
+                type="button"
+                onClick={() => signOutCloud().then(() => showToast('Signed out of Orbit Cloud.'))}
+                className="text-slate-400 hover:text-rose-300 cursor-pointer"
+                title="Sign Out"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+          <a
+            href={BUY_ME_COFFEE_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs shadow-lg shadow-amber-500/20 transition shrink-0"
+          >
+            <Coffee className="w-4 h-4" />
+            Buy Me a Coffee
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+        </div>
       </div>
 
-      {/* Section Switcher */}
-      <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-2xl bg-[#12151E] border border-white/8 w-fit">
+      {/* Inline Cloud / Admin Sign-In Card */}
+      {(!canPost && (showAuthCard || (cloud.user && !cloud.user.emailVerified))) && (
+        <div className="p-4 rounded-2xl bg-[#12151E] border border-emerald-500/30 space-y-3">
+          {cloud.user && !cloud.user.emailVerified ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs text-amber-200 flex items-center gap-2">
+                <MailCheck className="w-4 h-4 text-amber-400 shrink-0" />
+                <span>
+                  Signed in as <strong>{cloud.user.email}</strong> — please verify your email to unlock posting
+                  {(cloud.user.email || '').toLowerCase() === ADMIN_EMAIL ? ' & Admin Mode.' : '.'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={async () => {
+                    await resendVerificationEmail();
+                    setAuthMessage('Verification email resent!');
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs text-white font-semibold cursor-pointer"
+                >
+                  Resend Email
+                </button>
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={handleInlineRefreshVerification}
+                  className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" /> I Verified — Refresh
+                </button>
+              </div>
+            </div>
+          ) : (
+            <form onSubmit={handleInlineAuthSubmit} className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-extrabold text-white flex items-center gap-1.5">
+                    <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                    Orbit Cloud Sign-In (Unlocks Community &amp; Admin Controls)
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    Sign in with <strong className="text-emerald-300">{ADMIN_EMAIL}</strong> to activate{' '}
+                    <strong>{ADMIN_DISPLAY_NAME} · Admin</strong> &amp; Manage Roles.
+                  </p>
+                </div>
+                <div className="flex items-center gap-1 bg-[#0B0D12] p-0.5 rounded-xl border border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setAuthMode('signin')}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
+                      authMode === 'signin' ? 'bg-emerald-500/20 text-emerald-300' : 'text-slate-400'
+                    }`}
+                  >
+                    Sign In
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAuthMode('signup')}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
+                      authMode === 'signup' ? 'bg-emerald-500/20 text-emerald-300' : 'text-slate-400'
+                    }`}
+                  >
+                    Create Account
+                  </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input
+                  type="email"
+                  value={authEmail}
+                  onChange={(e) => setAuthEmail(e.target.value)}
+                  placeholder={ADMIN_EMAIL}
+                  className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                  required
+                />
+                <input
+                  type="password"
+                  value={authPassword}
+                  onChange={(e) => setAuthPassword(e.target.value)}
+                  placeholder="Password (min 6 chars)"
+                  className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                  required
+                  minLength={6}
+                />
+                <div className="flex items-center gap-2">
+                  <button
+                    type="submit"
+                    disabled={authBusy}
+                    className="flex-1 px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-extrabold text-xs cursor-pointer"
+                  >
+                    {authBusy ? 'Signing in...' : authMode === 'signup' ? 'Sign Up' : 'Sign In'}
+                  </button>
+                  {!window.orbitDesktop?.isElectron && (
+                    <button
+                      type="button"
+                      disabled={authBusy}
+                      onClick={handleInlineGoogleSignIn}
+                      className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white font-semibold text-xs cursor-pointer"
+                    >
+                      Google
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-slate-400">
+                <button
+                  type="button"
+                  onClick={handleInlinePasswordReset}
+                  className="hover:text-emerald-300 underline cursor-pointer"
+                >
+                  Forgot password?
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAuthEmail(ADMIN_EMAIL)}
+                  className="text-emerald-300/80 hover:text-emerald-300 cursor-pointer"
+                >
+                  Fill Admin Email ({ADMIN_EMAIL})
+                </button>
+              </div>
+            </form>
+          )}
+          {authMessage && <div className="text-xs text-emerald-300">{authMessage}</div>}
+        </div>
+      )}
+
+      {/* Section Switcher + Search Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-2xl bg-[#12151E] border border-white/8 w-fit">
         <button
           type="button"
           onClick={() => setSection('threads')}
@@ -550,18 +818,29 @@ export const CommunityApp: React.FC<MicroAppProps> = ({ profile }) => {
           <Bug className="w-3.5 h-3.5" />
           Bugs &amp; Release Roadmap ({posts.length})
         </button>
-        {isAdmin && (
-          <button
-            type="button"
-            onClick={() => setSection('roles')}
-            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer ${
-              section === 'roles' ? 'bg-amber-500/20 text-amber-300' : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <Users className="w-3.5 h-3.5" />
-            Manage Roles (Admin Only)
-          </button>
-        )}
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setSection('roles')}
+              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer ${
+                section === 'roles' ? 'bg-amber-500/20 text-amber-300' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              Manage Roles (Admin Only)
+            </button>
+          )}
+        </div>
+
+        <div className="relative w-full sm:w-64">
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search threads, bugs, releases..."
+            className="w-full pl-8 pr-3 py-2 rounded-xl bg-[#12151E] border border-white/10 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-500/40"
+          />
+        </div>
       </div>
 
       {error && (
@@ -613,12 +892,12 @@ export const CommunityApp: React.FC<MicroAppProps> = ({ profile }) => {
             </form>
 
             <div className="space-y-2 max-h-[500px] overflow-y-auto">
-              {threads.length === 0 ? (
+              {filteredThreads.length === 0 ? (
                 <div className="p-6 text-center rounded-2xl border border-dashed border-white/10 text-xs text-slate-500">
-                  No threads yet. Start the first discussion!
+                  {searchQuery.trim() ? 'No threads match your search.' : 'No threads yet. Start the first discussion!'}
                 </div>
               ) : (
-                threads.map((t) => (
+                filteredThreads.map((t) => (
                   <div
                     key={t.id}
                     onClick={() => setActiveThreadId(t.id)}

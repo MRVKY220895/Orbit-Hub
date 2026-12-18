@@ -25,6 +25,7 @@ import {
 } from 'firebase/auth';
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   onSnapshot,
@@ -420,7 +421,7 @@ export async function pushEncryptedSnapshotToCloud(): Promise<boolean> {
 
   emitStatus({ syncing: true, lastError: null });
   try {
-    const snapshotJson = await exportCompleteOrbitSnapshot('3.16.0');
+    const snapshotJson = await exportCompleteOrbitSnapshot('3.17.0');
     const encryptedBlob = await encryptVaultPayload({ snapshotJson }, inMemorySyncPassphrase);
     const serializedBlob = JSON.stringify(encryptedBlob);
     const byteLength = new TextEncoder().encode(serializedBlob).byteLength;
@@ -475,6 +476,37 @@ export async function pushEncryptedSnapshotToCloud(): Promise<boolean> {
     });
     return false;
   }
+}
+
+/**
+ * Resets the user's Zero-Knowledge Cloud Vault (deletes keyCanary + encrypted workspace_snapshot)
+ * so a user who forgot their Sync Passphrase can start fresh with a new passphrase from this device.
+ * Local data on this device is NEVER deleted.
+ */
+export async function resetCloudVault(): Promise<void> {
+  const { auth, db } = getFirebaseInstances();
+  const user = auth.currentUser;
+  if (!user) throw new Error('Sign in to Orbit Cloud first.');
+  stopRealtimeSync();
+  inMemorySyncPassphrase = null;
+  lastKnownRemoteUpdatedAt = '';
+  try {
+    await deleteDoc(doc(db, 'users', user.uid, 'orbitMeta', 'keyCanary'));
+  } catch {
+    // Ignore if already absent
+  }
+  try {
+    await deleteDoc(doc(db, 'users', user.uid, 'orbitDocs', 'workspace_snapshot'));
+  } catch {
+    // Ignore if already absent
+  }
+  emitStatus({
+    unlocked: false,
+    liveConnected: false,
+    syncing: false,
+    lastSyncedAt: null,
+    lastError: null,
+  });
 }
 
 /**

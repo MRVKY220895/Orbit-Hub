@@ -28,6 +28,7 @@ import { AppShell } from './shell/AppShell';
 import { AppLockOverlay } from './shell/AppLockOverlay';
 import { AppSettingsModal } from './shell/AppSettingsModal';
 import { CommandPalette } from './shell/CommandPalette';
+import { ErrorBoundary } from './shell/ErrorBoundary';
 import { HubHome } from './shell/HubHome';
 import { ProfileModal } from './shell/ProfileModal';
 import { SyncModal } from './shell/SyncModal';
@@ -355,26 +356,28 @@ export default function App() {
             onOpenSearch={() => setCommandPaletteOpen(true)}
           />
         ) : (
-          <Suspense
-            fallback={
-              <div className="flex-1 flex items-center justify-center text-xs text-slate-400">
-                Loading {activeApp?.name || 'module'}...
-              </div>
-            }
-          >
-            <ActiveComponent
-              key={activeProfile.id}
-              profile={activeProfile}
-              onDataMutated={handleDataMutated}
-              syncVersion={syncVersion}
-              theme={theme}
-              fontStyle={fontStyle}
-              textSize={textSize}
-              onToggleTheme={handleToggleTheme}
-              onChangeFontStyle={handleChangeFontStyle}
-              onChangeTextSize={handleChangeTextSize}
-            />
-          </Suspense>
+          <ErrorBoundary appName={activeApp?.name}>
+            <Suspense
+              fallback={
+                <div className="flex-1 flex items-center justify-center text-xs text-slate-400">
+                  Loading {activeApp?.name || 'module'}...
+                </div>
+              }
+            >
+              <ActiveComponent
+                key={activeProfile.id}
+                profile={activeProfile}
+                onDataMutated={handleDataMutated}
+                syncVersion={syncVersion}
+                theme={theme}
+                fontStyle={fontStyle}
+                textSize={textSize}
+                onToggleTheme={handleToggleTheme}
+                onChangeFontStyle={handleChangeFontStyle}
+                onChangeTextSize={handleChangeTextSize}
+              />
+            </Suspense>
+          </ErrorBoundary>
         )}
       </AppShell>
 

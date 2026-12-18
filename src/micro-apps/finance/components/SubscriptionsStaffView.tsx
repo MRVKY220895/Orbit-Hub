@@ -67,8 +67,23 @@ const monthlyEquivalent = (s: SubscriptionItem): number => {
   }
 };
 
+export function getCalendarDaysInMonth(monthKey: string): number {
+  const match = /^(\d{4})-(\d{2})$/.exec((monthKey || '').trim());
+  if (!match) return 30;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  if (month < 1 || month > 12) return 30;
+  return new Date(year, month, 0).getDate();
+}
+
 export function computeMonthlyStaffSalary(member: HomeStaffMember, monthKey: string) {
-  const workingDays = Math.max(1, member.workingDaysPerMonth || 30);
+  const defaultDays = getCalendarDaysInMonth(monthKey);
+  const workingDays = Math.max(
+    1,
+    member.workingDaysPerMonth && member.workingDaysPerMonth > 0
+      ? member.workingDaysPerMonth
+      : defaultDays
+  );
   const perDayRate = (member.monthlySalary || 0) / workingDays;
   const monthLeaves = (member.leaveRecords || []).filter((l) => l.date.startsWith(monthKey));
 

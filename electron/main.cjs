@@ -844,11 +844,30 @@ ipcMain.handle('backup:runFullBackup', async (_event, { folderPath, snapshotJson
       fs.mkdirSync(folderPath, { recursive: true });
     }
 
-    // 1. Always overwrite the complete database snapshot atomically
+    // 1. Always overwrite the complete database snapshot atomically + keep 3-day dated rolling snapshots
     const dataPath = path.join(folderPath, 'orbit-hub-full-backup.json');
     const tmpDataPath = `${dataPath}.tmp`;
     fs.writeFileSync(tmpDataPath, snapshotJson, 'utf-8');
     fs.renameSync(tmpDataPath, dataPath);
+
+    try {
+      const todayKey = new Date().toISOString().slice(0, 10);
+      const datedPath = path.join(folderPath, `orbit-hub-backup-${todayKey}.json`);
+      const tmpDatedPath = `${datedPath}.tmp`;
+      fs.writeFileSync(tmpDatedPath, snapshotJson, 'utf-8');
+      fs.renameSync(tmpDatedPath, datedPath);
+
+      const datedFiles = fs
+        .readdirSync(folderPath)
+        .filter((f) => /^orbit-hub-backup-\d{4}-\d{2}-\d{2}\.json$/.test(f))
+        .sort()
+        .reverse();
+      for (const oldFile of datedFiles.slice(3)) {
+        try {
+          fs.unlinkSync(path.join(folderPath, oldFile));
+        } catch {}
+      }
+    } catch {}
 
     // 2. Check backed-up app version — skip app copy if version is unchanged!
     const currentVersion = app.getVersion();

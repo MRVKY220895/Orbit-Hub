@@ -59,7 +59,7 @@ const HalfStarRating: React.FC<{ value: number; onChange: (v: number) => void }>
 };
 import type { JournalEntry, WatchlistItem } from '../types';
 
-const TMDB_API_KEY = '0311d306a1de012d77436452b3db98c4';
+const TMDB_API_KEY = (import.meta.env.VITE_TMDB_API_KEY || '').trim();
 const TMDB_POSTER_BASE = 'https://image.tmdb.org/t/p/w500';
 const TMDB_BACKDROP_BASE = 'https://image.tmdb.org/t/p/w780';
 

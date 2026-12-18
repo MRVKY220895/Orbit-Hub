@@ -74,7 +74,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [dockOrder, setDockOrder] = useState<string[]>(DEFAULT_DOCK_ORDER);
   const [pomo, setPomo] = useState<PomodoroState>(() => getPomodoroState());
   const [isOnline, setIsOnline] = useState<boolean>(() => navigator.onLine);
-  const [appVersion, setAppVersion] = useState<string>('3.16.0');
+  const [appVersion, setAppVersion] = useState<string>('3.17.0');
   const [railPinned, setRailPinned] = useState<boolean>(
     () => localStorage.getItem('orbitSidebarPinned') === '1'
   );
@@ -449,10 +449,10 @@ export const AppShell: React.FC<AppShellProps> = ({
       </div>
 
       {/* Android / Mobile Bottom Navigation Bar */}
-      <nav className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0E1118]/95 backdrop-blur-lg border-t border-white/8 px-3 py-1.5 pb-safe flex items-center justify-around">
+      <nav className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0E1118]/95 backdrop-blur-lg border-t border-white/8 px-2 py-1.5 pb-safe flex items-center justify-start gap-1 overflow-x-auto no-scrollbar">
         <button
           onClick={() => onSelectApp('hub')}
-          className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-medium transition ${
+          className={`shrink-0 flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-medium transition ${
             activeAppId === 'hub' ? 'text-white' : 'text-slate-500'
           }`}
         >
@@ -466,19 +466,19 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               key={app.id}
               onClick={() => onSelectApp(app.id)}
-              className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-medium transition ${
+              className={`shrink-0 flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-medium transition ${
                 active ? 'text-emerald-400' : 'text-slate-500'
               }`}
             >
               {renderMicroAppIcon(app.iconName, 'w-5 h-5')}
-              <span>{app.name}</span>
+              <span className="whitespace-nowrap">{app.name}</span>
             </button>
           );
         })}
 
         <button
           onClick={onOpenSync}
-          className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-medium transition ${
+          className={`shrink-0 flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-medium transition ${
             syncState === 'synced' ? 'text-emerald-400' : 'text-slate-500'
           }`}
         >
