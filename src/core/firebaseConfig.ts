@@ -1,5 +1,6 @@
 import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
 import { getAuth, connectAuthEmulator, type Auth } from 'firebase/auth';
+import { logDiagnostic } from './diagnostics';
 import {
   initializeFirestore,
   persistentLocalCache,
@@ -103,23 +104,30 @@ let emulatorsConnected = false;
 let appCheckInitialized = false;
 
 /**
- * Optional Firebase App Check hook (reCAPTCHA Enterprise).
- * Activates automatically in production when VITE_FIREBASE_APPCHECK_SITE_KEY is configured,
- * using a dynamic import so local/offline users incur zero extra initial bundle cost.
+ * Optional Firebase App Check hook (free reCAPTCHA v3 by default, or Enterprise via env).
+ * Activates automatically on Web http(s) origins when VITE_FIREBASE_APPCHECK_SITE_KEY is set.
+ * Skipped on Electron file:// desktop & emulator mode so desktop users are never blocked.
  */
 function initOptionalAppCheck(app: FirebaseApp, useEmulator: boolean): void {
   if (appCheckInitialized || useEmulator) return;
+  if (typeof window === 'undefined') return;
+  if (window.orbitDesktop?.isElectron) return;
+  if (window.location.protocol !== 'https:' && window.location.protocol !== 'http:') return;
   const siteKey = import.meta.env.VITE_FIREBASE_APPCHECK_SITE_KEY?.trim();
   if (!siteKey) return;
   appCheckInitialized = true;
+  const useEnterprise = import.meta.env.VITE_FIREBASE_APPCHECK_PROVIDER === 'enterprise';
   import('firebase/app-check')
-    .then(({ initializeAppCheck, ReCaptchaEnterpriseProvider }) => {
+    .then(({ initializeAppCheck, ReCaptchaV3Provider, ReCaptchaEnterpriseProvider }) => {
       initializeAppCheck(app, {
-        provider: new ReCaptchaEnterpriseProvider(siteKey),
+        provider: useEnterprise
+          ? new ReCaptchaEnterpriseProvider(siteKey)
+          : new ReCaptchaV3Provider(siteKey),
         isTokenAutoRefreshEnabled: true,
       });
     })
-    .catch(() => {
+    .catch((err) => {
+      logDiagnostic('firebase.appCheck', err);
       appCheckInitialized = false;
     });
 }
