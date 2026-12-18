@@ -293,6 +293,8 @@ export async function refreshAuthUser(): Promise<boolean> {
   const { auth } = getFirebaseInstances();
   if (!auth.currentUser) return false;
   await auth.currentUser.reload();
+  // Force-refresh Firebase JWT ID token so Firestore rules immediately see email_verified == true!
+  await auth.currentUser.getIdToken(true);
   const u = auth.currentUser;
   emitStatus({
     user: {
@@ -355,9 +357,12 @@ export async function unlockAndStartRealtimeSync(passphrase: string): Promise<{ 
   const { auth, db } = getFirebaseInstances();
   const user = auth.currentUser;
   if (!user) throw new Error('Please sign in to Orbit Cloud first.');
+  await user.reload();
   if (!user.emailVerified) {
     throw new Error('Please verify your email address first (check your inbox), then click Refresh Status.');
   }
+  // Force fresh JWT token so Firestore Security Rules immediately see email_verified: true
+  await user.getIdToken(true);
 
   emitStatus({ syncing: true, lastError: null });
   try {
@@ -471,11 +476,14 @@ export async function pushEncryptedSnapshotToCloud(): Promise<boolean> {
   if (!inMemorySyncPassphrase) return false;
   const { auth, db } = getFirebaseInstances();
   const user = auth.currentUser;
-  if (!user || !user.emailVerified) return false;
+  if (!user) return false;
+  await user.reload();
+  if (!user.emailVerified) return false;
+  await user.getIdToken(true);
 
   emitStatus({ syncing: true, lastError: null });
   try {
-    const snapshotJson = await exportCompleteOrbitSnapshot('3.22.1');
+    const snapshotJson = await exportCompleteOrbitSnapshot('3.23.0');
     const encryptedBlob = await encryptVaultPayload({ snapshotJson }, inMemorySyncPassphrase);
     const serializedBlob = JSON.stringify(encryptedBlob);
     const byteLength = new TextEncoder().encode(serializedBlob).byteLength;

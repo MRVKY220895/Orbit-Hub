@@ -65,10 +65,10 @@ service cloud.firestore {
         && request.resource.data.version is int && request.resource.data.version == 1
         && request.resource.data.deviceId is string && request.resource.data.deviceId.size() <= 64
         && request.resource.data.updatedAt is string && request.resource.data.updatedAt.size() <= 64
-        && request.resource.data.byteLength is int && request.resource.data.byteLength > 0 && request.resource.data.byteLength <= 15000000
+        && request.resource.data.byteLength is int && request.resource.data.byteLength > 0 && request.resource.data.byteLength <= 45000000
         && (
           (request.resource.data.mode == 'inline' && isValidEncryptedBlob(request.resource.data.blob))
-          || (request.resource.data.mode == 'chunked' && request.resource.data.chunkCount is int && request.resource.data.chunkCount >= 1 && request.resource.data.chunkCount <= 30)
+          || (request.resource.data.mode == 'chunked' && request.resource.data.chunkCount is int && request.resource.data.chunkCount >= 1 && request.resource.data.chunkCount <= 90)
         );
       allow delete: if isVerifiedOwner(userId) && docId == 'workspace_snapshot';
     }
@@ -76,9 +76,9 @@ service cloud.firestore {
     match /users/{userId}/orbitChunks/{chunkId} {
       allow read: if isVerifiedOwner(userId);
       allow create, update: if isVerifiedOwner(userId)
-        && chunkId.matches('^workspace_snapshot_[0-9]{1,2}$')
+        && chunkId.matches('^workspace_snapshot_[0-9]{1,3}$')
         && request.resource.data.keys().hasOnly(['index', 'updatedAt', 'data'])
-        && request.resource.data.index is int && request.resource.data.index >= 0 && request.resource.data.index < 30
+        && request.resource.data.index is int && request.resource.data.index >= 0 && request.resource.data.index < 90
         && request.resource.data.updatedAt is string && request.resource.data.updatedAt.size() <= 64
         && request.resource.data.data is string && request.resource.data.data.size() <= 650000;
       allow delete: if isVerifiedOwner(userId);

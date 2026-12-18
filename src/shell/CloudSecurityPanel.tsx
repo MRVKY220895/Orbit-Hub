@@ -17,6 +17,7 @@ import {
   WifiOff,
   Mail,
   Settings2,
+  Info,
 } from 'lucide-react';
 import {
   clearCustomFirebaseConfig,
@@ -80,6 +81,7 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
   const [recoveryKey, setRecoveryKey] = useState('');
   const [copiedKey, setCopiedKey] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [showInfo, setShowInfo] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -291,31 +293,49 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
           </div>
         )}
 
-        {/* Security Scorecard */}
-        <div className="p-4 rounded-2xl bg-[#0B0D12] border border-emerald-500/25">
-          <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold uppercase tracking-wider mb-2.5">
+        {/* Compact Security Header + Info (i) Toggle */}
+        <div className="flex items-center justify-between gap-2 px-1">
+          <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold uppercase tracking-wider">
             <ShieldCheck className="w-4 h-4" />
-            Active Security Protections
+            Security &amp; App Lock
           </div>
-          <div className="grid grid-cols-2 gap-2 text-[11px]">
-            <div className="px-2.5 py-2 rounded-xl bg-slate-900/80 border border-slate-800 text-slate-300">
-              <span className="text-emerald-400 font-semibold">✓ Zero-Knowledge E2EE</span>
-              <p className="text-[10px] text-slate-500">AES-256-GCM + PBKDF2 310k</p>
-            </div>
-            <div className="px-2.5 py-2 rounded-xl bg-slate-900/80 border border-slate-800 text-slate-300">
-              <span className="text-emerald-400 font-semibold">✓ DOMPurify XSS Guard</span>
-              <p className="text-[10px] text-slate-500">Sanitizes rich notes & CSP</p>
-            </div>
-            <div className="px-2.5 py-2 rounded-xl bg-slate-900/80 border border-slate-800 text-slate-300">
-              <span className="text-emerald-400 font-semibold">✓ OS Sandbox & Isolation</span>
-              <p className="text-[10px] text-slate-500">Context isolation + path guard</p>
-            </div>
-            <div className="px-2.5 py-2 rounded-xl bg-slate-900/80 border border-slate-800 text-slate-300">
-              <span className="text-emerald-400 font-semibold">✓ Local-First Storage</span>
-              <p className="text-[10px] text-slate-500">Works 100% offline, zero tracking</p>
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowInfo((v) => !v)}
+            title="Show security architecture details"
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer transition ${
+              showInfo
+                ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                : 'bg-white/5 border-white/10 text-slate-400 hover:text-white'
+            }`}
+          >
+            <Info className="w-3.5 h-3.5" />
+            Info
+          </button>
         </div>
+
+        {showInfo && (
+          <div className="p-3.5 rounded-2xl bg-[#0B0D12] border border-emerald-500/25">
+            <div className="grid grid-cols-2 gap-2 text-[11px]">
+              <div className="px-2.5 py-2 rounded-xl bg-slate-900/80 border border-slate-800 text-slate-300">
+                <span className="text-emerald-400 font-semibold">✓ Zero-Knowledge E2EE</span>
+                <p className="text-[10px] text-slate-500">AES-256-GCM + PBKDF2 310k</p>
+              </div>
+              <div className="px-2.5 py-2 rounded-xl bg-slate-900/80 border border-slate-800 text-slate-300">
+                <span className="text-emerald-400 font-semibold">✓ DOMPurify XSS Guard</span>
+                <p className="text-[10px] text-slate-500">Sanitizes rich notes &amp; CSP</p>
+              </div>
+              <div className="px-2.5 py-2 rounded-xl bg-slate-900/80 border border-slate-800 text-slate-300">
+                <span className="text-emerald-400 font-semibold">✓ OS Sandbox &amp; Isolation</span>
+                <p className="text-[10px] text-slate-500">Context isolation + path guard</p>
+              </div>
+              <div className="px-2.5 py-2 rounded-xl bg-slate-900/80 border border-slate-800 text-slate-300">
+                <span className="text-emerald-400 font-semibold">✓ Local-First Storage</span>
+                <p className="text-[10px] text-slate-500">Works 100% offline, zero tracking</p>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* App Lock PIN / Passcode */}
         <div className="p-4 rounded-2xl bg-[#0B0D12] border border-slate-800 space-y-3">
@@ -503,28 +523,44 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
           <div className="flex items-center gap-2">
             {cloud.liveConnected && cloud.unlocked ? (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                <Wifi className="w-3 h-3" /> Real-Time E2EE Cloud Sync Live
+                <Wifi className="w-3 h-3" /> Cloud Sync Live
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-800 text-slate-300 border border-slate-700">
-                <WifiOff className="w-3 h-3" /> 100% Local Mode (Zero Cloud Traffic)
+                <WifiOff className="w-3 h-3" /> Local Mode
               </span>
             )}
           </div>
-          <p className="text-[11px] text-slate-400 mt-1.5">
-            Optional real-time sync across Web, Windows &amp; macOS. Every byte is encrypted on your device with AES-256-GCM before upload.
-          </p>
+          {showInfo && (
+            <p className="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
+              Real-time sync across Web, Windows &amp; macOS. Every byte is encrypted on your device with AES-256-GCM + PBKDF2 (310k iterations) using your Sync Passphrase before upload. Your passphrase never leaves your device.
+            </p>
+          )}
         </div>
-        {!envConfigured && (
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
-            onClick={() => setShowConfigForm((s) => !s)}
-            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer shrink-0"
-            title="Configure Firebase Project"
+            onClick={() => setShowInfo((v) => !v)}
+            className={`p-2 rounded-xl border cursor-pointer transition ${
+              showInfo
+                ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'
+            }`}
+            title="How Zero-Knowledge Cloud Sync works"
           >
-            <Settings2 className="w-4 h-4" />
+            <Info className="w-4 h-4" />
           </button>
-        )}
+          {!envConfigured && (
+            <button
+              type="button"
+              onClick={() => setShowConfigForm((s) => !s)}
+              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
+              title="Configure Firebase Project"
+            >
+              <Settings2 className="w-4 h-4" />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Firebase Project Config Form (when not baked into .env) */}
@@ -733,13 +769,15 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
           <div className="flex items-center justify-between">
             <div className="text-xs font-bold text-white flex items-center gap-2">
               <KeyRound className="w-4 h-4 text-emerald-400" />
-              Zero-Knowledge Sync Passphrase
+              Sync Passphrase
             </div>
             <span className="text-[11px] text-slate-400">{cloud.user.email}</span>
           </div>
-          <p className="text-[11px] text-slate-400">
-            This passphrase encrypts ALL your Finance, Insurance, Vault &amp; Task data in RAM before it touches Firebase. It is <strong className="text-slate-200">never sent to any server</strong>.
-          </p>
+          {showInfo && (
+            <p className="text-[11px] text-slate-400">
+              Encrypts your Finance, Insurance, Vault &amp; Task data in RAM before upload. Use the same passphrase on Desktop &amp; Web.
+            </p>
+          )}
 
           <input
             type="password"
