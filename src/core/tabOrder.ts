@@ -4,7 +4,7 @@ import type { TabOrderPreferences } from './types';
 export const TAB_ORDER_SETTING_KEY = 'orbitTabOrderPrefs';
 export const TAB_ORDER_EVENT = 'orbit:tab-order-updated';
 
-export const DEFAULT_DOCK_ORDER = ['finance', 'tasks', 'habits', 'travel', 'arcade'];
+export const DEFAULT_DOCK_ORDER = ['finance', 'tasks', 'habits', 'travel', 'arcade', 'community'];
 
 // Accounts is placed immediately next to Overview by default
 export const DEFAULT_FINANCE_TAB_ORDER = [
@@ -23,6 +23,7 @@ export const DEFAULT_TASKS_TAB_ORDER = [
   'dashboard',
   'tasks',
   'calendar',
+  'checklists',
   'shopping',
   'lifestyle',
   'goals',
@@ -37,6 +38,7 @@ export const DOCK_LABELS: Record<string, string> = {
   habits: 'Habits & Fitness',
   travel: 'Planner',
   arcade: 'Arcade',
+  community: 'Community',
 };
 
 export const FINANCE_TAB_LABELS: Record<string, string> = {
@@ -55,6 +57,7 @@ export const TASKS_TAB_LABELS: Record<string, string> = {
   dashboard: 'Dashboard',
   tasks: 'Tasks',
   calendar: 'Calendar & Reminders',
+  checklists: 'Checklists',
   shopping: 'Home & Shop',
   lifestyle: 'Media & Journal',
   goals: 'Goals',

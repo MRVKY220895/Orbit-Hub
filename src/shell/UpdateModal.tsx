@@ -23,7 +23,7 @@ interface UpdateModalProps {
 const DEFAULT_GIT_REPO = 'https://github.com/MRVKY220895/Orbit-Hub.git';
 
 export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose }) => {
-  const [appVersion, setAppVersion] = useState('3.14.2');
+  const [appVersion, setAppVersion] = useState('3.15.0');
   const [gitRepoUrl, setGitRepoUrl] = useState(DEFAULT_GIT_REPO);
   const [gitBranch, setGitBranch] = useState('main');
   const [gitRepoPath, setGitRepoPath] = useState('');

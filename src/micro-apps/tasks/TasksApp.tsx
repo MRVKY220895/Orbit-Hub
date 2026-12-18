@@ -23,6 +23,7 @@ import {
   X,
   ShoppingCart,
   BookHeart,
+  ListChecks,
 } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, AreaChart, Area, Cell } from 'recharts';
 import {
@@ -66,6 +67,7 @@ type TasksTab =
   | 'dashboard'
   | 'tasks'
   | 'calendar'
+  | 'checklists'
   | 'shopping'
   | 'lifestyle'
   | 'goals'
@@ -503,6 +505,7 @@ export const TasksApp: React.FC<MicroAppProps> = ({
               { id: 'dashboard' as TasksTab, label: 'Dashboard', icon: <LayoutDashboard className="w-4 h-4 text-indigo-400" /> },
               { id: 'tasks' as TasksTab, label: 'Tasks', icon: <Kanban className="w-4 h-4 text-emerald-400" /> },
               { id: 'calendar' as TasksTab, label: 'Calendar & Reminders', icon: <CalendarDays className="w-4 h-4 text-cyan-400" /> },
+              { id: 'checklists' as TasksTab, label: 'Checklists', icon: <ListChecks className="w-4 h-4 text-cyan-300" /> },
               { id: 'shopping' as TasksTab, label: 'Home & Shop', icon: <ShoppingCart className="w-4 h-4 text-emerald-400" /> },
               { id: 'lifestyle' as TasksTab, label: 'Media & Journal', icon: <BookHeart className="w-4 h-4 text-pink-400" /> },
               { id: 'goals' as TasksTab, label: 'Goals', icon: <Target className="w-4 h-4 text-amber-400" /> },
@@ -1327,8 +1330,9 @@ export const TasksApp: React.FC<MicroAppProps> = ({
           </>
         ) : null}
 
-        {tab === 'shopping' && (
+        {(tab === 'shopping' || tab === 'checklists') && (
           <HomeShopPanel
+            initialSubTab={tab === 'checklists' ? 'checklists' : 'grocery'}
             groceryItems={db.groceryItems || []}
             wishlistItems={db.wishlistItems || []}
             wishlistMembers={db.wishlistMembers || []}

@@ -14,6 +14,7 @@ import {
   Search,
   Bell,
   Calendar,
+  MessageSquareHeart,
 } from 'lucide-react';
 import { loadMicroAppData } from '../core/db';
 import { MICRO_APPS } from '../core/registry';
@@ -49,6 +50,8 @@ export function renderMicroAppIcon(name: MicroAppDefinition['iconName'], classNa
       return <Gamepad2 className={className} />;
     case 'dumbbell':
       return <Dumbbell className={className} />;
+    case 'message-square':
+      return <MessageSquareHeart className={className} />;
     default:
       return <Sparkles className={className} />;
   }

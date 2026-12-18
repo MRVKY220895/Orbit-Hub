@@ -47,6 +47,7 @@ interface HomeShopPanelProps {
   wishlistMembers: string[];
   recipes: RecipeItem[];
   reusableChecklists: ReusableChecklist[];
+  initialSubTab?: 'grocery' | 'wishlist' | 'recipes' | 'checklists';
   onSaveGrocery: (items: GroceryPantryItem[]) => void;
   onSaveWishlist: (items: WishlistItem[]) => void;
   onSaveWishlistMembers: (members: string[]) => void;
@@ -105,6 +106,7 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
   wishlistMembers,
   recipes,
   reusableChecklists,
+  initialSubTab,
   onSaveGrocery,
   onSaveWishlist,
   onSaveWishlistMembers,
@@ -114,7 +116,12 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
   onCreateFinanceGoal,
   onNotify,
 }) => {
-  const [subTab, setSubTab] = useState<'grocery' | 'wishlist' | 'recipes' | 'checklists'>('grocery');
+  const [subTab, setSubTab] = useState<'grocery' | 'wishlist' | 'recipes' | 'checklists'>(
+    initialSubTab || 'grocery'
+  );
+  useEffect(() => {
+    if (initialSubTab) setSubTab(initialSubTab);
+  }, [initialSubTab]);
   const groceryImportRef = React.useRef<HTMLInputElement>(null);
 
   // Reusable Checklists state

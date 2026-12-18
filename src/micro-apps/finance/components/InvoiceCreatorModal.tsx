@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { X, Plus, Trash2, Printer, Save, FileText } from 'lucide-react';
 import type { HomeStaffMember, InvoiceRecord } from '../types';
+import { computeMonthlyStaffSalary } from './SubscriptionsStaffView';
 
 interface LineItem {
   id: string;
@@ -85,25 +86,82 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
     [subtotal, taxAmt, discount]
   );
 
+  // Sync modal state every time it opens or initialStaff/month changes!
+  useEffect(() => {
+    if (!isOpen) return;
+    const monthKey = initialMonth || todayIso.slice(0, 7);
+    setInvoiceNo(`INV-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`);
+    setIssueDate(todayIso);
+    setDueDate(todayIso);
+    if (initialStaff) {
+      const calc = computeMonthlyStaffSalary(initialStaff, monthKey);
+      const ded = initialDeduction !== undefined ? initialDeduction : calc.deductionAmount;
+      setKind('staff');
+      setToName(`${initialStaff.name} (${initialStaff.role})`);
+      setToContact([initialStaff.phone, initialStaff.upiId].filter(Boolean).join(' · '));
+      const rows: LineItem[] = [
+        {
+          id: `li_base_${Date.now()}`,
+          description: `${initialStaff.role} Base Monthly Salary (${monthKey} · ${calc.presentDays}/${calc.workingDays} days present)`,
+          qty: 1,
+          rate: initialStaff.monthlySalary,
+        },
+      ];
+      if (ded > 0) {
+        rows.push({
+          id: `li_ded_${Date.now()}`,
+          description: `Unpaid Leave Deduction (${calc.totalBillableDeductionDays}d @ ${fmt(calc.perDayRate, currency)}/day)`,
+          qty: 1,
+          rate: -ded,
+        });
+      }
+      setItems(rows);
+      setTaxPct('0');
+      setDiscount('0');
+      setNotes(
+        `Monthly Salary Receipt for ${initialStaff.name} (${monthKey}) — Net Payable: ${fmt(calc.netPayable, currency)}`
+      );
+    } else {
+      setKind('external');
+      setToName('');
+      setToContact('');
+      setItems([{ id: `li_${Date.now()}`, description: 'Consulting / Service Work', qty: 1, rate: 5000 }]);
+      setTaxPct('0');
+      setDiscount('0');
+      setNotes('Thank you for your business. Please pay via UPI / Bank transfer.');
+    }
+  }, [isOpen, initialStaff, initialDeduction, initialMonth, currency, todayIso]);
+
   if (!isOpen) return null;
 
   const applyStaffPreset = (staffId: string) => {
     const m = homeStaff.find((s) => s.id === staffId);
     if (!m) return;
+    const monthKey = initialMonth || todayIso.slice(0, 7);
+    const calc = computeMonthlyStaffSalary(m, monthKey);
     setKind('staff');
     setToName(`${m.name} (${m.role})`);
     setToContact([m.phone, m.upiId].filter(Boolean).join(' · '));
-    setItems([
+    const rows: LineItem[] = [
       {
-        id: `li_${Date.now()}`,
-        description: `${m.role} Monthly Salary (${initialMonth || todayIso.slice(0, 7)})`,
+        id: `li_base_${Date.now()}`,
+        description: `${m.role} Base Monthly Salary (${monthKey} · ${calc.presentDays}/${calc.workingDays} days present)`,
         qty: 1,
         rate: m.monthlySalary,
       },
-    ]);
+    ];
+    if (calc.deductionAmount > 0) {
+      rows.push({
+        id: `li_ded_${Date.now()}`,
+        description: `Unpaid Leave Deduction (${calc.totalBillableDeductionDays}d @ ${fmt(calc.perDayRate, currency)}/day)`,
+        qty: 1,
+        rate: -calc.deductionAmount,
+      });
+    }
+    setItems(rows);
     setTaxPct('0');
     setDiscount('0');
-    setNotes(`Monthly Salary Receipt for ${m.name} (${initialMonth || todayIso.slice(0, 7)})`);
+    setNotes(`Monthly Salary Receipt for ${m.name} (${monthKey}) — Net Payable: ${fmt(calc.netPayable, currency)}`);
   };
 
   const buildPrintableHtml = () => {

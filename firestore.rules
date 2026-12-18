@@ -1,13 +1,20 @@
 rules_version = '2';
 
 // Orbit Hub — Audited 5/5 Zero-Leak Firestore Security Rules (100% Free Spark Plan)
-// Strict per-UID ownership, verified email, type safety, keys().hasOnly(), and size limits.
+// Strict per-UID isolation for private workspaces + Open Community with Vignesh R Admin role.
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isVerifiedUser() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
     function isVerifiedOwner(userId) {
-      return request.auth != null
-        && request.auth.uid == userId
-        && request.auth.token.email_verified == true;
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    // Single hardcoded Admin (Vignesh R) with mandatory email_verified == true
+    function isAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'vickykalam34@gmail.com';
     }
 
     function isValidEncryptedBlob(b) {
@@ -67,6 +74,26 @@ service cloud.firestore {
         && request.resource.data.updatedAt is string && request.resource.data.updatedAt.size() <= 64
         && request.resource.data.data is string && request.resource.data.data.size() <= 650000;
       allow delete: if isVerifiedOwner(userId);
+    }
+
+    // 4. Open Community Board (/communityPosts/{postId})
+    // Public read; verified users can create, upvote & comment; only Admin (Vignesh R) can triage status & schedule releases
+    match /communityPosts/{postId} {
+      allow read: if true;
+      allow create: if isVerifiedUser()
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 160
+        && request.resource.data.body is string && request.resource.data.body.size() > 0 && request.resource.data.body.size() <= 2500
+        && request.resource.data.status == 'open'
+        && request.resource.data.scheduledRelease == ''
+        && (request.resource.data.authorIsAdmin == false || isAdmin());
+      allow update: if isAdmin()
+        || (
+          isVerifiedUser()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['upvoterUids', 'comments', 'updatedAt'])
+          && request.resource.data.comments is list && request.resource.data.comments.size() <= 100
+        );
+      allow delete: if isAdmin() || (isVerifiedUser() && resource.data.authorUid == request.auth.uid);
     }
   }
 }

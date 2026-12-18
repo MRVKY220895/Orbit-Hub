@@ -16,6 +16,9 @@ const TravelApp = lazy(() =>
 const ArcadeApp = lazy(() =>
   import('../micro-apps/arcade/ArcadeApp').then((m) => ({ default: m.ArcadeApp }))
 );
+const CommunityApp = lazy(() =>
+  import('../micro-apps/community/CommunityApp').then((m) => ({ default: m.CommunityApp }))
+);
 
 /**
  * Orbit Micro-App Registry (Code-Split via React.lazy for instant startup)
@@ -78,7 +81,19 @@ export const MICRO_APPS: MicroAppDefinition[] = [
     iconName: 'gamepad',
     accent: '#A855F7',
     status: 'active',
-    version: '3.8.0',
+    version: '3.15.0',
     component: ArcadeApp,
+  },
+  {
+    id: 'community',
+    name: 'Community',
+    tagline: 'Open Bug Reports, Feature Roadmap & Support',
+    description:
+      'Open community board for reporting bugs, suggesting features, tracking scheduled releases with Admin Vignesh R, and supporting Orbit Hub.',
+    iconName: 'message-square',
+    accent: '#F59E0B',
+    status: 'active',
+    version: '3.15.0',
+    component: CommunityApp,
   },
 ];

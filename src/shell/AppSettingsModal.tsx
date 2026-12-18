@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, Camera, Sun, Moon, Type, Volume2, Upload, Trash2, Home, ArrowUp, ArrowDown, RotateCcw, Layers } from 'lucide-react';
+import { X, Camera, Sun, Moon, Type, Volume2, Upload, Trash2, Home, ArrowUp, ArrowDown, RotateCcw, Layers, Info, Coffee, ExternalLink, ShieldCheck } from 'lucide-react';
 import { loadSetting, saveSetting } from '../core/db';
 import { playReminderTone, REMINDER_TONES } from '../core/reminderNotifier';
 import {
@@ -424,6 +424,49 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
                   </div>
                 );
               })}
+            </div>
+          </div>
+
+          {/* About Orbit Hub Section */}
+          <div className="p-4 rounded-2xl bg-gradient-to-br from-[#0B0D12] to-emerald-500/5 border border-white/10 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-300">
+                <Info className="w-4 h-4" />
+                About Orbit Hub
+              </div>
+              <span className="px-2 py-0.5 rounded-full bg-white/8 text-[10px] font-mono text-slate-300">
+                v3.15.0
+              </span>
+            </div>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              <strong>Orbit Hub</strong> is a privacy-first, modular personal OS for Finances, Life Desk, Habits, Planner, Arcade, and Open Community — built to run 100% locally or sync in real time with Zero-Knowledge AES-256-GCM encryption across Web, Windows &amp; macOS.
+            </p>
+            <div className="p-3 rounded-xl bg-[#12151E] border border-white/8 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div>
+                <div className="font-bold text-white flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                  Creator &amp; Admin: Vignesh R
+                </div>
+                <div className="text-[11px] text-slate-400">vickykalam34@gmail.com</div>
+              </div>
+              <a
+                href="https://buymeacoffee.com/vickykalamg"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-[11px] transition"
+              >
+                <Coffee className="w-3.5 h-3.5" />
+                Buy Me a Coffee
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-[11px] text-indigo-300">
+              <a href="https://orbit-hub-66a1c.web.app" target="_blank" rel="noreferrer" className="hover:underline flex items-center gap-1">
+                Web App <ExternalLink className="w-3 h-3" />
+              </a>
+              <a href="https://github.com/MRVKY220895/Orbit-Hub/releases/latest" target="_blank" rel="noreferrer" className="hover:underline flex items-center gap-1">
+                Latest Desktop Releases <ExternalLink className="w-3 h-3" />
+              </a>
             </div>
           </div>
         </div>

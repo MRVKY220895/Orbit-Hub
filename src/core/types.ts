@@ -88,7 +88,8 @@ export interface MicroAppDefinition {
     | 'sparkles'
     | 'compass'
     | 'gamepad'
-    | 'dumbbell';
+    | 'dumbbell'
+    | 'message-square';
   accent: string;
   status: 'active' | 'coming-soon';
   version: string;

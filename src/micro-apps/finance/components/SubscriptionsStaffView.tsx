@@ -67,7 +67,7 @@ const monthlyEquivalent = (s: SubscriptionItem): number => {
   }
 };
 
-function computeMonthlyStaffSalary(member: HomeStaffMember, monthKey: string) {
+export function computeMonthlyStaffSalary(member: HomeStaffMember, monthKey: string) {
   const workingDays = Math.max(1, member.workingDaysPerMonth || 30);
   const perDayRate = (member.monthlySalary || 0) / workingDays;
   const monthLeaves = (member.leaveRecords || []).filter((l) => l.date.startsWith(monthKey));
@@ -156,11 +156,11 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
   const [staffAllowedLeaves, setStaffAllowedLeaves] = useState('2');
   const [staffAccount, setStaffAccount] = useState(defaultAccount);
 
-  // Per-staff leave entry UI state
+  // Per-staff leave entry UI state (default to 'deducted' so salary math reflects immediately; toggleable to 'included' anytime)
   const [expandedAttendanceId, setExpandedAttendanceId] = useState<string | null>(null);
   const [leaveDate, setLeaveDate] = useState(todayIso);
-  const [leaveType, setLeaveType] = useState<StaffLeaveType>('sick');
-  const [leaveImpact, setLeaveImpact] = useState<'included' | 'deducted'>('included');
+  const [leaveType, setLeaveType] = useState<StaffLeaveType>('unplanned');
+  const [leaveImpact, setLeaveImpact] = useState<'included' | 'deducted'>('deducted');
   const [leaveNote, setLeaveNote] = useState('');
 
   // ---- Invoice Form + Edit ----
@@ -1040,7 +1040,11 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
                           />
                           <select
                             value={leaveType}
-                            onChange={(e) => setLeaveType(e.target.value as StaffLeaveType)}
+                            onChange={(e) => {
+                              const nextType = e.target.value as StaffLeaveType;
+                              setLeaveType(nextType);
+                              setLeaveImpact(nextType === 'sick' ? 'included' : 'deducted');
+                            }}
                             className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-slate-200"
                           >
                             <option value="sick">Sick Leave</option>
