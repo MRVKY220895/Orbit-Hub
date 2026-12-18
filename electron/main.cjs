@@ -16,6 +16,7 @@ try {
 const isDev = !app.isPackaged;
 let mainWindow = null;
 let isClosingAfterBackup = false;
+let isUserInitiatedClose = false;
 let closeBackupTimer = null;
 
 function sendUpdateStatus(payload) {
@@ -101,9 +102,9 @@ function createWindow() {
     return { action: 'deny' };
   });
 
-  // Auto-backup interceptor on window close (runs full backup before exiting)
+  // Auto-backup interceptor ONLY on in-app X button click so NSIS installer / OS WM_CLOSE exits immediately!
   mainWindow.on('close', (e) => {
-    if (isClosingAfterBackup || !mainWindow || mainWindow.isDestroyed()) return;
+    if (!isUserInitiatedClose || isClosingAfterBackup || !mainWindow || mainWindow.isDestroyed()) return;
     e.preventDefault();
     isClosingAfterBackup = true;
     try {
@@ -116,7 +117,7 @@ function createWindow() {
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.destroy();
       }
-    }, 8000);
+    }, 2500);
   });
 }
 
@@ -153,7 +154,10 @@ ipcMain.on('window:maximize', () => {
   if (mainWindow.isMaximized()) mainWindow.unmaximize();
   else mainWindow.maximize();
 });
-ipcMain.on('window:close', () => mainWindow?.close());
+ipcMain.on('window:close', () => {
+  isUserInitiatedClose = true;
+  mainWindow?.close();
+});
 ipcMain.on('app:close-backup-done', () => {
   if (closeBackupTimer) {
     clearTimeout(closeBackupTimer);
