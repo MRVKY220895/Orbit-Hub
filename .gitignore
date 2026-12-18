@@ -1,6 +1,7 @@
 node_modules/
 dist/
 release/
+release-update*/
 *.tsbuildinfo
 .DS_Store
 Thumbs.db

@@ -237,21 +237,38 @@ function killActiveUpdateChild() {
   activeUpdateChild = null;
 }
 
+function stripAnsi(str) {
+  return String(str || '').replace(/\x1b\[[0-9;]*m/g, '').trim();
+}
+
+function getBuildEnv() {
+  const env = { ...process.env };
+  if (process.platform === 'darwin') {
+    const extra = '/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin';
+    env.PATH = env.PATH ? `${extra}:${env.PATH}` : extra;
+  }
+  return env;
+}
+
 function spawnStep(cmd, cwd, onLine) {
   return new Promise((resolve, reject) => {
     if (updateCancelRequested) {
       return reject(new Error('__CANCELLED__'));
     }
-    const child = spawn(cmd, { cwd, shell: true, windowsHide: true });
+    const child = spawn(cmd, { cwd, shell: true, windowsHide: true, env: getBuildEnv() });
     activeUpdateChild = child;
-    let lastErrorLines = [];
+    let lastLines = [];
 
     const handleChunk = (buf) => {
-      const lines = buf.toString('utf8').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const lines = buf
+        .toString('utf8')
+        .split(/\r?\n/)
+        .map((l) => stripAnsi(l))
+        .filter(Boolean);
       for (const line of lines) {
         if (onLine) onLine(line);
-        lastErrorLines.push(line);
-        if (lastErrorLines.length > 8) lastErrorLines.shift();
+        lastLines.push(line);
+        if (lastLines.length > 12) lastLines.shift();
       }
     };
 
@@ -271,7 +288,7 @@ function spawnStep(cmd, cwd, onLine) {
       if (code === 0) {
         resolve();
       } else {
-        reject(new Error(lastErrorLines.slice(-3).join(' | ') || `Command exited with code ${code}`));
+        reject(new Error(lastLines.slice(-4).join(' | ') || `Command exited with code ${code}`));
       }
     });
   });
@@ -486,10 +503,11 @@ ipcMain.handle(
         return donePayload;
       }
 
-      // Build ONLY the fast Setup installer target (avoids locked portable .exe deadlock!)
+      // Build ONLY the fast Setup installer into an isolated output dir (avoids locked file conflicts!)
+      const outDirName = `release-update-${Date.now().toString(36)}`;
       const builderCmd = isMac
-        ? 'npx electron-builder --mac dmg --publish never'
-        : 'npx electron-builder --win nsis --publish never';
+        ? `npx electron-builder --mac dmg --publish never --config.directories.output=${outDirName}`
+        : `npx electron-builder --win nsis --publish never --config.directories.output=${outDirName}`;
 
       emitProgress(70, `Step 4/4: Packaging ${isMac ? 'macOS (.dmg)' : 'Windows Setup (.exe)'}...`);
       await spawnStep(builderCmd, resolved, (line) => {
@@ -503,7 +521,7 @@ ipcMain.handle(
         emitProgress(p, `Step 4/4: Packaging ${isMac ? 'macOS (.dmg)' : 'Windows Setup (.exe)'}...`, line);
       });
 
-      const releaseDir = path.join(resolved, 'release');
+      const releaseDir = path.join(resolved, outDirName);
       let installerPath = '';
       if (fs.existsSync(releaseDir)) {
         const files = fs

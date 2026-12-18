@@ -10,11 +10,12 @@ export default defineConfig({
     strictPort: true,
     host: true,
     watch: {
-      ignored: ['**/release/**'],
+      ignored: ['**/release/**', '**/release-update/**'],
     },
   },
   build: {
     outDir: 'dist',
     sourcemap: false,
+    chunkSizeWarningLimit: 2500,
   },
 });
