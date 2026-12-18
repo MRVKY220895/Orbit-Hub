@@ -39,7 +39,7 @@ export const TravelItineraryTab: React.FC<{ ctx: TravelAppController }> = ({ ctx
                           className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
                             selectedDay === dayNum
                               ? 'bg-indigo-500/20 border-indigo-500/50 text-indigo-300'
-                              : 'bg-[#12151E] border-white/8 text-slate-400 hover:text-white'
+                              : 'bg-orbit-card border-white/8 text-slate-400 hover:text-white'
                           }`}
                         >
                           Day {dayNum} <span className="text-[10px] opacity-80">({count})</span>
@@ -63,16 +63,16 @@ export const TravelItineraryTab: React.FC<{ ctx: TravelAppController }> = ({ ctx
 
                 {/* Day Summary Strip */}
                 <div className="flex flex-wrap items-center gap-2 text-xs font-mono-num">
-                  <span className="px-3 py-1 rounded-xl bg-[#12151E] border border-white/8 text-slate-300">
+                  <span className="px-3 py-1 rounded-xl bg-orbit-card border border-white/8 text-slate-300">
                     Stops: <strong className="text-white">{dayStops.length}</strong>
                   </span>
-                  <span className="px-3 py-1 rounded-xl bg-[#12151E] border border-white/8 text-cyan-300">
+                  <span className="px-3 py-1 rounded-xl bg-orbit-card border border-white/8 text-cyan-300">
                     Route Distance: <strong>{dayTotals.km.toFixed(1)} km</strong>
                   </span>
-                  <span className="px-3 py-1 rounded-xl bg-[#12151E] border border-white/8 text-amber-300">
+                  <span className="px-3 py-1 rounded-xl bg-orbit-card border border-white/8 text-amber-300">
                     Drive Time: <strong>{dayTotals.mins} min</strong>
                   </span>
-                  <span className="px-3 py-1 rounded-xl bg-[#12151E] border border-white/8 text-emerald-300">
+                  <span className="px-3 py-1 rounded-xl bg-orbit-card border border-white/8 text-emerald-300">
                     Est: <strong>₹{dayTotals.est.toLocaleString()}</strong> · Actual:{' '}
                     <strong>₹{dayTotals.act.toLocaleString()}</strong>
                   </span>
@@ -81,7 +81,7 @@ export const TravelItineraryTab: React.FC<{ ctx: TravelAppController }> = ({ ctx
                 {/* Add Leg / Stop Form */}
                 <form
                   onSubmit={handleAddStop}
-                  className="rounded-2xl bg-[#12151E] border border-white/8 p-4 grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-end"
+                  className="rounded-2xl bg-orbit-card border border-white/8 p-4 grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-end"
                 >
                   <div className="col-span-2 sm:col-span-3">
                     <label className="text-[10px] font-semibold text-slate-400 block mb-1">
@@ -92,7 +92,7 @@ export const TravelItineraryTab: React.FC<{ ctx: TravelAppController }> = ({ ctx
                       placeholder={suggestedFrom || 'Hotel / Airport / Previous stop...'}
                       value={stFrom}
                       onChange={(e) => setStFrom(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                     />
                   </div>
                   <div className="col-span-2 sm:col-span-3">
@@ -104,7 +104,7 @@ export const TravelItineraryTab: React.FC<{ ctx: TravelAppController }> = ({ ctx
                       placeholder="e.g., Baga Beach, Chapora Fort..."
                       value={stPlace}
                       onChange={(e) => setStPlace(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-2">
@@ -114,7 +114,7 @@ export const TravelItineraryTab: React.FC<{ ctx: TravelAppController }> = ({ ctx
                       placeholder="09:30 AM / Sunset"
                       value={stTime}
                       onChange={(e) => setStTime(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-2">
@@ -122,10 +122,10 @@ export const TravelItineraryTab: React.FC<{ ctx: TravelAppController }> = ({ ctx
                     <select
                       value={stCat}
                       onChange={(e) => setStCat(e.target.value as StopCategory)}
-                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                     >
                       {(Object.keys(STOP_CAT_META) as StopCategory[]).map((k) => (
-                        <option key={k} value={k} className="bg-[#12151E]">
+                        <option key={k} value={k} className="bg-orbit-card">
                           {STOP_CAT_META[k].label}
                         </option>
                       ))}
@@ -139,7 +139,7 @@ export const TravelItineraryTab: React.FC<{ ctx: TravelAppController }> = ({ ctx
                       placeholder="12"
                       value={stDistKm}
                       onChange={(e) => setStDistKm(e.target.value)}
-                      className="w-full px-2 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+                      className="w-full px-2 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-1">
@@ -149,7 +149,7 @@ export const TravelItineraryTab: React.FC<{ ctx: TravelAppController }> = ({ ctx
                       placeholder="25"
                       value={stTravelMins}
                       onChange={(e) => setStTravelMins(e.target.value)}
-                      className="w-full px-2 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+                      className="w-full px-2 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
                     />
                   </div>
 
@@ -160,7 +160,7 @@ export const TravelItineraryTab: React.FC<{ ctx: TravelAppController }> = ({ ctx
                       placeholder="500"
                       value={stCost}
                       onChange={(e) => setStCost(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-2">
@@ -170,7 +170,7 @@ export const TravelItineraryTab: React.FC<{ ctx: TravelAppController }> = ({ ctx
                       placeholder="Optional"
                       value={stActual}
                       onChange={(e) => setStActual(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
                     />
                   </div>
                   <div className="col-span-2 sm:col-span-3">
@@ -182,7 +182,7 @@ export const TravelItineraryTab: React.FC<{ ctx: TravelAppController }> = ({ ctx
                       placeholder="https://maps.app.goo.gl/..."
                       value={stMapLink}
                       onChange={(e) => setStMapLink(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                     />
                   </div>
                   <div className="col-span-2 sm:col-span-3">
@@ -192,7 +192,7 @@ export const TravelItineraryTab: React.FC<{ ctx: TravelAppController }> = ({ ctx
                       placeholder="Best at sunset, parking info..."
                       value={stNotes}
                       onChange={(e) => setStNotes(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                     />
                   </div>
                   <div className="col-span-2 sm:col-span-2">
@@ -209,7 +209,7 @@ export const TravelItineraryTab: React.FC<{ ctx: TravelAppController }> = ({ ctx
                 {/* Route Timeline List */}
                 <div className="space-y-2.5">
                   {dayStops.length === 0 ? (
-                    <div className="rounded-2xl bg-[#12151E] border border-white/8 py-10 text-center text-xs text-slate-400">
+                    <div className="rounded-2xl bg-orbit-card border border-white/8 py-10 text-center text-xs text-slate-400">
                       No places planned for Day {selectedDay} yet. Add your first From → To stop above!
                     </div>
                   ) : (
@@ -230,7 +230,7 @@ export const TravelItineraryTab: React.FC<{ ctx: TravelAppController }> = ({ ctx
   return (
                         <div
                           key={stop.id}
-                          className="rounded-2xl bg-[#12151E] border border-white/8 p-3.5 flex flex-wrap items-start justify-between gap-3"
+                          className="rounded-2xl bg-orbit-card border border-white/8 p-3.5 flex flex-wrap items-start justify-between gap-3"
                         >
                           <div className="flex items-start gap-3 min-w-0 flex-1">
                             <div className="flex flex-col items-center gap-1 pt-0.5">
@@ -305,7 +305,7 @@ export const TravelItineraryTab: React.FC<{ ctx: TravelAppController }> = ({ ctx
                                         ),
                                       }));
                                     }}
-                                    className="w-16 px-1.5 py-0.5 rounded bg-[#0B0D12] border border-white/10 text-[11px] text-white"
+                                    className="w-16 px-1.5 py-0.5 rounded bg-orbit-bg border border-white/10 text-[11px] text-white"
                                   />
                                 </label>
                               </div>

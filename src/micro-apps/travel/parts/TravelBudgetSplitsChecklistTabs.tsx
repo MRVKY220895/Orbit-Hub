@@ -10,25 +10,25 @@ export const TravelBudgetSplitsChecklistTabs: React.FC<{ ctx: TravelAppControlle
             {tripTab === 'budget' && (
               <div className="space-y-4">
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4">
+                  <div className="rounded-2xl bg-orbit-card border border-white/8 p-4">
                     <div className="text-[10px] uppercase font-bold text-slate-400">Target Budget</div>
                     <div className="text-lg font-mono-num font-extrabold text-white mt-1">
                       ₹{activeTrip.budgetTarget.toLocaleString()}
                     </div>
                   </div>
-                  <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4">
+                  <div className="rounded-2xl bg-orbit-card border border-white/8 p-4">
                     <div className="text-[10px] uppercase font-bold text-slate-400">Planned Estimate</div>
                     <div className="text-lg font-mono-num font-extrabold text-indigo-300 mt-1">
                       ₹{budgetSummary.totalEst.toLocaleString()}
                     </div>
                   </div>
-                  <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4">
+                  <div className="rounded-2xl bg-orbit-card border border-white/8 p-4">
                     <div className="text-[10px] uppercase font-bold text-slate-400">Actual Spent</div>
                     <div className="text-lg font-mono-num font-extrabold text-emerald-300 mt-1">
                       ₹{budgetSummary.totalAct.toLocaleString()}
                     </div>
                   </div>
-                  <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4">
+                  <div className="rounded-2xl bg-orbit-card border border-white/8 p-4">
                     <div className="text-[10px] uppercase font-bold text-slate-400">
                       Per Person ({activeTrip.travelers})
                     </div>
@@ -42,7 +42,7 @@ export const TravelBudgetSplitsChecklistTabs: React.FC<{ ctx: TravelAppControlle
                   </div>
                 </div>
 
-                <div className="rounded-2xl bg-[#12151E] border border-white/8 overflow-hidden">
+                <div className="rounded-2xl bg-orbit-card border border-white/8 overflow-hidden">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="border-b border-white/8 text-[10px] uppercase text-slate-400">
@@ -105,7 +105,7 @@ export const TravelBudgetSplitsChecklistTabs: React.FC<{ ctx: TravelAppControlle
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                 <div className="lg:col-span-7 space-y-4">
                   {/* Members & Actions */}
-                  <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-3">
+                  <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
                         Trip Group Members ({splitMembers.length})
@@ -162,7 +162,7 @@ export const TravelBudgetSplitsChecklistTabs: React.FC<{ ctx: TravelAppControlle
                         placeholder="Add friend / traveler name..."
                         value={newMemberName}
                         onChange={(e) => setNewMemberName(e.target.value)}
-                        className="flex-1 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                        className="flex-1 px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                       />
                       <button
                         type="submit"
@@ -177,7 +177,7 @@ export const TravelBudgetSplitsChecklistTabs: React.FC<{ ctx: TravelAppControlle
                   {/* Add Split Expense */}
                   <form
                     onSubmit={handleAddSplitExpense}
-                    className="rounded-2xl bg-[#12151E] border border-white/8 p-4 grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-end"
+                    className="rounded-2xl bg-orbit-card border border-white/8 p-4 grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-end"
                   >
                     <div className="col-span-2 sm:col-span-4">
                       <label className="text-[10px] text-slate-400 block mb-1">Expense Title *</label>
@@ -186,7 +186,7 @@ export const TravelBudgetSplitsChecklistTabs: React.FC<{ ctx: TravelAppControlle
                         placeholder="e.g., Dinner, Scooter Rent..."
                         value={spTitle}
                         onChange={(e) => setSpTitle(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                        className="w-full px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                       />
                     </div>
                     <div className="col-span-1 sm:col-span-3">
@@ -196,7 +196,7 @@ export const TravelBudgetSplitsChecklistTabs: React.FC<{ ctx: TravelAppControlle
                         placeholder="2400"
                         value={spAmount}
                         onChange={(e) => setSpAmount(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+                        className="w-full px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
                       />
                     </div>
                     <div className="col-span-1 sm:col-span-3">
@@ -204,10 +204,10 @@ export const TravelBudgetSplitsChecklistTabs: React.FC<{ ctx: TravelAppControlle
                       <select
                         value={spPaidBy}
                         onChange={(e) => setSpPaidBy(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                        className="w-full px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                       >
                         {splitMembers.map((m) => (
-                          <option key={m} value={m} className="bg-[#12151E]">
+                          <option key={m} value={m} className="bg-orbit-card">
                             {m}
                           </option>
                         ))}
@@ -225,7 +225,7 @@ export const TravelBudgetSplitsChecklistTabs: React.FC<{ ctx: TravelAppControlle
                   </form>
 
                   {/* Split Expenses List */}
-                  <div className="rounded-2xl bg-[#12151E] border border-white/8 divide-y divide-white/6 overflow-hidden">
+                  <div className="rounded-2xl bg-orbit-card border border-white/8 divide-y divide-white/6 overflow-hidden">
                     {(activeTrip.splitExpenses || []).length === 0 ? (
                       <p className="text-xs text-slate-400 text-center py-8">
                         No split expenses yet. Add one above or click "Import Stays & Transport".
@@ -264,7 +264,7 @@ export const TravelBudgetSplitsChecklistTabs: React.FC<{ ctx: TravelAppControlle
                 </div>
 
                 {/* Right: Settlements Summary */}
-                <div className="lg:col-span-5 rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-3">
+                <div className="lg:col-span-5 rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-3">
                   <div className="flex items-center justify-between">
                     <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
                       Who Owes Whom
@@ -281,7 +281,7 @@ export const TravelBudgetSplitsChecklistTabs: React.FC<{ ctx: TravelAppControlle
                       {splitCalc.settlements.map((s, idx) => (
                         <div
                           key={idx}
-                          className="p-3 rounded-xl bg-[#0B0D12] border border-white/8 flex items-center justify-between text-xs"
+                          className="p-3 rounded-xl bg-orbit-bg border border-white/8 flex items-center justify-between text-xs"
                         >
                           <span className="text-white">
                             <strong>{s.from}</strong> → <strong>{s.to}</strong>
@@ -303,7 +303,7 @@ export const TravelBudgetSplitsChecklistTabs: React.FC<{ ctx: TravelAppControlle
             )}
 
             {tripTab === 'checklist' && (
-              <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-3 max-w-3xl">
+              <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-3 max-w-3xl">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
                     Packing Checklist ({activeTrip.checklist.filter((c) => c.packed).length}/
@@ -324,7 +324,7 @@ export const TravelBudgetSplitsChecklistTabs: React.FC<{ ctx: TravelAppControlle
                     placeholder="Add item to pack..."
                     value={checkText}
                     onChange={(e) => setCheckText(e.target.value)}
-                    className="flex-1 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                    className="flex-1 px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                   />
                   <button
                     type="submit"
@@ -339,7 +339,7 @@ export const TravelBudgetSplitsChecklistTabs: React.FC<{ ctx: TravelAppControlle
                   {activeTrip.checklist.map((item) => (
                     <div
                       key={item.id}
-                      className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/6 flex items-center justify-between gap-2"
+                      className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/6 flex items-center justify-between gap-2"
                     >
                       <button
                         type="button"

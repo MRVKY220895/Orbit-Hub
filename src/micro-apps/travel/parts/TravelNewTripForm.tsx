@@ -10,7 +10,7 @@ export const TravelNewTripForm: React.FC<{ ctx: TravelAppController }> = ({ ctx 
         {creatingTrip && (
           <form
             onSubmit={handleCreateTrip}
-            className="rounded-2xl bg-[#12151E] border border-cyan-500/30 p-5 space-y-4 max-w-2xl mx-auto"
+            className="rounded-2xl bg-orbit-card border border-cyan-500/30 p-5 space-y-4 max-w-2xl mx-auto"
           >
             <div>
               <h2 className="text-base font-bold text-white flex items-center gap-2">
@@ -32,7 +32,7 @@ export const TravelNewTripForm: React.FC<{ ctx: TravelAppController }> = ({ ctx 
                   placeholder="e.g., Goa, Munnar, Kyoto..."
                   value={ntDest}
                   onChange={(e) => setNtDest(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                  className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                 />
               </div>
               <div>
@@ -44,7 +44,7 @@ export const TravelNewTripForm: React.FC<{ ctx: TravelAppController }> = ({ ctx 
                   placeholder="e.g., Feb Goa Getaway"
                   value={ntTitle}
                   onChange={(e) => setNtTitle(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                  className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                 />
               </div>
               <div>
@@ -53,7 +53,7 @@ export const TravelNewTripForm: React.FC<{ ctx: TravelAppController }> = ({ ctx 
                   type="date"
                   value={ntStart}
                   onChange={(e) => setNtStart(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+                  className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
                 />
               </div>
               <div>
@@ -65,7 +65,7 @@ export const TravelNewTripForm: React.FC<{ ctx: TravelAppController }> = ({ ctx 
                   value={ntEnd}
                   min={ntStart}
                   onChange={(e) => setNtEnd(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+                  className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
                 />
               </div>
               <div>
@@ -75,7 +75,7 @@ export const TravelNewTripForm: React.FC<{ ctx: TravelAppController }> = ({ ctx 
                   min={1}
                   value={ntTravelers}
                   onChange={(e) => setNtTravelers(Number(e.target.value))}
-                  className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+                  className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
                 />
               </div>
               <div>
@@ -86,7 +86,7 @@ export const TravelNewTripForm: React.FC<{ ctx: TravelAppController }> = ({ ctx 
                   type="number"
                   value={ntBudget}
                   onChange={(e) => setNtBudget(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+                  className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
                 />
               </div>
               <div className="sm:col-span-2">
@@ -98,7 +98,7 @@ export const TravelNewTripForm: React.FC<{ ctx: TravelAppController }> = ({ ctx 
                   placeholder="e.g., Me, Alex, Sam, Priya"
                   value={ntTravelerNames}
                   onChange={(e) => setNtTravelerNames(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                  className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                 />
               </div>
             </div>

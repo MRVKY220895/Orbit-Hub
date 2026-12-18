@@ -154,7 +154,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
   };
 
   return (
-    <div className="rounded-2xl bg-[#12151E] border border-white/8 p-5 space-y-4">
+    <div className="rounded-2xl bg-orbit-card border border-white/8 p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-bold text-white flex items-center gap-2">
@@ -215,7 +215,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
       {showForm && (
         <form
           onSubmit={handleSaveForm}
-          className="rounded-2xl bg-[#0B0D12] border border-indigo-500/35 p-4 space-y-3.5"
+          className="rounded-2xl bg-orbit-bg border border-indigo-500/35 p-4 space-y-3.5"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-white">
@@ -239,7 +239,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
                 placeholder="e.g. Personal Loan (Kotak)"
                 value={draft.name}
                 onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                className="w-full px-2.5 py-2 rounded-xl bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                className="w-full px-2.5 py-2 rounded-xl bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
               />
             </div>
             <div>
@@ -249,7 +249,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
                 placeholder="Kotak Mahindra Bank"
                 value={draft.lender || ''}
                 onChange={(e) => setDraft({ ...draft, lender: e.target.value })}
-                className="w-full px-2.5 py-2 rounded-xl bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                className="w-full px-2.5 py-2 rounded-xl bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
               />
             </div>
             <div>
@@ -259,7 +259,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
                 placeholder="86315012"
                 value={draft.accountNo || ''}
                 onChange={(e) => setDraft({ ...draft, accountNo: e.target.value })}
-                className="w-full px-2.5 py-2 rounded-xl bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                className="w-full px-2.5 py-2 rounded-xl bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
               />
             </div>
           </div>
@@ -273,7 +273,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
                 placeholder="e.g. 1412886"
                 value={draft.originalAmount || ''}
                 onChange={(e) => updateDraftAndCalc({ originalAmount: parseFloat(e.target.value) || 0 })}
-                className="w-full px-2.5 py-2 rounded-xl bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                className="w-full px-2.5 py-2 rounded-xl bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
               />
             </div>
             <div>
@@ -313,7 +313,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
                         : prev.principalPaid,
                   }));
                 }}
-                className="w-full px-2.5 py-2 rounded-xl bg-[#12151E] border border-rose-500/30 text-xs font-mono-num text-rose-300 focus:outline-none"
+                className="w-full px-2.5 py-2 rounded-xl bg-orbit-card border border-rose-500/30 text-xs font-mono-num text-rose-300 focus:outline-none"
               />
             </div>
             <div>
@@ -335,7 +335,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
                         : prev.outstandingPrincipal,
                   }));
                 }}
-                className="w-full px-2.5 py-2 rounded-xl bg-[#12151E] border border-emerald-500/30 text-xs font-mono-num text-emerald-300 focus:outline-none"
+                className="w-full px-2.5 py-2 rounded-xl bg-orbit-card border border-emerald-500/30 text-xs font-mono-num text-emerald-300 focus:outline-none"
               />
             </div>
             <div>
@@ -346,7 +346,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
                 placeholder="Auto-calculated"
                 value={draft.interestPaid || ''}
                 onChange={(e) => setDraft({ ...draft, interestPaid: parseFloat(e.target.value) || 0 })}
-                className="w-full px-2.5 py-2 rounded-xl bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                className="w-full px-2.5 py-2 rounded-xl bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
               />
             </div>
           </div>
@@ -360,7 +360,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
                 placeholder="Auto from tenure"
                 value={draft.monthlyEmi || ''}
                 onChange={(e) => updateDraftAndCalc({ monthlyEmi: parseFloat(e.target.value) || 0 })}
-                className="w-full px-2.5 py-2 rounded-xl bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                className="w-full px-2.5 py-2 rounded-xl bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
               />
             </div>
             <div>
@@ -370,7 +370,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
                 step="0.01"
                 value={draft.interestRate}
                 onChange={(e) => updateDraftAndCalc({ interestRate: parseFloat(e.target.value) || 0 })}
-                className="w-full px-2.5 py-2 rounded-xl bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                className="w-full px-2.5 py-2 rounded-xl bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
               />
             </div>
             <div>
@@ -387,7 +387,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
                       installmentsRemaining: Math.max(0, (draft.totalTenureMonths || 0) - paid),
                     });
                   }}
-                  className="w-1/2 px-2 py-2 rounded-xl bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                  className="w-1/2 px-2 py-2 rounded-xl bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
                 />
                 <input
                   type="number"
@@ -400,7 +400,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
                       installmentsRemaining: Math.max(0, total - (draft.installmentsPaid || 0)),
                     });
                   }}
-                  className="w-1/2 px-2 py-2 rounded-xl bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                  className="w-1/2 px-2 py-2 rounded-xl bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
                 />
               </div>
             </div>
@@ -410,7 +410,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
                 type="date"
                 value={draft.nextDueDate || ''}
                 onChange={(e) => setDraft({ ...draft, nextDueDate: e.target.value })}
-                className="w-full px-2 py-2 rounded-xl bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                className="w-full px-2 py-2 rounded-xl bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
               />
             </div>
             <div>
@@ -419,7 +419,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
                 type="date"
                 value={draft.maturityDate || ''}
                 onChange={(e) => setDraft({ ...draft, maturityDate: e.target.value })}
-                className="w-full px-2 py-2 rounded-xl bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                className="w-full px-2 py-2 rounded-xl bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
               />
             </div>
           </div>
@@ -429,7 +429,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
             const preview = computeLoanAnalytics({ ...draft, id: 'preview' });
             if (preview.schedule.length === 0) return null;
             return (
-              <div className="rounded-xl bg-[#12151E] border border-white/8 p-3 space-y-2">
+              <div className="rounded-xl bg-orbit-card border border-white/8 p-3 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                   <span className="font-semibold text-emerald-400">
                     Live EMI Schedule Preview ({preview.schedule.length} EMIs · {formatINR(preview.effectiveEmi)}/mo)
@@ -441,7 +441,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
                 </div>
                 <div className="overflow-x-auto max-h-36 overflow-y-auto rounded-lg border border-white/6">
                   <table className="w-full text-[11px] font-mono-num">
-                    <thead className="sticky top-0 bg-[#0B0D12]">
+                    <thead className="sticky top-0 bg-orbit-bg">
                       <tr className="text-[10px] text-slate-500 border-b border-white/8">
                         <th className="text-left py-1.5 px-2.5">EMI #</th>
                         <th className="text-left py-1.5 px-2.5">Due Date</th>
@@ -494,7 +494,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
 
       {/* Rich Loan Tracker Cards */}
       {liabilities.length === 0 ? (
-        <div className="rounded-xl bg-[#0B0D12]/60 border border-dashed border-white/10 p-6 text-center space-y-1">
+        <div className="rounded-xl bg-orbit-bg/60 border border-dashed border-white/10 p-6 text-center space-y-1">
           <p className="text-xs font-medium text-slate-300">No loans or liabilities tracked yet.</p>
           <p className="text-[11px] text-slate-500">
             Click <strong>Upload Loan PDF</strong> to import any bank loan statement automatically, or add one manually.
@@ -519,7 +519,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
             return (
               <div
                 key={loan.id}
-                className="rounded-2xl bg-[#0B0D12] border border-white/8 p-4 sm:p-5 space-y-4"
+                className="rounded-2xl bg-orbit-bg border border-white/8 p-4 sm:p-5 space-y-4"
               >
                 {/* Loan Header */}
                 <div className="flex flex-wrap items-start justify-between gap-4">
@@ -600,38 +600,38 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
 
                 {/* 6 Precision Loan KPI Tiles */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-                  <div className="p-3 rounded-xl bg-[#12151E] border border-white/6">
+                  <div className="p-3 rounded-xl bg-orbit-card border border-white/6">
                     <span className="block text-[10px] text-slate-500">Original Loan</span>
                     <span className="text-sm font-bold font-mono-num text-white">
                       {formatINR(loan.originalAmount || analytics.statementPrincipal, true)}
                     </span>
                   </div>
-                  <div className="p-3 rounded-xl bg-[#12151E] border border-emerald-500/20">
+                  <div className="p-3 rounded-xl bg-orbit-card border border-emerald-500/20">
                     <span className="block text-[10px] text-emerald-400">Closed Principal</span>
                     <span className="text-sm font-bold font-mono-num text-emerald-400">
                       {formatINR(analytics.livePrincipalClosed)}
                     </span>
                   </div>
-                  <div className="p-3 rounded-xl bg-[#12151E] border border-rose-500/25">
+                  <div className="p-3 rounded-xl bg-orbit-card border border-rose-500/25">
                     <span className="block text-[10px] text-rose-400">Pending Principal</span>
                     <span className="text-sm font-bold font-mono-num text-rose-400">
                       {formatINR(analytics.livePrincipal)}
                     </span>
                   </div>
-                  <div className="p-3 rounded-xl bg-[#12151E] border border-white/6">
+                  <div className="p-3 rounded-xl bg-orbit-card border border-white/6">
                     <span className="block text-[10px] text-slate-500">EMIs Paid / Left</span>
                     <span className="text-sm font-bold font-mono-num text-white">
                       {analytics.liveEmisPaid}/{totalTenure}{' '}
                       <span className="text-xs text-amber-400">({analytics.liveEmisRemaining} left)</span>
                     </span>
                   </div>
-                  <div className="p-3 rounded-xl bg-[#12151E] border border-white/6">
+                  <div className="p-3 rounded-xl bg-orbit-card border border-white/6">
                     <span className="block text-[10px] text-slate-500">Future Interest</span>
                     <span className="text-sm font-bold font-mono-num text-amber-300">
                       {formatINR(analytics.futureInterestRemaining, true)}
                     </span>
                   </div>
-                  <div className="p-3 rounded-xl bg-[#12151E] border border-indigo-500/25">
+                  <div className="p-3 rounded-xl bg-orbit-card border border-indigo-500/25">
                     <span className="block text-[10px] text-indigo-300 flex items-center gap-1">
                       <Calendar className="w-3 h-3" /> Closing Date
                     </span>
@@ -642,7 +642,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
                 </div>
 
                 {/* Prepayment / Part-Payment Simulator */}
-                <div className="rounded-xl bg-[#12151E] border border-white/6 p-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div className="rounded-xl bg-orbit-card border border-white/6 p-3.5 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-3">
                     <span className="text-xs font-semibold text-indigo-300 flex items-center gap-1.5">
                       <Calculator className="w-3.5 h-3.5" /> Prepayment Simulator:
@@ -660,7 +660,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
                             [loan.id]: { ...pInput, lump: e.target.value },
                           }))
                         }
-                        className="w-24 px-2 py-1 rounded-lg bg-[#0B0D12] border border-white/10 font-mono-num text-xs text-white focus:border-emerald-500 focus:outline-none"
+                        className="w-24 px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 font-mono-num text-xs text-white focus:border-emerald-500 focus:outline-none"
                       />
                     </div>
                     <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
@@ -676,7 +676,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
                             [loan.id]: { ...pInput, extra: e.target.value },
                           }))
                         }
-                        className="w-22 px-2 py-1 rounded-lg bg-[#0B0D12] border border-white/10 font-mono-num text-xs text-white focus:border-emerald-500 focus:outline-none"
+                        className="w-22 px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 font-mono-num text-xs text-white focus:border-emerald-500 focus:outline-none"
                       />
                     </div>
                   </div>
@@ -719,7 +719,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
                     {isExpanded && (
                       <div className="mt-3 overflow-x-auto max-h-64 overflow-y-auto rounded-xl border border-white/8">
                         <table className="w-full text-xs font-mono-num">
-                          <thead className="sticky top-0 bg-[#12151E]">
+                          <thead className="sticky top-0 bg-orbit-card">
                             <tr className="text-[10px] uppercase tracking-wider text-slate-500 border-b border-white/8">
                               <th className="text-left py-2 px-3">EMI #</th>
                               <th className="text-left py-2 px-3">Due Date</th>

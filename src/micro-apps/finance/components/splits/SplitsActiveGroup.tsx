@@ -12,7 +12,7 @@ export const SplitsActiveGroup: React.FC<{ ctx: SplitsViewController }> = ({ ctx
           {activeGroup && activeBalances && (
             <div className="lg:col-span-8 space-y-4">
               {/* Group Action Header + Snapshot Buttons */}
-              <div className="rounded-2xl bg-[#12151E] border border-white/8 p-5 space-y-4">
+              <div className="rounded-2xl bg-orbit-card border border-white/8 p-5 space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
@@ -83,7 +83,7 @@ export const SplitsActiveGroup: React.FC<{ ctx: SplitsViewController }> = ({ ctx
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${
                         m === activeGroup.myName
                           ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                          : 'bg-[#0B0D12] text-slate-200 border border-white/10'
+                          : 'bg-orbit-bg text-slate-200 border border-white/10'
                       }`}
                     >
                       {m}
@@ -119,7 +119,7 @@ export const SplitsActiveGroup: React.FC<{ ctx: SplitsViewController }> = ({ ctx
                           setNewMemberName('');
                         }
                       }}
-                      className="w-28 px-2.5 py-1 rounded-full bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+                      className="w-28 px-2.5 py-1 rounded-full bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
                     />
                     {newMemberName.trim() && (
                       <button
@@ -144,7 +144,7 @@ export const SplitsActiveGroup: React.FC<{ ctx: SplitsViewController }> = ({ ctx
               {showAddSpend && (
                 <form
                   onSubmit={handleAddSpend}
-                  className="rounded-2xl bg-[#12151E] border border-emerald-500/35 p-4 space-y-3.5"
+                  className="rounded-2xl bg-orbit-card border border-emerald-500/35 p-4 space-y-3.5"
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-white">Add Shared Spend</span>
@@ -163,7 +163,7 @@ export const SplitsActiveGroup: React.FC<{ ctx: SplitsViewController }> = ({ ctx
                         placeholder="e.g. Movie Tickets, Popcorn, Cab"
                         value={sTitle}
                         onChange={(e) => setSTitle(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+                        className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
                       />
                     </div>
                     <div>
@@ -175,7 +175,7 @@ export const SplitsActiveGroup: React.FC<{ ctx: SplitsViewController }> = ({ ctx
                         placeholder="e.g. 1600"
                         value={sAmount}
                         onChange={(e) => setSAmount(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                        className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white focus:outline-none"
                       />
                     </div>
                     <div>
@@ -183,10 +183,10 @@ export const SplitsActiveGroup: React.FC<{ ctx: SplitsViewController }> = ({ ctx
                       <select
                         value={sPaidBy}
                         onChange={(e) => setSPaidBy(e.target.value)}
-                        className="w-full px-2.5 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+                        className="w-full px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
                       >
                         {activeGroup.members.map((m) => (
-                          <option key={m} value={m} className="bg-[#12151E]">{m}</option>
+                          <option key={m} value={m} className="bg-orbit-card">{m}</option>
                         ))}
                       </select>
                     </div>
@@ -204,7 +204,7 @@ export const SplitsActiveGroup: React.FC<{ ctx: SplitsViewController }> = ({ ctx
                           className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
                             sSplitMode === mode
                               ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
-                              : 'bg-[#0B0D12] text-slate-400 border border-white/8'
+                              : 'bg-orbit-bg text-slate-400 border border-white/8'
                           }`}
                         >
                           {mode === 'equal' ? 'Equal Split' : mode === 'exact' ? 'Exact ₹' : 'Percentage %'}
@@ -217,7 +217,7 @@ export const SplitsActiveGroup: React.FC<{ ctx: SplitsViewController }> = ({ ctx
                         const totalNum = parseFloat(sAmount) || 0;
                         const includedCount = activeGroup.members.filter((x) => sIncluded[x] !== false).length || 1;
                         return (
-                          <div key={m} className="p-2 rounded-xl bg-[#0B0D12] border border-white/8 flex items-center justify-between gap-2 text-xs">
+                          <div key={m} className="p-2 rounded-xl bg-orbit-bg border border-white/8 flex items-center justify-between gap-2 text-xs">
                             {sSplitMode === 'equal' ? (
                               <label className="flex items-center gap-2 cursor-pointer w-full justify-between">
                                 <span className="flex items-center gap-1.5 text-slate-200 truncate">
@@ -242,7 +242,7 @@ export const SplitsActiveGroup: React.FC<{ ctx: SplitsViewController }> = ({ ctx
                                   placeholder={sSplitMode === 'exact' ? '₹' : '%'}
                                   value={sCustomValues[m] || ''}
                                   onChange={(e) => setSCustomValues({ ...sCustomValues, [m]: e.target.value })}
-                                  className="w-20 px-2 py-1 rounded-lg bg-[#12151E] border border-white/10 text-right font-mono-num text-xs text-white focus:outline-none"
+                                  className="w-20 px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-right font-mono-num text-xs text-white focus:outline-none"
                                 />
                               </>
                             )}
@@ -253,7 +253,7 @@ export const SplitsActiveGroup: React.FC<{ ctx: SplitsViewController }> = ({ ctx
                   </div>
 
                   {/* Sync to Finance Ledger Toggle */}
-                  <div className="rounded-xl bg-[#0B0D12] border border-indigo-500/25 p-3 space-y-2.5">
+                  <div className="rounded-xl bg-orbit-bg border border-indigo-500/25 p-3 space-y-2.5">
                     <label className="flex items-center gap-2 text-xs font-semibold text-indigo-300 cursor-pointer">
                       <input
                         type="checkbox"
@@ -271,10 +271,10 @@ export const SplitsActiveGroup: React.FC<{ ctx: SplitsViewController }> = ({ ctx
                           <select
                             value={sSyncMode}
                             onChange={(e) => setSSyncMode(e.target.value as 'full' | 'my-share')}
-                            className="w-full px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                            className="w-full px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                           >
-                            <option value="full" className="bg-[#12151E]">Full Paid Amount (track reimbursements)</option>
-                            <option value="my-share" className="bg-[#12151E]">Only My Share</option>
+                            <option value="full" className="bg-orbit-card">Full Paid Amount (track reimbursements)</option>
+                            <option value="my-share" className="bg-orbit-card">Only My Share</option>
                           </select>
                         </div>
                         <div>
@@ -282,10 +282,10 @@ export const SplitsActiveGroup: React.FC<{ ctx: SplitsViewController }> = ({ ctx
                           <select
                             value={sSyncAccount}
                             onChange={(e) => setSSyncAccount(e.target.value)}
-                            className="w-full px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                            className="w-full px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                           >
                             {accounts.map((a) => (
-                              <option key={a.name} value={a.name} className="bg-[#12151E]">{a.name}</option>
+                              <option key={a.name} value={a.name} className="bg-orbit-card">{a.name}</option>
                             ))}
                           </select>
                         </div>
@@ -294,10 +294,10 @@ export const SplitsActiveGroup: React.FC<{ ctx: SplitsViewController }> = ({ ctx
                           <select
                             value={sSyncCategory}
                             onChange={(e) => setSSyncCategory(e.target.value)}
-                            className="w-full px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                            className="w-full px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                           >
                             {categories.map((c) => (
-                              <option key={c} value={c} className="bg-[#12151E]">{c}</option>
+                              <option key={c} value={c} className="bg-orbit-card">{c}</option>
                             ))}
                           </select>
                         </div>
@@ -317,7 +317,7 @@ export const SplitsActiveGroup: React.FC<{ ctx: SplitsViewController }> = ({ ctx
               )}
 
               {/* Who Pays Whom (Simplified Settlements) */}
-              <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-3">
+              <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-3">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-400">
                   Who Pays Whom (Simplified Settlements)
                 </h4>
@@ -341,7 +341,7 @@ export const SplitsActiveGroup: React.FC<{ ctx: SplitsViewController }> = ({ ctx
                       return (
                       <div
                         key={payKey}
-                        className="p-3 rounded-xl bg-[#0B0D12] border border-white/6 space-y-2 text-xs"
+                        className="p-3 rounded-xl bg-orbit-bg border border-white/6 space-y-2 text-xs"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
@@ -449,10 +449,10 @@ export const SplitsActiveGroup: React.FC<{ ctx: SplitsViewController }> = ({ ctx
                           <select
                             value={settleAccount}
                             onChange={(e) => setSettleAccount(e.target.value)}
-                            className="px-2 py-1 rounded-lg bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+                            className="px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
                           >
                             {accounts.map((a) => (
-                              <option key={a.name} value={a.name} className="bg-[#12151E]">{a.name}</option>
+                              <option key={a.name} value={a.name} className="bg-orbit-card">{a.name}</option>
                             ))}
                           </select>
                         )}
@@ -479,7 +479,7 @@ export const SplitsActiveGroup: React.FC<{ ctx: SplitsViewController }> = ({ ctx
               </div>
 
               {/* Itemized Spends List */}
-              <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-3">
+              <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-3">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
                   <Receipt className="w-3.5 h-3.5 text-indigo-400" />
                   Itemized Spends ({activeGroup.expenses.length})
@@ -493,7 +493,7 @@ export const SplitsActiveGroup: React.FC<{ ctx: SplitsViewController }> = ({ ctx
                     {activeGroup.expenses.map((exp) => (
                       <div
                         key={exp.id}
-                        className="p-3 rounded-xl bg-[#0B0D12] border border-white/6 flex flex-wrap items-start justify-between gap-2"
+                        className="p-3 rounded-xl bg-orbit-bg border border-white/6 flex flex-wrap items-start justify-between gap-2"
                       >
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">

@@ -14,6 +14,7 @@ import {
   updateProfileMeta,
 } from './core/db';
 import { getAppLockConfig, isAppLockEnabled } from './core/appLock';
+import { setActiveCurrency } from './core/currency';
 import {
   initCloudAuthListener,
   registerRemoteCloudUpdateHandler,
@@ -36,6 +37,7 @@ import { UpdateModal } from './shell/UpdateModal';
 import { DownloadAppsModal } from './shell/DownloadAppsModal';
 import { OnboardingWalkthrough } from './shell/OnboardingWalkthrough';
 import { OrbitDialogHost } from './shell/ConfirmDialog';
+import { SwUpdateBanner } from './shell/SwUpdateBanner';
 
 export default function App() {
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
@@ -63,6 +65,9 @@ export default function App() {
   const autoSyncTimer = useRef<number | null>(null);
 
   const activeProfile = profiles.find((p) => p.id === activeProfileId) || null;
+  useEffect(() => {
+    setActiveCurrency(activeProfile?.currency || 'INR');
+  }, [activeProfile?.currency]);
   const needsOnboarding = profilesLoaded && profiles.length === 0;
 
   // Auto-open interactive walkthrough once on first login / first workspace entry
@@ -421,7 +426,7 @@ export default function App() {
       />
 
       {liveReminderBanner && (
-        <div className="fixed top-14 right-4 z-50 max-w-sm rounded-2xl bg-[#12151E] border border-emerald-500/50 shadow-2xl p-3.5 flex items-start justify-between gap-3">
+        <div className="fixed top-14 right-4 z-50 max-w-sm rounded-2xl bg-orbit-card border border-emerald-500/50 shadow-2xl p-3.5 flex items-start justify-between gap-3">
           <div>
             <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
               Reminder Alert
@@ -531,6 +536,7 @@ export default function App() {
         }}
       />
       <OrbitDialogHost />
+      <SwUpdateBanner />
     </>
   );
 }

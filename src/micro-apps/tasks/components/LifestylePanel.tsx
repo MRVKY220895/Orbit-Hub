@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { logDiagnostic } from '../../../core/diagnostics';
 import {
   BookHeart,
   Film,
@@ -372,7 +373,9 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
       try {
         await navigator.share({ title: w.title, text });
         return;
-      } catch {}
+      } catch (err) {
+        logDiagnostic('lifestyle.navigatorShare', err);
+      }
     }
     await navigator.clipboard.writeText(text);
     onNotify(`Copied shareable review card for "${w.title}"!`);
@@ -380,7 +383,7 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-[#12151E] border border-white/8 w-fit">
+      <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-orbit-card border border-white/8 w-fit">
         <button
           type="button"
           onClick={() => setSubTab('watchlist')}
@@ -412,7 +415,7 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <form
             onSubmit={handleSaveEntry}
-            className="lg:col-span-2 p-5 rounded-2xl bg-[#12151E] border border-white/10 space-y-4"
+            className="lg:col-span-2 p-5 rounded-2xl bg-orbit-card border border-white/10 space-y-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-sm font-bold text-white flex items-center gap-2">
@@ -423,7 +426,7 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
                 type="date"
                 value={selectedDate}
                 onChange={(e) => loadDateIntoForm(e.target.value)}
-                className="px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+                className="px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
               />
             </div>
 
@@ -437,7 +440,7 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
                     className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
                       mood === m.id
                         ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
-                        : 'bg-[#0B0D12] border-white/8 text-slate-400 hover:text-white'
+                        : 'bg-orbit-bg border-white/8 text-slate-400 hover:text-white'
                     }`}
                   >
                     {m.emoji} {m.label}
@@ -452,7 +455,7 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
                     type="button"
                     onClick={() => setEnergy(lvl)}
                     className={`w-6 h-6 rounded-lg text-[11px] font-bold cursor-pointer ${
-                      lvl <= energy ? 'bg-amber-500 text-slate-950' : 'bg-[#0B0D12] text-slate-500'
+                      lvl <= energy ? 'bg-amber-500 text-slate-950' : 'bg-orbit-bg text-slate-500'
                     }`}
                   >
                     {lvl}
@@ -470,19 +473,19 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
                   value={gratitude1}
                   onChange={(e) => setGratitude1(e.target.value)}
                   placeholder="1. ..."
-                  className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                  className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                 />
                 <input
                   value={gratitude2}
                   onChange={(e) => setGratitude2(e.target.value)}
                   placeholder="2. ..."
-                  className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                  className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                 />
                 <input
                   value={gratitude3}
                   onChange={(e) => setGratitude3(e.target.value)}
                   placeholder="3. ..."
-                  className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                  className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                 />
               </div>
             </div>
@@ -496,7 +499,7 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
                 value={reflection}
                 onChange={(e) => setReflection(e.target.value)}
                 placeholder="How did today go? Wins, thoughts, lessons..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white leading-relaxed"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white leading-relaxed"
               />
             </div>
 
@@ -505,7 +508,7 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
                 value={tomorrowPriority}
                 onChange={(e) => setTomorrowPriority(e.target.value)}
                 placeholder="Tomorrow's #1 Top Priority..."
-                className="flex-1 px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                className="flex-1 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
               />
               {tomorrowPriority.trim() && (
                 <button
@@ -532,7 +535,7 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
           </form>
 
           {/* Past Entries Sidebar */}
-          <div className="p-4 rounded-2xl bg-[#12151E] border border-white/10 space-y-2.5 max-h-[540px] overflow-y-auto">
+          <div className="p-4 rounded-2xl bg-orbit-card border border-white/10 space-y-2.5 max-h-[540px] overflow-y-auto">
             <div className="text-xs font-bold text-slate-300 uppercase tracking-wider">
               Past Journal Entries ({journalEntries.length})
             </div>
@@ -551,7 +554,7 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
                     className={`w-full text-left p-3 rounded-xl border transition cursor-pointer ${
                       selectedDate === entry.date
                         ? 'bg-emerald-500/15 border-emerald-500/35'
-                        : 'bg-[#0B0D12] border-white/6 hover:border-white/15'
+                        : 'bg-orbit-bg border-white/6 hover:border-white/15'
                     }`}
                   >
                     <div className="flex items-center justify-between text-xs font-bold text-white">
@@ -577,28 +580,28 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
           {/* Movies Cinema Dashboard (KPI Bento + Rating Distribution Histogram) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
             <div className="lg:col-span-5 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2.5">
-              <div className="p-3.5 rounded-2xl bg-[#12151E] border border-white/10">
+              <div className="p-3.5 rounded-2xl bg-orbit-card border border-white/10">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Watched</div>
                 <div className="text-2xl font-extrabold font-mono-num text-emerald-400 mt-1">
                   {movieStats.watchedCount}
                 </div>
                 <div className="text-[10px] text-slate-500">of {movieStats.total} logged</div>
               </div>
-              <div className="p-3.5 rounded-2xl bg-[#12151E] border border-white/10">
+              <div className="p-3.5 rounded-2xl bg-orbit-card border border-white/10">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Avg Rating</div>
                 <div className="text-2xl font-extrabold font-mono-num text-amber-400 mt-1">
                   {movieStats.avgRating > 0 ? `★ ${movieStats.avgRating.toFixed(1)}` : '—'}
                 </div>
                 <div className="text-[10px] text-slate-500">{movieStats.ratedCount} rated</div>
               </div>
-              <div className="p-3.5 rounded-2xl bg-[#12151E] border border-white/10">
+              <div className="p-3.5 rounded-2xl bg-orbit-card border border-white/10">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">To Watch</div>
                 <div className="text-2xl font-extrabold font-mono-num text-indigo-400 mt-1">
                   {movieStats.toWatch}
                 </div>
                 <div className="text-[10px] text-slate-500">{movieStats.watching} in progress</div>
               </div>
-              <div className="p-3.5 rounded-2xl bg-[#12151E] border border-white/10">
+              <div className="p-3.5 rounded-2xl bg-orbit-card border border-white/10">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Top Platform</div>
                 <div className="text-sm font-extrabold text-white mt-2 truncate">
                   {movieStats.topPlatforms[0]?.[0] || '—'}
@@ -610,7 +613,7 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
             </div>
 
             {/* Cinema Star Rating Distribution Histogram (0.5★ -> 5.0★) */}
-            <div className="lg:col-span-7 p-4 rounded-2xl bg-[#12151E] border border-white/10 flex flex-col justify-between">
+            <div className="lg:col-span-7 p-4 rounded-2xl bg-orbit-card border border-white/10 flex flex-col justify-between">
               <div className="flex items-center justify-between gap-2">
                 <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
                   <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
@@ -648,7 +651,7 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
           </div>
 
           {/* TMDB Live Movie & Series Search Bar */}
-          <div className="p-4 rounded-2xl bg-gradient-to-r from-indigo-500/10 via-[#12151E] to-purple-500/10 border border-indigo-500/30 space-y-3">
+          <div className="p-4 rounded-2xl bg-gradient-to-r from-indigo-500/10 via-orbit-card to-purple-500/10 border border-indigo-500/30 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs font-bold text-indigo-300 flex items-center gap-1.5">
                 <Film className="w-4 h-4" />
@@ -662,7 +665,7 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
                 value={tmdbQuery}
                 onChange={(e) => setTmdbQuery(e.target.value)}
                 placeholder="Search any Movie, Web Series, or Anime on TMDB (e.g. Interstellar, Vikram, Breaking Bad)..."
-                className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-[#0B0D12] border border-indigo-500/30 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400"
+                className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-orbit-bg border border-indigo-500/30 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400"
               />
               {tmdbLoading && (
                 <Loader2 className="w-4 h-4 text-indigo-400 animate-spin absolute right-3.5 top-1/2 -translate-y-1/2" />
@@ -677,7 +680,7 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
                   return (
                     <div
                       key={`${r.media_type}_${r.id}`}
-                      className="p-2.5 rounded-xl bg-[#0B0D12] border border-white/10 flex gap-2.5 hover:border-indigo-400/60 transition"
+                      className="p-2.5 rounded-xl bg-orbit-bg border border-white/10 flex gap-2.5 hover:border-indigo-400/60 transition"
                     >
                       {r.poster_path ? (
                         <img
@@ -719,19 +722,19 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
           {/* Manual Add / Edit Form */}
           <form
             onSubmit={handleSaveWatch}
-            className="p-4 rounded-2xl bg-[#12151E] border border-white/8 grid grid-cols-1 sm:grid-cols-6 gap-2"
+            className="p-4 rounded-2xl bg-orbit-card border border-white/8 grid grid-cols-1 sm:grid-cols-6 gap-2"
           >
             <input
               value={wTitle}
               onChange={(e) => setWTitle(e.target.value)}
               placeholder={editingWId ? 'Edit Title' : 'Or add manually: Movie / Series Title'}
-              className="sm:col-span-2 px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="sm:col-span-2 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
               required
             />
             <select
               value={wKind}
               onChange={(e) => setWKind(e.target.value as WatchlistItem['kind'])}
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
             >
               <option value="movie">Movie</option>
               <option value="series">Web Series</option>
@@ -741,7 +744,7 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
             <select
               value={wPlatform}
               onChange={(e) => setWPlatform(e.target.value as WatchlistItem['platform'])}
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
             >
               <option>Netflix</option>
               <option>Prime Video</option>
@@ -754,7 +757,7 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
             <select
               value={wStatus}
               onChange={(e) => setWStatus(e.target.value as WatchlistItem['status'])}
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
             >
               <option value="want">Want to Watch</option>
               <option value="watching">Watching</option>
@@ -778,13 +781,13 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
               value={wLink}
               onChange={(e) => setWLink(e.target.value)}
               placeholder="Watch / Trailer Link (optional)"
-              className="sm:col-span-3 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/8 text-[11px] text-slate-200"
+              className="sm:col-span-3 px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/8 text-[11px] text-slate-200"
             />
             <input
               value={wRecBy}
               onChange={(e) => setWRecBy(e.target.value)}
               placeholder="Recommended by / Notes (optional)"
-              className="sm:col-span-3 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/8 text-[11px] text-slate-200"
+              className="sm:col-span-3 px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/8 text-[11px] text-slate-200"
             />
           </form>
 
@@ -818,7 +821,7 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
               .map((w, idx) => (
                 <div
                   key={w.id}
-                  className={`group rounded-3xl bg-[#12151E] border border-white/10 overflow-hidden flex flex-col justify-between shadow-lg hover:border-indigo-400/40 transition ${
+                  className={`group rounded-3xl bg-orbit-card border border-white/10 overflow-hidden flex flex-col justify-between shadow-lg hover:border-indigo-400/40 transition ${
                     idx === 0 && watchlist.length >= 3 && w.backdropUrl ? 'md:col-span-2' : ''
                   }`}
                 >
@@ -903,7 +906,7 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
                             value={reviewDraft}
                             onChange={(e) => setReviewDraft(e.target.value)}
                             placeholder="Write your short review..."
-                            className="flex-1 px-2.5 py-1 rounded-lg bg-[#0B0D12] border border-white/15 text-xs text-white"
+                            className="flex-1 px-2.5 py-1 rounded-lg bg-orbit-bg border border-white/15 text-xs text-white"
                             autoFocus
                           />
                           <button
@@ -938,11 +941,11 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
                     </div>
                   </div>
 
-                  <div className="px-4 py-2.5 bg-[#0B0D12]/70 border-t border-white/6 flex flex-wrap items-center justify-between gap-2">
+                  <div className="px-4 py-2.5 bg-orbit-bg/70 border-t border-white/6 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5">
                       {(w.kind === 'series' || w.kind === 'anime') && (
                         <div className="flex items-center gap-1 text-[11px] text-slate-300">
-                          <span className="font-mono bg-[#12151E] px-1.5 py-0.5 rounded border border-white/8">
+                          <span className="font-mono bg-orbit-card px-1.5 py-0.5 rounded border border-white/8">
                             S{w.season || 1}E{w.episode || 1}
                           </span>
                           <button
@@ -986,7 +989,7 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
                             )
                           )
                         }
-                        className="px-2 py-0.5 rounded-lg bg-[#12151E] border border-white/10 text-[10px] text-slate-200"
+                        className="px-2 py-0.5 rounded-lg bg-orbit-card border border-white/10 text-[10px] text-slate-200"
                       >
                         <option value="want">Want</option>
                         <option value="watching">Watching</option>

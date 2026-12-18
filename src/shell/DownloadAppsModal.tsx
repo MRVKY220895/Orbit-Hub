@@ -108,7 +108,7 @@ export const DownloadAppsModal: React.FC<DownloadAppsModalProps> = ({ isOpen, on
 
   return (
     <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-      <div className="w-full max-w-2xl rounded-3xl bg-[#12151E] border border-white/10 shadow-2xl overflow-hidden my-auto">
+      <div className="w-full max-w-2xl rounded-3xl bg-orbit-card border border-white/10 shadow-2xl overflow-hidden my-auto">
         {/* Header */}
         <div className="px-6 py-4 border-b border-white/8 flex items-center justify-between bg-gradient-to-r from-emerald-500/10 via-indigo-500/10 to-transparent">
           <div>
@@ -144,7 +144,7 @@ export const DownloadAppsModal: React.FC<DownloadAppsModalProps> = ({ isOpen, on
               className={`p-4 rounded-2xl border flex flex-col justify-between gap-3 ${
                 detectedOs === 'windows'
                   ? 'bg-emerald-500/10 border-emerald-500/40'
-                  : 'bg-[#0B0D12] border-white/10'
+                  : 'bg-orbit-bg border-white/10'
               }`}
             >
               <div>
@@ -178,7 +178,7 @@ export const DownloadAppsModal: React.FC<DownloadAppsModalProps> = ({ isOpen, on
               className={`p-4 rounded-2xl border flex flex-col justify-between gap-3 ${
                 detectedOs === 'mac'
                   ? 'bg-indigo-500/10 border-indigo-500/40'
-                  : 'bg-[#0B0D12] border-white/10'
+                  : 'bg-orbit-bg border-white/10'
               }`}
             >
               <div>
@@ -219,7 +219,7 @@ export const DownloadAppsModal: React.FC<DownloadAppsModalProps> = ({ isOpen, on
           </div>
 
           {/* Share / Releases Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-[#0B0D12] border border-white/8 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-orbit-bg border border-white/8 text-xs">
             <div className="flex items-center gap-2 text-slate-300">
               <Globe className="w-4 h-4 text-cyan-400" />
               <span>Prefer no install? Use this Web App directly or click browser <strong>Install App (PWA)</strong>.</span>
@@ -245,13 +245,13 @@ export const DownloadAppsModal: React.FC<DownloadAppsModalProps> = ({ isOpen, on
           </div>
 
           {/* Step-by-Step How-To Install Guide */}
-          <div className="rounded-2xl bg-[#0B0D12] border border-white/10 p-4 space-y-3">
+          <div className="rounded-2xl bg-orbit-bg border border-white/10 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />
                 How to Install &amp; Sync (Step-by-Step)
               </div>
-              <div className="flex items-center gap-1 p-0.5 rounded-xl bg-[#12151E] border border-white/8">
+              <div className="flex items-center gap-1 p-0.5 rounded-xl bg-orbit-card border border-white/8">
                 <button
                   type="button"
                   onClick={() => setGuideTab('windows')}

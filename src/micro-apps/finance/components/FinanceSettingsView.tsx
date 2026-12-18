@@ -193,7 +193,7 @@ export const FinanceSettingsView: React.FC<FinanceSettingsViewProps> = ({
                 className={`flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl border text-left transition shrink-0 lg:w-full ${
                   active
                     ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-400'
-                    : 'bg-[#12151E] border-white/6 text-slate-300 hover:border-white/15 hover:text-white'
+                    : 'bg-orbit-card border-white/6 text-slate-300 hover:border-white/15 hover:text-white'
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -219,7 +219,7 @@ export const FinanceSettingsView: React.FC<FinanceSettingsViewProps> = ({
           {section === 'appearance' && (
             <div className="space-y-5">
               {/* Theme Mode */}
-              <div className="rounded-2xl bg-[#12151E] border border-white/8 p-5 space-y-3.5">
+              <div className="rounded-2xl bg-orbit-card border border-white/8 p-5 space-y-3.5">
                 <div>
                   <h3 className="text-sm font-bold text-white">Theme Mode</h3>
                   <p className="text-xs text-slate-400">Choose between Obsidian Dark and Crisp Paper Light mode</p>
@@ -231,7 +231,7 @@ export const FinanceSettingsView: React.FC<FinanceSettingsViewProps> = ({
                     className={`p-4 rounded-xl border text-left flex items-center gap-3 transition ${
                       theme === 'dark'
                         ? 'bg-emerald-500/12 border-emerald-500/45'
-                        : 'bg-[#0B0D12] border-white/8 hover:border-white/20'
+                        : 'bg-orbit-bg border-white/8 hover:border-white/20'
                     }`}
                   >
                     <div className="w-10 h-10 rounded-xl bg-slate-900 border border-white/10 flex items-center justify-center text-amber-400 shrink-0">
@@ -249,7 +249,7 @@ export const FinanceSettingsView: React.FC<FinanceSettingsViewProps> = ({
                     className={`p-4 rounded-xl border text-left flex items-center gap-3 transition ${
                       theme === 'light'
                         ? 'bg-emerald-500/12 border-emerald-500/45'
-                        : 'bg-[#0B0D12] border-white/8 hover:border-white/20'
+                        : 'bg-orbit-bg border-white/8 hover:border-white/20'
                     }`}
                   >
                     <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
@@ -264,7 +264,7 @@ export const FinanceSettingsView: React.FC<FinanceSettingsViewProps> = ({
               </div>
 
               {/* Typography & Font Style */}
-              <div className="rounded-2xl bg-[#12151E] border border-white/8 p-5 space-y-4">
+              <div className="rounded-2xl bg-orbit-card border border-white/8 p-5 space-y-4">
                 <div className="flex items-center gap-2">
                   <Type className="w-4 h-4 text-indigo-400" />
                   <div>
@@ -293,7 +293,7 @@ export const FinanceSettingsView: React.FC<FinanceSettingsViewProps> = ({
                         className={`p-3 rounded-xl border text-left transition ${
                           fontStyle === f.id
                             ? 'bg-emerald-500/15 border-emerald-500/45 text-emerald-400'
-                            : 'bg-[#0B0D12] border-white/8 text-slate-300 hover:border-white/20'
+                            : 'bg-orbit-bg border-white/8 text-slate-300 hover:border-white/20'
                         }`}
                       >
                         <div className="text-xs font-bold">{f.label}</div>
@@ -322,7 +322,7 @@ export const FinanceSettingsView: React.FC<FinanceSettingsViewProps> = ({
                         className={`py-2.5 rounded-xl border text-xs font-semibold transition ${
                           textSize === s.id
                             ? 'bg-indigo-500/20 border-indigo-500/45 text-indigo-300'
-                            : 'bg-[#0B0D12] border-white/8 text-slate-300 hover:border-white/20'
+                            : 'bg-orbit-bg border-white/8 text-slate-300 hover:border-white/20'
                         }`}
                       >
                         {s.label}
@@ -359,7 +359,7 @@ export const FinanceSettingsView: React.FC<FinanceSettingsViewProps> = ({
           {/* SECTION 3: CUSTOM CATEGORY CAPS (Clean Configuration Only) */}
           {section === 'caps' && (
             <div className="space-y-5">
-              <div className="rounded-2xl bg-[#12151E] border border-white/8 p-5 space-y-4">
+              <div className="rounded-2xl bg-orbit-card border border-white/8 p-5 space-y-4">
                 <div>
                   <h3 className="text-sm font-semibold text-white">Custom Monthly Spending Caps</h3>
                   <p className="text-xs text-slate-400">
@@ -369,19 +369,19 @@ export const FinanceSettingsView: React.FC<FinanceSettingsViewProps> = ({
 
                 <form
                   onSubmit={handleAddCap}
-                  className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end p-3.5 rounded-xl bg-[#0B0D12] border border-white/6"
+                  className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end p-3.5 rounded-xl bg-orbit-bg border border-white/6"
                 >
                   <div className="sm:col-span-2">
                     <label className="block text-[11px] text-slate-400 mb-1">Category</label>
                     <select
                       value={newCategory}
                       onChange={(e) => setNewCategory(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                      className="w-full px-3 py-2 rounded-xl bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                     >
                       {allCategories
                         .filter((c) => !archivedCategories.includes(c))
                         .map((c) => (
-                          <option key={c} value={c} className="bg-[#12151E]">
+                          <option key={c} value={c} className="bg-orbit-card">
                             {c}
                           </option>
                         ))}
@@ -397,7 +397,7 @@ export const FinanceSettingsView: React.FC<FinanceSettingsViewProps> = ({
                       placeholder="e.g. 10000"
                       value={newLimit}
                       onChange={(e) => setNewLimit(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                      className="w-full px-3 py-2 rounded-xl bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
                     />
                   </div>
                   <button
@@ -415,7 +415,7 @@ export const FinanceSettingsView: React.FC<FinanceSettingsViewProps> = ({
                     return (
                       <div
                         key={b.category}
-                        className="rounded-xl bg-[#0B0D12] border border-white/8 px-3.5 py-3 flex items-center justify-between gap-3"
+                        className="rounded-xl bg-orbit-bg border border-white/8 px-3.5 py-3 flex items-center justify-between gap-3"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${catStyle.bg} ${catStyle.text}`}>
@@ -435,7 +435,7 @@ export const FinanceSettingsView: React.FC<FinanceSettingsViewProps> = ({
                                 const val = parseFloat(e.target.value);
                                 if (!Number.isNaN(val) && val > 0) onSaveBudget(b.category, val);
                               }}
-                              className="w-24 px-2 py-1 rounded-lg bg-[#12151E] border border-white/10 text-right text-white font-semibold focus:border-emerald-500 focus:outline-none"
+                              className="w-24 px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-right text-white font-semibold focus:border-emerald-500 focus:outline-none"
                             />
                             <span className="text-[10px] text-slate-500">/mo</span>
                           </div>
@@ -462,7 +462,7 @@ export const FinanceSettingsView: React.FC<FinanceSettingsViewProps> = ({
 
           {/* SECTION 4: PAYDAY & UPI DEFAULTS */}
           {section === 'payday' && (
-            <div className="rounded-2xl bg-[#12151E] border border-white/8 p-5 space-y-4">
+            <div className="rounded-2xl bg-orbit-card border border-white/8 p-5 space-y-4">
               <div>
                 <h3 className="text-sm font-bold text-white">Payday Split & UPI Defaults</h3>
                 <p className="text-xs text-slate-400">
@@ -476,10 +476,10 @@ export const FinanceSettingsView: React.FC<FinanceSettingsViewProps> = ({
                   <select
                     value={plan.hubAccount}
                     onChange={(e) => updatePaydayPlan({ hubAccount: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
                   >
                     {accounts.map((a) => (
-                      <option key={a.name} value={a.name} className="bg-[#12151E]">
+                      <option key={a.name} value={a.name} className="bg-orbit-card">
                         {a.name}
                       </option>
                     ))}
@@ -495,12 +495,12 @@ export const FinanceSettingsView: React.FC<FinanceSettingsViewProps> = ({
                     onChange={(e) =>
                       updatePaydayPlan({ upiDailyLimit: Math.max(10000, parseFloat(e.target.value) || 100000) })
                     }
-                    className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white focus:outline-none"
                   />
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[#0B0D12] border border-white/6 flex flex-wrap items-center justify-between gap-3">
+              <div className="p-3.5 rounded-xl bg-orbit-bg border border-white/6 flex flex-wrap items-center justify-between gap-3">
                 <label className="flex items-center gap-2.5 text-xs text-slate-200 cursor-pointer">
                   <input
                     type="checkbox"
@@ -570,7 +570,7 @@ export const FinanceSettingsView: React.FC<FinanceSettingsViewProps> = ({
                   },
                   { label: 'Split Groups', count: db.splitGroups?.length || 0 },
                 ].map((item) => (
-                  <div key={item.label} className="p-3.5 rounded-xl bg-[#12151E] border border-white/8">
+                  <div key={item.label} className="p-3.5 rounded-xl bg-orbit-card border border-white/8">
                     <span className="block text-[10px] uppercase tracking-wider text-slate-500">{item.label}</span>
                     <span className="text-lg font-bold font-mono-num text-white">{item.count}</span>
                   </div>
@@ -578,7 +578,7 @@ export const FinanceSettingsView: React.FC<FinanceSettingsViewProps> = ({
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="rounded-2xl bg-[#12151E] border border-emerald-500/25 p-5 space-y-3">
+                <div className="rounded-2xl bg-orbit-card border border-emerald-500/25 p-5 space-y-3">
                   <div className="flex items-center gap-2.5">
                     <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
                       <FileJson className="w-5 h-5" />
@@ -608,7 +608,7 @@ export const FinanceSettingsView: React.FC<FinanceSettingsViewProps> = ({
                   </div>
                 </div>
 
-                <div className="rounded-2xl bg-[#12151E] border border-white/8 p-5 space-y-3">
+                <div className="rounded-2xl bg-orbit-card border border-white/8 p-5 space-y-3">
                   <div className="flex items-center gap-2.5">
                     <div className="w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center shrink-0">
                       <FileSpreadsheet className="w-5 h-5" />
@@ -666,7 +666,7 @@ export const FinanceSettingsView: React.FC<FinanceSettingsViewProps> = ({
                 </div>
 
                 {showResetConfirm && (
-                  <div className="rounded-xl bg-[#0B0D12] border border-rose-500/40 p-4 space-y-3">
+                  <div className="rounded-xl bg-orbit-bg border border-rose-500/40 p-4 space-y-3">
                     <p className="text-xs text-slate-200">
                       Type <strong className="font-mono-num text-rose-400">RESET</strong> below to confirm wiping the entire Finance section:
                     </p>
@@ -677,7 +677,7 @@ export const FinanceSettingsView: React.FC<FinanceSettingsViewProps> = ({
                         placeholder="Type RESET to confirm"
                         value={resetText}
                         onChange={(e) => setResetText(e.target.value)}
-                        className="px-3 py-2 rounded-xl bg-[#12151E] border border-rose-500/40 text-xs font-mono-num text-white focus:outline-none w-52"
+                        className="px-3 py-2 rounded-xl bg-orbit-card border border-rose-500/40 text-xs font-mono-num text-white focus:outline-none w-52"
                       />
                       <button
                         type="button"

@@ -15,7 +15,7 @@ export const HabitsDashboardTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
               <button
                 type="button"
                 onClick={() => setTab('habits')}
-                className="text-left rounded-2xl bg-[#12151E] border border-amber-500/25 p-4 hover:border-amber-400/60 transition"
+                className="text-left rounded-2xl bg-orbit-card border border-amber-500/25 p-4 hover:border-amber-400/60 transition"
               >
                 <div className="text-[10px] uppercase font-bold text-slate-400">Today's Habits</div>
                 <div className="text-2xl font-mono-num font-extrabold text-amber-300 mt-1">
@@ -26,7 +26,7 @@ export const HabitsDashboardTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
               <button
                 type="button"
                 onClick={() => setTab('gym')}
-                className="text-left rounded-2xl bg-[#12151E] border border-emerald-500/25 p-4 hover:border-emerald-400/60 transition"
+                className="text-left rounded-2xl bg-orbit-card border border-emerald-500/25 p-4 hover:border-emerald-400/60 transition"
               >
                 <div className="text-[10px] uppercase font-bold text-slate-400">Gym Sessions</div>
                 <div className="text-2xl font-mono-num font-extrabold text-emerald-300 mt-1">
@@ -39,7 +39,7 @@ export const HabitsDashboardTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
               <button
                 type="button"
                 onClick={() => setTab('running')}
-                className="text-left rounded-2xl bg-[#12151E] border border-cyan-500/25 p-4 hover:border-cyan-400/60 transition"
+                className="text-left rounded-2xl bg-orbit-card border border-cyan-500/25 p-4 hover:border-cyan-400/60 transition"
               >
                 <div className="text-[10px] uppercase font-bold text-slate-400">Monthly Running</div>
                 <div className="text-2xl font-mono-num font-extrabold text-cyan-300 mt-1">
@@ -52,7 +52,7 @@ export const HabitsDashboardTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
               <button
                 type="button"
                 onClick={() => setTab('gym')}
-                className="text-left rounded-2xl bg-[#12151E] border border-indigo-500/25 p-4 hover:border-indigo-400/60 transition"
+                className="text-left rounded-2xl bg-orbit-card border border-indigo-500/25 p-4 hover:border-indigo-400/60 transition"
               >
                 <div className="text-[10px] uppercase font-bold text-slate-400">Body Weight</div>
                 <div className="text-2xl font-mono-num font-extrabold text-indigo-300 mt-1">
@@ -68,7 +68,7 @@ export const HabitsDashboardTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
 
             {/* Quick Start Planned Split + Top PRs */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-              <div className="lg:col-span-7 rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-3">
+              <div className="lg:col-span-7 rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
                     Quick Launch Gym Split
@@ -85,7 +85,7 @@ export const HabitsDashboardTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
                   {db.workoutPlans.map((p) => (
                     <div
                       key={p.id}
-                      className="p-3 rounded-xl bg-[#0B0D12] border border-white/6 flex items-center justify-between gap-2"
+                      className="p-3 rounded-xl bg-orbit-bg border border-white/6 flex items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-white truncate">{p.name}</div>
@@ -109,7 +109,7 @@ export const HabitsDashboardTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
                 </div>
               </div>
 
-              <div className="lg:col-span-5 rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-2.5">
+              <div className="lg:col-span-5 rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-2.5">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
                   <Trophy className="w-3.5 h-3.5" /> Top Lift PRs
                 </h3>
@@ -120,7 +120,7 @@ export const HabitsDashboardTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
                     {exercisePRs.slice(0, 5).map((pr) => (
                       <div
                         key={pr.name}
-                        className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/6 flex items-center justify-between text-xs"
+                        className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/6 flex items-center justify-between text-xs"
                       >
                         <span className="text-white truncate">{pr.name}</span>
                         <span className="font-mono-num font-bold text-amber-300 shrink-0">
@@ -135,7 +135,7 @@ export const HabitsDashboardTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
 
             {/* Fitness Analytics Graphs */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-2">
+              <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-300">
                   Body Weight Trend (kg)
                 </h3>
@@ -160,7 +160,7 @@ export const HabitsDashboardTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
                 )}
               </div>
 
-              <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-2">
+              <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-300">
                   Gym Volume (kg / session)
                 </h3>
@@ -185,7 +185,7 @@ export const HabitsDashboardTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
                 )}
               </div>
 
-              <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-2">
+              <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-cyan-300">
                   Running Distance (km)
                 </h3>
@@ -212,7 +212,7 @@ export const HabitsDashboardTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
             </div>
 
             {/* 12-Week Heatmap */}
-            <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-3">
+            <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
                   <Calendar className="w-3.5 h-3.5 text-emerald-400" /> 12-Week Consistency Heatmap

@@ -6,7 +6,7 @@ import type { PaydayPlanController } from './usePaydayPlan';
 export const PaydaySalaryPoolCard: React.FC<{ ctx: PaydayPlanController }> = ({ ctx }) => {
   const { accounts, completedKeys, editingSalaryId, handleCopyPrevMonthOverrides, handleDeleteSalaryContributor, handleSaveSalaryContributor, markKeyDone, onLogSalaryIncome, plan, salBank, salBudgeted, salName, salOriginal, setEditingSalaryId, setSalBank, setSalBudgeted, setSalName, setSalOriginal, setShowSalaryForm, setShowStep1Salary, showSalaryForm, showStep1Salary, totalBudgetedSalary, totalNonBudgeted, totalOriginal, unallocated, unmarkKey, updatePlan } = ctx;
   return (
-          <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-4">
+          <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <button
                 type="button"
@@ -58,10 +58,10 @@ export const PaydaySalaryPoolCard: React.FC<{ ctx: PaydayPlanController }> = ({ 
                     <select
                       value={plan.hubAccount}
                       onChange={(e) => updatePlan({ hubAccount: e.target.value })}
-                      className="px-2 py-1 rounded-lg bg-[#0B0D12] border border-white/10 text-xs font-medium text-emerald-400 focus:outline-none"
+                      className="px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-xs font-medium text-emerald-400 focus:outline-none"
                     >
                       {accounts.map((a) => (
-                        <option key={a.name} value={a.name} className="bg-[#12151E]">
+                        <option key={a.name} value={a.name} className="bg-orbit-card">
                           {a.name}
                         </option>
                       ))}
@@ -95,7 +95,7 @@ export const PaydaySalaryPoolCard: React.FC<{ ctx: PaydayPlanController }> = ({ 
                 {showSalaryForm && (
                   <form
                     onSubmit={handleSaveSalaryContributor}
-                    className="p-3.5 rounded-xl bg-[#0B0D12] border border-emerald-500/35 grid grid-cols-1 sm:grid-cols-5 gap-2.5 items-end"
+                    className="p-3.5 rounded-xl bg-orbit-bg border border-emerald-500/35 grid grid-cols-1 sm:grid-cols-5 gap-2.5 items-end"
                   >
                     <div>
                       <label className="block text-[10px] text-slate-400 mb-1">Salary Name *</label>
@@ -106,7 +106,7 @@ export const PaydaySalaryPoolCard: React.FC<{ ctx: PaydayPlanController }> = ({ 
                         placeholder="e.g. Partner Salary"
                         value={salName}
                         onChange={(e) => setSalName(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                       />
                     </div>
                     <div>
@@ -114,10 +114,10 @@ export const PaydaySalaryPoolCard: React.FC<{ ctx: PaydayPlanController }> = ({ 
                       <select
                         value={salBank}
                         onChange={(e) => setSalBank(e.target.value)}
-                        className="w-full px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                        className="w-full px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                       >
                         {accounts.map((a) => (
-                          <option key={a.name} value={a.name} className="bg-[#12151E]">{a.name}</option>
+                          <option key={a.name} value={a.name} className="bg-orbit-card">{a.name}</option>
                         ))}
                       </select>
                     </div>
@@ -129,7 +129,7 @@ export const PaydaySalaryPoolCard: React.FC<{ ctx: PaydayPlanController }> = ({ 
                         placeholder="e.g. 85000"
                         value={salOriginal}
                         onChange={(e) => setSalOriginal(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
                       />
                     </div>
                     <div>
@@ -140,7 +140,7 @@ export const PaydaySalaryPoolCard: React.FC<{ ctx: PaydayPlanController }> = ({ 
                         placeholder="e.g. 50000"
                         value={salBudgeted}
                         onChange={(e) => setSalBudgeted(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-emerald-500/30 text-xs font-mono-num text-emerald-400 focus:outline-none"
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-emerald-500/30 text-xs font-mono-num text-emerald-400 focus:outline-none"
                       />
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -172,7 +172,7 @@ export const PaydaySalaryPoolCard: React.FC<{ ctx: PaydayPlanController }> = ({ 
                 return (
                   <div
                     key={c.id}
-                    className="rounded-xl bg-[#0B0D12] border border-white/6 p-3.5 space-y-2.5"
+                    className="rounded-xl bg-orbit-bg border border-white/6 p-3.5 space-y-2.5"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div>
@@ -242,10 +242,10 @@ export const PaydaySalaryPoolCard: React.FC<{ ctx: PaydayPlanController }> = ({ 
                               ),
                             });
                           }}
-                          className="w-full px-1.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-[11px] text-slate-200 focus:outline-none"
+                          className="w-full px-1.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-[11px] text-slate-200 focus:outline-none"
                         >
                           {accounts.map((a) => (
-                            <option key={a.name} value={a.name} className="bg-[#12151E]">{a.name}</option>
+                            <option key={a.name} value={a.name} className="bg-orbit-card">{a.name}</option>
                           ))}
                         </select>
                       </div>
@@ -263,7 +263,7 @@ export const PaydaySalaryPoolCard: React.FC<{ ctx: PaydayPlanController }> = ({ 
                               ),
                             });
                           }}
-                          className="w-full px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:border-emerald-500 focus:outline-none"
+                          className="w-full px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:border-emerald-500 focus:outline-none"
                         />
                       </div>
                       <div>
@@ -280,7 +280,7 @@ export const PaydaySalaryPoolCard: React.FC<{ ctx: PaydayPlanController }> = ({ 
                               ),
                             });
                           }}
-                          className="w-full px-2 py-1.5 rounded-lg bg-[#12151E] border border-emerald-500/30 text-xs font-mono-num text-emerald-400 focus:border-emerald-500 focus:outline-none"
+                          className="w-full px-2 py-1.5 rounded-lg bg-orbit-card border border-emerald-500/30 text-xs font-mono-num text-emerald-400 focus:border-emerald-500 focus:outline-none"
                         />
                       </div>
                     </div>

@@ -317,7 +317,7 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
         </div>
 
         {showInfo && (
-          <div className="p-3.5 rounded-2xl bg-[#0B0D12] border border-emerald-500/25">
+          <div className="p-3.5 rounded-2xl bg-orbit-bg border border-emerald-500/25">
             <div className="grid grid-cols-2 gap-2 text-[11px]">
               <div className="px-2.5 py-2 rounded-xl bg-slate-900/80 border border-slate-800 text-slate-300">
                 <span className="text-emerald-400 font-semibold">✓ Zero-Knowledge E2EE</span>
@@ -340,7 +340,7 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
         )}
 
         {/* App Lock PIN / Passcode */}
-        <div className="p-4 rounded-2xl bg-[#0B0D12] border border-slate-800 space-y-3">
+        <div className="p-4 rounded-2xl bg-orbit-bg border border-slate-800 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div>
               <div className="text-sm font-bold text-white flex items-center gap-2">
@@ -375,7 +375,7 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
                       updateAppLockIdleMinutes(v);
                       setLockCfg(getAppLockConfig());
                     }}
-                    className="px-2.5 py-1 rounded-lg bg-[#0B0D12] border border-slate-700 text-[11px] text-slate-200"
+                    className="px-2.5 py-1 rounded-lg bg-orbit-bg border border-slate-700 text-[11px] text-slate-200"
                   >
                     <option value={0}>Lock on launch / manual only</option>
                     <option value={5}>Auto-lock after 5m idle</option>
@@ -437,7 +437,7 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
         </div>
 
         {/* Encrypted Backup (.orbit.enc) */}
-        <div className="p-4 rounded-2xl bg-[#0B0D12] border border-slate-800 space-y-3">
+        <div className="p-4 rounded-2xl bg-orbit-bg border border-slate-800 space-y-3">
           <div>
             <div className="text-sm font-bold text-white flex items-center gap-2">
               <KeyRound className="w-4 h-4 text-indigo-400" />
@@ -520,7 +520,7 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
       )}
 
       {/* Mode Banner */}
-      <div className="p-4 rounded-2xl bg-[#0B0D12] border border-slate-800 flex items-center justify-between gap-3">
+      <div className="p-4 rounded-2xl bg-orbit-bg border border-slate-800 flex items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
             {cloud.liveConnected && cloud.unlocked ? (
@@ -567,7 +567,7 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
 
       {/* Firebase Project Config Form (when not baked into .env) */}
       {(!cloud.configured || showConfigForm) && (
-        <form onSubmit={handleSaveFirebaseConfig} className="p-4 rounded-2xl bg-[#0B0D12] border border-indigo-500/30 space-y-2.5">
+        <form onSubmit={handleSaveFirebaseConfig} className="p-4 rounded-2xl bg-orbit-bg border border-indigo-500/30 space-y-2.5">
           <div className="text-xs font-bold text-indigo-300 flex items-center gap-2">
             <Cloud className="w-4 h-4" />
             Connect Your Firebase Project (Optional)
@@ -639,7 +639,7 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
 
       {/* Step 1: Sign In / Sign Up */}
       {cloud.configured && !cloud.user && (
-        <div className="p-4 rounded-2xl bg-[#0B0D12] border border-slate-800 space-y-3">
+        <div className="p-4 rounded-2xl bg-orbit-bg border border-slate-800 space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-white">
               {authMode === 'signin' ? 'Sign In to Orbit Cloud' : 'Create Private Orbit Cloud Account'}
@@ -767,7 +767,7 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
 
       {/* Step 3: Zero-Knowledge Sync Passphrase Unlock */}
       {cloud.configured && cloud.user && cloud.user.emailVerified && !cloud.unlocked && (
-        <form onSubmit={handleUnlockSync} className="p-4 rounded-2xl bg-[#0B0D12] border border-emerald-500/30 space-y-3">
+        <form onSubmit={handleUnlockSync} className="p-4 rounded-2xl bg-orbit-bg border border-emerald-500/30 space-y-3">
           <div className="flex items-center justify-between">
             <div className="text-xs font-bold text-white flex items-center gap-2">
               <KeyRound className="w-4 h-4 text-emerald-400" />

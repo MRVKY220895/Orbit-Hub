@@ -9,7 +9,7 @@ import type { BudgetsViewController } from './useBudgetsView';
 export const BudgetsRecurringBillsSection: React.FC<{ ctx: BudgetsViewController }> = ({ ctx }) => {
   const { accounts, activeMonth, billAccount, billAmount, billAnchorMonth, billCategory, billCyclePaid, billFreq, billInstallment, billMyShare, billName, billShareMode, billSharedWith, billSplitGroupId, billSplitPct, billSubCategory, categories, customCategoryIcons, dueThisMonthTotal, editingBillId, handleSaveBillForm, monthlyAvgBillsTotal, onPayRecurringBill, onPostBillCycleToSplits, onQuickPayRecurring, onSaveRecurringBills, paydayPlan, recurringBillConfigs, recurringBills, setBillAccount, setBillAmount, setBillAnchorMonth, setBillCategory, setBillCyclePaid, setBillCyclePosted, setBillFreq, setBillInstallment, setBillIsCustom, setBillMyShare, setBillName, setBillShareMode, setBillSharedWith, setBillSplitGroupId, setBillSplitPct, setBillSubCategory, setEditingBillId, setShowBillForm, showBillForm, splitGroups, subCategoriesMap, transactions, upsertBillConfig } = ctx;
   return (
-      <div className="rounded-2xl bg-[#12151E] border border-white/8 p-5 space-y-4">
+      <div className="rounded-2xl bg-orbit-card border border-white/8 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-semibold text-white flex items-center gap-2">
@@ -53,7 +53,7 @@ export const BudgetsRecurringBillsSection: React.FC<{ ctx: BudgetsViewController
         {showBillForm && (
           <form
             onSubmit={handleSaveBillForm}
-            className="p-3.5 rounded-xl bg-[#0B0D12] border border-indigo-500/35 space-y-3"
+            className="p-3.5 rounded-xl bg-orbit-bg border border-indigo-500/35 space-y-3"
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-white">
@@ -72,7 +72,7 @@ export const BudgetsRecurringBillsSection: React.FC<{ ctx: BudgetsViewController
             </div>
 
             {/* 3-Mode Bill Type Switcher */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#12151E] border border-white/8">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-1 rounded-xl bg-orbit-card border border-white/8">
               {(
                 [
                   { id: 'regular', label: 'Regular (My Bill)', sub: 'Paid by me in full' },
@@ -107,7 +107,7 @@ export const BudgetsRecurringBillsSection: React.FC<{ ctx: BudgetsViewController
                   placeholder="e.g. Rent, Current Bill (EB), Sewage, OTT"
                   value={billName}
                   onChange={(e) => setBillName(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                 />
               </div>
               <div>
@@ -115,10 +115,10 @@ export const BudgetsRecurringBillsSection: React.FC<{ ctx: BudgetsViewController
                 <select
                   value={billFreq}
                   onChange={(e) => setBillFreq(e.target.value as BillFrequency)}
-                  className="w-full px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                  className="w-full px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                 >
                   {(Object.keys(FREQUENCY_META) as BillFrequency[]).map((f) => (
-                    <option key={f} value={f} className="bg-[#12151E]">
+                    <option key={f} value={f} className="bg-orbit-card">
                       {FREQUENCY_META[f].label}
                     </option>
                   ))}
@@ -129,10 +129,10 @@ export const BudgetsRecurringBillsSection: React.FC<{ ctx: BudgetsViewController
                 <select
                   value={billAnchorMonth}
                   onChange={(e) => setBillAnchorMonth(e.target.value)}
-                  className="w-full px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                  className="w-full px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                 >
                   {MONTH_NAMES.map((m, idx) => (
-                    <option key={m} value={idx + 1} className="bg-[#12151E]">
+                    <option key={m} value={idx + 1} className="bg-orbit-card">
                       {m} {billFreq === 'bimonthly' ? (idx % 2 === 0 ? '(Odd mos)' : '(Even mos)') : ''}
                     </option>
                   ))}
@@ -156,7 +156,7 @@ export const BudgetsRecurringBillsSection: React.FC<{ ctx: BudgetsViewController
                       setBillMyShare(String(Math.round((full * pct) / 100)));
                     }
                   }}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
                 />
               </div>
               <div>
@@ -164,10 +164,10 @@ export const BudgetsRecurringBillsSection: React.FC<{ ctx: BudgetsViewController
                 <select
                   value={billAccount}
                   onChange={(e) => setBillAccount(e.target.value)}
-                  className="w-full px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                  className="w-full px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                 >
                   {accounts.map((a) => (
-                    <option key={a.name} value={a.name} className="bg-[#12151E]">
+                    <option key={a.name} value={a.name} className="bg-orbit-card">
                       {a.name}
                     </option>
                   ))}
@@ -207,7 +207,7 @@ export const BudgetsRecurringBillsSection: React.FC<{ ctx: BudgetsViewController
                         placeholder="e.g. Family Member"
                         value={billSharedWith}
                         onChange={(e) => setBillSharedWith(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                       />
                     </div>
                     <div>
@@ -215,13 +215,13 @@ export const BudgetsRecurringBillsSection: React.FC<{ ctx: BudgetsViewController
                       <select
                         value={billSplitGroupId}
                         onChange={(e) => setBillSplitGroupId(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                       >
-                        <option value="" className="bg-[#12151E]">
+                        <option value="" className="bg-orbit-card">
                           Auto-create / match "{billSharedWith.trim() || 'Family'}"
                         </option>
                         {splitGroups.map((g) => (
-                          <option key={g.id} value={g.id} className="bg-[#12151E]">
+                          <option key={g.id} value={g.id} className="bg-orbit-card">
                             {g.name} ({g.members.join(', ')})
                           </option>
                         ))}
@@ -247,7 +247,7 @@ export const BudgetsRecurringBillsSection: React.FC<{ ctx: BudgetsViewController
                             setBillMyShare(String(Math.round((fullAmt * clamped) / 100)));
                           }
                         }}
-                        className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
                       />
                     </div>
                     <div>
@@ -267,7 +267,7 @@ export const BudgetsRecurringBillsSection: React.FC<{ ctx: BudgetsViewController
                             setBillSplitPct(String(Math.round((sNum / fullAmt) * 100)));
                           }
                         }}
-                        className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
                       />
                     </div>
                     {billShareMode === 'family-pays-installment' && (
@@ -282,7 +282,7 @@ export const BudgetsRecurringBillsSection: React.FC<{ ctx: BudgetsViewController
                             placeholder={suggestedMonthly > 0 ? String(suggestedMonthly) : 'e.g. 2000'}
                             value={billInstallment}
                             onChange={(e) => setBillInstallment(e.target.value)}
-                            className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                            className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
                           />
                         </div>
                         <div>
@@ -293,7 +293,7 @@ export const BudgetsRecurringBillsSection: React.FC<{ ctx: BudgetsViewController
                             placeholder="0"
                             value={billCyclePaid}
                             onChange={(e) => setBillCyclePaid(e.target.value)}
-                            className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                            className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
                           />
                         </div>
                       </>
@@ -313,10 +313,10 @@ export const BudgetsRecurringBillsSection: React.FC<{ ctx: BudgetsViewController
                       setBillCategory(e.target.value);
                       setBillSubCategory('');
                     }}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                   >
                     {categories.map((c) => (
-                      <option key={c} value={c} className="bg-[#12151E]">
+                      <option key={c} value={c} className="bg-orbit-card">
                         {c}
                       </option>
                     ))}
@@ -327,11 +327,11 @@ export const BudgetsRecurringBillsSection: React.FC<{ ctx: BudgetsViewController
                   <select
                     value={billSubCategory}
                     onChange={(e) => setBillSubCategory(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                   >
-                    <option value="" className="bg-[#12151E]">All {billCategory}</option>
+                    <option value="" className="bg-orbit-card">All {billCategory}</option>
                     {(subCategoriesMap[billCategory] || []).map((sub) => (
-                      <option key={sub} value={sub} className="bg-[#12151E]">
+                      <option key={sub} value={sub} className="bg-orbit-card">
                         {sub}
                       </option>
                     ))}
@@ -415,8 +415,8 @@ export const BudgetsRecurringBillsSection: React.FC<{ ctx: BudgetsViewController
                   key={bill.id}
                   className={`p-3 rounded-xl border space-y-2.5 transition ${
                     bill.dueThisMonth
-                      ? 'bg-[#0B0D12] border-white/8'
-                      : 'bg-[#0B0D12]/60 border-white/5 opacity-80'
+                      ? 'bg-orbit-bg border-white/8'
+                      : 'bg-orbit-bg/60 border-white/5 opacity-80'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -524,7 +524,7 @@ export const BudgetsRecurringBillsSection: React.FC<{ ctx: BudgetsViewController
 
                   {/* Annual / Cycle Repayment Progress Bar for Family-Paid Installment Bills */}
                   {isInstallmentPlan && (
-                    <div className="p-2 rounded-lg bg-[#12151E] border border-white/6 space-y-1.5">
+                    <div className="p-2 rounded-lg bg-orbit-card border border-white/6 space-y-1.5">
                       <div className="flex items-center justify-between text-[10px] font-mono-num">
                         <span className="text-slate-400">
                           Repaid <strong className="text-emerald-400">{formatINR(bill.cyclePaidSoFar, true)}</strong> / {formatINR(myShareVal, true)}
@@ -583,10 +583,10 @@ export const BudgetsRecurringBillsSection: React.FC<{ ctx: BudgetsViewController
                         });
                       }}
                       title="Change bill frequency"
-                      className="px-2 py-0.5 rounded-lg bg-[#12151E] border border-white/10 text-[10px] font-semibold text-indigo-300 focus:outline-none"
+                      className="px-2 py-0.5 rounded-lg bg-orbit-card border border-white/10 text-[10px] font-semibold text-indigo-300 focus:outline-none"
                     >
                       {(Object.keys(FREQUENCY_META) as BillFrequency[]).map((f) => (
-                        <option key={f} value={f} className="bg-[#12151E]">
+                        <option key={f} value={f} className="bg-orbit-card">
                           {FREQUENCY_META[f].short}
                         </option>
                       ))}

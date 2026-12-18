@@ -1,4 +1,5 @@
 import { openDB, type IDBPDatabase } from 'idb';
+import { logDiagnostic } from './diagnostics';
 import type { DriveSyncConfig, UserProfile } from './types';
 
 const DB_NAME = 'orbit_hub_db';
@@ -170,7 +171,9 @@ function notifyLocalDataMutated(changedKey?: string) {
   localMutationListeners.forEach((fn) => {
     try {
       fn(changedKey);
-    } catch {}
+    } catch (err) {
+      logDiagnostic('db.notifyLocalDataMutated', err);
+    }
   });
 }
 

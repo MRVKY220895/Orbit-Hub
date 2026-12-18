@@ -376,7 +376,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-      <div className="w-full max-w-2xl rounded-3xl bg-[#12151E] border border-white/10 shadow-2xl p-5 space-y-4 my-auto max-h-[92vh] overflow-y-auto">
+      <div className="w-full max-w-2xl rounded-3xl bg-orbit-card border border-white/10 shadow-2xl p-5 space-y-4 my-auto max-h-[92vh] overflow-y-auto">
         <div className="flex items-center justify-between border-b border-white/8 pb-3">
           <div className="flex items-center gap-2 text-white font-bold text-sm">
             <FileText className="w-4 h-4 text-amber-400" />
@@ -388,7 +388,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
         </div>
 
         {/* Saved Business / Issuer Details (PAN, GSTIN, Registered Serial, Bank/UPI) */}
-        <div className="rounded-2xl bg-[#0B0D12] border border-white/8 p-3 space-y-2.5">
+        <div className="rounded-2xl bg-orbit-bg border border-white/8 p-3 space-y-2.5">
           <button
             type="button"
             onClick={() => setShowIssuerSettings((v) => !v)}
@@ -423,7 +423,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
                   value={issuer.name}
                   onChange={(e) => updateIssuer({ name: e.target.value })}
                   placeholder="e.g. Vignesh R Consulting"
-                  className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white"
+                  className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white"
                 />
               </label>
               <label className="flex flex-col gap-1">
@@ -432,7 +432,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
                   value={issuer.contact}
                   onChange={(e) => updateIssuer({ contact: e.target.value })}
                   placeholder="email / phone"
-                  className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white"
+                  className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white"
                 />
               </label>
               <label className="flex flex-col gap-1">
@@ -441,7 +441,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
                   value={issuer.gstin}
                   onChange={(e) => updateIssuer({ gstin: e.target.value.toUpperCase() })}
                   placeholder="e.g. 33AAAAA0000A1Z5"
-                  className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white font-mono"
+                  className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white font-mono"
                 />
               </label>
               <label className="flex flex-col gap-1">
@@ -450,7 +450,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
                   value={issuer.pan}
                   onChange={(e) => updateIssuer({ pan: e.target.value.toUpperCase() })}
                   placeholder="e.g. ABCDE1234F"
-                  className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white font-mono"
+                  className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white font-mono"
                 />
               </label>
               <label className="flex flex-col gap-1">
@@ -459,7 +459,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
                   value={issuer.upiId}
                   onChange={(e) => updateIssuer({ upiId: e.target.value })}
                   placeholder="yourname@upi"
-                  className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white"
+                  className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white"
                 />
               </label>
               <label className="sm:col-span-2 flex flex-col gap-1">
@@ -468,7 +468,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
                   value={issuer.address}
                   onChange={(e) => updateIssuer({ address: e.target.value })}
                   placeholder="Street, City, State, PIN"
-                  className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white"
+                  className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white"
                 />
               </label>
               <label className="flex flex-col gap-1">
@@ -477,7 +477,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
                   value={issuer.bankDetails}
                   onChange={(e) => updateIssuer({ bankDetails: e.target.value })}
                   placeholder="HDFC · A/C · IFSC"
-                  className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white"
+                  className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white"
                 />
               </label>
               <label className="flex flex-col gap-1">
@@ -486,7 +486,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
                   value={issuer.serialPrefix}
                   onChange={(e) => updateIssuer({ serialPrefix: e.target.value })}
                   placeholder="INV-2026-"
-                  className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white font-mono"
+                  className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white font-mono"
                 />
               </label>
               <label className="flex flex-col gap-1">
@@ -496,7 +496,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
                   min={1}
                   value={issuer.nextSerial}
                   onChange={(e) => updateIssuer({ nextSerial: Math.max(1, Number(e.target.value) || 1) })}
-                  className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white font-mono"
+                  className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white font-mono"
                 />
               </label>
             </div>
@@ -505,7 +505,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
 
         {/* Mode Switcher + Quick Fill from Saved Clients OR Home Staff */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#0B0D12] border border-white/8">
+          <div className="flex items-center gap-1.5 p-1 rounded-xl bg-orbit-bg border border-white/8">
             <button
               type="button"
               onClick={() => setKind('external')}
@@ -531,7 +531,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
               <select
                 onChange={(e) => e.target.value && handleSelectSavedClient(e.target.value)}
                 defaultValue=""
-                className="px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-amber-300"
+                className="px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-amber-300"
               >
                 <option value="">Pick Saved Client ({savedClients.length})...</option>
                 {savedClients.map((c) => (
@@ -545,7 +545,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
               <select
                 onChange={(e) => e.target.value && applyStaffPreset(e.target.value)}
                 defaultValue=""
-                className="px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-indigo-300"
+                className="px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-indigo-300"
               >
                 <option value="">Auto-fill Home Staff...</option>
                 {homeStaff.map((s) => (
@@ -566,7 +566,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
               value={invoiceNo}
               onChange={(e) => setInvoiceNo(e.target.value)}
               placeholder="INV-2026-0001"
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white font-mono"
+              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white font-mono"
             />
           </label>
           <label className="flex flex-col gap-1">
@@ -575,7 +575,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
               type="date"
               value={issueDate}
               onChange={(e) => setIssueDate(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
             />
           </label>
           <label className="flex flex-col gap-1">
@@ -584,7 +584,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
               type="date"
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
             />
           </label>
 
@@ -596,7 +596,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
               value={toName}
               onChange={(e) => setToName(e.target.value)}
               placeholder={kind === 'staff' ? 'Staff Name' : 'Client / Company Name'}
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
             />
           </label>
           <label className="flex flex-col gap-1">
@@ -605,7 +605,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
               value={toContact}
               onChange={(e) => setToContact(e.target.value)}
               placeholder="Phone / Email / UPI"
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
             />
           </label>
           <label className="flex flex-col gap-1">
@@ -614,7 +614,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
               value={toGstinPan}
               onChange={(e) => setToGstinPan(e.target.value.toUpperCase())}
               placeholder="GSTIN or PAN"
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white font-mono"
+              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white font-mono"
             />
           </label>
 
@@ -626,7 +626,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
                   value={toAddress}
                   onChange={(e) => setToAddress(e.target.value)}
                   placeholder="Client billing address"
-                  className="px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                  className="px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                 />
               </label>
               <button
@@ -664,7 +664,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
                   setItems(items.map((x) => (x.id === it.id ? { ...x, description: e.target.value } : x)))
                 }
                 placeholder="Description"
-                className="col-span-6 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                className="col-span-6 px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
               />
               <input
                 type="number"
@@ -673,7 +673,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
                   setItems(items.map((x) => (x.id === it.id ? { ...x, qty: Number(e.target.value) } : x)))
                 }
                 placeholder="Qty"
-                className="col-span-2 px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white text-right"
+                className="col-span-2 px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white text-right"
               />
               <input
                 type="number"
@@ -682,7 +682,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
                   setItems(items.map((x) => (x.id === it.id ? { ...x, rate: Number(e.target.value) } : x)))
                 }
                 placeholder="Rate"
-                className="col-span-3 px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white text-right"
+                className="col-span-3 px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white text-right"
               />
               <button
                 type="button"
@@ -703,7 +703,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
               min="0"
               value={taxPct}
               onChange={(e) => setTaxPct(e.target.value)}
-              className="w-16 px-2 py-1 rounded-lg bg-[#0B0D12] border border-white/10 text-white text-right"
+              className="w-16 px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-white text-right"
             />
           </div>
           <div className="flex items-center gap-2 text-xs text-slate-400">
@@ -713,7 +713,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
               min="0"
               value={discount}
               onChange={(e) => setDiscount(e.target.value)}
-              className="w-20 px-2 py-1 rounded-lg bg-[#0B0D12] border border-white/10 text-white text-right"
+              className="w-20 px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-white text-right"
             />
           </div>
           <div className="text-right">
@@ -728,7 +728,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Notes / Payment terms / UPI ID"
-            className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+            className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
           />
         </label>
 

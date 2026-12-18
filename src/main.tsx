@@ -3,12 +3,32 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import './index.css';
 
-// Register Service Worker for Android PWA offline support (skip in Electron file://)
+// Register Service Worker for Web/PWA offline support + update prompt (skip in Electron file://)
 if ('serviceWorker' in navigator && window.location.protocol.startsWith('http') && !window.orbitDesktop?.isElectron) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch((err) => {
-      console.warn('SW registration skipped:', err);
-    });
+    navigator.serviceWorker
+      .register('./sw.js')
+      .then((registration) => {
+        const notifyUpdate = (worker: ServiceWorker | null) => {
+          if (!worker) return;
+          window.dispatchEvent(new CustomEvent('orbit:sw-update-ready', { detail: { worker } }));
+        };
+        if (registration.waiting) {
+          notifyUpdate(registration.waiting);
+        }
+        registration.addEventListener('updatefound', () => {
+          const next = registration.installing;
+          if (!next) return;
+          next.addEventListener('statechange', () => {
+            if (next.state === 'installed' && navigator.serviceWorker.controller) {
+              notifyUpdate(next);
+            }
+          });
+        });
+      })
+      .catch((err) => {
+        console.warn('SW registration skipped:', err);
+      });
   });
 }
 

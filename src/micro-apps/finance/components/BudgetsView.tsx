@@ -11,7 +11,7 @@ export const BudgetsView: React.FC<BudgetsViewProps> = (props) => {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-[#12151E] border border-white/8">
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-orbit-card border border-white/8">
           <button
             type="button"
             onClick={() => setSectionTab('bills')}

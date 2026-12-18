@@ -8,7 +8,7 @@ export const PaydayBucketsSection: React.FC<{ ctx: PaydayPlanController }> = ({ 
   const { accounts, categories, customAccountIcons, customCategoryIcons, envelopesByAccount, handleAddEnvelope, handleDeleteEnvelope, handleEnvelopeAmountChange, handleMoveEnvelopeToAccount, handleToggleRollover, inlineAddTarget, newAmount, newCategory, newLabel, newSubCategory, onOpenCategoryLedger, openInlineAdd, plan, setInlineAddTarget, setNewAmount, setNewCategory, setNewLabel, setNewSubCategory, setSubView, subCategoriesMap } = ctx;
   return (
         <div className="space-y-5">
-          <div className="rounded-2xl bg-gradient-to-r from-[#151B28] to-[#12151E] border border-emerald-500/25 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="rounded-2xl bg-gradient-to-r from-[#151B28] to-orbit-card border border-emerald-500/25 p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <Wallet className="w-5 h-5 text-emerald-400 shrink-0" />
               <div>
@@ -28,7 +28,7 @@ export const PaydayBucketsSection: React.FC<{ ctx: PaydayPlanController }> = ({ 
           </div>
 
           {envelopesByAccount.length === 0 ? (
-            <div className="rounded-2xl bg-[#12151E] border border-dashed border-white/10 p-8 text-center space-y-2">
+            <div className="rounded-2xl bg-orbit-card border border-dashed border-white/10 p-8 text-center space-y-2">
               <p className="text-sm font-semibold text-white">No Account Buckets Set Up Yet</p>
               <p className="text-xs text-slate-400">
                 Click <strong>+ Add Budget Bucket</strong> above to assign categories like Internet, Sewage, Current Bill, or Daily Spends to your bank accounts.
@@ -41,7 +41,7 @@ export const PaydayBucketsSection: React.FC<{ ctx: PaydayPlanController }> = ({ 
                 return (
                   <div
                     key={group.accountName}
-                    className="rounded-2xl bg-[#12151E] border border-white/8 p-5 flex flex-col justify-between space-y-4"
+                    className="rounded-2xl bg-orbit-card border border-white/8 p-5 flex flex-col justify-between space-y-4"
                   >
                     <div>
                       <div className="flex items-center justify-between gap-3 pb-3 border-b border-white/6">
@@ -76,7 +76,7 @@ export const PaydayBucketsSection: React.FC<{ ctx: PaydayPlanController }> = ({ 
                           return (
                             <div
                               key={item.id}
-                              className="p-3 rounded-xl bg-[#0B0D12] border border-white/6 space-y-2"
+                              className="p-3 rounded-xl bg-orbit-bg border border-white/6 space-y-2"
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                                 <button
@@ -119,7 +119,7 @@ export const PaydayBucketsSection: React.FC<{ ctx: PaydayPlanController }> = ({ 
                                     step="100"
                                     value={item.amount}
                                     onChange={(e) => handleEnvelopeAmountChange(item.id, parseFloat(e.target.value) || 0)}
-                                    className="w-18 px-1.5 py-0.5 rounded bg-[#12151E] border border-white/10 text-right text-white font-semibold focus:border-emerald-500 focus:outline-none"
+                                    className="w-18 px-1.5 py-0.5 rounded bg-orbit-card border border-white/10 text-right text-white font-semibold focus:border-emerald-500 focus:outline-none"
                                   />
                                 </span>
                                 <span>
@@ -151,10 +151,10 @@ export const PaydayBucketsSection: React.FC<{ ctx: PaydayPlanController }> = ({ 
                                     value={item.account}
                                     onChange={(e) => handleMoveEnvelopeToAccount(item.id, e.target.value)}
                                     title="Move this category bucket to another bank account"
-                                    className="px-2 py-0.5 rounded-md bg-[#12151E] border border-white/10 text-[10px] text-slate-300 focus:border-emerald-500 focus:outline-none max-w-[140px]"
+                                    className="px-2 py-0.5 rounded-md bg-orbit-card border border-white/10 text-[10px] text-slate-300 focus:border-emerald-500 focus:outline-none max-w-[140px]"
                                   >
                                     {accounts.map((a) => (
-                                      <option key={a.name} value={a.name} className="bg-[#12151E]">
+                                      <option key={a.name} value={a.name} className="bg-orbit-card">
                                         {a.name}
                                       </option>
                                     ))}
@@ -190,7 +190,7 @@ export const PaydayBucketsSection: React.FC<{ ctx: PaydayPlanController }> = ({ 
                         (inlineAddTarget?.kind === 'stay' && group.accountName === plan.hubAccount)) ? (
                         <form
                           onSubmit={handleAddEnvelope}
-                          className="rounded-xl bg-[#0B0D12] border border-emerald-500/35 p-3 space-y-2"
+                          className="rounded-xl bg-orbit-bg border border-emerald-500/35 p-3 space-y-2"
                         >
                           <div className="grid grid-cols-2 gap-2">
                             <input
@@ -200,7 +200,7 @@ export const PaydayBucketsSection: React.FC<{ ctx: PaydayPlanController }> = ({ 
                               placeholder="Budget name"
                               value={newLabel}
                               onChange={(e) => setNewLabel(e.target.value)}
-                              className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                              className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                             />
                             <input
                               type="number"
@@ -210,7 +210,7 @@ export const PaydayBucketsSection: React.FC<{ ctx: PaydayPlanController }> = ({ 
                               placeholder="₹ Amount"
                               value={newAmount}
                               onChange={(e) => setNewAmount(e.target.value)}
-                              className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                              className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
                             />
                           </div>
                           <div className="grid grid-cols-2 gap-2">
@@ -220,20 +220,20 @@ export const PaydayBucketsSection: React.FC<{ ctx: PaydayPlanController }> = ({ 
                                 setNewCategory(e.target.value);
                                 setNewSubCategory('');
                               }}
-                              className="px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                              className="px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                             >
                               {categories.map((c) => (
-                                <option key={c} value={c} className="bg-[#12151E]">{c}</option>
+                                <option key={c} value={c} className="bg-orbit-card">{c}</option>
                               ))}
                             </select>
                             <select
                               value={newSubCategory}
                               onChange={(e) => setNewSubCategory(e.target.value)}
-                              className="px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                              className="px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                             >
-                              <option value="" className="bg-[#12151E]">All {newCategory}</option>
+                              <option value="" className="bg-orbit-card">All {newCategory}</option>
                               {(subCategoriesMap[newCategory] || []).map((sub) => (
-                                <option key={sub} value={sub} className="bg-[#12151E]">{sub}</option>
+                                <option key={sub} value={sub} className="bg-orbit-card">{sub}</option>
                               ))}
                             </select>
                           </div>

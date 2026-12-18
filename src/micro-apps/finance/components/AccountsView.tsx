@@ -69,7 +69,7 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
           </button>
         </div>
       </div>
-      <div className="rounded-2xl bg-gradient-to-br from-[#151B28] to-[#12151E] border border-white/8 p-5 space-y-4">
+      <div className="rounded-2xl bg-gradient-to-br from-[#151B28] to-orbit-card border border-white/8 p-5 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
@@ -147,7 +147,7 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
         )}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-[#12151E] border border-white/8">
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-orbit-card border border-white/8">
           {(['all', 'bank', 'savings', 'loan', 'wallet'] as const).map((g) => (
             <button
               key={g}
@@ -163,7 +163,7 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-0.5 p-1 rounded-xl bg-[#12151E] border border-white/8" title="Switch Spent vs Balance Micro-Charts between Bar and Pie">
+          <div className="flex items-center gap-0.5 p-1 rounded-xl bg-orbit-card border border-white/8" title="Switch Spent vs Balance Micro-Charts between Bar and Pie">
             <button
               type="button"
               onClick={() => setMicroChartMode('bar')}
@@ -197,7 +197,7 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition ${
                 showTileBucketsGlobal
                   ? 'bg-indigo-500/15 border-indigo-500/35 text-indigo-300'
-                  : 'bg-[#12151E] border-white/8 text-slate-400 hover:text-white'
+                  : 'bg-orbit-card border-white/8 text-slate-400 hover:text-white'
               }`}
               title="Show or hide Category Buckets across all account tiles"
             >
@@ -205,7 +205,7 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
               {showTileBucketsGlobal ? 'Hide Buckets' : 'Show Buckets'}
             </button>
           )}
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-[#12151E] border border-white/8">
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-orbit-card border border-white/8">
           <button
             type="button"
             onClick={() => setViewMode('bento')}
@@ -242,7 +242,7 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
       {showAdd && (
         <form
           onSubmit={handleCreate}
-          className="rounded-2xl bg-[#12151E] border border-emerald-500/30 p-4 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end"
+          className="rounded-2xl bg-orbit-card border border-emerald-500/30 p-4 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end"
         >
           <div className="sm:col-span-2">
             <label className="block text-[11px] text-slate-400 mb-1">Account Name</label>
@@ -253,7 +253,7 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
               placeholder="e.g. SBI Savings or UPI Wallet"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-sm text-white focus:border-emerald-500 focus:outline-none"
+              className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-sm text-white focus:border-emerald-500 focus:outline-none"
             />
           </div>
           <div>
@@ -261,12 +261,12 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
             <select
               value={newGroup}
               onChange={(e) => setNewGroup(e.target.value as AccountMeta['group'])}
-              className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-sm text-white focus:outline-none"
+              className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-sm text-white focus:outline-none"
             >
-              <option value="bank" className="bg-[#12151E]">Bank Account</option>
-              <option value="savings" className="bg-[#12151E]">Savings / Emergency</option>
-              <option value="loan" className="bg-[#12151E]">Loan / EMI Account</option>
-              <option value="wallet" className="bg-[#12151E]">Wallet / Cash</option>
+              <option value="bank" className="bg-orbit-card">Bank Account</option>
+              <option value="savings" className="bg-orbit-card">Savings / Emergency</option>
+              <option value="loan" className="bg-orbit-card">Loan / EMI Account</option>
+              <option value="wallet" className="bg-orbit-card">Wallet / Cash</option>
             </select>
           </div>
           <div>
@@ -276,7 +276,7 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
               placeholder="e.g. Auto-debit 5th"
               value={newNote}
               onChange={(e) => setNewNote(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+              className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
             />
           </div>
           <div className="flex gap-1.5">
@@ -287,7 +287,7 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
                 step="0.01"
                 value={newOpening}
                 onChange={(e) => setNewOpening(e.target.value)}
-                className="w-full px-2.5 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-sm font-mono-num text-white focus:outline-none"
+                className="w-full px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-sm font-mono-num text-white focus:outline-none"
               />
             </div>
             <button

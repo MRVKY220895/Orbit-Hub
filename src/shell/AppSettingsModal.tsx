@@ -175,7 +175,7 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-2xl bg-[#12151E] border border-white/12 shadow-2xl overflow-hidden max-h-[88vh] flex flex-col"
+        className="w-full max-w-lg rounded-2xl bg-orbit-card border border-white/12 shadow-2xl overflow-hidden max-h-[88vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-5 py-4 border-b border-white/8 flex items-center justify-between">
@@ -195,7 +195,7 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
               <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                 Profile Photo ({profile.name})
               </div>
-              <div className="flex items-center gap-4 p-3 rounded-xl bg-[#0B0D12] border border-white/8">
+              <div className="flex items-center gap-4 p-3 rounded-xl bg-orbit-bg border border-white/8">
                 {profile.avatarDataUrl ? (
                   <img
                     src={profile.avatarDataUrl}
@@ -239,7 +239,7 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
                 className={`flex items-center justify-center gap-2 py-2.5 rounded-xl border text-xs font-bold transition ${
                   theme === 'dark'
                     ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                    : 'bg-[#0B0D12] border-white/8 text-slate-400'
+                    : 'bg-orbit-bg border-white/8 text-slate-400'
                 }`}
               >
                 <Moon className="w-4 h-4" /> Dark Mode
@@ -250,7 +250,7 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
                 className={`flex items-center justify-center gap-2 py-2.5 rounded-xl border text-xs font-bold transition ${
                   theme === 'light'
                     ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                    : 'bg-[#0B0D12] border-white/8 text-slate-400'
+                    : 'bg-orbit-bg border-white/8 text-slate-400'
                 }`}
               >
                 <Sun className="w-4 h-4" /> Light Mode
@@ -267,12 +267,12 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
               <select
                 value={fontStyle}
                 onChange={(e) => onChangeFontStyle(e.target.value as FontStyleMode)}
-                className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
               >
-                <option value="jakarta" className="bg-[#12151E]">Plus Jakarta Sans</option>
-                <option value="outfit" className="bg-[#12151E]">Outfit Geometric</option>
-                <option value="editorial" className="bg-[#12151E]">Editorial Serif</option>
-                <option value="mono" className="bg-[#12151E]">JetBrains Mono</option>
+                <option value="jakarta" className="bg-orbit-card">Plus Jakarta Sans</option>
+                <option value="outfit" className="bg-orbit-card">Outfit Geometric</option>
+                <option value="editorial" className="bg-orbit-card">Editorial Serif</option>
+                <option value="mono" className="bg-orbit-card">JetBrains Mono</option>
               </select>
             </div>
 
@@ -287,7 +287,7 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
                     className={`py-2 rounded-xl border text-xs font-semibold capitalize transition ${
                       textSize === sz
                         ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                        : 'bg-[#0B0D12] border-white/8 text-slate-400'
+                        : 'bg-orbit-bg border-white/8 text-slate-400'
                     }`}
                   >
                     {sz}
@@ -305,13 +305,13 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
             <select
               value={startupPage}
               onChange={(e) => handleStartupChange(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
             >
-              <option value="hub" className="bg-[#12151E]">Today Command Center (Fastest)</option>
-              <option value="finance" className="bg-[#12151E]">Finances</option>
-              <option value="tasks" className="bg-[#12151E]">Life Desk</option>
-              <option value="habits" className="bg-[#12151E]">Habits & Fitness</option>
-              <option value="travel" className="bg-[#12151E]">Planner (Trips & Events)</option>
+              <option value="hub" className="bg-orbit-card">Today Command Center (Fastest)</option>
+              <option value="finance" className="bg-orbit-card">Finances</option>
+              <option value="tasks" className="bg-orbit-card">Life Desk</option>
+              <option value="habits" className="bg-orbit-card">Habits & Fitness</option>
+              <option value="travel" className="bg-orbit-card">Planner (Trips & Events)</option>
             </select>
           </div>
 
@@ -324,10 +324,10 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
               <select
                 value={defaultTone}
                 onChange={(e) => handleToneChange(e.target.value as ReminderToneId)}
-                className="flex-1 min-w-[160px] px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                className="flex-1 min-w-[160px] px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
               >
                 {REMINDER_TONES.map((t) => (
-                  <option key={t.id} value={t.id} className="bg-[#12151E]">
+                  <option key={t.id} value={t.id} className="bg-orbit-card">
                     {t.label}
                   </option>
                 ))}
@@ -364,7 +364,7 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
               </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#0B0D12] border border-white/8">
+            <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-orbit-bg border border-white/8">
               {(
                 [
                   { id: 'financeTabs', label: 'Finances Tabs' },
@@ -398,7 +398,7 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
                 return (
                   <div
                     key={id}
-                    className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/6 text-xs"
+                    className="flex items-center justify-between px-3 py-2 rounded-xl bg-orbit-bg border border-white/6 text-xs"
                   >
                     <span className="flex items-center gap-2 text-slate-200 font-medium">
                       <span className="text-[10px] font-mono-num text-slate-500 w-4">{idx + 1}.</span>
@@ -431,7 +431,7 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
           </div>
 
           {/* About Orbit Hub Section */}
-          <div className="p-4 rounded-2xl bg-gradient-to-br from-[#0B0D12] to-emerald-500/5 border border-white/10 space-y-3">
+          <div className="p-4 rounded-2xl bg-gradient-to-br from-orbit-bg to-emerald-500/5 border border-white/10 space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-300">
                 <Info className="w-4 h-4" />
@@ -444,7 +444,7 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
             <p className="text-xs text-slate-300 leading-relaxed">
               <strong>Orbit Hub</strong> is a privacy-first, modular personal OS for Finances, Life Desk, Habits, Planner, Arcade, and Open Community — built to run 100% locally or sync in real time with Zero-Knowledge AES-256-GCM encryption across Web, Windows &amp; macOS.
             </p>
-            <div className="p-3 rounded-xl bg-[#12151E] border border-white/8 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="p-3 rounded-xl bg-orbit-card border border-white/8 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div>
                 <div className="font-bold text-white flex items-center gap-1.5">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />

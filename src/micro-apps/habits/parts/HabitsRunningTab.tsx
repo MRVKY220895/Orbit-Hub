@@ -12,7 +12,7 @@ export const HabitsRunningTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }
           <div className="space-y-5">
             {/* KPI + Monthly Goal */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="rounded-2xl bg-[#12151E] border border-white/8 p-3.5">
+              <div className="rounded-2xl bg-orbit-card border border-white/8 p-3.5">
                 <div className="text-[10px] uppercase text-slate-400 font-bold">This Month</div>
                 <div className="text-lg font-mono-num font-extrabold text-cyan-300 mt-1">
                   {runStats.monthKm.toFixed(1)} km
@@ -21,20 +21,20 @@ export const HabitsRunningTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }
                   Goal: {db.monthlyRunGoalKm} km ({Math.min(100, Math.round((runStats.monthKm / Math.max(1, db.monthlyRunGoalKm)) * 100))}%)
                 </div>
               </div>
-              <div className="rounded-2xl bg-[#12151E] border border-white/8 p-3.5">
+              <div className="rounded-2xl bg-orbit-card border border-white/8 p-3.5">
                 <div className="text-[10px] uppercase text-slate-400 font-bold">All-Time Distance</div>
                 <div className="text-lg font-mono-num font-extrabold text-white mt-1">
                   {runStats.totalKm.toFixed(1)} km
                 </div>
                 <div className="text-[10px] text-slate-500">{runStats.count} runs logged</div>
               </div>
-              <div className="rounded-2xl bg-[#12151E] border border-white/8 p-3.5">
+              <div className="rounded-2xl bg-orbit-card border border-white/8 p-3.5">
                 <div className="text-[10px] uppercase text-slate-400 font-bold">Avg Pace</div>
                 <div className="text-lg font-mono-num font-extrabold text-emerald-300 mt-1">
                   {formatPace(runStats.avgPace)}
                 </div>
               </div>
-              <div className="rounded-2xl bg-[#12151E] border border-white/8 p-3.5">
+              <div className="rounded-2xl bg-orbit-card border border-white/8 p-3.5">
                 <div className="text-[10px] uppercase text-slate-400 font-bold">Longest Run</div>
                 <div className="text-lg font-mono-num font-extrabold text-amber-300 mt-1">
                   {runStats.longestKm.toFixed(1)} km
@@ -45,7 +45,7 @@ export const HabitsRunningTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }
             {/* Log New Run Form */}
             <form
               onSubmit={handleAddRun}
-              className="rounded-2xl bg-[#12151E] border border-white/8 p-4 grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-end"
+              className="rounded-2xl bg-orbit-card border border-white/8 p-4 grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-end"
             >
               <div className="col-span-1 sm:col-span-2">
                 <label className="text-[10px] text-slate-400 block mb-1">Date</label>
@@ -53,7 +53,7 @@ export const HabitsRunningTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }
                   type="date"
                   value={runDate}
                   onChange={(e) => setRunDate(e.target.value)}
-                  className="w-full px-2.5 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+                  className="w-full px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
                 />
               </div>
               <div className="col-span-1 sm:col-span-2">
@@ -64,7 +64,7 @@ export const HabitsRunningTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }
                   placeholder="5.0"
                   value={runDist}
                   onChange={(e) => setRunDist(e.target.value)}
-                  className="w-full px-2.5 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+                  className="w-full px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
                 />
               </div>
               <div className="col-span-1 sm:col-span-2">
@@ -75,7 +75,7 @@ export const HabitsRunningTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }
                   placeholder="28"
                   value={runDur}
                   onChange={(e) => setRunDur(e.target.value)}
-                  className="w-full px-2.5 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+                  className="w-full px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
                 />
               </div>
               <div className="col-span-1 sm:col-span-2">
@@ -83,11 +83,11 @@ export const HabitsRunningTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }
                 <select
                   value={runEffort}
                   onChange={(e) => setRunEffort(e.target.value as 'easy' | 'moderate' | 'hard')}
-                  className="w-full px-2.5 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                  className="w-full px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                 >
-                  <option value="easy" className="bg-[#12151E]">Easy</option>
-                  <option value="moderate" className="bg-[#12151E]">Moderate</option>
-                  <option value="hard" className="bg-[#12151E]">Hard / Tempo</option>
+                  <option value="easy" className="bg-orbit-card">Easy</option>
+                  <option value="moderate" className="bg-orbit-card">Moderate</option>
+                  <option value="hard" className="bg-orbit-card">Hard / Tempo</option>
                 </select>
               </div>
               <div className="col-span-2 sm:col-span-2">
@@ -97,7 +97,7 @@ export const HabitsRunningTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }
                   placeholder="Park loop..."
                   value={runRoute}
                   onChange={(e) => setRunRoute(e.target.value)}
-                  className="w-full px-2.5 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                  className="w-full px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                 />
               </div>
               <div className="col-span-2 sm:col-span-2">
@@ -112,7 +112,7 @@ export const HabitsRunningTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }
             </form>
 
             {/* Runs History */}
-            <div className="rounded-2xl bg-[#12151E] border border-white/8 divide-y divide-white/6 overflow-hidden">
+            <div className="rounded-2xl bg-orbit-card border border-white/8 divide-y divide-white/6 overflow-hidden">
               {db.runs.length === 0 ? (
                 <p className="text-xs text-slate-500 text-center py-10">
                   No runs logged yet. Record your first run above!

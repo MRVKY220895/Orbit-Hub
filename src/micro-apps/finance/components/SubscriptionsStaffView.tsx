@@ -14,7 +14,7 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = (pr
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="p-4 rounded-2xl bg-[#12151E] border border-white/8">
+        <div className="p-4 rounded-2xl bg-orbit-card border border-white/8">
           <div className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
             Active Subscriptions Burn
           </div>
@@ -28,7 +28,7 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = (pr
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-[#12151E] border border-white/8">
+        <div className="p-4 rounded-2xl bg-orbit-card border border-white/8">
           <div className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
             Net Home Staff Payroll ({selectedMonth})
           </div>
@@ -41,7 +41,7 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = (pr
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-[#12151E] border border-white/8">
+        <div className="p-4 rounded-2xl bg-orbit-card border border-white/8">
           <div className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
             Unpaid Invoices &amp; Bills
           </div>
@@ -56,7 +56,7 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = (pr
 
       {/* Sub-Tab Bar + Month Picker */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2 p-1 rounded-2xl bg-[#12151E] border border-white/8 w-fit">
+        <div className="flex flex-wrap items-center gap-2 p-1 rounded-2xl bg-orbit-card border border-white/8 w-fit">
           <button
             type="button"
             onClick={() => setSubTab('subscriptions')}
@@ -113,7 +113,7 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = (pr
                 type="month"
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(e.target.value)}
-                className="px-3 py-1.5 rounded-xl bg-[#12151E] border border-white/10 text-xs text-white"
+                className="px-3 py-1.5 rounded-xl bg-orbit-card border border-white/10 text-xs text-white"
               />
             </div>
           )}

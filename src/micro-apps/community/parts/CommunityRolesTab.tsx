@@ -8,7 +8,7 @@ export const CommunityRolesTab: React.FC<{ ctx: CommunityAppController }> = ({ c
   return (
     <>
       {section === 'roles' && isPrimaryOwner && (
-        <div className="p-5 rounded-2xl bg-[#12151E] border border-amber-500/30 space-y-4">
+        <div className="p-5 rounded-2xl bg-orbit-card border border-amber-500/30 space-y-4">
           <div>
             <div className="text-sm font-extrabold text-amber-300 flex items-center gap-2">
               <ShieldCheck className="w-4 h-4" />
@@ -26,18 +26,18 @@ export const CommunityRolesTab: React.FC<{ ctx: CommunityAppController }> = ({ c
               value={roleEmail}
               onChange={(e) => setRoleEmail(e.target.value)}
               placeholder="Verified User Email"
-              className="sm:col-span-2 px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="sm:col-span-2 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
             />
             <input
               value={roleName}
               onChange={(e) => setRoleName(e.target.value)}
               placeholder="Display Name (optional)"
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
             />
             <select
               value={roleGrantType}
               onChange={(e) => setRoleGrantType(e.target.value as 'moderator' | 'admin')}
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
             >
               <option value="moderator">Role: Moderator</option>
               <option value="admin">Role: Admin</option>
@@ -61,7 +61,7 @@ export const CommunityRolesTab: React.FC<{ ctx: CommunityAppController }> = ({ c
               </span>
             </div>
             {rolesList.map((r) => (
-              <div key={r.email} className="p-3 rounded-xl bg-[#0B0D12] border border-white/8 flex items-center justify-between text-xs">
+              <div key={r.email} className="p-3 rounded-xl bg-orbit-bg border border-white/8 flex items-center justify-between text-xs">
                 <div>
                   <span className="font-bold text-white">{r.name || r.email}</span>
                   <span className="ml-2 text-slate-400 font-mono">{r.email}</span>

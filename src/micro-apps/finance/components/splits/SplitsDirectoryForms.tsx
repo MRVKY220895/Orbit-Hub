@@ -8,7 +8,7 @@ export const SplitsDirectoryForms: React.FC<{ ctx: SplitsViewController }> = ({ 
   return (
     <>
       {showFriendsDir && onSaveContacts && (
-        <div className="rounded-2xl bg-[#12151E] border border-indigo-500/35 p-4 space-y-3">
+        <div className="rounded-2xl bg-orbit-card border border-indigo-500/35 p-4 space-y-3">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-xs font-bold text-white flex items-center gap-1.5">
@@ -33,7 +33,7 @@ export const SplitsDirectoryForms: React.FC<{ ctx: SplitsViewController }> = ({ 
                 placeholder="e.g. Alex, Me, Priya"
                 value={cName}
                 onChange={(e) => setCName(e.target.value)}
-                className="w-full px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+                className="w-full px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
               />
             </div>
             <div>
@@ -43,7 +43,7 @@ export const SplitsDirectoryForms: React.FC<{ ctx: SplitsViewController }> = ({ 
                 placeholder="e.g. alex@upi"
                 value={cUpi}
                 onChange={(e) => setCUpi(e.target.value)}
-                className="w-full px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                className="w-full px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white focus:outline-none"
               />
             </div>
             <div>
@@ -53,7 +53,7 @@ export const SplitsDirectoryForms: React.FC<{ ctx: SplitsViewController }> = ({ 
                 placeholder="e.g. 9876543210"
                 value={cPhone}
                 onChange={(e) => setCPhone(e.target.value)}
-                className="w-full px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                className="w-full px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white focus:outline-none"
               />
             </div>
             <div className="flex gap-1.5">
@@ -85,7 +85,7 @@ export const SplitsDirectoryForms: React.FC<{ ctx: SplitsViewController }> = ({ 
               {contacts.map((cnt) => (
                 <div
                   key={cnt.id}
-                  className="p-2.5 rounded-xl bg-[#0B0D12] border border-white/6 flex items-center justify-between gap-2 text-xs"
+                  className="p-2.5 rounded-xl bg-orbit-bg border border-white/6 flex items-center justify-between gap-2 text-xs"
                 >
                   <div className="min-w-0">
                     <div className="font-semibold text-white truncate">{cnt.name}</div>
@@ -124,7 +124,7 @@ export const SplitsDirectoryForms: React.FC<{ ctx: SplitsViewController }> = ({ 
       {showNewGroup && (
         <form
           onSubmit={handleCreateGroup}
-          className="rounded-2xl bg-[#12151E] border border-emerald-500/35 p-4 space-y-3"
+          className="rounded-2xl bg-orbit-card border border-emerald-500/35 p-4 space-y-3"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-white">Create New Split Group</span>
@@ -142,7 +142,7 @@ export const SplitsDirectoryForms: React.FC<{ ctx: SplitsViewController }> = ({ 
                 placeholder="e.g. Saturday Movie & Dinner, Pondicherry Trip"
                 value={gName}
                 onChange={(e) => setGName(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+                className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
               />
             </div>
             <div>
@@ -150,10 +150,10 @@ export const SplitsDirectoryForms: React.FC<{ ctx: SplitsViewController }> = ({ 
               <select
                 value={gTag}
                 onChange={(e) => setGTag(e.target.value as SplitGroup['tag'])}
-                className="w-full px-2.5 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+                className="w-full px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
               >
                 {(['Movies', 'Trip', 'Food & Dining', 'Outing', 'Shared Bills', 'Other'] as const).map((t) => (
-                  <option key={t} value={t} className="bg-[#12151E]">{t}</option>
+                  <option key={t} value={t} className="bg-orbit-card">{t}</option>
                 ))}
               </select>
             </div>
@@ -163,7 +163,7 @@ export const SplitsDirectoryForms: React.FC<{ ctx: SplitsViewController }> = ({ 
                 type="date"
                 value={gDate}
                 onChange={(e) => setGDate(e.target.value)}
-                className="w-full px-2.5 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                className="w-full px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white focus:outline-none"
               />
             </div>
           </div>
@@ -174,7 +174,7 @@ export const SplitsDirectoryForms: React.FC<{ ctx: SplitsViewController }> = ({ 
                 type="text"
                 value={gMyName}
                 onChange={(e) => setGMyName(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+                className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
               />
             </div>
             <div className="sm:col-span-2">
@@ -184,7 +184,7 @@ export const SplitsDirectoryForms: React.FC<{ ctx: SplitsViewController }> = ({ 
                 placeholder="e.g. Alex, Priya, Sam"
                 value={gFriends}
                 onChange={(e) => setGFriends(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+                className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
               />
               {contacts.length > 0 && (
                 <div className="flex flex-wrap gap-1 mt-1.5">
@@ -218,7 +218,7 @@ export const SplitsDirectoryForms: React.FC<{ ctx: SplitsViewController }> = ({ 
                 placeholder="name@upi"
                 value={gUpi}
                 onChange={(e) => setGUpi(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white focus:outline-none"
               />
             </div>
           </div>

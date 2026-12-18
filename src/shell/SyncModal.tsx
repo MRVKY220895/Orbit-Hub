@@ -182,7 +182,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
-      <div className="w-full sm:max-w-xl rounded-t-2xl sm:rounded-2xl bg-[#12151E] border border-white/10 shadow-2xl overflow-hidden">
+      <div className="w-full sm:max-w-xl rounded-t-2xl sm:rounded-2xl bg-orbit-card border border-white/10 shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/8">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
@@ -207,7 +207,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
 
         <div className="p-5 space-y-4 max-h-[84vh] overflow-y-auto">
           {/* Streamlined 3-Tab Switcher (Eliminates Sync Confusion) */}
-          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#0B0D12] border border-white/8">
+          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-orbit-bg border border-white/8">
             <button
               type="button"
               onClick={() => setSyncTab('orbit-cloud')}
@@ -283,7 +283,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
 
           {/* Offline & Drive Sub-Selector */}
           {syncTab === 'offline' && (
-            <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#0B0D12] border border-white/8 w-fit">
+            <div className="flex items-center gap-1.5 p-1 rounded-xl bg-orbit-bg border border-white/8 w-fit">
               <button
                 type="button"
                 onClick={() => setOfflineMode('local')}
@@ -321,7 +321,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
               ) : (
                 <>
                   {/* Status Banner */}
-                  <div className="rounded-xl bg-[#0B0D12] border border-white/8 p-3.5 flex items-center justify-between gap-3">
+                  <div className="rounded-xl bg-orbit-bg border border-white/8 p-3.5 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5 min-w-0">
                       {connectedLocal ? (
                         <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -374,7 +374,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                             key={f.path}
                             type="button"
                             onClick={() => handleSelectSuggestedFolder(f.path)}
-                            className="px-2.5 py-1.5 rounded-lg bg-[#0B0D12] border border-white/10 hover:border-emerald-500/45 text-[11px] font-medium text-slate-200 hover:text-emerald-400 transition"
+                            className="px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/10 hover:border-emerald-500/45 text-[11px] font-medium text-slate-200 hover:text-emerald-400 transition"
                           >
                             {f.label}
                           </button>
@@ -395,7 +395,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                           placeholder="e.g. G:\My Drive\Orbit Hub  or  D:\Backups\Orbit"
                           value={config.localFolderPath || ''}
                           onChange={(e) => setConfig({ ...config, localFolderPath: e.target.value })}
-                          className="flex-1 px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none"
+                          className="flex-1 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none"
                         />
                         <button
                           type="button"
@@ -416,7 +416,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                         placeholder="orbit-hub-database.json"
                         value={config.fileName}
                         onChange={(e) => setConfig({ ...config, fileName: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white focus:border-emerald-500 focus:outline-none"
+                        className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white focus:border-emerald-500 focus:outline-none"
                       />
                     </div>
 
@@ -461,7 +461,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
              ================================================================= */}
           {syncTab === 'offline' && offlineMode === 'cloud' && (
             <div className="space-y-4">
-              <div className="rounded-xl bg-[#0B0D12] border border-white/8 p-3.5 flex items-center justify-between gap-3">
+              <div className="rounded-xl bg-orbit-bg border border-white/8 p-3.5 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
                   {connectedCloud ? (
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -501,7 +501,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                       placeholder="Orbit Hub (or My Apps/Orbit)"
                       value={config.folderPath}
                       onChange={(e) => setConfig({ ...config, folderPath: e.target.value, folderId: undefined, fileId: undefined })}
-                      className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white focus:border-emerald-500 focus:outline-none"
+                      className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white focus:border-emerald-500 focus:outline-none"
                     />
                   </div>
                   <div>
@@ -513,7 +513,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                       placeholder="orbit-hub-database.json"
                       value={config.fileName}
                       onChange={(e) => setConfig({ ...config, fileName: e.target.value, fileId: undefined })}
-                      className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white focus:border-emerald-500 focus:outline-none"
+                      className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white focus:border-emerald-500 focus:outline-none"
                     />
                   </div>
                 </div>
@@ -527,7 +527,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                     placeholder="1234567890-abcdefg.apps.googleusercontent.com"
                     value={config.clientId}
                     onChange={(e) => setConfig({ ...config, clientId: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none"
                   />
                 </div>
 
@@ -549,7 +549,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
 
           {/* Automatic Full System Backup (Shown under Offline & Drive so Cloud Login stays clean) */}
           {isElectron && syncTab === 'offline' && (
-            <div className="rounded-xl bg-[#0B0D12] border border-emerald-500/25 p-3.5 space-y-2.5">
+            <div className="rounded-xl bg-orbit-bg border border-emerald-500/25 p-3.5 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 className="text-xs font-bold text-white flex items-center gap-1.5">

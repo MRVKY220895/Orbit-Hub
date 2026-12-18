@@ -220,7 +220,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         };
 
         return (
-        <div className="rounded-2xl bg-gradient-to-r from-[#151B28] to-[#12151E] border border-emerald-500/30 p-4 space-y-3">
+        <div className="rounded-2xl bg-gradient-to-r from-[#151B28] to-orbit-card border border-emerald-500/30 p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
             {onBackToAccounts && (
@@ -263,7 +263,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                     className="bg-transparent text-base font-bold text-white focus:outline-none cursor-pointer pr-1 max-w-[260px] truncate"
                   >
                     {computedAccounts.map((a) => (
-                      <option key={a.name} value={a.name} className="bg-[#12151E] text-sm font-medium text-white">
+                      <option key={a.name} value={a.name} className="bg-orbit-card text-sm font-medium text-white">
                         {a.name} ({formatINR(a.balance, true)})
                       </option>
                     ))}
@@ -328,7 +328,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap transition flex items-center gap-1.5 shrink-0 ${
                       isActive
                         ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 font-semibold'
-                        : 'bg-[#0B0D12]/60 text-slate-400 hover:text-white border border-white/6 hover:border-white/15'
+                        : 'bg-orbit-bg/60 text-slate-400 hover:text-white border border-white/6 hover:border-white/15'
                     }`}
                   >
                     <span>{acc.name}</span>
@@ -364,7 +364,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               setSearch(e.target.value);
               setVisibleCount(60);
             }}
-            className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-[#12151E] border border-white/8 text-sm text-white placeholder:text-slate-500 focus:border-emerald-500/60 focus:outline-none"
+            className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-orbit-card border border-white/8 text-sm text-white placeholder:text-slate-500 focus:border-emerald-500/60 focus:outline-none"
           />
           {search && (
             <button
@@ -385,7 +385,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition ${
               selectMode
                 ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
-                : 'bg-[#12151E] border-white/8 hover:border-white/20 text-slate-200'
+                : 'bg-orbit-card border-white/8 hover:border-white/20 text-slate-200'
             }`}
           >
             <CheckSquare className="w-3.5 h-3.5" /> {selectMode ? `Done (${selectedIds.size})` : 'Bulk Edit'}
@@ -400,13 +400,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           />
           <button
             onClick={() => fileRef.current?.click()}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#12151E] border border-white/8 hover:border-white/20 text-xs font-medium text-slate-200 transition"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-orbit-card border border-white/8 hover:border-white/20 text-xs font-medium text-slate-200 transition"
           >
             <Upload className="w-3.5 h-3.5 text-emerald-400" /> Import CSV
           </button>
           <button
             onClick={onExportCSV}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#12151E] border border-white/8 hover:border-white/20 text-xs font-medium text-slate-200 transition"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-orbit-card border border-white/8 hover:border-white/20 text-xs font-medium text-slate-200 transition"
           >
             <Download className="w-3.5 h-3.5 text-indigo-400" /> Export CSV
           </button>
@@ -428,20 +428,20 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 setBulkCat(e.target.value);
                 setBulkSubCat('');
               }}
-              className="px-2 py-1 rounded-lg bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none max-w-[150px]"
+              className="px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none max-w-[150px]"
             >
               {categories.map((c) => (
-                <option key={c} value={c} className="bg-[#12151E]">{c}</option>
+                <option key={c} value={c} className="bg-orbit-card">{c}</option>
               ))}
             </select>
             <select
               value={bulkSubCat}
               onChange={(e) => setBulkSubCat(e.target.value)}
-              className="px-2 py-1 rounded-lg bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none max-w-[150px]"
+              className="px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none max-w-[150px]"
             >
-              <option value="" className="bg-[#12151E]">No Sub-Category</option>
+              <option value="" className="bg-orbit-card">No Sub-Category</option>
               {(subCategoriesMap[bulkCat] || []).map((s) => (
-                <option key={s} value={s} className="bg-[#12151E]">{s}</option>
+                <option key={s} value={s} className="bg-orbit-card">{s}</option>
               ))}
             </select>
             <button
@@ -461,10 +461,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             <select
               value={bulkAcc}
               onChange={(e) => setBulkAcc(e.target.value)}
-              className="px-2 py-1 rounded-lg bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none max-w-[160px]"
+              className="px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none max-w-[160px]"
             >
               {accounts.map((a) => (
-                <option key={a} value={a} className="bg-[#12151E]">{a}</option>
+                <option key={a} value={a} className="bg-orbit-card">{a}</option>
               ))}
             </select>
             <button
@@ -495,10 +495,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       )}
 
       {/* Filters Row */}
-      <div className="flex flex-wrap items-center gap-2 p-3 rounded-2xl bg-[#12151E] border border-white/8">
+      <div className="flex flex-wrap items-center gap-2 p-3 rounded-2xl bg-orbit-card border border-white/8">
         <Filter className="w-3.5 h-3.5 text-slate-500 mr-1" />
 
-        <div className="flex items-center gap-1 bg-[#0B0D12] p-0.5 rounded-lg border border-white/6">
+        <div className="flex items-center gap-1 bg-orbit-bg p-0.5 rounded-lg border border-white/6">
           {(['all', 'expense', 'income', 'transfer'] as const).map((t) => (
             <button
               key={t}
@@ -515,11 +515,11 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         <select
           value={accountFilter}
           onChange={(e) => onAccountFilterChange(e.target.value)}
-          className="px-2.5 py-1.5 rounded-lg bg-[#0B0D12] border border-white/8 text-xs text-slate-200 focus:outline-none max-w-[180px]"
+          className="px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/8 text-xs text-slate-200 focus:outline-none max-w-[180px]"
         >
-          <option value="ALL" className="bg-[#12151E]">All Accounts</option>
+          <option value="ALL" className="bg-orbit-card">All Accounts</option>
           {accounts.map((a) => (
-            <option key={a} value={a} className="bg-[#12151E]">
+            <option key={a} value={a} className="bg-orbit-card">
               {a}
             </option>
           ))}
@@ -531,11 +531,11 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             onCategoryFilterChange(e.target.value);
             setSubCategoryFilter('ALL');
           }}
-          className="px-2.5 py-1.5 rounded-lg bg-[#0B0D12] border border-white/8 text-xs text-slate-200 focus:outline-none max-w-[170px]"
+          className="px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/8 text-xs text-slate-200 focus:outline-none max-w-[170px]"
         >
-          <option value="ALL" className="bg-[#12151E]">All Categories</option>
+          <option value="ALL" className="bg-orbit-card">All Categories</option>
           {categories.map((c) => (
-            <option key={c} value={c} className="bg-[#12151E]">
+            <option key={c} value={c} className="bg-orbit-card">
               {c}
             </option>
           ))}
@@ -545,11 +545,11 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           <select
             value={subCategoryFilter}
             onChange={(e) => setSubCategoryFilter(e.target.value)}
-            className="px-2.5 py-1.5 rounded-lg bg-[#0B0D12] border border-white/8 text-xs text-slate-200 focus:outline-none max-w-[170px]"
+            className="px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/8 text-xs text-slate-200 focus:outline-none max-w-[170px]"
           >
-            <option value="ALL" className="bg-[#12151E]">All Sub-Categories</option>
+            <option value="ALL" className="bg-orbit-card">All Sub-Categories</option>
             {availableSubCategories.map((sub) => (
-              <option key={sub} value={sub} className="bg-[#12151E]">
+              <option key={sub} value={sub} className="bg-orbit-card">
                 {sub}
               </option>
             ))}
@@ -580,7 +580,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       {/* Grouped Ledger */}
       <div className="space-y-4">
         {groupedByDay.map((group) => (
-          <div key={group.dateLabel} className="rounded-2xl bg-[#12151E] border border-white/8 overflow-hidden">
+          <div key={group.dateLabel} className="rounded-2xl bg-orbit-card border border-white/8 overflow-hidden">
             <div className="flex items-center justify-between px-4 py-2.5 bg-white/[0.02] border-b border-white/6">
               <span className="text-xs font-semibold text-slate-300">{group.dateLabel}</span>
               <span
@@ -698,7 +698,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         ))}
 
         {filtered.length === 0 && (
-          <div className="rounded-2xl bg-[#12151E] border border-white/8 p-12 text-center">
+          <div className="rounded-2xl bg-orbit-card border border-white/8 p-12 text-center">
             <p className="text-sm text-slate-400">No transactions match your filters.</p>
           </div>
         )}
@@ -707,7 +707,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           <div className="text-center pt-2">
             <button
               onClick={() => setVisibleCount((c) => c + 80)}
-              className="px-5 py-2.5 rounded-xl bg-[#12151E] border border-white/10 hover:border-emerald-500/40 text-xs font-semibold text-slate-200 transition"
+              className="px-5 py-2.5 rounded-xl bg-orbit-card border border-white/10 hover:border-emerald-500/40 text-xs font-semibold text-slate-200 transition"
             >
               Load more ({filtered.length - visibleCount} remaining)
             </button>

@@ -78,7 +78,7 @@ export const TripMapAndVisitedPanel: React.FC<TripMapAndVisitedPanelProps> = ({
   }, [dayStops, allStops, mapQuery, trip.destination]);
 
   return (
-    <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-3.5">
+    <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-3.5">
       {/* Header: Visited Progress + Passport Stats + Map Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 flex-wrap">
@@ -132,7 +132,7 @@ export const TripMapAndVisitedPanel: React.FC<TripMapAndVisitedPanelProps> = ({
       {/* Live Map + Quick Visited Check-In Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
         {showMap && (
-          <div className="lg:col-span-7 rounded-xl overflow-hidden border border-white/10 bg-[#0B0D12] relative min-h-[230px]">
+          <div className="lg:col-span-7 rounded-xl overflow-hidden border border-white/10 bg-orbit-bg relative min-h-[230px]">
             <iframe
               title={`Map of ${mapQuery}`}
               src={embedMapUrl}
@@ -140,7 +140,7 @@ export const TripMapAndVisitedPanel: React.FC<TripMapAndVisitedPanelProps> = ({
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
             />
-            <div className="absolute bottom-2 left-2 px-2.5 py-1 rounded-lg bg-[#0B0D12]/85 backdrop-blur-sm border border-white/10 text-[10px] text-cyan-300 font-medium flex items-center gap-1">
+            <div className="absolute bottom-2 left-2 px-2.5 py-1 rounded-lg bg-orbit-bg/85 backdrop-blur-sm border border-white/10 text-[10px] text-cyan-300 font-medium flex items-center gap-1">
               <MapPin className="w-3 h-3" /> Pin: {mapQuery}
             </div>
           </div>
@@ -151,7 +151,7 @@ export const TripMapAndVisitedPanel: React.FC<TripMapAndVisitedPanelProps> = ({
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               {dayStops.length > 0 ? `Day ${selectedDay} Stops` : 'All Trip Stops'} Check-In
             </span>
-            <div className="inline-flex rounded-lg bg-[#0B0D12] border border-white/8 p-0.5 text-[10px]">
+            <div className="inline-flex rounded-lg bg-orbit-bg border border-white/8 p-0.5 text-[10px]">
               {(['all', 'remaining', 'visited'] as const).map((f) => (
                 <button
                   key={f}
@@ -181,7 +181,7 @@ export const TripMapAndVisitedPanel: React.FC<TripMapAndVisitedPanelProps> = ({
                   className={`p-2 rounded-xl border flex items-center justify-between gap-2 transition ${
                     stop.visited
                       ? 'bg-emerald-500/10 border-emerald-500/30'
-                      : 'bg-[#0B0D12] border-white/6 hover:border-cyan-500/35'
+                      : 'bg-orbit-bg border-white/6 hover:border-cyan-500/35'
                   }`}
                 >
                   <div className="flex items-center gap-2 min-w-0">

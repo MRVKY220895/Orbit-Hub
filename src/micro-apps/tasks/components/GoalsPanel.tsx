@@ -213,14 +213,14 @@ export const GoalsPanel: React.FC<GoalsPanelProps> = ({
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
                 filterHorizon === f.id
                   ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                  : 'bg-[#12151E] border-white/8 text-slate-400 hover:text-white'
+                  : 'bg-orbit-card border-white/8 text-slate-400 hover:text-white'
               }`}
             >
               {f.label}
             </button>
           ))}
           {goals.length > 0 && (
-            <span className="px-2.5 py-1 rounded-xl bg-[#12151E] border border-white/8 text-[11px] font-mono-num text-emerald-300 font-bold">
+            <span className="px-2.5 py-1 rounded-xl bg-orbit-card border border-white/8 text-[11px] font-mono-num text-emerald-300 font-bold">
               Avg: {avgProgress}%
             </span>
           )}
@@ -254,7 +254,7 @@ export const GoalsPanel: React.FC<GoalsPanelProps> = ({
       {/* Add New Goal Form */}
       <form
         onSubmit={handleAddGoal}
-        className="rounded-2xl bg-[#12151E] border border-white/8 p-4 grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-end"
+        className="rounded-2xl bg-orbit-card border border-white/8 p-4 grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-end"
       >
         <div className="col-span-2 sm:col-span-4">
           <label className="text-[10px] text-slate-400 block mb-1">Goal Title *</label>
@@ -263,7 +263,7 @@ export const GoalsPanel: React.FC<GoalsPanelProps> = ({
             placeholder="e.g., Run 100 km, Read 12 Books, Lose 5 kg..."
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+            className="w-full px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
           />
         </div>
         <div className="col-span-1 sm:col-span-2">
@@ -271,10 +271,10 @@ export const GoalsPanel: React.FC<GoalsPanelProps> = ({
           <select
             value={horizon}
             onChange={(e) => setHorizon(e.target.value as GoalHorizon)}
-            className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+            className="w-full px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
           >
-            <option value="short" className="bg-[#12151E]">Short-Term</option>
-            <option value="long" className="bg-[#12151E]">Long-Term</option>
+            <option value="short" className="bg-orbit-card">Short-Term</option>
+            <option value="long" className="bg-orbit-card">Long-Term</option>
           </select>
         </div>
         <div className="col-span-1 sm:col-span-2">
@@ -282,10 +282,10 @@ export const GoalsPanel: React.FC<GoalsPanelProps> = ({
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value as GoalCategory)}
-            className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+            className="w-full px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
           >
             {(Object.keys(CAT_META) as GoalCategory[]).map((k) => (
-              <option key={k} value={k} className="bg-[#12151E]">
+              <option key={k} value={k} className="bg-orbit-card">
                 {CAT_META[k].label}
               </option>
             ))}
@@ -297,7 +297,7 @@ export const GoalsPanel: React.FC<GoalsPanelProps> = ({
             type="date"
             value={targetDate}
             onChange={(e) => setTargetDate(e.target.value)}
-            className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+            className="w-full px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
           />
         </div>
         <div className="col-span-1 sm:col-span-2">
@@ -318,7 +318,7 @@ export const GoalsPanel: React.FC<GoalsPanelProps> = ({
             placeholder="e.g., 100"
             value={targetVal}
             onChange={(e) => setTargetVal(e.target.value)}
-            className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+            className="w-full px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
           />
         </div>
         <div className="col-span-1 sm:col-span-2">
@@ -328,7 +328,7 @@ export const GoalsPanel: React.FC<GoalsPanelProps> = ({
             placeholder="km / books / kg / ₹"
             value={unit}
             onChange={(e) => setUnit(e.target.value)}
-            className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+            className="w-full px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
           />
         </div>
         <div className="col-span-2 sm:col-span-8">
@@ -338,14 +338,14 @@ export const GoalsPanel: React.FC<GoalsPanelProps> = ({
             placeholder="Key motivation or strategy..."
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            className="w-full px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+            className="w-full px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
           />
         </div>
       </form>
 
       {/* Goals Cards Grid */}
       {filtered.length === 0 ? (
-        <div className="rounded-2xl bg-[#12151E] border border-white/8 p-10 text-center space-y-2">
+        <div className="rounded-2xl bg-orbit-card border border-white/8 p-10 text-center space-y-2">
           <Target className="w-8 h-8 text-amber-400 mx-auto" />
           <p className="text-xs text-slate-400">
             No goals yet. Add a Short-Term or Long-Term goal above — target dates sync to Calendar and track exact days pending!
@@ -369,7 +369,7 @@ export const GoalsPanel: React.FC<GoalsPanelProps> = ({
             return (
               <div
                 key={goal.id}
-                className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-3 flex flex-col justify-between"
+                className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-3 flex flex-col justify-between"
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
@@ -411,7 +411,7 @@ export const GoalsPanel: React.FC<GoalsPanelProps> = ({
 
                   {/* Quantitative Progress (if targetValue set) */}
                   {goal.targetValue && goal.targetValue > 0 && (
-                    <div className="p-2.5 rounded-xl bg-[#0B0D12] border border-white/6 flex flex-wrap items-center justify-between gap-2 text-xs font-mono-num">
+                    <div className="p-2.5 rounded-xl bg-orbit-bg border border-white/6 flex flex-wrap items-center justify-between gap-2 text-xs font-mono-num">
                       <span className="text-slate-400">
                         Current ({goal.unit || 'units'}):
                       </span>
@@ -429,7 +429,7 @@ export const GoalsPanel: React.FC<GoalsPanelProps> = ({
                               completed: pct >= 100,
                             });
                           }}
-                          className="w-20 px-2 py-1 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white"
+                          className="w-20 px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-xs text-white"
                         />
                         <span className="text-slate-300">
                           / {goal.targetValue} {goal.unit || ''}
@@ -533,7 +533,7 @@ export const GoalsPanel: React.FC<GoalsPanelProps> = ({
                             setMilestoneInputs((prev) => ({ ...prev, [goal.id]: '' }));
                           }
                         }}
-                        className="flex-1 px-2.5 py-1 rounded-lg bg-[#0B0D12] border border-white/10 text-[11px] text-white"
+                        className="flex-1 px-2.5 py-1 rounded-lg bg-orbit-bg border border-white/10 text-[11px] text-white"
                       />
                     </div>
                   </div>

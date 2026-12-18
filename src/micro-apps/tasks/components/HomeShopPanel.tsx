@@ -14,7 +14,7 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = (props) => {
     <div className="space-y-4">
       {/* Sub-navigation */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-[#12151E] border border-white/8">
+        <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-orbit-card border border-white/8">
           <button
             type="button"
             onClick={() => setSubTab('grocery')}

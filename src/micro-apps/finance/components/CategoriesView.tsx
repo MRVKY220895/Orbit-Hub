@@ -127,7 +127,7 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-[#12151E] border border-white/8">
+          <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-orbit-card border border-white/8">
             {(['all', 'expense', 'income'] as const).map((g) => (
               <button
                 key={g}
@@ -145,7 +145,7 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
           <button
             type="button"
             onClick={() => setShowMerge((v) => !v)}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#12151E] border border-white/10 hover:border-indigo-500/40 text-xs font-medium text-indigo-300 transition"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-orbit-card border border-white/10 hover:border-indigo-500/40 text-xs font-medium text-indigo-300 transition"
           >
             <GitMerge className="w-3.5 h-3.5" /> Merge Categories
           </button>
@@ -157,7 +157,7 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
               placeholder="Search categories..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#12151E] border border-white/8 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
+              className="w-full pl-9 pr-3 py-2 rounded-xl bg-orbit-card border border-white/8 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
             />
           </div>
         </div>
@@ -167,17 +167,17 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
       {showMerge && (
         <form
           onSubmit={handleMergeSubmit}
-          className="rounded-2xl bg-[#12151E] border border-indigo-500/35 p-4 flex flex-wrap items-end gap-3"
+          className="rounded-2xl bg-orbit-card border border-indigo-500/35 p-4 flex flex-wrap items-end gap-3"
         >
           <div className="flex-1 min-w-[180px]">
             <label className="block text-[11px] text-slate-400 mb-1">Merge From (Source)</label>
             <select
               value={mergeSource}
               onChange={(e) => setMergeSource(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+              className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
             >
               {allCategories.map((c) => (
-                <option key={c} value={c} className="bg-[#12151E]">{c}</option>
+                <option key={c} value={c} className="bg-orbit-card">{c}</option>
               ))}
             </select>
           </div>
@@ -186,10 +186,10 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
             <select
               value={mergeTarget}
               onChange={(e) => setMergeTarget(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+              className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
             >
               {allCategories.map((c) => (
-                <option key={c} value={c} className="bg-[#12151E]">{c}</option>
+                <option key={c} value={c} className="bg-orbit-card">{c}</option>
               ))}
             </select>
           </div>
@@ -215,14 +215,14 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
       {/* Add New Category Bar */}
       <form
         onSubmit={handleCreate}
-        className="rounded-2xl bg-[#12151E] border border-white/8 p-4 flex flex-wrap items-center gap-3"
+        className="rounded-2xl bg-orbit-card border border-white/8 p-4 flex flex-wrap items-center gap-3"
       >
         <input
           type="text"
           placeholder="New category name (e.g. Subscriptions, Travel, Gym)..."
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
-          className="flex-1 min-w-[220px] px-3.5 py-2.5 rounded-xl bg-[#0B0D12] border border-white/10 text-sm text-white placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
+          className="flex-1 min-w-[220px] px-3.5 py-2.5 rounded-xl bg-orbit-bg border border-white/10 text-sm text-white placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
         />
         <button
           type="submit"
@@ -247,7 +247,7 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
             <div
               key={cat}
               onClick={() => onOpenCategoryLedger(cat)}
-              className="group rounded-2xl bg-[#12151E] border border-white/8 hover:border-emerald-500/40 p-4 flex flex-col justify-between gap-3 relative transition cursor-pointer"
+              className="group rounded-2xl bg-orbit-card border border-white/8 hover:border-emerald-500/40 p-4 flex flex-col justify-between gap-3 relative transition cursor-pointer"
             >
               <div className="flex flex-col items-center text-center">
                 <div
@@ -310,7 +310,7 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
                   {subs.map((sub) => (
                     <span
                       key={sub}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#0B0D12] border border-white/8 text-[10px] text-slate-300"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-orbit-bg border border-white/8 text-[10px] text-slate-300"
                     >
                       {sub}
                       {onRemoveSubCategory && (
@@ -357,7 +357,7 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
                       placeholder="Sub-category..."
                       value={newSubInput}
                       onChange={(e) => setNewSubInput(e.target.value)}
-                      className="flex-1 min-w-0 px-2 py-1 rounded-lg bg-[#0B0D12] border border-indigo-500/40 text-[11px] text-white focus:outline-none"
+                      className="flex-1 min-w-0 px-2 py-1 rounded-lg bg-orbit-bg border border-indigo-500/40 text-[11px] text-white focus:outline-none"
                     />
                     <button
                       type="submit"
@@ -382,7 +382,7 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
 
       {/* Archived Categories Section */}
       {archivedList.length > 0 && (
-        <div className="rounded-2xl bg-[#12151E] border border-white/8 p-5 space-y-3">
+        <div className="rounded-2xl bg-orbit-card border border-white/8 p-5 space-y-3">
           <div className="flex items-center gap-2">
             <Archive className="w-4 h-4 text-amber-400" />
             <h3 className="text-sm font-semibold text-white">Archived Categories</h3>
@@ -398,7 +398,7 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
               return (
                 <div
                   key={cat}
-                  className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#0B0D12] border border-white/6 opacity-80"
+                  className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-orbit-bg border border-white/6 opacity-80"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${iconStyle.bg} ${iconStyle.text}`}>

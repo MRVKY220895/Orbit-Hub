@@ -205,7 +205,7 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
     filterGroup === 'ALL' ? insurances : insurances.filter((p) => inferGroup(p) === filterGroup);
 
   return (
-    <div className="rounded-2xl bg-[#12151E] border border-white/8 p-5 space-y-4">
+    <div className="rounded-2xl bg-orbit-card border border-white/8 p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-bold text-white flex items-center gap-2">
@@ -253,7 +253,7 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
               className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${
                 filterGroup === grp
                   ? 'bg-sky-500/20 text-sky-300 border-sky-500/40'
-                  : 'bg-[#0B0D12] text-slate-400 border-white/8 hover:text-white'
+                  : 'bg-orbit-bg text-slate-400 border-white/8 hover:text-white'
               }`}
             >
               {grp === 'ALL' ? `All (${insurances.length})` : grp}
@@ -263,7 +263,7 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
       </div>
 
       {showForm && (
-        <form onSubmit={handleSave} className="p-4 rounded-xl bg-[#0B0D12] border border-sky-500/35 space-y-3">
+        <form onSubmit={handleSave} className="p-4 rounded-xl bg-orbit-bg border border-sky-500/35 space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-white">
               {editingId ? 'Edit Insurance Policy & Documents' : 'Add Insurance Policy'}
@@ -289,7 +289,7 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
                 placeholder="e.g. HDFC Ergo Personal Health"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
               />
             </div>
             <div>
@@ -299,7 +299,7 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
                 placeholder="e.g. HDFC Ergo / LIC"
                 value={provider}
                 onChange={(e) => setProvider(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
               />
             </div>
             <div>
@@ -309,7 +309,7 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
                 placeholder="POL-XXXX"
                 value={policyNo}
                 onChange={(e) => setPolicyNo(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
               />
             </div>
 
@@ -318,12 +318,12 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
               <select
                 value={group}
                 onChange={(e) => setGroup(e.target.value as InsGroup)}
-                className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
               >
-                <option value="Personal Health" className="bg-[#12151E]">Personal Health</option>
-                <option value="Family Health" className="bg-[#12151E]">Family Health</option>
-                <option value="Financial Protection" className="bg-[#12151E]">Financial Protection</option>
-                <option value="Asset / Vehicle" className="bg-[#12151E]">Asset / Vehicle</option>
+                <option value="Personal Health" className="bg-orbit-card">Personal Health</option>
+                <option value="Family Health" className="bg-orbit-card">Family Health</option>
+                <option value="Financial Protection" className="bg-orbit-card">Financial Protection</option>
+                <option value="Asset / Vehicle" className="bg-orbit-card">Asset / Vehicle</option>
               </select>
             </div>
             <div>
@@ -331,16 +331,16 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
               <select
                 value={kind}
                 onChange={(e) => setKind(e.target.value as InsurancePolicy['kind'])}
-                className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
               >
-                <option value="Personal Health" className="bg-[#12151E]">Personal Health</option>
-                <option value="Health" className="bg-[#12151E]">Family Health</option>
-                <option value="Parents Health" className="bg-[#12151E]">Parents Health</option>
-                <option value="Term Life" className="bg-[#12151E]">Term Life</option>
-                <option value="Financial / ULIP" className="bg-[#12151E]">Financial / ULIP</option>
-                <option value="Critical Illness" className="bg-[#12151E]">Critical Illness</option>
-                <option value="Vehicle" className="bg-[#12151E]">Vehicle</option>
-                <option value="Home / Property" className="bg-[#12151E]">Home / Property</option>
+                <option value="Personal Health" className="bg-orbit-card">Personal Health</option>
+                <option value="Health" className="bg-orbit-card">Family Health</option>
+                <option value="Parents Health" className="bg-orbit-card">Parents Health</option>
+                <option value="Term Life" className="bg-orbit-card">Term Life</option>
+                <option value="Financial / ULIP" className="bg-orbit-card">Financial / ULIP</option>
+                <option value="Critical Illness" className="bg-orbit-card">Critical Illness</option>
+                <option value="Vehicle" className="bg-orbit-card">Vehicle</option>
+                <option value="Home / Property" className="bg-orbit-card">Home / Property</option>
               </select>
             </div>
             <div>
@@ -350,7 +350,7 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
                 placeholder="Self / Family"
                 value={person}
                 onChange={(e) => setPerson(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
               />
             </div>
             <div>
@@ -360,7 +360,7 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
                 placeholder="Nominee name"
                 value={nominee}
                 onChange={(e) => setNominee(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
               />
             </div>
 
@@ -370,7 +370,7 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
                 type="number"
                 value={cover}
                 onChange={(e) => setCover(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
               />
             </div>
             <div>
@@ -378,12 +378,12 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
               <select
                 value={freq}
                 onChange={(e) => setFreq(e.target.value as NonNullable<InsurancePolicy['paymentFrequency']>)}
-                className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
               >
-                <option value="Monthly" className="bg-[#12151E]">Monthly Pay</option>
-                <option value="Quarterly" className="bg-[#12151E]">Quarterly</option>
-                <option value="Half-Yearly" className="bg-[#12151E]">Half-Yearly</option>
-                <option value="Annual" className="bg-[#12151E]">Annual</option>
+                <option value="Monthly" className="bg-orbit-card">Monthly Pay</option>
+                <option value="Quarterly" className="bg-orbit-card">Quarterly</option>
+                <option value="Half-Yearly" className="bg-orbit-card">Half-Yearly</option>
+                <option value="Annual" className="bg-orbit-card">Annual</option>
               </select>
             </div>
             <div>
@@ -392,7 +392,7 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
                 type="number"
                 value={prem}
                 onChange={(e) => setPrem(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
               />
             </div>
             <div>
@@ -401,7 +401,7 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
                 type="date"
                 value={nextPayDate}
                 onChange={(e) => setNextPayDate(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
               />
             </div>
 
@@ -411,7 +411,7 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
               />
             </div>
             <div>
@@ -420,7 +420,7 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
                 type="date"
                 value={expiryDate}
                 onChange={(e) => setExpiryDate(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
               />
             </div>
             <div>
@@ -433,7 +433,7 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
                   value={payRemDays}
                   onChange={(e) => setPayRemDays(e.target.value)}
                   title="Days before payment due"
-                  className="w-1/2 px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs font-mono-num text-white"
+                  className="w-1/2 px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white"
                 />
                 <input
                   type="number"
@@ -442,7 +442,7 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
                   value={expRemDays}
                   onChange={(e) => setExpRemDays(e.target.value)}
                   title="Days before expiry"
-                  className="w-1/2 px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs font-mono-num text-white"
+                  className="w-1/2 px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white"
                 />
               </div>
             </div>
@@ -515,7 +515,7 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
           return (
             <div
               key={pol.id}
-              className="p-3.5 rounded-xl bg-[#0B0D12] border border-white/8 space-y-2.5 flex flex-col justify-between"
+              className="p-3.5 rounded-xl bg-orbit-bg border border-white/8 space-y-2.5 flex flex-col justify-between"
             >
               <div className="space-y-2">
                 <div className="flex items-start justify-between gap-2">

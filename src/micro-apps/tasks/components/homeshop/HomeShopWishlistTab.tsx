@@ -11,7 +11,7 @@ export const HomeShopWishlistTab: React.FC<{ ctx: HomeShopController }> = ({ ctx
       {subTab === 'wishlist' && (
         <div className="space-y-4">
           {/* Member Filter & Add/Remove Member Bar */}
-          <div className="p-3 rounded-2xl bg-[#12151E] border border-white/8 flex flex-wrap items-center justify-between gap-2">
+          <div className="p-3 rounded-2xl bg-orbit-card border border-white/8 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] font-semibold text-slate-400 flex items-center gap-1 mr-1">
                 <Users className="w-3.5 h-3.5 text-pink-400" /> For:
@@ -58,12 +58,12 @@ export const HomeShopWishlistTab: React.FC<{ ctx: HomeShopController }> = ({ ctx
           </div>
 
           {showMemberMgr && (
-            <div className="p-3 rounded-2xl bg-[#12151E] border border-pink-500/30 flex items-center gap-2">
+            <div className="p-3 rounded-2xl bg-orbit-card border border-pink-500/30 flex items-center gap-2">
               <input
                 value={newMemberName}
                 onChange={(e) => setNewMemberName(e.target.value)}
                 placeholder="Add member (e.g. Partner, Amma, Appa, Friend)"
-                className="flex-1 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                className="flex-1 px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
               />
               <button
                 type="button"
@@ -78,19 +78,19 @@ export const HomeShopWishlistTab: React.FC<{ ctx: HomeShopController }> = ({ ctx
           {/* Add / Edit Wishlist Form */}
           <form
             onSubmit={handleSaveWishlistItem}
-            className="p-4 rounded-2xl bg-[#12151E] border border-white/8 grid grid-cols-1 sm:grid-cols-6 gap-2.5"
+            className="p-4 rounded-2xl bg-orbit-card border border-white/8 grid grid-cols-1 sm:grid-cols-6 gap-2.5"
           >
             <input
               value={wName}
               onChange={(e) => setWName(e.target.value)}
               placeholder="Long-term item (e.g. Dyson Vacuum, MacBook Air)"
-              className="sm:col-span-2 px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="sm:col-span-2 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
               required
             />
             <select
               value={wForPerson}
               onChange={(e) => setWForPerson(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-pink-200"
+              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-pink-200"
             >
               {allMembers.map((m) => (
                 <option key={m} value={m}>
@@ -101,7 +101,7 @@ export const HomeShopWishlistTab: React.FC<{ ctx: HomeShopController }> = ({ ctx
             <select
               value={wCat}
               onChange={(e) => setWCat(e.target.value as WishlistItem['category'])}
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
             >
               <option>Tech &amp; Gadgets</option>
               <option>Home &amp; Appliance</option>
@@ -117,12 +117,12 @@ export const HomeShopWishlistTab: React.FC<{ ctx: HomeShopController }> = ({ ctx
               value={wPrice}
               onChange={(e) => setWPrice(e.target.value)}
               placeholder="Target Price ₹"
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
             />
             <select
               value={wPriority}
               onChange={(e) => setWPriority(e.target.value as WishlistItem['priority'])}
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
             >
               <option value="must">Must Have</option>
               <option value="nice">Nice to Have</option>
@@ -134,7 +134,7 @@ export const HomeShopWishlistTab: React.FC<{ ctx: HomeShopController }> = ({ ctx
                 value={wLink}
                 onChange={(e) => setWLink(e.target.value)}
                 placeholder="Product Link (https://amazon.in/...)"
-                className="flex-1 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/8 text-[11px] text-slate-200"
+                className="flex-1 px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/8 text-[11px] text-slate-200"
               />
               {wLink.trim().startsWith('http') && (
                 <button
@@ -152,7 +152,7 @@ export const HomeShopWishlistTab: React.FC<{ ctx: HomeShopController }> = ({ ctx
               value={wNotes}
               onChange={(e) => setWNotes(e.target.value)}
               placeholder="Notes (e.g. Wait for Diwali sale)"
-              className="sm:col-span-2 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/8 text-[11px] text-slate-200"
+              className="sm:col-span-2 px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/8 text-[11px] text-slate-200"
             />
             <div className="flex items-center gap-1.5">
               <button
@@ -178,7 +178,7 @@ export const HomeShopWishlistTab: React.FC<{ ctx: HomeShopController }> = ({ ctx
                   className={`p-4 rounded-2xl border space-y-2.5 ${
                     w.status === 'purchased'
                       ? 'bg-emerald-500/8 border-emerald-500/25 opacity-75'
-                      : 'bg-[#12151E] border-white/10'
+                      : 'bg-orbit-card border-white/10'
                   }`}
                 >
                   <div className="flex items-start gap-3">
@@ -186,7 +186,7 @@ export const HomeShopWishlistTab: React.FC<{ ctx: HomeShopController }> = ({ ctx
                       <img
                         src={w.imageUrl}
                         alt={w.name}
-                        className="w-16 h-16 rounded-xl object-cover border border-white/10 shrink-0 bg-[#0B0D12]"
+                        className="w-16 h-16 rounded-xl object-cover border border-white/10 shrink-0 bg-orbit-bg"
                       />
                     )}
                     <div className="flex-1 min-w-0 flex items-start justify-between gap-2">

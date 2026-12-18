@@ -12,7 +12,7 @@ export const SubStaffPayrollTab: React.FC<{ ctx: SubStaffController }> = ({ ctx 
         <div className="space-y-4">
           <form
             onSubmit={handleSaveStaff}
-            className="p-4 rounded-2xl bg-[#12151E] border border-white/8 grid grid-cols-1 sm:grid-cols-6 gap-3"
+            className="p-4 rounded-2xl bg-orbit-card border border-white/8 grid grid-cols-1 sm:grid-cols-6 gap-3"
           >
             <label className="sm:col-span-2 flex flex-col gap-1">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Staff Name</span>
@@ -20,7 +20,7 @@ export const SubStaffPayrollTab: React.FC<{ ctx: SubStaffController }> = ({ ctx 
                 value={staffName}
                 onChange={(e) => setStaffName(e.target.value)}
                 placeholder="e.g. Lakshmi"
-                className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                 required
               />
             </label>
@@ -29,7 +29,7 @@ export const SubStaffPayrollTab: React.FC<{ ctx: SubStaffController }> = ({ ctx 
               <select
                 value={staffRole}
                 onChange={(e) => setStaffRole(e.target.value as HomeStaffMember['role'])}
-                className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+                className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
               >
                 <option>Maid / Housekeeping</option>
                 <option>Cook</option>
@@ -49,7 +49,7 @@ export const SubStaffPayrollTab: React.FC<{ ctx: SubStaffController }> = ({ ctx 
                 value={staffSalary}
                 onChange={(e) => setStaffSalary(e.target.value)}
                 placeholder="e.g. 5000"
-                className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                 required
               />
             </label>
@@ -62,7 +62,7 @@ export const SubStaffPayrollTab: React.FC<{ ctx: SubStaffController }> = ({ ctx 
                 value={staffPayDay}
                 onChange={(e) => setStaffPayDay(e.target.value)}
                 placeholder="1"
-                className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
               />
             </label>
             <label className="flex flex-col gap-1">
@@ -74,7 +74,7 @@ export const SubStaffPayrollTab: React.FC<{ ctx: SubStaffController }> = ({ ctx 
                 value={staffAllowedLeaves}
                 onChange={(e) => setStaffAllowedLeaves(e.target.value)}
                 placeholder="2"
-                className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
               />
             </label>
             <label className="flex flex-col gap-1">
@@ -83,7 +83,7 @@ export const SubStaffPayrollTab: React.FC<{ ctx: SubStaffController }> = ({ ctx 
                 value={staffPhone}
                 onChange={(e) => setStaffPhone(e.target.value)}
                 placeholder="Phone number"
-                className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
               />
             </label>
             <label className="sm:col-span-2 flex flex-col gap-1">
@@ -92,7 +92,7 @@ export const SubStaffPayrollTab: React.FC<{ ctx: SubStaffController }> = ({ ctx 
                 value={staffUpi}
                 onChange={(e) => setStaffUpi(e.target.value)}
                 placeholder="name@upi"
-                className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
               />
             </label>
             <label className="flex flex-col gap-1">
@@ -100,7 +100,7 @@ export const SubStaffPayrollTab: React.FC<{ ctx: SubStaffController }> = ({ ctx 
               <select
                 value={staffAccount}
                 onChange={(e) => setStaffAccount(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+                className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
               >
                 {(accounts.length > 0 ? accounts : [defaultAccount]).map((acc) => (
                   <option key={acc} value={acc}>
@@ -139,7 +139,7 @@ export const SubStaffPayrollTab: React.FC<{ ctx: SubStaffController }> = ({ ctx 
                 const calc = computeMonthlyStaffSalary(m, selectedMonth);
                 const isExpanded = expandedAttendanceId === m.id;
                 return (
-                  <div key={m.id} className="p-4 rounded-2xl bg-[#12151E] border border-white/10 space-y-3">
+                  <div key={m.id} className="p-4 rounded-2xl bg-orbit-card border border-white/10 space-y-3">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <div className="flex items-center gap-2">
@@ -164,7 +164,7 @@ export const SubStaffPayrollTab: React.FC<{ ctx: SubStaffController }> = ({ ctx 
                       </div>
 
                       {/* Auto Salary Breakdown Pill */}
-                      <div className="text-right bg-[#0B0D12] px-3.5 py-2 rounded-xl border border-white/8">
+                      <div className="text-right bg-orbit-bg px-3.5 py-2 rounded-xl border border-white/8">
                         <div className="text-[10px] uppercase tracking-wider text-slate-400 flex items-center justify-end gap-1">
                           <Calculator className="w-3 h-3 text-emerald-400" />
                           Net Payable ({selectedMonth})
@@ -252,7 +252,7 @@ export const SubStaffPayrollTab: React.FC<{ ctx: SubStaffController }> = ({ ctx 
 
                     {/* Expandable Attendance & Bulk / Planned Leave Marking Panel */}
                     {isExpanded && (
-                      <div className="p-3.5 rounded-xl bg-[#0B0D12] border border-indigo-500/25 space-y-3">
+                      <div className="p-3.5 rounded-xl bg-orbit-bg border border-indigo-500/25 space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="text-xs font-bold text-indigo-300">
                             Bulk Attendance &amp; Planned Leave ({m.name} · {formatMoney(calc.perDayRate, currency)}/day)
@@ -276,7 +276,7 @@ export const SubStaffPayrollTab: React.FC<{ ctx: SubStaffController }> = ({ ctx 
                               type="date"
                               value={leaveDate}
                               onChange={(e) => setLeaveDate(e.target.value)}
-                              className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white"
+                              className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white"
                             />
                           </label>
                           <label className="flex flex-col gap-1">
@@ -286,7 +286,7 @@ export const SubStaffPayrollTab: React.FC<{ ctx: SubStaffController }> = ({ ctx 
                               value={leaveEndDate}
                               min={leaveDate}
                               onChange={(e) => setLeaveEndDate(e.target.value)}
-                              className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white"
+                              className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white"
                             />
                           </label>
                           <label className="flex flex-col gap-1">
@@ -298,7 +298,7 @@ export const SubStaffPayrollTab: React.FC<{ ctx: SubStaffController }> = ({ ctx 
                                 setLeaveType(nextType);
                                 setLeaveImpact(nextType === 'sick' ? 'included' : 'deducted');
                               }}
-                              className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-slate-200"
+                              className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-slate-200"
                             >
                               <option value="planned">Planned Leave</option>
                               <option value="sick">Sick Leave</option>
@@ -311,7 +311,7 @@ export const SubStaffPayrollTab: React.FC<{ ctx: SubStaffController }> = ({ ctx 
                             <select
                               value={leaveImpact}
                               onChange={(e) => setLeaveImpact(e.target.value as 'included' | 'deducted')}
-                              className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-slate-200"
+                              className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-slate-200"
                             >
                               <option value="included">Paid / Included</option>
                               <option value="deducted">Deducted</option>
@@ -323,7 +323,7 @@ export const SubStaffPayrollTab: React.FC<{ ctx: SubStaffController }> = ({ ctx 
                               value={leaveNote}
                               onChange={(e) => setLeaveNote(e.target.value)}
                               placeholder="Optional note"
-                              className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white"
+                              className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white"
                             />
                           </label>
                           <div className="flex items-end">
@@ -391,7 +391,7 @@ export const SubStaffPayrollTab: React.FC<{ ctx: SubStaffController }> = ({ ctx 
                             {calc.monthLeaves.map((lv) => (
                               <div
                                 key={lv.id}
-                                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#12151E] border border-white/6 text-xs"
+                                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-orbit-card border border-white/6 text-xs"
                               >
                                 <div className="flex items-center gap-2">
                                   <span className="font-mono text-white font-semibold">{lv.date}</span>

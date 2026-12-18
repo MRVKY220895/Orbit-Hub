@@ -21,7 +21,7 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
           return (
             <div
               key={acc.name}
-              className="rounded-2xl bg-[#12151E] border border-white/8 p-5 flex flex-col justify-between gap-4 hover:border-white/15 transition"
+              className="rounded-2xl bg-orbit-card border border-white/8 p-5 flex flex-col justify-between gap-4 hover:border-white/15 transition"
             >
               {/* ZONE 1: Clean Identity + Hero Balance + Allocation Strip */}
               <div className="space-y-3.5">
@@ -76,7 +76,7 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                 </div>
 
                   {/* Hero Balance + Monthly Flow Pill */}
-                  <div className="p-3.5 rounded-xl bg-[#0B0D12] border border-white/6 space-y-2.5">
+                  <div className="p-3.5 rounded-xl bg-orbit-bg border border-white/6 space-y-2.5">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <div>
                         <span className="block text-[10px] uppercase tracking-wider text-slate-500">Live Bank Balance</span>
@@ -240,7 +240,7 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                     {isBucketsVisible && addingBucketForAccount === acc.name && (
                       <form
                         onSubmit={handleCreateBucket}
-                        className="p-3 rounded-xl bg-[#0B0D12] border border-emerald-500/35 space-y-2"
+                        className="p-3 rounded-xl bg-orbit-bg border border-emerald-500/35 space-y-2"
                       >
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                           <input
@@ -250,7 +250,7 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                             placeholder="e.g. Internet, Sewage, Current"
                             value={bucketLabel}
                             onChange={(e) => setBucketLabel(e.target.value)}
-                            className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                            className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                           />
                           <select
                             value={bucketCategory}
@@ -258,20 +258,20 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                               setBucketCategory(e.target.value);
                               setBucketSubCategory('');
                             }}
-                            className="px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                            className="px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                           >
                             {categories.map((c) => (
-                              <option key={c} value={c} className="bg-[#12151E]">{c}</option>
+                              <option key={c} value={c} className="bg-orbit-card">{c}</option>
                             ))}
                           </select>
                           <select
                             value={bucketSubCategory}
                             onChange={(e) => setBucketSubCategory(e.target.value)}
-                            className="px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                            className="px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                           >
-                            <option value="" className="bg-[#12151E]">All {bucketCategory}</option>
+                            <option value="" className="bg-orbit-card">All {bucketCategory}</option>
                             {(subCategoriesMap[bucketCategory] || []).map((sub) => (
-                              <option key={sub} value={sub} className="bg-[#12151E]">{sub}</option>
+                              <option key={sub} value={sub} className="bg-orbit-card">{sub}</option>
                             ))}
                           </select>
                         </div>
@@ -282,7 +282,7 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                             placeholder="Monthly Payday Add ₹"
                             value={bucketAmount}
                             onChange={(e) => setBucketAmount(e.target.value)}
-                            className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                            className="flex-1 px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
                           />
                           <button type="submit" className="px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-semibold text-xs">
                             Save
@@ -313,14 +313,14 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                             return (
                               <div
                                 key={item.id}
-                                className="p-3 rounded-xl bg-[#0B0D12] border border-emerald-500/40 space-y-2"
+                                className="p-3 rounded-xl bg-orbit-bg border border-emerald-500/40 space-y-2"
                               >
                                 <div className="grid grid-cols-2 gap-2">
                                   <input
                                     type="text"
                                     value={bucketEditDraft.label}
                                     onChange={(e) => setBucketEditDraft({ ...bucketEditDraft, label: e.target.value })}
-                                    className="px-2 py-1 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                                    className="px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                                   />
                                   <input
                                     type="number"
@@ -330,36 +330,36 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                                     onChange={(e) =>
                                       setBucketEditDraft({ ...bucketEditDraft, amount: parseFloat(e.target.value) || 0 })
                                     }
-                                    className="px-2 py-1 rounded-lg bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                                    className="px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
                                   />
                                 </div>
                                 <div className="grid grid-cols-3 gap-2">
                                   <select
                                     value={bucketEditDraft.account}
                                     onChange={(e) => setBucketEditDraft({ ...bucketEditDraft, account: e.target.value })}
-                                    className="px-2 py-1 rounded-lg bg-[#12151E] border border-white/10 text-[11px] text-white focus:outline-none"
+                                    className="px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-[11px] text-white focus:outline-none"
                                   >
                                     {accounts.map((a) => (
-                                      <option key={a.name} value={a.name} className="bg-[#12151E]">{a.name}</option>
+                                      <option key={a.name} value={a.name} className="bg-orbit-card">{a.name}</option>
                                     ))}
                                   </select>
                                   <select
                                     value={bucketEditDraft.category}
                                     onChange={(e) => setBucketEditDraft({ ...bucketEditDraft, category: e.target.value, subCategory: undefined })}
-                                    className="px-2 py-1 rounded-lg bg-[#12151E] border border-white/10 text-[11px] text-white focus:outline-none"
+                                    className="px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-[11px] text-white focus:outline-none"
                                   >
                                     {categories.map((c) => (
-                                      <option key={c} value={c} className="bg-[#12151E]">{c}</option>
+                                      <option key={c} value={c} className="bg-orbit-card">{c}</option>
                                     ))}
                                   </select>
                                   <select
                                     value={bucketEditDraft.subCategory || ''}
                                     onChange={(e) => setBucketEditDraft({ ...bucketEditDraft, subCategory: e.target.value || undefined })}
-                                    className="px-2 py-1 rounded-lg bg-[#12151E] border border-white/10 text-[11px] text-white focus:outline-none"
+                                    className="px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-[11px] text-white focus:outline-none"
                                   >
-                                    <option value="" className="bg-[#12151E]">All {bucketEditDraft.category}</option>
+                                    <option value="" className="bg-orbit-card">All {bucketEditDraft.category}</option>
                                     {(subCategoriesMap[bucketEditDraft.category] || []).map((sub) => (
-                                      <option key={sub} value={sub} className="bg-[#12151E]">{sub}</option>
+                                      <option key={sub} value={sub} className="bg-orbit-card">{sub}</option>
                                     ))}
                                   </select>
                                 </div>
@@ -416,7 +416,7 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                           return (
                             <div
                               key={item.id}
-                              className={`group/row px-3 py-2.5 rounded-xl bg-[#0B0D12] border transition space-y-2 ${
+                              className={`group/row px-3 py-2.5 rounded-xl bg-orbit-bg border transition space-y-2 ${
                                 over
                                   ? 'border-rose-500/25 hover:border-rose-500/45'
                                   : 'border-white/5 hover:border-white/15'
@@ -565,7 +565,7 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                             if (e.key === 'Enter') handleApplyReconcile(acc);
                             else if (e.key === 'Escape') setReconcilingAcc(null);
                           }}
-                          className="w-24 px-2 py-0.5 rounded bg-[#0B0D12] border border-emerald-500/50 text-white font-mono-num text-xs focus:outline-none"
+                          className="w-24 px-2 py-0.5 rounded bg-orbit-bg border border-emerald-500/50 text-white font-mono-num text-xs focus:outline-none"
                         />
                         <button
                           type="button"
@@ -611,7 +611,7 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                               setEditingNoteAcc(null);
                             } else if (e.key === 'Escape') setEditingNoteAcc(null);
                           }}
-                          className="flex-1 px-2 py-0.5 rounded bg-[#0B0D12] border border-white/15 text-xs text-white focus:outline-none"
+                          className="flex-1 px-2 py-0.5 rounded bg-orbit-bg border border-white/15 text-xs text-white focus:outline-none"
                         />
                         <button
                           type="button"
@@ -663,8 +663,8 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                       }
                       className={`group text-left rounded-2xl p-4 border transition-all duration-200 flex flex-col justify-between gap-3 ${
                         isSelected
-                          ? 'bg-[#12151E] border-emerald-500/60 ring-2 ring-emerald-500/20 shadow-lg shadow-emerald-500/10 -translate-y-0.5'
-                          : 'bg-[#12151E] border-white/8 hover:border-white/20 hover:-translate-y-0.5'
+                          ? 'bg-orbit-card border-emerald-500/60 ring-2 ring-emerald-500/20 shadow-lg shadow-emerald-500/10 -translate-y-0.5'
+                          : 'bg-orbit-card border-white/8 hover:border-white/20 hover:-translate-y-0.5'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2 w-full">

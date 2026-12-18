@@ -11,7 +11,7 @@ export const PaydayRunbookCard: React.FC<{ ctx: PaydayPlanController }> = ({ ctx
             className={`rounded-2xl border p-4 space-y-3 ${
               upiLoadAnalysis.anyOverLimit
                 ? 'bg-rose-500/[0.06] border-rose-500/35'
-                : 'bg-[#12151E] border-emerald-500/25'
+                : 'bg-orbit-card border-emerald-500/25'
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -41,7 +41,7 @@ export const PaydayRunbookCard: React.FC<{ ctx: PaydayPlanController }> = ({ ctx
                     step="10000"
                     value={upiLimit}
                     onChange={(e) => updatePlan({ upiDailyLimit: Math.max(10000, parseFloat(e.target.value) || 100000) })}
-                    className="w-24 px-2 py-1 rounded-lg bg-[#0B0D12] border border-white/10 font-mono-num text-xs text-white focus:outline-none"
+                    className="w-24 px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 font-mono-num text-xs text-white focus:outline-none"
                   />
                 </div>
                 <button
@@ -56,7 +56,7 @@ export const PaydayRunbookCard: React.FC<{ ctx: PaydayPlanController }> = ({ ctx
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {upiLoadAnalysis.sources.map((src) => (
-                <div key={src.account} className="p-3 rounded-xl bg-[#0B0D12] border border-white/6 space-y-1.5">
+                <div key={src.account} className="p-3 rounded-xl bg-orbit-bg border border-white/6 space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-semibold text-slate-200 truncate pr-2">{src.account}</span>
                     <span className={`font-mono-num font-bold shrink-0 ${src.overLimit ? 'text-rose-400' : 'text-emerald-400'}`}>
@@ -147,7 +147,7 @@ export const PaydayRunbookCard: React.FC<{ ctx: PaydayPlanController }> = ({ ctx
                       return (
                         <div
                           key={step.key}
-                          className="p-3 rounded-xl bg-[#0B0D12] border border-emerald-500/40 space-y-2 text-xs"
+                          className="p-3 rounded-xl bg-orbit-bg border border-emerald-500/40 space-y-2 text-xs"
                         >
                           <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
                             <input
@@ -155,34 +155,34 @@ export const PaydayRunbookCard: React.FC<{ ctx: PaydayPlanController }> = ({ ctx
                               value={editDraft.label}
                               onChange={(e) => setEditDraft({ ...editDraft, label: e.target.value })}
                               placeholder="Payout name"
-                              className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                              className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                             />
                             <select
                               value={editDraft.account}
                               onChange={(e) => setEditDraft({ ...editDraft, account: e.target.value })}
-                              className="px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                              className="px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                             >
                               {accounts.map((a) => (
-                                <option key={a.name} value={a.name} className="bg-[#12151E]">{a.name}</option>
+                                <option key={a.name} value={a.name} className="bg-orbit-card">{a.name}</option>
                               ))}
                             </select>
                             <select
                               value={editDraft.category}
                               onChange={(e) => setEditDraft({ ...editDraft, category: e.target.value, subCategory: undefined })}
-                              className="px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                              className="px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                             >
                               {categories.map((c) => (
-                                <option key={c} value={c} className="bg-[#12151E]">{c}</option>
+                                <option key={c} value={c} className="bg-orbit-card">{c}</option>
                               ))}
                             </select>
                             <select
                               value={editDraft.subCategory || ''}
                               onChange={(e) => setEditDraft({ ...editDraft, subCategory: e.target.value || undefined })}
-                              className="px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                              className="px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                             >
-                              <option value="" className="bg-[#12151E]">All {editDraft.category}</option>
+                              <option value="" className="bg-orbit-card">All {editDraft.category}</option>
                               {(subCategoriesMap[editDraft.category] || []).map((sub) => (
-                                <option key={sub} value={sub} className="bg-[#12151E]">{sub}</option>
+                                <option key={sub} value={sub} className="bg-orbit-card">{sub}</option>
                               ))}
                             </select>
                             <input
@@ -190,7 +190,7 @@ export const PaydayRunbookCard: React.FC<{ ctx: PaydayPlanController }> = ({ ctx
                               step="100"
                               value={editDraft.amount}
                               onChange={(e) => setEditDraft({ ...editDraft, amount: parseFloat(e.target.value) || 0 })}
-                              className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                              className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
                             />
                           </div>
                           <div className="flex justify-end gap-1.5">
@@ -221,10 +221,10 @@ export const PaydayRunbookCard: React.FC<{ ctx: PaydayPlanController }> = ({ ctx
                         key={step.key}
                         className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs transition ${
                           step.hidden
-                            ? 'bg-[#0B0D12]/40 border-dashed border-white/10 opacity-50'
+                            ? 'bg-orbit-bg/40 border-dashed border-white/10 opacity-50'
                             : step.done
                             ? 'bg-emerald-500/[0.06] border-emerald-500/25 opacity-75'
-                            : 'bg-[#0B0D12] border-white/8'
+                            : 'bg-orbit-bg border-white/8'
                         }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">

@@ -32,7 +32,7 @@ export const AppLockOverlay: React.FC<AppLockOverlayProps> = ({ onUnlocked }) =>
   };
 
   return (
-    <div className="fixed inset-0 z-[100] bg-[#0B0D12]/95 backdrop-blur-2xl flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[100] bg-orbit-bg/95 backdrop-blur-2xl flex items-center justify-center p-4">
       <div className="w-full max-w-sm rounded-3xl border border-slate-800 bg-[#121622] shadow-2xl p-6 text-center">
         <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mb-4">
           <Lock className="w-7 h-7" />
@@ -53,7 +53,7 @@ export const AppLockOverlay: React.FC<AppLockOverlayProps> = ({ onUnlocked }) =>
               }}
               placeholder="Enter PIN or Passcode"
               autoFocus
-              className="w-full px-4 py-3 pr-11 rounded-2xl bg-[#0B0D12] border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 font-mono tracking-widest"
+              className="w-full px-4 py-3 pr-11 rounded-2xl bg-orbit-bg border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 font-mono tracking-widest"
             />
             <button
               type="button"

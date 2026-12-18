@@ -63,7 +63,7 @@ export const ArcadeApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
   return (
     <div className="flex flex-col h-full">
       {/* Top Game Switcher Bar */}
-      <div className="sticky top-0 z-20 bg-[#0B0D12]/90 backdrop-blur-md border-b border-white/6 px-4 sm:px-6 py-2.5 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+      <div className="sticky top-0 z-20 bg-orbit-bg/90 backdrop-blur-md border-b border-white/6 px-4 sm:px-6 py-2.5 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
         <div className="flex items-center gap-1.5">
           <Gamepad2 className="w-4 h-4 text-purple-400 shrink-0 mr-1" />
           {ARCADE_GAMES.map((g) => (
@@ -74,7 +74,7 @@ export const ArcadeApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition ${
                 activeGame === g.id
                   ? 'bg-purple-500/20 border-purple-500/40 text-purple-200'
-                  : 'bg-[#12151E] border-white/8 text-slate-400 hover:text-white'
+                  : 'bg-orbit-card border-white/8 text-slate-400 hover:text-white'
               }`}
             >
               {g.name}
@@ -89,7 +89,7 @@ export const ArcadeApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
       {/* Main Content */}
       <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-6 pb-24 sm:pb-8 max-w-5xl w-full mx-auto space-y-6">
         {/* Active Game Stage */}
-        <div className="rounded-3xl bg-[#12151E] border border-white/8 p-5 sm:p-7 flex flex-col items-center">
+        <div className="rounded-3xl bg-orbit-card border border-white/8 p-5 sm:p-7 flex flex-col items-center">
           {activeGame === 'snake' && (
             <SnakeXenziaGame
               highScore={scores.snake || 0}
@@ -126,7 +126,7 @@ export const ArcadeApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
               className={`p-3.5 rounded-2xl text-left border transition ${
                 activeGame === g.id
                   ? 'bg-purple-500/10 border-purple-500/40'
-                  : 'bg-[#12151E] border-white/8 hover:border-white/20'
+                  : 'bg-orbit-card border-white/8 hover:border-white/20'
               }`}
             >
               <div className="flex items-center justify-between gap-1">

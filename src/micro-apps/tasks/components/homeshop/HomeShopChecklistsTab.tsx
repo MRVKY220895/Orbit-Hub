@@ -11,7 +11,7 @@ export const HomeShopChecklistsTab: React.FC<{ ctx: HomeShopController }> = ({ c
         <div className="space-y-4">
           <form
             onSubmit={handleSaveChecklist}
-            className="p-4 rounded-2xl bg-[#12151E] border border-white/8 space-y-3"
+            className="p-4 rounded-2xl bg-orbit-card border border-white/8 space-y-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold text-cyan-300 flex items-center gap-1.5">
@@ -48,13 +48,13 @@ export const HomeShopChecklistsTab: React.FC<{ ctx: HomeShopController }> = ({ c
                 value={clTitle}
                 onChange={(e) => setClTitle(e.target.value)}
                 placeholder="Checklist Name (e.g. Exam Day Kit, Leaving Home)"
-                className="sm:col-span-2 px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                className="sm:col-span-2 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                 required
               />
               <select
                 value={clCat}
                 onChange={(e) => setClCat(e.target.value as ReusableChecklist['category'])}
-                className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+                className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
               >
                 <option>Home</option>
                 <option>Travel</option>
@@ -114,7 +114,7 @@ export const HomeShopChecklistsTab: React.FC<{ ctx: HomeShopController }> = ({ c
                       }
                     }}
                     placeholder={`Item ${idx + 1} (e.g. Hall Ticket, Pens, Charger)`}
-                    className="flex-1 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                    className="flex-1 px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                   />
                   <button
                     type="button"
@@ -140,7 +140,7 @@ export const HomeShopChecklistsTab: React.FC<{ ctx: HomeShopController }> = ({ c
                 const doneCount = cl.items.filter((i) => i.done).length;
                 const pct = cl.items.length > 0 ? Math.round((doneCount / cl.items.length) * 100) : 0;
                 return (
-                  <div key={cl.id} className="p-4 rounded-2xl bg-[#12151E] border border-white/10 space-y-3">
+                  <div key={cl.id} className="p-4 rounded-2xl bg-orbit-card border border-white/10 space-y-3">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="flex items-center gap-2">
@@ -218,7 +218,7 @@ export const HomeShopChecklistsTab: React.FC<{ ctx: HomeShopController }> = ({ c
                           className={`w-full text-left px-2.5 py-1.5 rounded-xl border flex items-center gap-2 text-xs transition cursor-pointer ${
                             it.done
                               ? 'bg-emerald-500/10 border-emerald-500/25 text-slate-400 line-through'
-                              : 'bg-[#0B0D12] border-white/6 text-slate-200 hover:border-white/15'
+                              : 'bg-orbit-bg border-white/6 text-slate-200 hover:border-white/15'
                           }`}
                         >
                           {it.done ? (
@@ -253,7 +253,7 @@ export const HomeShopChecklistsTab: React.FC<{ ctx: HomeShopController }> = ({ c
                           }
                         }}
                         placeholder="+ Add step & press Enter..."
-                        className="flex-1 px-2.5 py-1 rounded-lg bg-[#0B0D12] border border-white/8 text-[11px] text-white"
+                        className="flex-1 px-2.5 py-1 rounded-lg bg-orbit-bg border border-white/8 text-[11px] text-white"
                       />
                     </div>
                   </div>

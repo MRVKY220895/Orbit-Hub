@@ -156,7 +156,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose }) => 
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
-      <div className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl bg-[#12151E] border border-white/10 shadow-2xl overflow-hidden">
+      <div className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl bg-orbit-card border border-white/10 shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/8">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center">
@@ -185,7 +185,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose }) => 
 
         <div className="p-5 space-y-4">
           {/* Status Card */}
-          <div className="rounded-xl bg-[#0B0D12] border border-white/8 p-4 space-y-2">
+          <div className="rounded-xl bg-orbit-bg border border-white/8 p-4 space-y-2">
             <div className="flex items-start gap-2.5">
               {isBusy ? (
                 <RefreshCw className="w-4 h-4 text-emerald-400 animate-spin shrink-0 mt-0.5" />
@@ -243,7 +243,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose }) => 
                     type="text"
                     value={gitRepoUrl}
                     onChange={(e) => setGitRepoUrl(e.target.value)}
-                    className="w-full px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white focus:border-emerald-500 focus:outline-none"
+                    className="w-full px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white focus:border-emerald-500 focus:outline-none"
                   />
                 </div>
                 <div>
@@ -254,7 +254,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose }) => 
                     type="text"
                     value={gitBranch}
                     onChange={(e) => setGitBranch(e.target.value)}
-                    className="w-full px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white focus:border-emerald-500 focus:outline-none"
+                    className="w-full px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white focus:border-emerald-500 focus:outline-none"
                   />
                 </div>
               </div>
@@ -269,7 +269,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose }) => 
                     placeholder="Auto-detecting local Orbit-Hub clone..."
                     value={gitRepoPath}
                     onChange={(e) => setGitRepoPath(e.target.value)}
-                    className="flex-1 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-slate-200 placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none"
+                    className="flex-1 px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-slate-200 placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none"
                   />
                   <button
                     type="button"

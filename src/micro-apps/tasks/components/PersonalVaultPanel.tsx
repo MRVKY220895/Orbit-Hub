@@ -10,7 +10,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
   if (!unlocked) {
     return (
       <div className="max-w-md mx-auto py-8">
-        <div className="rounded-2xl bg-[#12151E] border border-emerald-500/30 p-6 space-y-5 shadow-xl">
+        <div className="rounded-2xl bg-orbit-card border border-emerald-500/30 p-6 space-y-5 shadow-xl">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
               <ShieldCheck className="w-6 h-6" />
@@ -39,7 +39,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
                   placeholder="Enter a memorable passphrase..."
                   value={setupPass}
                   onChange={(e) => setSetupPass(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0D12] border border-white/10 text-sm text-white focus:border-emerald-500 focus:outline-none"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-orbit-bg border border-white/10 text-sm text-white focus:border-emerald-500 focus:outline-none"
                 />
               </div>
               <div>
@@ -50,7 +50,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
                   placeholder="Re-enter passphrase..."
                   value={setupConfirm}
                   onChange={(e) => setSetupConfirm(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0D12] border border-white/10 text-sm text-white focus:border-emerald-500 focus:outline-none"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-orbit-bg border border-white/10 text-sm text-white focus:border-emerald-500 focus:outline-none"
                 />
               </div>
               {authError && <p className="text-xs text-rose-400 font-medium">{authError}</p>}
@@ -73,7 +73,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
                   placeholder="Enter passphrase to unlock..."
                   value={unlockInput}
                   onChange={(e) => setUnlockInput(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0D12] border border-white/10 text-sm text-white focus:border-emerald-500 focus:outline-none"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-orbit-bg border border-white/10 text-sm text-white focus:border-emerald-500 focus:outline-none"
                 />
               </div>
               {authError && <p className="text-xs text-rose-400 font-medium">{authError}</p>}
@@ -107,7 +107,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
   return (
     <div className="space-y-4">
       {/* Header Toolbar */}
-      <div className="rounded-2xl bg-[#12151E] border border-emerald-500/25 p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-2xl bg-orbit-card border border-emerald-500/25 p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
             <ShieldCheck className="w-5 h-5" />
@@ -133,7 +133,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
               placeholder="Search PAN, IFSC, address..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-8 pr-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500/60 focus:outline-none w-48"
+              className="pl-8 pr-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500/60 focus:outline-none w-48"
             />
           </div>
           <button
@@ -143,7 +143,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
           >
             <Plus className="w-3.5 h-3.5" /> Add Detail Card
           </button>
-          <div className="flex items-center gap-1 px-2 py-1 rounded-xl bg-[#0B0D12] border border-white/10 text-[11px] text-slate-400">
+          <div className="flex items-center gap-1 px-2 py-1 rounded-xl bg-orbit-bg border border-white/10 text-[11px] text-slate-400">
             <Timer className="w-3 h-3 text-indigo-400" />
             <select
               value={autoLockMins}
@@ -151,10 +151,10 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
               title="Auto-lock vault after inactivity"
               className="bg-transparent text-slate-200 focus:outline-none text-[11px]"
             >
-              <option value={0} className="bg-[#12151E]">Keep unlocked (Manual lock)</option>
-              <option value={5} className="bg-[#12151E]">Auto-lock 5m</option>
-              <option value={15} className="bg-[#12151E]">Auto-lock 15m</option>
-              <option value={30} className="bg-[#12151E]">Auto-lock 30m</option>
+              <option value={0} className="bg-orbit-card">Keep unlocked (Manual lock)</option>
+              <option value={5} className="bg-orbit-card">Auto-lock 5m</option>
+              <option value={15} className="bg-orbit-card">Auto-lock 15m</option>
+              <option value={30} className="bg-orbit-card">Auto-lock 30m</option>
             </select>
           </div>
           <button
@@ -179,7 +179,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
       {showChangePass && (
         <form
           onSubmit={handleChangePassphrase}
-          className="rounded-2xl bg-[#12151E] border border-indigo-500/35 p-4 flex flex-wrap items-end gap-3"
+          className="rounded-2xl bg-orbit-card border border-indigo-500/35 p-4 flex flex-wrap items-end gap-3"
         >
           <div className="flex-1 min-w-[180px]">
             <label className="block text-[10px] text-slate-400 mb-1">New Master Passphrase</label>
@@ -189,7 +189,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
               minLength={4}
               value={nextPass}
               onChange={(e) => setNextPass(e.target.value)}
-              className="w-full px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+              className="w-full px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
             />
           </div>
           <div className="flex-1 min-w-[180px]">
@@ -200,7 +200,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
               minLength={4}
               value={nextPassConfirm}
               onChange={(e) => setNextPassConfirm(e.target.value)}
-              className="w-full px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+              className="w-full px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
             />
           </div>
           <button
@@ -222,7 +222,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
 
       {/* Quick Templates + Category Filter Pills */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#12151E] border border-white/8">
+        <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-orbit-card border border-white/8">
           <button
             type="button"
             onClick={() => setCatFilter('all')}
@@ -264,7 +264,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
       {showCardForm && (
         <form
           onSubmit={handleSaveCard}
-          className="rounded-2xl bg-[#12151E] border border-emerald-500/40 p-4 space-y-3"
+          className="rounded-2xl bg-orbit-card border border-emerald-500/40 p-4 space-y-3"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-white">
@@ -284,7 +284,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
                 placeholder="e.g. PAN & Aadhaar, HDFC Bank Details, Home Address"
                 value={cTitle}
                 onChange={(e) => setCTitle(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+                className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
               />
             </div>
             <div>
@@ -292,10 +292,10 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
               <select
                 value={cCategory}
                 onChange={(e) => setCCategory(e.target.value as VaultCategory)}
-                className="w-full px-2.5 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+                className="w-full px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
               >
                 {VAULT_CATEGORIES.map((c) => (
-                  <option key={c.id} value={c.id} className="bg-[#12151E]">{c.label}</option>
+                  <option key={c.id} value={c.id} className="bg-orbit-card">{c.label}</option>
                 ))}
               </select>
             </div>
@@ -325,7 +325,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
                   onChange={(e) =>
                     setCFields(cFields.map((x, i) => (i === idx ? { ...x, label: e.target.value } : x)))
                   }
-                  className="sm:col-span-4 px-2.5 py-1.5 rounded-lg bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+                  className="sm:col-span-4 px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
                 />
                 <div className="sm:col-span-5 flex items-center gap-1">
                   <input
@@ -335,7 +335,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
                     onChange={(e) =>
                       setCFields(cFields.map((x, i) => (i === idx ? { ...x, value: e.target.value } : x)))
                     }
-                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/10 text-xs font-mono-num text-white focus:outline-none"
                   />
                   {f.label.toLowerCase().includes('pass') && (
                     <button
@@ -397,7 +397,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
                 {cAttachments.map((att) => (
                   <span
                     key={att.id}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0B0D12] border border-white/10 text-[11px] text-slate-200"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-orbit-bg border border-white/10 text-[11px] text-slate-200"
                   >
                     <Paperclip className="w-3 h-3 text-indigo-400" />
                     <span className="truncate max-w-[160px]">{att.name}</span>
@@ -419,7 +419,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
             placeholder="Optional notes..."
             value={cNotes}
             onChange={(e) => setCNotes(e.target.value)}
-            className="w-full px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+            className="w-full px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
           />
 
           <div className="flex justify-end gap-2">
@@ -442,7 +442,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
 
       {/* Cards Grid */}
       {filteredCards.length === 0 ? (
-        <div className="rounded-2xl bg-[#12151E] border border-dashed border-white/10 p-10 text-center space-y-2">
+        <div className="rounded-2xl bg-orbit-card border border-dashed border-white/10 p-10 text-center space-y-2">
           <ShieldCheck className="w-8 h-8 text-emerald-400/70 mx-auto" />
           <p className="text-sm font-semibold text-white">Your Encrypted Vault is Ready</p>
           <p className="text-xs text-slate-400">
@@ -457,7 +457,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
             return (
               <div
                 key={card.id}
-                className={`rounded-2xl bg-[#12151E] border p-4 space-y-3 transition ${
+                className={`rounded-2xl bg-orbit-card border p-4 space-y-3 transition ${
                   card.pinned ? 'border-emerald-500/40' : 'border-white/8 hover:border-white/15'
                 }`}
               >
@@ -522,7 +522,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
                     return (
                       <div
                         key={f.id}
-                        className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/6 group"
+                        className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/6 group"
                       >
                         <div className="min-w-0 flex-1">
                           <span className="block text-[9px] uppercase tracking-wider text-slate-500">
@@ -595,7 +595,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
       {/* Encrypted Proof Lightbox Preview Modal */}
       {previewAttachment && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-2xl rounded-2xl bg-[#12151E] border border-white/10 overflow-hidden shadow-2xl">
+          <div className="w-full max-w-2xl rounded-2xl bg-orbit-card border border-white/10 overflow-hidden shadow-2xl">
             <div className="flex items-center justify-between px-4 py-3 border-b border-white/8">
               <span className="text-xs font-bold text-white truncate">{previewAttachment.name}</span>
               <div className="flex items-center gap-2">
@@ -615,7 +615,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
                 </button>
               </div>
             </div>
-            <div className="p-4 max-h-[75vh] overflow-auto flex items-center justify-center bg-[#0B0D12]">
+            <div className="p-4 max-h-[75vh] overflow-auto flex items-center justify-center bg-orbit-bg">
               {previewAttachment.mimeType.startsWith('image/') ? (
                 <img
                   src={previewAttachment.dataUrl}

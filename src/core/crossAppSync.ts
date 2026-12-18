@@ -1,4 +1,5 @@
 import { loadMicroAppData, saveMicroAppData } from './db';
+import { formatMoney, getActiveCurrency } from './currency';
 import type { FinanceDatabase } from '../micro-apps/finance/types';
 import type { CalendarReminder, TasksDatabase } from '../micro-apps/tasks/types';
 import type { TravelDatabase } from '../micro-apps/travel/types';
@@ -66,6 +67,8 @@ export async function syncAllAppsToCalendar(profileId: string): Promise<CrossApp
   );
 
   const generated: CalendarReminder[] = [];
+  const cur = financeDb?.currency || getActiveCurrency();
+  const fmt = (n: number) => formatMoney(n, cur, { decimals: 0 });
   const nowIso = new Date().toISOString();
 
   let insuranceCount = 0;
@@ -102,7 +105,7 @@ export async function syncAllAppsToCalendar(profileId: string): Promise<CrossApp
             : Math.round(pol.annualPremium / (pol.paymentFrequency === 'Quarterly' ? 4 : pol.paymentFrequency === 'Half-Yearly' ? 2 : 1));
         upsertGen({
           id: `rem_ins_pay_${pol.id}`,
-          title: `Insurance Pay: ${pol.name} (₹${payAmt.toLocaleString('en-IN')})`,
+          title: `Insurance Pay: ${pol.name} (${fmt(payAmt)})`,
           date: remindDate,
           time: '09:00',
           repeat: pol.paymentFrequency === 'Monthly' ? 'monthly' : 'yearly',
@@ -131,7 +134,7 @@ export async function syncAllAppsToCalendar(profileId: string): Promise<CrossApp
           icon: 'shield',
           sourceType: 'insurance',
           sourceId: pol.id,
-          notes: `Expires on ${pol.expiryDate} · Provider: ${pol.provider || pol.kind} · Sum Assured: ₹${pol.sumAssured.toLocaleString('en-IN')}`,
+          notes: `Expires on ${pol.expiryDate} · Provider: ${pol.provider || pol.kind} · Sum Assured: ${fmt(pol.sumAssured)}`,
           createdAt: nowIso,
         });
         insuranceCount++;
@@ -145,7 +148,7 @@ export async function syncAllAppsToCalendar(profileId: string): Promise<CrossApp
       if (bill.amount <= 0) continue;
       upsertGen({
         id: `rem_bill_${bill.id}`,
-        title: `Bill Due: ${bill.name} (₹${bill.amount.toLocaleString('en-IN')})`,
+        title: `Bill Due: ${bill.name} (${fmt(bill.amount)})`,
         date: makeMonthlyDateForDay(bill.dueDay ?? 1),
         time: '09:30',
         repeat: 'monthly',
@@ -166,7 +169,7 @@ export async function syncAllAppsToCalendar(profileId: string): Promise<CrossApp
       if (!sip.monthlySip || sip.monthlySip <= 0) continue;
       upsertGen({
         id: `rem_sip_${sip.id}`,
-        title: `SIP Debit: ${sip.fundName} (₹${sip.monthlySip.toLocaleString('en-IN')})`,
+        title: `SIP Debit: ${sip.fundName} (${fmt(sip.monthlySip)})`,
         date: makeMonthlyDateForDay(sip.sipDay),
         time: '08:30',
         repeat: 'monthly',
@@ -187,7 +190,7 @@ export async function syncAllAppsToCalendar(profileId: string): Promise<CrossApp
       if (!loan.nextDueDate) continue;
       upsertGen({
         id: `rem_loan_${loan.id}`,
-        title: `EMI Due: ${loan.name} (₹${loan.monthlyEmi.toLocaleString('en-IN')})`,
+        title: `EMI Due: ${loan.name} (${fmt(loan.monthlyEmi)})`,
         date: loan.nextDueDate,
         time: '09:00',
         repeat: 'monthly',
@@ -195,7 +198,7 @@ export async function syncAllAppsToCalendar(profileId: string): Promise<CrossApp
         icon: 'bill',
         sourceType: 'loan',
         sourceId: loan.id,
-        notes: `Lender: ${loan.lender || 'Loan'} · Outstanding: ₹${loan.outstandingPrincipal.toLocaleString('en-IN')}`,
+        notes: `Lender: ${loan.lender || 'Loan'} · Outstanding: ${fmt(loan.outstandingPrincipal)}`,
         createdAt: nowIso,
       });
       loansCount++;
@@ -208,7 +211,7 @@ export async function syncAllAppsToCalendar(profileId: string): Promise<CrossApp
       if (sub.status !== 'active' || !sub.nextRenewalDate || sub.autoSyncCalendar === false) continue;
       upsertGen({
         id: `rem_sub_${sub.id}`,
-        title: `Subscription Renewal: ${sub.name} (₹${sub.amount.toLocaleString('en-IN')})`,
+        title: `Subscription Renewal: ${sub.name} (${fmt(sub.amount)})`,
         date: sub.nextRenewalDate,
         time: '09:00',
         repeat: sub.billingCycle === 'monthly' ? 'monthly' : sub.billingCycle === 'yearly' ? 'yearly' : 'none',
@@ -228,7 +231,7 @@ export async function syncAllAppsToCalendar(profileId: string): Promise<CrossApp
       if (!staff.active || !staff.payDay) continue;
       upsertGen({
         id: `rem_staff_${staff.id}`,
-        title: `Home Staff Salary: ${staff.name} (${staff.role}) — ₹${staff.monthlySalary.toLocaleString('en-IN')}`,
+        title: `Home Staff Salary: ${staff.name} (${staff.role}) — ${fmt(staff.monthlySalary)}`,
         date: makeMonthlyDateForDay(staff.payDay),
         time: '09:30',
         repeat: 'monthly',
@@ -248,7 +251,7 @@ export async function syncAllAppsToCalendar(profileId: string): Promise<CrossApp
       if (inv.status !== 'unpaid' || !inv.dueDate) continue;
       upsertGen({
         id: `rem_inv_${inv.id}`,
-        title: `Invoice Due: ${inv.vendor} (₹${inv.amount.toLocaleString('en-IN')})`,
+        title: `Invoice Due: ${inv.vendor} (${fmt(inv.amount)})`,
         date: inv.dueDate,
         time: '10:00',
         repeat: 'none',
@@ -299,7 +302,7 @@ export async function syncAllAppsToCalendar(profileId: string): Promise<CrossApp
         icon: 'vacation',
         sourceType: 'trip',
         sourceId: trip.id,
-        notes: `Budget: ₹${(trip.budgetTarget || 0).toLocaleString('en-IN')} · Status: ${trip.status}`,
+        notes: `Budget: ${fmt(trip.budgetTarget || 0)} · Status: ${trip.status}`,
         createdAt: nowIso,
       });
       tripsCount++;
@@ -396,6 +399,8 @@ export async function addCrossAppGoalToFinance(
   if (!payload.name.trim() || payload.targetAmount <= 0) return;
   const financeDb = await loadMicroAppData<FinanceDatabase>(profileId, 'finance');
   if (!financeDb) return;
+  const cur = financeDb?.currency || getActiveCurrency();
+  const fmt = (n: number) => formatMoney(n, cur, { decimals: 0 });
   const nowIso = new Date().toISOString();
   const newGoal = {
     id: `goal_${Date.now().toString(36)}`,

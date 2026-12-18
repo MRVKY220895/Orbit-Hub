@@ -321,7 +321,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
 
       {/* Row 1: Net Worth Trajectory + Daily Spend Velocity */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7 rounded-2xl bg-[#12151E] border border-white/8 p-5">
+        <div className="lg:col-span-7 rounded-2xl bg-orbit-card border border-white/8 p-5">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-sm font-semibold text-white">Net Worth Growth Over Time</h3>
             <span className="text-[11px] font-mono-num text-emerald-400">
@@ -350,7 +350,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           </div>
         </div>
 
-        <div className="lg:col-span-5 rounded-2xl bg-[#12151E] border border-white/8 p-5">
+        <div className="lg:col-span-5 rounded-2xl bg-orbit-card border border-white/8 p-5">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-sm font-semibold text-white">Daily Spending Spikes</h3>
             <span className="text-[11px] text-slate-400">{describeDateRange(dateRange)}</span>
@@ -373,7 +373,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       </div>
 
       {/* Row 2: Monthly Income vs Expense + Net Savings Composed Chart */}
-      <div className="rounded-2xl bg-[#12151E] border border-white/8 p-5">
+      <div className="rounded-2xl bg-orbit-card border border-white/8 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <h3 className="text-sm font-semibold text-white">Monthly Income, Expense & Net Savings</h3>
           <div className="flex items-center gap-4 text-[11px]">
@@ -410,7 +410,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
 
       {/* Row 3: Category Donut + Clickable Drill-Down List */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-5 rounded-2xl bg-[#12151E] border border-white/8 p-5">
+        <div className="lg:col-span-5 rounded-2xl bg-orbit-card border border-white/8 p-5">
           <h3 className="text-sm font-semibold text-white mb-3">Expense Share ({describeDateRange(dateRange)})</h3>
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -443,7 +443,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           </div>
         </div>
 
-        <div className="lg:col-span-7 rounded-2xl bg-[#12151E] border border-white/8 p-5">
+        <div className="lg:col-span-7 rounded-2xl bg-orbit-card border border-white/8 p-5">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-sm font-semibold text-white">Category Breakdown (Click to Drill Down)</h3>
             <span className="text-xs font-mono-num text-slate-400">{formatINR(totalCategorySpend)}</span>
@@ -490,7 +490,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       </div>
 
       {/* Row 4: Account Flow Comparison */}
-      <div className="rounded-2xl bg-[#12151E] border border-white/8 p-5">
+      <div className="rounded-2xl bg-orbit-card border border-white/8 p-5">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-sm font-semibold text-white">Account Flow Comparison (Click Bar to Drill Down)</h3>
           <span className="text-[11px] text-slate-400">Lifetime Inflow vs Outflow</span>
@@ -524,7 +524,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       {/* Row 5: 50/30/20 Breakdown + Side-by-Side Month Comparison */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* 50/30/20 Needs vs Wants vs Savings */}
-        <div className="lg:col-span-5 rounded-2xl bg-[#12151E] border border-white/8 p-5 space-y-4">
+        <div className="lg:col-span-5 rounded-2xl bg-orbit-card border border-white/8 p-5 space-y-4">
           <div>
             <h3 className="text-sm font-semibold text-white">Needs vs Wants vs Savings (50/30/20)</h3>
             <p className="text-[11px] text-slate-400">
@@ -539,7 +539,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           </div>
 
           <div className="space-y-3 text-xs">
-            <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#0B0D12] border border-white/6">
+            <div className="flex items-center justify-between p-2.5 rounded-xl bg-orbit-bg border border-white/6">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-sky-400" />
                 <span className="text-slate-200 font-medium">Needs (Target ~50%)</span>
@@ -549,7 +549,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                 <span className="text-sky-400">({rule503020.needPct}%)</span>
               </div>
             </div>
-            <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#0B0D12] border border-white/6">
+            <div className="flex items-center justify-between p-2.5 rounded-xl bg-orbit-bg border border-white/6">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
                 <span className="text-slate-200 font-medium">Wants (Target ~30%)</span>
@@ -559,7 +559,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                 <span className="text-amber-400">({rule503020.wantPct}%)</span>
               </div>
             </div>
-            <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#0B0D12] border border-white/6">
+            <div className="flex items-center justify-between p-2.5 rounded-xl bg-orbit-bg border border-white/6">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
                 <span className="text-slate-200 font-medium">Savings & Debt Payoff (Target 20%+)</span>
@@ -573,7 +573,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
         </div>
 
         {/* Compare Two Months Side-by-Side */}
-        <div className="lg:col-span-7 rounded-2xl bg-[#12151E] border border-white/8 p-5 space-y-4">
+        <div className="lg:col-span-7 rounded-2xl bg-orbit-card border border-white/8 p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-white flex items-center gap-2">
               <ArrowLeftRight className="w-4 h-4 text-indigo-400" />
@@ -583,20 +583,20 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
               <select
                 value={compareMonthA}
                 onChange={(e) => setCompareMonthA(e.target.value)}
-                className="px-2 py-1 rounded-lg bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+                className="px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
               >
                 {availableMonths.map((m) => (
-                  <option key={m} value={m} className="bg-[#12151E]">{formatMonthLabel(m)}</option>
+                  <option key={m} value={m} className="bg-orbit-card">{formatMonthLabel(m)}</option>
                 ))}
               </select>
               <span className="text-xs text-slate-500">vs</span>
               <select
                 value={compareMonthB}
                 onChange={(e) => setCompareMonthB(e.target.value)}
-                className="px-2 py-1 rounded-lg bg-[#0B0D12] border border-white/10 text-xs text-emerald-400 font-semibold focus:outline-none"
+                className="px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-xs text-emerald-400 font-semibold focus:outline-none"
               >
                 {availableMonths.map((m) => (
-                  <option key={m} value={m} className="bg-[#12151E]">{formatMonthLabel(m)}</option>
+                  <option key={m} value={m} className="bg-orbit-card">{formatMonthLabel(m)}</option>
                 ))}
               </select>
             </div>
@@ -640,7 +640,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       {/* Row 6: Income Drill-Down + Spending Habits & Frequency Intelligence */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Income Sources & Accounts Drill-Down */}
-        <div className="lg:col-span-5 rounded-2xl bg-[#12151E] border border-emerald-500/20 p-5 space-y-4">
+        <div className="lg:col-span-5 rounded-2xl bg-orbit-card border border-emerald-500/20 p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-white flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-emerald-400" />
@@ -664,7 +664,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                     key={item.name}
                     type="button"
                     onClick={() => onDrillDownCategory(item.name)}
-                    className="w-full flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#0B0D12] border border-white/6 hover:border-emerald-500/40 transition text-xs"
+                    className="w-full flex items-center justify-between gap-2 p-2.5 rounded-xl bg-orbit-bg border border-white/6 hover:border-emerald-500/40 transition text-xs"
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${iconStyle.bg} ${iconStyle.text}`}>
@@ -701,7 +701,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
         </div>
 
         {/* Spending Habits & Frequency ("How Often Am I Spending?") */}
-        <div className="lg:col-span-7 rounded-2xl bg-[#12151E] border border-white/8 p-5 space-y-4">
+        <div className="lg:col-span-7 rounded-2xl bg-orbit-card border border-white/8 p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-white flex items-center gap-2">
               <Activity className="w-4 h-4 text-amber-400" />
@@ -712,25 +712,25 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
 
           {/* 4 Habit Metrics */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div className="p-3 rounded-xl bg-[#0B0D12] border border-white/6">
+            <div className="p-3 rounded-xl bg-orbit-bg border border-white/6">
               <span className="block text-[10px] text-slate-500">Spend Frequency</span>
               <span className="text-base font-bold font-mono-num text-white">
                 {habitAnalytics.txnsPerDay.toFixed(1)}<span className="text-[10px] font-normal text-slate-400">/day</span>
               </span>
             </div>
-            <div className="p-3 rounded-xl bg-[#0B0D12] border border-white/6">
+            <div className="p-3 rounded-xl bg-orbit-bg border border-white/6">
               <span className="block text-[10px] text-slate-500">Avg Ticket Size</span>
               <span className="text-base font-bold font-mono-num text-amber-400">
                 {formatINR(habitAnalytics.avgTicket, true)}
               </span>
             </div>
-            <div className="p-3 rounded-xl bg-[#0B0D12] border border-white/6">
+            <div className="p-3 rounded-xl bg-orbit-bg border border-white/6">
               <span className="block text-[10px] text-slate-500">No-Spend Days</span>
               <span className="text-base font-bold font-mono-num text-emerald-400">
                 {habitAnalytics.noSpendDays} <span className="text-[10px] font-normal text-slate-400">of {habitAnalytics.spanDays}d</span>
               </span>
             </div>
-            <div className="p-3 rounded-xl bg-[#0B0D12] border border-white/6">
+            <div className="p-3 rounded-xl bg-orbit-bg border border-white/6">
               <span className="block text-[10px] text-slate-500">Peak Spend Day</span>
               <span className="text-base font-bold text-rose-400">
                 {habitAnalytics.peakDay?.day || '—'}
@@ -763,7 +763,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       {/* Row 7: Time-of-Day Rhythm + Ticket Size + Most Frequent Habits */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Time of Day */}
-        <div className="rounded-2xl bg-[#12151E] border border-white/8 p-5 space-y-3">
+        <div className="rounded-2xl bg-orbit-card border border-white/8 p-5 space-y-3">
           <h3 className="text-sm font-semibold text-white flex items-center gap-2">
             <Clock className="w-4 h-4 text-sky-400" /> When You Spend
           </h3>
@@ -788,7 +788,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
         </div>
 
         {/* Ticket Size Distribution */}
-        <div className="rounded-2xl bg-[#12151E] border border-white/8 p-5 space-y-3">
+        <div className="rounded-2xl bg-orbit-card border border-white/8 p-5 space-y-3">
           <h3 className="text-sm font-semibold text-white">Spend Size Distribution</h3>
           <div className="space-y-2.5">
             {habitAnalytics.ticketBuckets.map((tb) => {
@@ -811,7 +811,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
         </div>
 
         {/* Most Frequent Habits */}
-        <div className="rounded-2xl bg-[#12151E] border border-white/8 p-5 space-y-3">
+        <div className="rounded-2xl bg-orbit-card border border-white/8 p-5 space-y-3">
           <h3 className="text-sm font-semibold text-white flex items-center gap-2">
             <Repeat className="w-4 h-4 text-emerald-400" /> Most Frequent Habits
           </h3>
@@ -823,7 +823,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                   key={h.category}
                   type="button"
                   onClick={() => onDrillDownCategory(h.category)}
-                  className="w-full flex items-center justify-between gap-2 text-xs p-2 rounded-xl bg-[#0B0D12] border border-white/6 hover:border-emerald-500/40 transition text-left"
+                  className="w-full flex items-center justify-between gap-2 text-xs p-2 rounded-xl bg-orbit-bg border border-white/6 hover:border-emerald-500/40 transition text-left"
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <span className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${iconStyle.bg} ${iconStyle.text}`}>

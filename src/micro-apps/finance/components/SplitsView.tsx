@@ -30,7 +30,7 @@ export const SplitsView: React.FC<SplitsViewProps> = (props) => {
               className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold transition ${
                 showFriendsDir
                   ? 'bg-indigo-500/20 border-indigo-500/40 text-indigo-300'
-                  : 'bg-[#12151E] border-white/10 text-slate-200 hover:border-white/20'
+                  : 'bg-orbit-card border-white/10 text-slate-200 hover:border-white/20'
               }`}
             >
               <BookUser className="w-3.5 h-3.5 text-indigo-400" />
@@ -48,22 +48,22 @@ export const SplitsView: React.FC<SplitsViewProps> = (props) => {
       </div>
       <SplitsDirectoryForms ctx={ctx} />
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <div className="p-4 rounded-2xl bg-[#12151E] border border-emerald-500/25">
+        <div className="p-4 rounded-2xl bg-orbit-card border border-emerald-500/25">
           <span className="block text-[10px] uppercase tracking-wider text-emerald-400">Friends Owe You</span>
           <span className="text-2xl font-bold font-mono-num text-emerald-400">{formatINR(globalTotals.owedToMe)}</span>
         </div>
-        <div className="p-4 rounded-2xl bg-[#12151E] border border-rose-500/25">
+        <div className="p-4 rounded-2xl bg-orbit-card border border-rose-500/25">
           <span className="block text-[10px] uppercase tracking-wider text-rose-400">You Owe Friends</span>
           <span className="text-2xl font-bold font-mono-num text-rose-400">{formatINR(globalTotals.iOwe)}</span>
         </div>
-        <div className="p-4 rounded-2xl bg-[#12151E] border border-white/8">
+        <div className="p-4 rounded-2xl bg-orbit-card border border-white/8">
           <span className="block text-[10px] uppercase tracking-wider text-slate-400">Active Split Groups</span>
           <span className="text-2xl font-bold font-mono-num text-white">{groups.length}</span>
         </div>
       </div>
 
       {groups.length === 0 ? (
-        <div className="rounded-2xl bg-[#12151E] border border-dashed border-white/10 p-10 text-center space-y-2">
+        <div className="rounded-2xl bg-orbit-card border border-dashed border-white/10 p-10 text-center space-y-2">
           <Sparkles className="w-6 h-6 text-emerald-400 mx-auto" />
           <p className="text-sm font-semibold text-white">No Split Groups Yet</p>
           <p className="text-xs text-slate-400 max-w-md mx-auto">
@@ -86,8 +86,8 @@ export const SplitsView: React.FC<SplitsViewProps> = (props) => {
                   }}
                   className={`w-full text-left p-3.5 rounded-2xl border transition space-y-1.5 ${
                     isActive
-                      ? 'bg-[#12151E] border-emerald-500/45 shadow-sm'
-                      : 'bg-[#12151E]/60 border-white/6 hover:border-white/15'
+                      ? 'bg-orbit-card border-emerald-500/45 shadow-sm'
+                      : 'bg-orbit-card/60 border-white/6 hover:border-white/15'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">

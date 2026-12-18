@@ -237,7 +237,7 @@ export const MovieShareCardModal: React.FC<MovieShareCardModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
-      <div className="w-full max-w-md rounded-3xl bg-[#12151E] border border-white/15 shadow-2xl overflow-hidden">
+      <div className="w-full max-w-md rounded-3xl bg-orbit-card border border-white/15 shadow-2xl overflow-hidden">
         <div className="px-5 py-3.5 border-b border-white/10 flex items-center justify-between">
           <div className="text-xs font-extrabold text-white flex items-center gap-2">
             <Film className="w-4 h-4 text-emerald-400" />
@@ -260,7 +260,7 @@ export const MovieShareCardModal: React.FC<MovieShareCardModalProps> = ({
                 ? 'bg-gradient-to-b from-[#08221D] via-[#0B1218] to-[#05080D]'
                 : themeTone === 'crimson'
                 ? 'bg-gradient-to-b from-[#290E1B] via-[#130D16] to-[#08090E]'
-                : 'bg-gradient-to-b from-[#171C2A] via-[#0B0D12] to-[#06070A]'
+                : 'bg-gradient-to-b from-[#171C2A] via-orbit-bg to-[#06070A]'
             }`}
           >
             {item.backdropUrl && (

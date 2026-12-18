@@ -7,7 +7,7 @@ import type { AccountsViewController } from './useAccountsView';
 export const AccountsTableView: React.FC<{ ctx: AccountsViewController }> = ({ ctx }) => {
   const { accountInsights, accounts, addingBucketForAccount, bucketAmount, bucketCategory, bucketLabel, bucketSubCategory, categories, customAccountIcons, customCategoryIcons, expandedTableRows, filteredAccounts, handleBucketAmountChange, handleCreateBucket, handleDeleteBucket, handleMoveBucketAccount, handleToggleBucketRollover, onOpenCategoryLedger, onSelectAccount, setAddingBucketForAccount, setBucketAmount, setBucketCategory, setBucketLabel, setBucketSubCategory, setExpandedTableRows, subCategoriesMap } = ctx;
   return (
-        <div className="rounded-2xl bg-[#12151E] border border-white/8 overflow-hidden">
+        <div className="rounded-2xl bg-orbit-card border border-white/8 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
@@ -93,7 +93,7 @@ export const AccountsTableView: React.FC<{ ctx: AccountsViewController }> = ({ c
 
                       {/* Sub-dropdown Row: All Category Buckets inside this Account */}
                       {isOpen && (
-                        <tr className="bg-[#0B0D12]/80">
+                        <tr className="bg-orbit-bg/80">
                           <td colSpan={6} className="px-6 py-3 font-sans">
                             <div className="space-y-2">
                               <div className="flex items-center justify-between">
@@ -117,7 +117,7 @@ export const AccountsTableView: React.FC<{ ctx: AccountsViewController }> = ({ c
                               {addingBucketForAccount === acc.name && (
                                 <form
                                   onSubmit={handleCreateBucket}
-                                  className="p-2.5 rounded-xl bg-[#12151E] border border-emerald-500/35 grid grid-cols-1 sm:grid-cols-5 gap-2 items-center"
+                                  className="p-2.5 rounded-xl bg-orbit-card border border-emerald-500/35 grid grid-cols-1 sm:grid-cols-5 gap-2 items-center"
                                 >
                                   <input
                                     type="text"
@@ -126,7 +126,7 @@ export const AccountsTableView: React.FC<{ ctx: AccountsViewController }> = ({ c
                                     placeholder="Bucket name (e.g. Internet, Sewage)"
                                     value={bucketLabel}
                                     onChange={(e) => setBucketLabel(e.target.value)}
-                                    className="px-2.5 py-1.5 rounded-lg bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+                                    className="px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
                                   />
                                   <select
                                     value={bucketCategory}
@@ -134,20 +134,20 @@ export const AccountsTableView: React.FC<{ ctx: AccountsViewController }> = ({ c
                                       setBucketCategory(e.target.value);
                                       setBucketSubCategory('');
                                     }}
-                                    className="px-2 py-1.5 rounded-lg bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+                                    className="px-2 py-1.5 rounded-lg bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
                                   >
                                     {categories.map((c) => (
-                                      <option key={c} value={c} className="bg-[#12151E]">{c}</option>
+                                      <option key={c} value={c} className="bg-orbit-card">{c}</option>
                                     ))}
                                   </select>
                                   <select
                                     value={bucketSubCategory}
                                     onChange={(e) => setBucketSubCategory(e.target.value)}
-                                    className="px-2 py-1.5 rounded-lg bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+                                    className="px-2 py-1.5 rounded-lg bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
                                   >
-                                    <option value="" className="bg-[#12151E]">All {bucketCategory}</option>
+                                    <option value="" className="bg-orbit-card">All {bucketCategory}</option>
                                     {(subCategoriesMap[bucketCategory] || []).map((sub) => (
-                                      <option key={sub} value={sub} className="bg-[#12151E]">{sub}</option>
+                                      <option key={sub} value={sub} className="bg-orbit-card">{sub}</option>
                                     ))}
                                   </select>
                                   <input
@@ -156,7 +156,7 @@ export const AccountsTableView: React.FC<{ ctx: AccountsViewController }> = ({ c
                                     placeholder="Payday Add ₹"
                                     value={bucketAmount}
                                     onChange={(e) => setBucketAmount(e.target.value)}
-                                    className="px-2.5 py-1.5 rounded-lg bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                                    className="px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/10 text-xs font-mono-num text-white focus:outline-none"
                                   />
                                   <div className="flex gap-1.5">
                                     <button type="submit" className="flex-1 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-semibold text-xs">
@@ -179,7 +179,7 @@ export const AccountsTableView: React.FC<{ ctx: AccountsViewController }> = ({ c
                                 <div className="rounded-xl border border-white/8 overflow-hidden">
                                   <table className="w-full text-[11px]">
                                     <thead>
-                                      <tr className="text-[10px] uppercase text-slate-500 bg-[#12151E] border-b border-white/6">
+                                      <tr className="text-[10px] uppercase text-slate-500 bg-orbit-card border-b border-white/6">
                                         <th className="text-left py-2 px-3">Category Bucket</th>
                                         <th className="text-right py-2 px-2">Prev Accum.</th>
                                         <th className="text-right py-2 px-2">Payday Add</th>
@@ -216,7 +216,7 @@ export const AccountsTableView: React.FC<{ ctx: AccountsViewController }> = ({ c
                                                 step="100"
                                                 value={item.allocated}
                                                 onChange={(e) => handleBucketAmountChange(item.id, parseFloat(e.target.value) || 0)}
-                                                className="w-20 px-1.5 py-0.5 rounded bg-[#12151E] border border-white/10 text-right text-white font-semibold focus:outline-none"
+                                                className="w-20 px-1.5 py-0.5 rounded bg-orbit-card border border-white/10 text-right text-white font-semibold focus:outline-none"
                                               />
                                             </td>
                                             <td className="py-2 px-2 text-right text-slate-300">{formatINR(item.spent)}</td>
@@ -237,10 +237,10 @@ export const AccountsTableView: React.FC<{ ctx: AccountsViewController }> = ({ c
                                                   value={item.account}
                                                   onChange={(e) => handleMoveBucketAccount(item.id, e.target.value)}
                                                   title="Move bucket to another account"
-                                                  className="px-1.5 py-0.5 rounded bg-[#12151E] border border-white/10 text-[10px] text-slate-300 focus:outline-none max-w-[120px]"
+                                                  className="px-1.5 py-0.5 rounded bg-orbit-card border border-white/10 text-[10px] text-slate-300 focus:outline-none max-w-[120px]"
                                                 >
                                                   {accounts.map((a) => (
-                                                    <option key={a.name} value={a.name} className="bg-[#12151E]">{a.name}</option>
+                                                    <option key={a.name} value={a.name} className="bg-orbit-card">{a.name}</option>
                                                   ))}
                                                 </select>
                                                 <button

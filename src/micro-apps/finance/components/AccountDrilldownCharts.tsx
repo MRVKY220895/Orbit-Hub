@@ -99,7 +99,7 @@ export const AccountDrilldownCharts: React.FC<AccountDrilldownChartsProps> = ({
   }, [account, allTransactions]);
 
   return (
-    <div className="rounded-2xl bg-[#12151E] border border-white/8 overflow-hidden">
+    <div className="rounded-2xl bg-orbit-card border border-white/8 overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-white/6">
         <div className="flex items-center gap-2">
           <TrendingUp className="w-4 h-4 text-emerald-400" />
@@ -108,7 +108,7 @@ export const AccountDrilldownCharts: React.FC<AccountDrilldownChartsProps> = ({
 
         <div className="flex items-center gap-2">
           {expanded && (
-            <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-[#0B0D12] border border-white/6">
+            <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-orbit-bg border border-white/6">
               <button
                 type="button"
                 onClick={() => setChartMode('balance')}
@@ -221,7 +221,7 @@ export const AccountDrilldownCharts: React.FC<AccountDrilldownChartsProps> = ({
                           key={cat}
                           type="button"
                           onClick={() => onSelectCategory?.(cat)}
-                          className="w-full flex items-center justify-between text-xs py-1.5 px-2 rounded-lg bg-[#0B0D12]/80 hover:bg-white/5 transition text-left"
+                          className="w-full flex items-center justify-between text-xs py-1.5 px-2 rounded-lg bg-orbit-bg/80 hover:bg-white/5 transition text-left"
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             <span className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${iconStyle.bg} ${iconStyle.text}`}>
@@ -250,7 +250,7 @@ export const AccountDrilldownCharts: React.FC<AccountDrilldownChartsProps> = ({
                     {analytics.transferPartners.map(([partner, flow]) => (
                       <div
                         key={partner}
-                        className="flex items-center justify-between gap-2 text-xs py-1.5 px-2.5 rounded-lg bg-[#0B0D12]/80"
+                        className="flex items-center justify-between gap-2 text-xs py-1.5 px-2.5 rounded-lg bg-orbit-bg/80"
                       >
                         <span className="text-slate-200 truncate">{partner}</span>
                         <div className="flex items-center gap-2.5 font-mono-num text-[11px] shrink-0">

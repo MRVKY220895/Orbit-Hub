@@ -4,12 +4,12 @@ import { STATUS_META, TYPE_META, type CommunityPost, type CommunityPostStatus, t
 import type { CommunityAppController } from './useCommunityApp';
 
 export const CommunityIssuesTab: React.FC<{ ctx: CommunityAppController }> = ({ ctx }) => {
-  const { body, canPost, cloud, commentDrafts, filterTab, filteredPosts, handleAddComment, handleAdminUpdate, handleCreatePost, handleDeletePost, handleToggleUpvote, isModerator, loading, moduleName, platform, postType, posts, releaseDrafts, section, setBody, setCommentDrafts, setFilterTab, setModuleName, setPlatform, setPostType, setReleaseDrafts, setSeverity, setTitle, severity, submitting, title } = ctx;
+  const { body, canPost, cloud, commentDrafts, filterTab, filteredPosts, handleAddComment, handleAdminUpdate, handleCreatePost, handleDeletePost, handleToggleUpvote, isModerator, loading, moduleName, platform, postComments, postType, posts, releaseDrafts, section, setBody, setCommentDrafts, setFilterTab, setModuleName, setPlatform, setPostType, setReleaseDrafts, setSeverity, setTitle, severity, submitting, title } = ctx;
   return (
     <>
       {section === 'issues' && (
         <div className="space-y-4">
-          <form onSubmit={handleCreatePost} className="p-4 rounded-2xl bg-[#12151E] border border-white/10 space-y-3">
+          <form onSubmit={handleCreatePost} className="p-4 rounded-2xl bg-orbit-card border border-white/10 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs font-bold text-white flex items-center gap-1.5">
                 <MessageSquare className="w-4 h-4 text-emerald-400" />
@@ -20,7 +20,7 @@ export const CommunityIssuesTab: React.FC<{ ctx: CommunityAppController }> = ({ 
               <select
                 value={postType}
                 onChange={(e) => setPostType(e.target.value as CommunityPostType)}
-                className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
               >
                 <option value="bug">🐞 Bug Report</option>
                 <option value="feature">✨ Feature Request</option>
@@ -30,7 +30,7 @@ export const CommunityIssuesTab: React.FC<{ ctx: CommunityAppController }> = ({ 
               <select
                 value={moduleName}
                 onChange={(e) => setModuleName(e.target.value)}
-                className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+                className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
               >
                 <option>Finances</option>
                 <option>Life Desk</option>
@@ -45,7 +45,7 @@ export const CommunityIssuesTab: React.FC<{ ctx: CommunityAppController }> = ({ 
               <select
                 value={platform}
                 onChange={(e) => setPlatform(e.target.value as CommunityPost['platform'])}
-                className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+                className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
               >
                 <option value="Windows">Windows</option>
                 <option value="macOS">macOS</option>
@@ -55,7 +55,7 @@ export const CommunityIssuesTab: React.FC<{ ctx: CommunityAppController }> = ({ 
               <select
                 value={severity}
                 onChange={(e) => setSeverity(e.target.value as NonNullable<CommunityPost['severity']>)}
-                className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+                className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
               >
                 <option value="low">Severity: Low</option>
                 <option value="medium">Severity: Medium</option>
@@ -67,7 +67,7 @@ export const CommunityIssuesTab: React.FC<{ ctx: CommunityAppController }> = ({ 
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Short title..."
-              className="w-full px-3.5 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="w-full px-3.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
               required
             />
             <textarea
@@ -75,7 +75,7 @@ export const CommunityIssuesTab: React.FC<{ ctx: CommunityAppController }> = ({ 
               value={body}
               onChange={(e) => setBody(e.target.value)}
               placeholder="Describe the bug source, steps to reproduce, or feature idea..."
-              className="w-full px-3.5 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="w-full px-3.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
               required
             />
             <div className="flex justify-end">
@@ -108,7 +108,7 @@ export const CommunityIssuesTab: React.FC<{ ctx: CommunityAppController }> = ({ 
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${
                   filterTab === id
                     ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/35'
-                    : 'bg-[#12151E] text-slate-400 border border-white/8 hover:text-white'
+                    : 'bg-orbit-card text-slate-400 border border-white/8 hover:text-white'
                 }`}
               >
                 {label}
@@ -124,7 +124,7 @@ export const CommunityIssuesTab: React.FC<{ ctx: CommunityAppController }> = ({ 
                 const hasUpvoted = Boolean(cloud.user && (post.upvoterUids || []).includes(cloud.user.uid));
                 const canDelete = isModerator || (cloud.user && cloud.user.uid === post.authorUid);
                 return (
-                  <div key={post.id} className="p-4 rounded-2xl bg-[#12151E] border border-white/10 space-y-3">
+                  <div key={post.id} className="p-4 rounded-2xl bg-orbit-card border border-white/10 space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -153,7 +153,7 @@ export const CommunityIssuesTab: React.FC<{ ctx: CommunityAppController }> = ({ 
                           className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1 cursor-pointer ${
                             hasUpvoted
                               ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
-                              : 'bg-[#0B0D12] border-white/10 text-slate-300'
+                              : 'bg-orbit-bg border-white/10 text-slate-300'
                           }`}
                         >
                           <ThumbsUp className="w-3.5 h-3.5" /> {(post.upvoterUids || []).length}
@@ -172,7 +172,7 @@ export const CommunityIssuesTab: React.FC<{ ctx: CommunityAppController }> = ({ 
                         <select
                           value={post.status}
                           onChange={(e) => handleAdminUpdate(post.id, { status: e.target.value as CommunityPostStatus })}
-                          className="px-2 py-1 rounded-lg bg-[#0B0D12] border border-emerald-500/30 text-[11px] text-white"
+                          className="px-2 py-1 rounded-lg bg-orbit-bg border border-emerald-500/30 text-[11px] text-white"
                         >
                           <option value="open">Open</option>
                           <option value="investigating">Investigating</option>
@@ -185,7 +185,7 @@ export const CommunityIssuesTab: React.FC<{ ctx: CommunityAppController }> = ({ 
                           value={releaseDrafts[post.id] ?? post.scheduledRelease ?? ''}
                           onChange={(e) => setReleaseDrafts((p) => ({ ...p, [post.id]: e.target.value }))}
                           placeholder="Release (e.g. v3.17.0)"
-                          className="px-2 py-1 rounded-lg bg-[#0B0D12] border border-emerald-500/30 text-[11px] text-amber-300 font-mono w-36"
+                          className="px-2 py-1 rounded-lg bg-orbit-bg border border-emerald-500/30 text-[11px] text-amber-300 font-mono w-36"
                         />
                         <button
                           type="button"
@@ -198,8 +198,13 @@ export const CommunityIssuesTab: React.FC<{ ctx: CommunityAppController }> = ({ 
                     )}
 
                     <div className="space-y-1.5 pt-2 border-t border-white/6">
-                      {(post.comments || []).map((c) => (
-                        <div key={c.id} className={`p-2.5 rounded-xl border text-xs ${c.isAdmin ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-[#0B0D12] border-white/6'}`}>
+                      {[
+                        ...(post.comments || []),
+                        ...(postComments[post.id] || []),
+                      ]
+                        .filter((c, idx, arr) => arr.findIndex((x) => x.id === c.id) === idx)
+                        .map((c) => (
+                        <div key={c.id} className={`p-2.5 rounded-xl border text-xs ${c.isAdmin ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-orbit-bg border-white/6'}`}>
                           <div className="flex items-center justify-between text-[10px] mb-0.5">
                             <span className="font-bold text-white flex items-center gap-1">
                               {c.authorName}
@@ -224,7 +229,7 @@ export const CommunityIssuesTab: React.FC<{ ctx: CommunityAppController }> = ({ 
                           value={commentDrafts[post.id] || ''}
                           onChange={(e) => setCommentDrafts((p) => ({ ...p, [post.id]: e.target.value }))}
                           placeholder="Reply..."
-                          className="flex-1 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                          className="flex-1 px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                         />
                         <button
                           type="button"

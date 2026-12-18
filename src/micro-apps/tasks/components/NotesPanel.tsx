@@ -210,7 +210,7 @@ export const NotesPanel: React.FC<NotesPanelProps> = ({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-[600px]">
       {/* PANE 1: NOTEBOOK SECTIONS (OneNote Colored Tabs) */}
-      <div className="lg:col-span-2 rounded-2xl bg-[#12151E] border border-white/8 p-3 flex flex-col justify-between gap-3">
+      <div className="lg:col-span-2 rounded-2xl bg-orbit-card border border-white/8 p-3 flex flex-col justify-between gap-3">
         <div className="space-y-2">
           <div className="flex items-center justify-between px-1">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
@@ -227,7 +227,7 @@ export const NotesPanel: React.FC<NotesPanelProps> = ({
           </div>
 
           {showAddSection && (
-            <form onSubmit={handleAddSection} className="p-2 rounded-xl bg-[#0B0D12] border border-emerald-500/35 space-y-2">
+            <form onSubmit={handleAddSection} className="p-2 rounded-xl bg-orbit-bg border border-emerald-500/35 space-y-2">
               <input
                 type="text"
                 required
@@ -235,7 +235,7 @@ export const NotesPanel: React.FC<NotesPanelProps> = ({
                 placeholder="Section name..."
                 value={newSecName}
                 onChange={(e) => setNewSecName(e.target.value)}
-                className="w-full px-2 py-1 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                className="w-full px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
               />
               <div className="flex items-center gap-1">
                 {SECTION_COLORS.map((col) => (
@@ -305,7 +305,7 @@ export const NotesPanel: React.FC<NotesPanelProps> = ({
       </div>
 
       {/* PANE 2: PAGES LIST */}
-      <div className="lg:col-span-3 rounded-2xl bg-[#12151E] border border-white/8 p-3 flex flex-col gap-3">
+      <div className="lg:col-span-3 rounded-2xl bg-orbit-card border border-white/8 p-3 flex flex-col gap-3">
         <div className="flex items-center gap-1.5">
           <div className="relative flex-1">
             <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
@@ -314,7 +314,7 @@ export const NotesPanel: React.FC<NotesPanelProps> = ({
               placeholder="Search all notes..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-8 pr-6 py-1.5 rounded-xl bg-[#0B0D12] border border-white/8 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500/60 focus:outline-none"
+              className="w-full pl-8 pr-6 py-1.5 rounded-xl bg-orbit-bg border border-white/8 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500/60 focus:outline-none"
             />
             {search && (
               <button
@@ -362,8 +362,8 @@ export const NotesPanel: React.FC<NotesPanelProps> = ({
                   onClick={() => setActivePageId(pg.id)}
                   className={`group p-2.5 rounded-xl border cursor-pointer transition space-y-1 ${
                     isSelected
-                      ? 'bg-[#0B0D12] border-emerald-500/45'
-                      : 'bg-[#0B0D12]/50 border-white/5 hover:border-white/15'
+                      ? 'bg-orbit-bg border-emerald-500/45'
+                      : 'bg-orbit-bg/50 border-white/5 hover:border-white/15'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-1.5">
@@ -403,7 +403,7 @@ export const NotesPanel: React.FC<NotesPanelProps> = ({
       </div>
 
       {/* PANE 3: RICH ONENOTE-STYLE CANVAS */}
-      <div className="lg:col-span-7 rounded-2xl bg-[#12151E] border border-white/8 flex flex-col overflow-hidden">
+      <div className="lg:col-span-7 rounded-2xl bg-orbit-card border border-white/8 flex flex-col overflow-hidden">
         {!activePage ? (
           <div className="flex-1 flex flex-col items-center justify-center p-10 text-center space-y-3">
             <BookOpen className="w-10 h-10 text-emerald-400/50" />
@@ -422,7 +422,7 @@ export const NotesPanel: React.FC<NotesPanelProps> = ({
         ) : (
           <>
             {/* Formatting Ribbon */}
-            <div className="px-3 py-2 bg-[#0B0D12] border-b border-white/8 flex flex-wrap items-center justify-between gap-2">
+            <div className="px-3 py-2 bg-orbit-bg border-b border-white/8 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-0.5">
                 {[
                   { icon: <Heading1 className="w-3.5 h-3.5" />, title: 'Heading 1', onClick: () => execFmt('formatBlock', 'H2') },
@@ -557,7 +557,7 @@ export const NotesPanel: React.FC<NotesPanelProps> = ({
                   }
                 }
               }}
-              className="flex-1 p-5 text-sm text-slate-200 leading-relaxed focus:outline-none overflow-y-auto min-h-[380px] [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-white [&_h2]:my-2 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:text-emerald-300 [&_h3]:my-1.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_blockquote]:border-l-2 [&_blockquote]:border-emerald-500 [&_blockquote]:pl-3 [&_blockquote]:italic [&_blockquote]:text-slate-400 [&_pre]:bg-[#0B0D12] [&_pre]:p-3 [&_pre]:rounded-xl [&_pre]:font-mono [&_pre]:text-xs"
+              className="flex-1 p-5 text-sm text-slate-200 leading-relaxed focus:outline-none overflow-y-auto min-h-[380px] [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-white [&_h2]:my-2 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:text-emerald-300 [&_h3]:my-1.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_blockquote]:border-l-2 [&_blockquote]:border-emerald-500 [&_blockquote]:pl-3 [&_blockquote]:italic [&_blockquote]:text-slate-400 [&_pre]:bg-orbit-bg [&_pre]:p-3 [&_pre]:rounded-xl [&_pre]:font-mono [&_pre]:text-xs"
             />
           </>
         )}

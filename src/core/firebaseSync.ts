@@ -34,6 +34,7 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import { getFirebaseInstances, isFirebaseConfigured } from './firebaseConfig';
+import { logDiagnostic } from './diagnostics';
 import { APP_VERSION } from './version';
 import {
   decryptVaultPayload,
@@ -442,7 +443,9 @@ export async function unlockAndStartRealtimeSync(passphrase: string): Promise<{ 
     inMemorySyncPassphrase = trimmed;
     try {
       sessionStorage.setItem(SESSION_PASSPHRASE_KEY, trimmed);
-    } catch {}
+    } catch (err) {
+      logDiagnostic('firebaseSync.cacheSessionPassphrase', err);
+    }
     emitStatus({ unlocked: true, syncing: false, lastError: null });
 
     // Start real-time snapshot listener across Web / Windows / macOS
@@ -629,7 +632,9 @@ export async function pushModuleDeltaToCloud(scopedAppId: string): Promise<boole
         lastKnownModuleUpdatedAt.set(docId, nowIso);
         emitStatus({ syncing: false, lastSyncedAt: nowIso, lastError: null });
         return true;
-      } catch {}
+      } catch (retryErr) {
+        logDiagnostic('firebaseSync.deltaPushRetry', retryErr);
+      }
     }
     emitStatus({ syncing: false, lastError: msg || 'Delta cloud push failed' });
     return false;
@@ -682,11 +687,19 @@ export async function resetCloudVault(): Promise<void> {
   dirtyModuleKeys.clear();
   try {
     await deleteDoc(doc(db, 'users', user.uid, 'orbitMeta', 'keyCanary'));
-  } catch {}
+  } catch (err) {
+    logDiagnostic('firebaseSync.resetCanary', err);
+  }
   try {
     const snap = await getDocs(collection(db, 'users', user.uid, 'orbitDocs'));
-    await Promise.all(snap.docs.map((d) => deleteDoc(d.ref).catch(() => {})));
-  } catch {}
+    await Promise.all(
+      snap.docs.map((d) =>
+        deleteDoc(d.ref).catch((err) => logDiagnostic('firebaseSync.resetDoc', err))
+      )
+    );
+  } catch (err) {
+    logDiagnostic('firebaseSync.resetDocsList', err);
+  }
   emitStatus({
     unlocked: false,
     liveConnected: false,

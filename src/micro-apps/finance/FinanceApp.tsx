@@ -327,7 +327,7 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
   return (
     <div className="flex flex-col h-full">
       {/* Sub-navigation bar + Unified Global Date Range Filter */}
-      <div className="sticky top-0 z-20 bg-[#0B0D12]/90 backdrop-blur-md border-b border-white/6 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <div className="sticky top-0 z-20 bg-orbit-bg/90 backdrop-blur-md border-b border-white/6 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
           {tabs.map((t) => {
             const active = tab === t.id;

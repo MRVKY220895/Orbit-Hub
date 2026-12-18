@@ -32,7 +32,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
   return (
     <div className="flex flex-col h-full">
       {/* Sub-navigation bar */}
-      <div className="sticky top-0 z-20 bg-[#0B0D12]/90 backdrop-blur-md border-b border-white/6 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <div className="sticky top-0 z-20 bg-orbit-bg/90 backdrop-blur-md border-b border-white/6 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
           {applyItemOrder(
             [
@@ -67,7 +67,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
         {tab === 'tasks' && (
           <div className="flex flex-wrap items-center gap-2 ml-auto">
             {/* Board / List / Agenda Switcher */}
-            <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-[#12151E] border border-white/8">
+            <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-orbit-card border border-white/8">
               {(
                 [
                   { id: 'kanban', label: 'Board', icon: <Kanban className="w-3 h-3" /> },
@@ -91,7 +91,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
               ))}
             </div>
             {/* Personal / Work Scope Filter */}
-            <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-[#12151E] border border-white/8">
+            <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-orbit-card border border-white/8">
               {(
                 [
                   { id: 'all', label: 'All' },
@@ -139,7 +139,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
               <button
                 type="button"
                 onClick={() => setTab('tasks')}
-                className="text-left rounded-2xl bg-[#12151E] border border-indigo-500/25 p-4 hover:border-indigo-400/60 transition"
+                className="text-left rounded-2xl bg-orbit-card border border-indigo-500/25 p-4 hover:border-indigo-400/60 transition"
               >
                 <div className="text-[10px] uppercase font-bold text-slate-400">Open Tasks</div>
                 <div className="text-2xl font-mono-num font-extrabold text-white mt-1">{stats.open}</div>
@@ -150,7 +150,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
               <button
                 type="button"
                 onClick={() => setTab('calendar')}
-                className="text-left rounded-2xl bg-[#12151E] border border-cyan-500/25 p-4 hover:border-cyan-400/60 transition"
+                className="text-left rounded-2xl bg-orbit-card border border-cyan-500/25 p-4 hover:border-cyan-400/60 transition"
               >
                 <div className="text-[10px] uppercase font-bold text-slate-400">Calendar Reminders</div>
                 <div className="text-2xl font-mono-num font-extrabold text-cyan-300 mt-1">
@@ -161,7 +161,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
               <button
                 type="button"
                 onClick={() => setTab('focus')}
-                className="text-left rounded-2xl bg-[#12151E] border border-amber-500/25 p-4 hover:border-amber-400/60 transition"
+                className="text-left rounded-2xl bg-orbit-card border border-amber-500/25 p-4 hover:border-amber-400/60 transition"
               >
                 <div className="text-[10px] uppercase font-bold text-slate-400">Focus Logged</div>
                 <div className="text-2xl font-mono-num font-extrabold text-amber-300 mt-1">
@@ -174,7 +174,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
               <button
                 type="button"
                 onClick={() => setTab('notes')}
-                className="text-left rounded-2xl bg-[#12151E] border border-emerald-500/25 p-4 hover:border-emerald-400/60 transition"
+                className="text-left rounded-2xl bg-orbit-card border border-emerald-500/25 p-4 hover:border-emerald-400/60 transition"
               >
                 <div className="text-[10px] uppercase font-bold text-slate-400">Notes & Vault</div>
                 <div className="text-2xl font-mono-num font-extrabold text-emerald-300 mt-1">
@@ -188,7 +188,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
 
             {/* Actionable Panels: Priority Deadlines + Upcoming Calendar Reminders */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-              <div className="lg:col-span-6 rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-2.5">
+              <div className="lg:col-span-6 rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
                     Due Today & Overdue ({deadlineGroups.overdue.length + deadlineGroups.today.length})
@@ -214,7 +214,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
                       return (
                         <div
                           key={task.id}
-                          className="p-2.5 rounded-xl bg-[#0B0D12] border border-white/6 flex items-center justify-between gap-2"
+                          className="p-2.5 rounded-xl bg-orbit-bg border border-white/6 flex items-center justify-between gap-2"
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             <button
@@ -242,7 +242,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
                 )}
               </div>
 
-              <div className="lg:col-span-6 rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-2.5">
+              <div className="lg:col-span-6 rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
                     Upcoming Reminders & Events
@@ -281,8 +281,8 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
                             key={r.id}
                             className={`p-2.5 rounded-xl border flex items-center justify-between gap-2.5 ${
                               isFeatured
-                                ? 'bg-gradient-to-r from-cyan-500/12 to-[#0B0D12] border-cyan-500/35'
-                                : 'bg-[#0B0D12] border-white/6'
+                                ? 'bg-gradient-to-r from-cyan-500/12 to-orbit-bg border-cyan-500/35'
+                                : 'bg-orbit-bg border-white/6'
                             }`}
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
@@ -317,7 +317,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
 
             {/* Life Desk Analytics Graphs */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-              <div className="lg:col-span-6 rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-2">
+              <div className="lg:col-span-6 rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
                   Tasks Pipeline Breakdown
                 </h3>
@@ -343,7 +343,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
                 </div>
               </div>
 
-              <div className="lg:col-span-6 rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-2">
+              <div className="lg:col-span-6 rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
                   Focus Minutes (Last 7 Days)
                 </h3>
@@ -426,10 +426,10 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
             {/* Compact KPI Strip + Search / Priority Filter */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="px-3 py-1.5 rounded-xl bg-[#12151E] border border-white/8 text-slate-300 font-mono-num">
+                <span className="px-3 py-1.5 rounded-xl bg-orbit-card border border-white/8 text-slate-300 font-mono-num">
                   Open: <strong className="text-white">{stats.open}</strong>
                 </span>
-                <span className="px-3 py-1.5 rounded-xl bg-[#12151E] border border-amber-500/25 text-amber-300 font-mono-num">
+                <span className="px-3 py-1.5 rounded-xl bg-orbit-card border border-amber-500/25 text-amber-300 font-mono-num">
                   In Progress: <strong>{stats.inProgress}</strong>
                 </span>
                 {stats.urgentOrOverdue > 0 && (
@@ -450,7 +450,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
                     placeholder="Search tasks or tags..."
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    className="pl-8 pr-7 py-1.5 rounded-xl bg-[#12151E] border border-white/8 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500/60 focus:outline-none w-44"
+                    className="pl-8 pr-7 py-1.5 rounded-xl bg-orbit-card border border-white/8 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500/60 focus:outline-none w-44"
                   />
                   {search && (
                     <button
@@ -466,13 +466,13 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
                 <select
                   value={priorityFilter}
                   onChange={(e) => setPriorityFilter(e.target.value as 'all' | TaskPriority)}
-                  className="px-2.5 py-1.5 rounded-xl bg-[#12151E] border border-white/8 text-xs text-slate-200 focus:outline-none"
+                  className="px-2.5 py-1.5 rounded-xl bg-orbit-card border border-white/8 text-xs text-slate-200 focus:outline-none"
                 >
-                  <option value="all" className="bg-[#12151E]">All Priorities</option>
-                  <option value="urgent" className="bg-[#12151E]">Urgent</option>
-                  <option value="high" className="bg-[#12151E]">High</option>
-                  <option value="medium" className="bg-[#12151E]">Medium</option>
-                  <option value="low" className="bg-[#12151E]">Low</option>
+                  <option value="all" className="bg-orbit-card">All Priorities</option>
+                  <option value="urgent" className="bg-orbit-card">Urgent</option>
+                  <option value="high" className="bg-orbit-card">High</option>
+                  <option value="medium" className="bg-orbit-card">Medium</option>
+                  <option value="low" className="bg-orbit-card">Low</option>
                 </select>
               </div>
             </div>
@@ -483,14 +483,14 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
                 <button
                   type="button"
                   onClick={() => setQuickAddOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#12151E] border border-white/8 hover:border-emerald-500/40 text-xs font-semibold text-slate-300 transition"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orbit-card border border-white/8 hover:border-emerald-500/40 text-xs font-semibold text-slate-300 transition"
                 >
                   <Plus className="w-3.5 h-3.5 text-emerald-400" /> Quick Add Task
                 </button>
               ) : (
                 <form
                   onSubmit={handleQuickAdd}
-                  className="rounded-2xl bg-[#12151E] border border-white/8 p-2.5 flex flex-wrap items-center gap-2"
+                  className="rounded-2xl bg-orbit-card border border-white/8 p-2.5 flex flex-wrap items-center gap-2"
                 >
                   <input
                     type="text"
@@ -498,23 +498,23 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
                     placeholder={`Quick add ${scope === 'work' ? 'Work' : 'Personal'} task and press Enter...`}
                     value={quickTitle}
                     onChange={(e) => setQuickTitle(e.target.value)}
-                    className="flex-1 min-w-[200px] px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/8 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500/60 focus:outline-none"
+                    className="flex-1 min-w-[200px] px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/8 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500/60 focus:outline-none"
                   />
                   <input
                     type="date"
                     value={quickDue}
                     onChange={(e) => setQuickDue(e.target.value)}
-                    className="px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/8 text-xs font-mono-num text-slate-200 focus:outline-none"
+                    className="px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/8 text-xs font-mono-num text-slate-200 focus:outline-none"
                   />
                   <select
                     value={quickPriority}
                     onChange={(e) => setQuickPriority(e.target.value as TaskPriority)}
-                    className="px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/8 text-xs text-slate-200 focus:outline-none"
+                    className="px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/8 text-xs text-slate-200 focus:outline-none"
                   >
-                    <option value="urgent" className="bg-[#12151E]">Urgent</option>
-                    <option value="high" className="bg-[#12151E]">High</option>
-                    <option value="medium" className="bg-[#12151E]">Medium</option>
-                    <option value="low" className="bg-[#12151E]">Low</option>
+                    <option value="urgent" className="bg-orbit-card">Urgent</option>
+                    <option value="high" className="bg-orbit-card">High</option>
+                    <option value="medium" className="bg-orbit-card">Medium</option>
+                    <option value="low" className="bg-orbit-card">Low</option>
                   </select>
                   <button
                     type="submit"
@@ -557,7 +557,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
                           setDraggingId(null);
                         }
                       }}
-                      className={`rounded-2xl bg-[#12151E] border p-3.5 space-y-3 min-h-[260px] transition ${
+                      className={`rounded-2xl bg-orbit-card border p-3.5 space-y-3 min-h-[260px] transition ${
                         isOver ? 'border-emerald-500/60 ring-2 ring-emerald-500/20' : 'border-white/8'
                       }`}
                     >
@@ -611,7 +611,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
                                   setEditingTask(task);
                                   setModalOpen(true);
                                 }}
-                                className="p-3 rounded-xl bg-[#0B0D12] border border-white/6 hover:border-emerald-500/40 cursor-pointer space-y-2 transition group"
+                                className="p-3 rounded-xl bg-orbit-bg border border-white/6 hover:border-emerald-500/40 cursor-pointer space-y-2 transition group"
                               >
                                 <div className="flex items-start justify-between gap-2">
                                   <span
@@ -705,7 +705,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
 
             {/* ================= VIEW 2: TO-DO LIST ================= */}
             {tasksView === 'list' && (
-              <div className="rounded-2xl bg-[#12151E] border border-white/8 divide-y divide-white/6 overflow-hidden">
+              <div className="rounded-2xl bg-orbit-card border border-white/8 divide-y divide-white/6 overflow-hidden">
                 {filteredTasks.length === 0 ? (
                   <p className="text-xs text-slate-500 py-10 text-center">
                     No tasks match your filter. Add one above!
@@ -780,10 +780,10 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
                           <select
                             value={task.status}
                             onChange={(e) => handleMoveStatus(task.id, e.target.value as TaskStatus)}
-                            className="px-2 py-1 rounded-lg bg-[#0B0D12] border border-white/10 text-[11px] text-slate-200 focus:outline-none"
+                            className="px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-[11px] text-slate-200 focus:outline-none"
                           >
                             {COLUMNS.map((c) => (
-                              <option key={c.id} value={c.id} className="bg-[#12151E]">
+                              <option key={c.id} value={c.id} className="bg-orbit-card">
                                 {c.title}
                               </option>
                             ))}
@@ -807,7 +807,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
                     { key: 'nodate', title: 'No Deadline Set', items: deadlineGroups.noDate, tone: 'text-slate-400 border-white/8' },
                   ] as const
                 ).map((grp) => (
-                  <div key={grp.key} className={`rounded-2xl bg-[#12151E] border ${grp.tone.split(' ')[1]} p-4 space-y-2.5`}>
+                  <div key={grp.key} className={`rounded-2xl bg-orbit-card border ${grp.tone.split(' ')[1]} p-4 space-y-2.5`}>
                     <div className="flex items-center justify-between">
                       <h3 className={`text-xs font-bold uppercase tracking-wider ${grp.tone.split(' ')[0]}`}>
                         {grp.title} ({grp.items.length})
@@ -822,7 +822,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
                           return (
                             <div
                               key={task.id}
-                              className="p-3 rounded-xl bg-[#0B0D12] border border-white/6 flex items-center justify-between gap-2"
+                              className="p-3 rounded-xl bg-orbit-bg border border-white/6 flex items-center justify-between gap-2"
                             >
                               <div className="flex items-center gap-2.5 min-w-0">
                                 <button

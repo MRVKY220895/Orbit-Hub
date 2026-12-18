@@ -1,4 +1,5 @@
 import type { TravelTrip } from './types';
+import { formatMoney, getActiveCurrency, getCurrencySymbol } from '../../core/currency';
 import { computeTripSettlements } from './store';
 
 function escXml(v: string | number | undefined | null): string {
@@ -179,11 +180,13 @@ export async function exportTripToPDF(
     .map((dayNum) => {
       const stops = trip.stops.filter((s) => s.dayNumber === dayNum);
       if (stops.length === 0) return '';
+      const sym = getCurrencySymbol(getActiveCurrency());
+      const fm = (n: number) => formatMoney(n, getActiveCurrency(), { decimals: 0 });
       return `
         <h3>Day ${dayNum}</h3>
         <table>
           <thead>
-            <tr><th>#</th><th>From → To</th><th>When</th><th>Dist / Drive</th><th>Est. ₹</th><th>Actual ₹</th><th>Notes</th></tr>
+            <tr><th>#</th><th>From → To</th><th>When</th><th>Dist / Drive</th><th>Est. ${sym}</th><th>Actual ${sym}</th><th>Notes</th></tr>
           </thead>
           <tbody>
             ${stops
@@ -196,8 +199,8 @@ export async function exportTripToPDF(
                 <td>${s.distanceFromPrevKm ? `${s.distanceFromPrevKm} km` : '-'} ${
                   s.travelMinsFromPrev ? `/ ${s.travelMinsFromPrev}m` : ''
                 }</td>
-                <td>₹${(s.estimatedCost || 0).toLocaleString()}</td>
-                <td>₹${(s.actualCost ?? 0).toLocaleString()}</td>
+                <td>${fm(s.estimatedCost || 0)}</td>
+                <td>${fm(s.actualCost ?? 0)}</td>
                 <td>${escXml(s.notes || '')}</td>
               </tr>`
               )
@@ -237,12 +240,12 @@ export async function exportTripToPDF(
   )} Nights · ${trip.travelers} Travelers
   </div>
   <div class="kpis">
-    <div class="kpi"><div class="lbl">Target Budget</div><div class="val">₹${trip.budgetTarget.toLocaleString()}</div></div>
-    <div class="kpi"><div class="lbl">Estimated Total</div><div class="val">₹${totalEst.toLocaleString()}</div></div>
-    <div class="kpi"><div class="lbl">Actual Spent</div><div class="val">₹${totalAct.toLocaleString()}</div></div>
-    <div class="kpi"><div class="lbl">Per Person (Actual)</div><div class="val">₹${Math.round(
+    <div class="kpi"><div class="lbl">Target Budget</div><div class="val">${formatMoney(trip.budgetTarget, getActiveCurrency(), { decimals: 0 })}</div></div>
+    <div class="kpi"><div class="lbl">Estimated Total</div><div class="val">${formatMoney(totalEst, getActiveCurrency(), { decimals: 0 })}</div></div>
+    <div class="kpi"><div class="lbl">Actual Spent</div><div class="val">${formatMoney(totalAct, getActiveCurrency(), { decimals: 0 })}</div></div>
+    <div class="kpi"><div class="lbl">Per Person (Actual)</div><div class="val">${formatMoney(Math.round(
       totalAct / Math.max(1, trip.travelers)
-    ).toLocaleString()}</div></div>
+    ), getActiveCurrency(), { decimals: 0 })}</div></div>
   </div>
 
   <h2>Day-by-Day Itinerary & Route</h2>
@@ -252,7 +255,7 @@ export async function exportTripToPDF(
   ${
     trip.stays.length === 0
       ? '<p>No stays added.</p>'
-      : `<table><thead><tr><th>Property</th><th>Dates</th><th>Est. ₹</th><th>Actual ₹</th><th>Ref</th></tr></thead><tbody>
+      : `<table><thead><tr><th>Property</th><th>Dates</th><th>Est. ${getCurrencySymbol(getActiveCurrency())}</th><th>Actual ${getCurrencySymbol(getActiveCurrency())}</th><th>Ref</th></tr></thead><tbody>
           ${trip.stays
             .map(
               (st) =>
@@ -260,9 +263,9 @@ export async function exportTripToPDF(
                   st.address || ''
                 )}</td><td>${escXml(st.checkIn)} → ${escXml(
                   st.checkOut
-                )}</td><td>₹${st.costTotal.toLocaleString()}</td><td>₹${(
-                  st.actualCost ?? 0
-                ).toLocaleString()}</td><td>${escXml(st.bookingRef || '-')}</td></tr>`
+                )}</td><td>${formatMoney(st.costTotal, getActiveCurrency(), { decimals: 0 })}</td><td>${formatMoney(
+                  st.actualCost ?? 0, getActiveCurrency(), { decimals: 0 }
+                )}</td><td>${escXml(st.bookingRef || '-')}</td></tr>`
             )
             .join('')}
         </tbody></table>`
@@ -272,7 +275,7 @@ export async function exportTripToPDF(
   ${
     trip.transports.length === 0
       ? '<p>No transport added.</p>'
-      : `<table><thead><tr><th>Mode</th><th>Carrier</th><th>Route</th><th>Date/Time</th><th>Est. ₹</th><th>Actual ₹</th></tr></thead><tbody>
+      : `<table><thead><tr><th>Mode</th><th>Carrier</th><th>Route</th><th>Date/Time</th><th>Est. ${getCurrencySymbol(getActiveCurrency())}</th><th>Actual ${getCurrencySymbol(getActiveCurrency())}</th></tr></thead><tbody>
           ${trip.transports
             .map(
               (tr) =>
@@ -280,9 +283,9 @@ export async function exportTripToPDF(
                   tr.title
                 )}</td><td>${escXml(tr.fromPlace)} → ${escXml(tr.toPlace)}</td><td>${escXml(
                   tr.dateTime || '-'
-                )}</td><td>₹${tr.cost.toLocaleString()}</td><td>₹${(
-                  tr.actualCost ?? 0
-                ).toLocaleString()}</td></tr>`
+                )}</td><td>${formatMoney(tr.cost, getActiveCurrency(), { decimals: 0 })}</td><td>${formatMoney(
+                  tr.actualCost ?? 0, getActiveCurrency(), { decimals: 0 }
+                )}</td></tr>`
             )
             .join('')}
         </tbody></table>`
@@ -296,7 +299,7 @@ export async function exportTripToPDF(
              (s) =>
                `<li><strong>${escXml(s.from)}</strong> pays <strong>${escXml(
                  s.to
-               )}</strong>: ₹${s.amount.toLocaleString()}</li>`
+               )}</strong>: ${formatMoney(s.amount, getActiveCurrency(), { decimals: 0 })}</li>`
            )
            .join('')}</ul>`
       : ''

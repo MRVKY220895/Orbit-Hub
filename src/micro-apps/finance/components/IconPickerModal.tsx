@@ -36,7 +36,7 @@ export const IconPickerModal: React.FC<IconPickerModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
-      <div className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl bg-[#12151E] border border-white/10 shadow-2xl overflow-hidden">
+      <div className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl bg-orbit-card border border-white/10 shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/8">
           <div className="flex items-center gap-3 min-w-0">
             <span
@@ -101,7 +101,7 @@ export const IconPickerModal: React.FC<IconPickerModalProps> = ({
                     className={`h-10 rounded-xl flex items-center justify-center border transition ${
                       active
                         ? 'border-emerald-500 scale-105'
-                        : 'border-white/8 bg-[#0B0D12] text-slate-400 hover:text-white hover:border-white/20'
+                        : 'border-white/8 bg-orbit-bg text-slate-400 hover:text-white hover:border-white/20'
                     }`}
                     style={
                       active

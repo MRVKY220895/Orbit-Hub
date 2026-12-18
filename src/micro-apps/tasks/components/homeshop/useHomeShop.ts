@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { orbitPrompt } from '../../../../shell/ConfirmDialog';
 import { fetchUrlPreview } from '../../../../core/urlPreview';
 import type { GroceryPantryItem, PantryStockStatus, RecipeItem, ReusableChecklist, WishlistItem } from '../../types';
 import { GROCERY_CATS, STOCK_META, formatINR, playCookChime } from './homeShopMeta';
@@ -400,7 +401,19 @@ export function useHomeShop({ groceryItems, wishlistItems, wishlistMembers, reci
 
   const handleCheckoutCheckedToFinance = async () => {
     if (checkedItems.length === 0) return;
-    const total = checkedTotal > 0 ? checkedTotal : Number(window.prompt('Enter total grocery bill amount (₹):', '500') || 0);
+    let total = checkedTotal;
+    if (total <= 0) {
+      const entered = await orbitPrompt({
+        title: 'Log Grocery Checkout',
+        message: 'Enter total grocery bill amount to record in Finances (or leave blank to skip):',
+        defaultValue: '500',
+        placeholder: 'e.g. 500',
+        confirmLabel: 'Continue',
+        cancelLabel: 'Skip',
+        inputType: 'number',
+      });
+      total = entered ? Number(entered) || 0 : 0;
+    }
     if (total > 0) {
       await onLogExpenseToFinance({
         amount: total,

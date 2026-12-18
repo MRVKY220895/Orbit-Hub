@@ -13,7 +13,7 @@ export const TravelStaysTransportTabs: React.FC<{ ctx: TravelAppController }> = 
               <div className="space-y-4">
                 <form
                   onSubmit={handleAddStay}
-                  className="rounded-2xl bg-[#12151E] border border-white/8 p-4 grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-end"
+                  className="rounded-2xl bg-orbit-card border border-white/8 p-4 grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-end"
                 >
                   <div className="col-span-2 sm:col-span-3">
                     <label className="text-[10px] text-slate-400 block mb-1">Hotel / Resort / Airbnb *</label>
@@ -22,7 +22,7 @@ export const TravelStaysTransportTabs: React.FC<{ ctx: TravelAppController }> = 
                       placeholder="Property name"
                       value={stayName}
                       onChange={(e) => setStayName(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                     />
                   </div>
                   <div className="col-span-2 sm:col-span-3">
@@ -32,7 +32,7 @@ export const TravelStaysTransportTabs: React.FC<{ ctx: TravelAppController }> = 
                       placeholder="Location for Maps"
                       value={stayAddr}
                       onChange={(e) => setStayAddr(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-2">
@@ -41,7 +41,7 @@ export const TravelStaysTransportTabs: React.FC<{ ctx: TravelAppController }> = 
                       type="date"
                       value={stayIn || activeTrip.startDate}
                       onChange={(e) => setStayIn(e.target.value)}
-                      className="w-full px-2 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+                      className="w-full px-2 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-2">
@@ -50,7 +50,7 @@ export const TravelStaysTransportTabs: React.FC<{ ctx: TravelAppController }> = 
                       type="date"
                       value={stayOut || activeTrip.endDate}
                       onChange={(e) => setStayOut(e.target.value)}
-                      className="w-full px-2 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+                      className="w-full px-2 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-1">
@@ -60,7 +60,7 @@ export const TravelStaysTransportTabs: React.FC<{ ctx: TravelAppController }> = 
                       placeholder="8000"
                       value={stayCost}
                       onChange={(e) => setStayCost(e.target.value)}
-                      className="w-full px-2 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+                      className="w-full px-2 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-1">
@@ -70,7 +70,7 @@ export const TravelStaysTransportTabs: React.FC<{ ctx: TravelAppController }> = 
                       placeholder="0"
                       value={stayActual}
                       onChange={(e) => setStayActual(e.target.value)}
-                      className="w-full px-2 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+                      className="w-full px-2 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
                     />
                   </div>
                   <div className="col-span-2 sm:col-span-10">
@@ -79,7 +79,7 @@ export const TravelStaysTransportTabs: React.FC<{ ctx: TravelAppController }> = 
                       placeholder="Booking Reference / Confirmation ID (optional)"
                       value={stayRef}
                       onChange={(e) => setStayRef(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                     />
                   </div>
                   <div className="col-span-2 sm:col-span-2">
@@ -97,7 +97,7 @@ export const TravelStaysTransportTabs: React.FC<{ ctx: TravelAppController }> = 
                   {activeTrip.stays.map((st) => (
                     <div
                       key={st.id}
-                      className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-2"
+                      className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-2"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
@@ -123,7 +123,7 @@ export const TravelStaysTransportTabs: React.FC<{ ctx: TravelAppController }> = 
                                   ),
                                 }));
                               }}
-                              className="w-20 px-1.5 py-0.5 rounded bg-[#0B0D12] border border-white/10 text-xs text-white"
+                              className="w-20 px-1.5 py-0.5 rounded bg-orbit-bg border border-white/10 text-xs text-white"
                             />
                           </label>
                         </div>
@@ -197,20 +197,20 @@ export const TravelStaysTransportTabs: React.FC<{ ctx: TravelAppController }> = 
               <div className="space-y-4">
                 <form
                   onSubmit={handleAddTransport}
-                  className="rounded-2xl bg-[#12151E] border border-white/8 p-4 grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-end"
+                  className="rounded-2xl bg-orbit-card border border-white/8 p-4 grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-end"
                 >
                   <div className="col-span-1 sm:col-span-2">
                     <label className="text-[10px] text-slate-400 block mb-1">Mode</label>
                     <select
                       value={trMode}
                       onChange={(e) => setTrMode(e.target.value as TripTransport['mode'])}
-                      className="w-full px-2 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                      className="w-full px-2 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                     >
-                      <option value="flight" className="bg-[#12151E]">Flight</option>
-                      <option value="train" className="bg-[#12151E]">Train</option>
-                      <option value="bus" className="bg-[#12151E]">Bus</option>
-                      <option value="car" className="bg-[#12151E]">Self Drive</option>
-                      <option value="cab" className="bg-[#12151E]">Cab / Taxi</option>
+                      <option value="flight" className="bg-orbit-card">Flight</option>
+                      <option value="train" className="bg-orbit-card">Train</option>
+                      <option value="bus" className="bg-orbit-card">Bus</option>
+                      <option value="car" className="bg-orbit-card">Self Drive</option>
+                      <option value="cab" className="bg-orbit-card">Cab / Taxi</option>
                     </select>
                   </div>
                   <div className="col-span-1 sm:col-span-3">
@@ -220,7 +220,7 @@ export const TravelStaysTransportTabs: React.FC<{ ctx: TravelAppController }> = 
                       placeholder="e.g., IndiGo 6E-204"
                       value={trTitle}
                       onChange={(e) => setTrTitle(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-2">
@@ -230,7 +230,7 @@ export const TravelStaysTransportTabs: React.FC<{ ctx: TravelAppController }> = 
                       placeholder="Origin"
                       value={trFrom}
                       onChange={(e) => setTrFrom(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-2">
@@ -240,7 +240,7 @@ export const TravelStaysTransportTabs: React.FC<{ ctx: TravelAppController }> = 
                       placeholder={activeTrip.destination}
                       value={trTo}
                       onChange={(e) => setTrTo(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-1">
@@ -250,7 +250,7 @@ export const TravelStaysTransportTabs: React.FC<{ ctx: TravelAppController }> = 
                       placeholder="4500"
                       value={trCost}
                       onChange={(e) => setTrCost(e.target.value)}
-                      className="w-full px-2 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+                      className="w-full px-2 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-2">
@@ -260,7 +260,7 @@ export const TravelStaysTransportTabs: React.FC<{ ctx: TravelAppController }> = 
                       placeholder="Optional"
                       value={trActual}
                       onChange={(e) => setTrActual(e.target.value)}
-                      className="w-full px-2 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+                      className="w-full px-2 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-5">
@@ -269,7 +269,7 @@ export const TravelStaysTransportTabs: React.FC<{ ctx: TravelAppController }> = 
                       placeholder="Departure Date & Time (e.g., Dec 20, 06:30 AM)"
                       value={trDateTime}
                       onChange={(e) => setTrDateTime(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-5">
@@ -278,7 +278,7 @@ export const TravelStaysTransportTabs: React.FC<{ ctx: TravelAppController }> = 
                       placeholder="PNR / Booking Ref (optional)"
                       value={trRef}
                       onChange={(e) => setTrRef(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                     />
                   </div>
                   <div className="col-span-2 sm:col-span-2">
@@ -296,7 +296,7 @@ export const TravelStaysTransportTabs: React.FC<{ ctx: TravelAppController }> = 
                   {activeTrip.transports.map((tr) => (
                     <div
                       key={tr.id}
-                      className="rounded-2xl bg-[#12151E] border border-white/8 p-3.5 flex flex-wrap items-center justify-between gap-2"
+                      className="rounded-2xl bg-orbit-card border border-white/8 p-3.5 flex flex-wrap items-center justify-between gap-2"
                     >
                       <div>
                         <div className="text-xs font-bold text-white flex items-center gap-2">
@@ -327,7 +327,7 @@ export const TravelStaysTransportTabs: React.FC<{ ctx: TravelAppController }> = 
                                 ),
                               }));
                             }}
-                            className="w-20 px-1.5 py-0.5 rounded bg-[#0B0D12] border border-white/10 text-xs text-white"
+                            className="w-20 px-1.5 py-0.5 rounded bg-orbit-bg border border-white/10 text-xs text-white"
                           />
                         </label>
                         <button

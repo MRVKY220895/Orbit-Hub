@@ -1,3 +1,5 @@
+import { formatMoney, getActiveCurrency } from '../../../../core/currency';
+import { logDiagnostic } from '../../../../core/diagnostics';
 import type { GroceryPantryItem, PantryStockStatus } from '../../types';
 
 export const GROCERY_CATS: GroceryPantryItem['category'][] = [
@@ -18,7 +20,7 @@ export const STOCK_META: Record<PantryStockStatus, { label: string; cls: string 
 };
 
 export const formatINR = (n: number) =>
-  new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n || 0);
+  formatMoney(n || 0, getActiveCurrency(), { decimals: 0 });
 
 export function playCookChime() {
   try {
@@ -34,5 +36,7 @@ export function playCookChime() {
     gain.connect(ctx.destination);
     osc.start();
     osc.stop(ctx.currentTime + 0.82);
-  } catch {}
+  } catch (err) {
+    logDiagnostic('homeShop.playCookChime', err);
+  }
 }

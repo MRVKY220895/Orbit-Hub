@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { logDiagnostic } from '../../../core/diagnostics';
 import { MousePointer2, Power, ShieldCheck, Terminal, Trash2, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
 
 interface WigglerLogEntry {
@@ -110,17 +111,23 @@ export const MouseWigglerCard: React.FC = () => {
     }
     try {
       await wakeLockRef.current?.release?.();
-    } catch {}
+    } catch (err) {
+      logDiagnostic('wiggler.releaseWakeLock', err);
+    }
     wakeLockRef.current = null;
     setWebWakeActive(false);
 
     try {
       oscRef.current?.stop();
       oscRef.current?.disconnect();
-    } catch {}
+    } catch (err) {
+      logDiagnostic('wiggler.stopOscillator', err);
+    }
     try {
       await audioCtxRef.current?.close();
-    } catch {}
+    } catch (err) {
+      logDiagnostic('wiggler.closeAudioCtx', err);
+    }
     oscRef.current = null;
     audioCtxRef.current = null;
     setAudioKeepAliveActive(false);
@@ -276,7 +283,7 @@ export const MouseWigglerCard: React.FC = () => {
 
   return (
     <div
-      className={`rounded-2xl bg-[#12151E] border p-4 space-y-3 transition ${
+      className={`rounded-2xl bg-orbit-card border p-4 space-y-3 transition ${
         active ? 'border-emerald-500/50 ring-1 ring-emerald-500/25' : 'border-white/8'
       }`}
     >
@@ -338,7 +345,7 @@ export const MouseWigglerCard: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-        <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/8">
+        <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-orbit-bg border border-white/8">
           <span className="text-[11px] text-slate-400">Interval</span>
           <select
             disabled={active}
@@ -346,15 +353,15 @@ export const MouseWigglerCard: React.FC = () => {
             onChange={(e) => setIntervalSec(Number(e.target.value))}
             className="bg-transparent text-xs font-mono-num text-white focus:outline-none disabled:opacity-50"
           >
-            <option value={15} className="bg-[#12151E]">15 sec</option>
-            <option value={30} className="bg-[#12151E]">30 sec</option>
-            <option value={60} className="bg-[#12151E]">1 min</option>
-            <option value={120} className="bg-[#12151E]">2 min</option>
-            <option value={240} className="bg-[#12151E]">4 min</option>
+            <option value={15} className="bg-orbit-card">15 sec</option>
+            <option value={30} className="bg-orbit-card">30 sec</option>
+            <option value={60} className="bg-orbit-card">1 min</option>
+            <option value={120} className="bg-orbit-card">2 min</option>
+            <option value={240} className="bg-orbit-card">4 min</option>
           </select>
         </label>
 
-        <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/8">
+        <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-orbit-bg border border-white/8">
           <span className="text-[11px] text-slate-400">Auto-Stop</span>
           <select
             disabled={active}
@@ -362,16 +369,16 @@ export const MouseWigglerCard: React.FC = () => {
             onChange={(e) => setDurationMin(Number(e.target.value))}
             className="bg-transparent text-xs font-mono-num text-white focus:outline-none disabled:opacity-50"
           >
-            <option value={30} className="bg-[#12151E]">30 min</option>
-            <option value={60} className="bg-[#12151E]">1 hour</option>
-            <option value={120} className="bg-[#12151E]">2 hours</option>
-            <option value={240} className="bg-[#12151E]">4 hours</option>
-            <option value={0} className="bg-[#12151E]">Until stopped</option>
+            <option value={30} className="bg-orbit-card">30 min</option>
+            <option value={60} className="bg-orbit-card">1 hour</option>
+            <option value={120} className="bg-orbit-card">2 hours</option>
+            <option value={240} className="bg-orbit-card">4 hours</option>
+            <option value={0} className="bg-orbit-card">Until stopped</option>
           </select>
         </label>
 
         <label
-          className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/8 ${
+          className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-orbit-bg border border-white/8 ${
             isElectron ? 'cursor-pointer' : 'opacity-70 cursor-not-allowed'
           }`}
           title={
@@ -422,7 +429,7 @@ export const MouseWigglerCard: React.FC = () => {
 
       {/* Live Activity Log Drawer */}
       {showLogs && (
-        <div className="rounded-xl bg-[#0B0D12] border border-white/8 p-2.5 space-y-1.5">
+        <div className="rounded-xl bg-orbit-bg border border-white/8 p-2.5 space-y-1.5">
           <div className="flex items-center justify-between text-[10px] text-slate-500">
             <span className="font-semibold uppercase tracking-wider flex items-center gap-1">
               <Terminal className="w-3 h-3 text-emerald-400" /> Activity Logs

@@ -13,14 +13,14 @@ export const TravelDashboardSection: React.FC<{ ctx: TravelAppController }> = ({
           <div className="space-y-5">
             {/* Travel KPIs */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="rounded-2xl bg-[#12151E] border border-emerald-500/25 p-4">
+              <div className="rounded-2xl bg-orbit-card border border-emerald-500/25 p-4">
                 <div className="text-[10px] uppercase font-bold text-slate-400">Active Trips</div>
                 <div className="text-2xl font-mono-num font-extrabold text-emerald-300 mt-1">
                   {tripBuckets.active.length}
                 </div>
                 <div className="text-[10px] text-slate-500">Currently underway</div>
               </div>
-              <div className="rounded-2xl bg-[#12151E] border border-cyan-500/25 p-4">
+              <div className="rounded-2xl bg-orbit-card border border-cyan-500/25 p-4">
                 <div className="text-[10px] uppercase font-bold text-slate-400">Next Planned</div>
                 <div className="text-2xl font-mono-num font-extrabold text-cyan-300 mt-1">
                   {tripBuckets.planned.length}
@@ -33,14 +33,14 @@ export const TravelDashboardSection: React.FC<{ ctx: TravelAppController }> = ({
                     : 'No upcoming dates'}
                 </div>
               </div>
-              <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4">
+              <div className="rounded-2xl bg-orbit-card border border-white/8 p-4">
                 <div className="text-[10px] uppercase font-bold text-slate-400">Inactive / Completed</div>
                 <div className="text-2xl font-mono-num font-extrabold text-slate-300 mt-1">
                   {tripBuckets.inactive.length}
                 </div>
                 <div className="text-[10px] text-slate-500">Past & archived trips</div>
               </div>
-              <div className="rounded-2xl bg-[#12151E] border border-amber-500/25 p-4">
+              <div className="rounded-2xl bg-orbit-card border border-amber-500/25 p-4">
                 <div className="text-[10px] uppercase font-bold text-slate-400">Total Travel Budget</div>
                 <div className="text-xl font-mono-num font-extrabold text-amber-300 mt-1">
                   ₹{tripBuckets.totalActual.toLocaleString()}
@@ -53,7 +53,7 @@ export const TravelDashboardSection: React.FC<{ ctx: TravelAppController }> = ({
 
             {/* Trip Budget vs Actuals Graph */}
             {db.trips.length > 0 && (
-              <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-2">
+              <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
                   Trip Budget vs Estimated vs Actual Spend (₹)
                 </h3>
@@ -86,7 +86,7 @@ export const TravelDashboardSection: React.FC<{ ctx: TravelAppController }> = ({
             )}
 
             {db.trips.length === 0 ? (
-              <div className="rounded-2xl bg-[#12151E] border border-white/8 p-10 text-center space-y-3">
+              <div className="rounded-2xl bg-orbit-card border border-white/8 p-10 text-center space-y-3">
                 <Compass className="w-10 h-10 text-cyan-400 mx-auto" />
                 <h2 className="text-base font-bold text-white">No trips planned yet</h2>
                 <p className="text-xs text-slate-400 max-w-md mx-auto">
@@ -129,7 +129,7 @@ export const TravelDashboardSection: React.FC<{ ctx: TravelAppController }> = ({
                     {sec.title} ({sec.items.length})
                   </h2>
                   {sec.items.length === 0 ? (
-                    <div className="rounded-2xl bg-[#12151E] border border-white/6 px-4 py-4 text-xs text-slate-500">
+                    <div className="rounded-2xl bg-orbit-card border border-white/6 px-4 py-4 text-xs text-slate-500">
                       No trips in {sec.title.toLowerCase()}.
                     </div>
                   ) : (
@@ -147,7 +147,7 @@ export const TravelDashboardSection: React.FC<{ ctx: TravelAppController }> = ({
                               setSelectedTripId(t.id);
                               setSelectedDay(1);
                             }}
-                            className={`rounded-2xl bg-[#12151E] border ${sec.accent.split(' ')[1]} p-4 space-y-2.5 cursor-pointer hover:border-emerald-400/60 transition`}
+                            className={`rounded-2xl bg-orbit-card border ${sec.accent.split(' ')[1]} p-4 space-y-2.5 cursor-pointer hover:border-emerald-400/60 transition`}
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div>

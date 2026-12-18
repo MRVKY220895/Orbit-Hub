@@ -12,20 +12,20 @@ export const SubStaffInvoicesTab: React.FC<{ ctx: SubStaffController }> = ({ ctx
         <div className="space-y-4">
           <form
             onSubmit={handleSaveInvoice}
-            className="p-4 rounded-2xl bg-[#12151E] border border-white/8 grid grid-cols-1 sm:grid-cols-6 gap-2.5"
+            className="p-4 rounded-2xl bg-orbit-card border border-white/8 grid grid-cols-1 sm:grid-cols-6 gap-2.5"
           >
             <input
               value={invVendor}
               onChange={(e) => setInvVendor(e.target.value)}
               placeholder="Vendor / Service (e.g. Urban Company, Apple)"
-              className="sm:col-span-2 px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="sm:col-span-2 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
               required
             />
             <input
               value={invNo}
               onChange={(e) => setInvNo(e.target.value)}
               placeholder="Invoice # (optional)"
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
             />
             <input
               type="number"
@@ -33,13 +33,13 @@ export const SubStaffInvoicesTab: React.FC<{ ctx: SubStaffController }> = ({ ctx
               value={invAmount}
               onChange={(e) => setInvAmount(e.target.value)}
               placeholder="Amount"
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
               required
             />
             <select
               value={invStatus}
               onChange={(e) => setInvStatus(e.target.value as InvoiceRecord['status'])}
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
             >
               <option value="unpaid">Unpaid</option>
               <option value="paid">Paid</option>
@@ -50,13 +50,13 @@ export const SubStaffInvoicesTab: React.FC<{ ctx: SubStaffController }> = ({ ctx
               value={invDue}
               onChange={(e) => setInvDue(e.target.value)}
               title="Due Date (optional)"
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
             />
             <input
               value={invCat}
               onChange={(e) => setInvCat(e.target.value)}
               placeholder="Category (Bills, Repairs, Electronics)"
-              className="sm:col-span-2 px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="sm:col-span-2 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
             />
             <button
               type="button"
@@ -101,7 +101,7 @@ export const SubStaffInvoicesTab: React.FC<{ ctx: SubStaffController }> = ({ ctx
               invoices.map((inv) => (
                 <div
                   key={inv.id}
-                  className="p-3.5 rounded-2xl bg-[#12151E] border border-white/10 flex flex-wrap items-center justify-between gap-3"
+                  className="p-3.5 rounded-2xl bg-orbit-card border border-white/10 flex flex-wrap items-center justify-between gap-3"
                 >
                   <div>
                     <div className="flex items-center gap-2">

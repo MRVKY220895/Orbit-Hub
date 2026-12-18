@@ -11,20 +11,20 @@ export const HomeShopRecipesTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
         <div className="space-y-4">
           <form
             onSubmit={handleSaveRecipe}
-            className="p-4 rounded-2xl bg-[#12151E] border border-white/8 space-y-2.5"
+            className="p-4 rounded-2xl bg-orbit-card border border-white/8 space-y-2.5"
           >
             <div className="grid grid-cols-1 sm:grid-cols-6 gap-2">
               <input
                 value={rName}
                 onChange={(e) => setRName(e.target.value)}
                 placeholder="Recipe Name (e.g. Paneer Butter Masala)"
-                className="sm:col-span-2 px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                className="sm:col-span-2 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                 required
               />
               <select
                 value={rMeal}
                 onChange={(e) => setRMeal(e.target.value as RecipeItem['mealType'])}
-                className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+                className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
               >
                 <option>Breakfast</option>
                 <option>Lunch</option>
@@ -36,7 +36,7 @@ export const HomeShopRecipesTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
               <select
                 value={rDiet}
                 onChange={(e) => setRDiet(e.target.value as RecipeItem['diet'])}
-                className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+                className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
               >
                 <option value="veg">Veg</option>
                 <option value="non-veg">Non-Veg</option>
@@ -48,14 +48,14 @@ export const HomeShopRecipesTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                 value={rPrep}
                 onChange={(e) => setRPrep(e.target.value)}
                 placeholder="Mins"
-                className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
               />
               <input
                 type="number"
                 value={rServings}
                 onChange={(e) => setRServings(e.target.value)}
                 placeholder="Servings"
-                className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
               />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -64,14 +64,14 @@ export const HomeShopRecipesTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                 value={rIngredientsRaw}
                 onChange={(e) => setRIngredientsRaw(e.target.value)}
                 placeholder={'Ingredients (one per line: Name - Qty)\nPaneer - 250g\nTomatoes - 3\nButter - 2 tbsp'}
-                className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white font-mono"
+                className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white font-mono"
               />
               <textarea
                 rows={3}
                 value={rSteps}
                 onChange={(e) => setRSteps(e.target.value)}
                 placeholder={'Steps (one step per line for Cook Mode!)\n1. Sauté onions & tomatoes\n2. Blend into smooth gravy\n3. Simmer with paneer for 8 mins'}
-                className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
               />
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -79,7 +79,7 @@ export const HomeShopRecipesTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                 value={rLink}
                 onChange={(e) => setRLink(e.target.value)}
                 placeholder="YouTube / Blog Recipe Link (optional)"
-                className="flex-1 min-w-[180px] px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+                className="flex-1 min-w-[180px] px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
               />
               {rLink.trim().startsWith('http') && (
                 <button
@@ -125,7 +125,7 @@ export const HomeShopRecipesTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
             {recipes
               .filter((r) => rDietFilter === 'all' || r.diet === rDietFilter)
               .map((r) => (
-                <div key={r.id} className="p-4 rounded-2xl bg-[#12151E] border border-white/10 space-y-2.5">
+                <div key={r.id} className="p-4 rounded-2xl bg-orbit-card border border-white/10 space-y-2.5">
                   <div className="flex items-start gap-3">
                     {r.imageUrl && (
                       <img src={r.imageUrl} alt={r.name} className="w-16 h-16 rounded-xl object-cover border border-white/10 shrink-0" />
@@ -156,7 +156,7 @@ export const HomeShopRecipesTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                   {r.ingredients.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
                       {r.ingredients.map((ing, idx) => (
-                        <span key={idx} className="px-2 py-0.5 rounded-lg bg-[#0B0D12] border border-white/8 text-[11px] text-slate-300">
+                        <span key={idx} className="px-2 py-0.5 rounded-lg bg-orbit-bg border border-white/8 text-[11px] text-slate-300">
                           {ing.name} <span className="text-slate-500">({ing.qty})</span>
                         </span>
                       ))}

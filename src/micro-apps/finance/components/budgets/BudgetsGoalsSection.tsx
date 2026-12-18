@@ -30,7 +30,7 @@ export const BudgetsGoalsSection: React.FC<{ ctx: BudgetsViewController }> = ({ 
         {showAddGoal && (
           <form
             onSubmit={handleAddGoal}
-            className="rounded-2xl bg-[#12151E] border border-emerald-500/35 p-4 grid grid-cols-1 sm:grid-cols-6 gap-3 items-end"
+            className="rounded-2xl bg-orbit-card border border-emerald-500/35 p-4 grid grid-cols-1 sm:grid-cols-6 gap-3 items-end"
           >
             <div className="sm:col-span-2">
               <label className="block text-[11px] text-slate-400 mb-1">Goal Name</label>
@@ -40,7 +40,7 @@ export const BudgetsGoalsSection: React.FC<{ ctx: BudgetsViewController }> = ({ 
                 placeholder="e.g. House Downpayment, Car Fund..."
                 value={goalName}
                 onChange={(e) => setGoalName(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+                className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
               />
             </div>
             <div>
@@ -48,10 +48,10 @@ export const BudgetsGoalsSection: React.FC<{ ctx: BudgetsViewController }> = ({ 
               <select
                 value={goalKind}
                 onChange={(e) => setGoalKind(e.target.value as 'savings' | 'debt')}
-                className="w-full px-2.5 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+                className="w-full px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
               >
-                <option value="savings" className="bg-[#12151E]">Savings Goal</option>
-                <option value="debt" className="bg-[#12151E]">Debt / Loan Payoff</option>
+                <option value="savings" className="bg-orbit-card">Savings Goal</option>
+                <option value="debt" className="bg-orbit-card">Debt / Loan Payoff</option>
               </select>
             </div>
             <div>
@@ -59,11 +59,11 @@ export const BudgetsGoalsSection: React.FC<{ ctx: BudgetsViewController }> = ({ 
               <select
                 value={goalAccount}
                 onChange={(e) => setGoalAccount(e.target.value)}
-                className="w-full px-2.5 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+                className="w-full px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
               >
-                <option value="" className="bg-[#12151E]">None (Manual)</option>
+                <option value="" className="bg-orbit-card">None (Manual)</option>
                 {accounts.map((a) => (
-                  <option key={a.name} value={a.name} className="bg-[#12151E]">{a.name}</option>
+                  <option key={a.name} value={a.name} className="bg-orbit-card">{a.name}</option>
                 ))}
               </select>
             </div>
@@ -76,14 +76,14 @@ export const BudgetsGoalsSection: React.FC<{ ctx: BudgetsViewController }> = ({ 
                   placeholder="Target"
                   value={goalTarget}
                   onChange={(e) => setGoalTarget(e.target.value)}
-                  className="w-1/2 px-2 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                  className="w-1/2 px-2 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white focus:outline-none"
                 />
                 <input
                   type="number"
                   placeholder="/mo"
                   value={goalMonthly}
                   onChange={(e) => setGoalMonthly(e.target.value)}
-                  className="w-1/2 px-2 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                  className="w-1/2 px-2 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white focus:outline-none"
                 />
               </div>
             </div>
@@ -136,7 +136,7 @@ export const BudgetsGoalsSection: React.FC<{ ctx: BudgetsViewController }> = ({ 
             return (
               <div
                 key={g.id}
-                className="rounded-2xl bg-[#12151E] border border-white/8 p-4 flex items-center justify-between gap-4"
+                className="rounded-2xl bg-orbit-card border border-white/8 p-4 flex items-center justify-between gap-4"
               >
                 <div className="min-w-0 flex-1 space-y-2">
                   <div className="flex items-center justify-between gap-2">

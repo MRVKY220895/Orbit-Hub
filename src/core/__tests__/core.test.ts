@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { APP_VERSION } from '../version';
+import { formatMoney, getActiveCurrency, getCurrencyLocale, getCurrencySymbol, setActiveCurrency } from '../currency';
+import { clearDiagnostics, getDiagnostics, logDiagnostic } from '../diagnostics';
 import { estimateDataUrlBytes, isCompressibleImage } from '../imageCompress';
 import { encryptVaultPayload, decryptVaultPayload } from '../vaultCrypto';
 import { mergeFinanceDatabases } from '../../micro-apps/finance/store';
@@ -359,5 +361,47 @@ describe('Release Integrity & CSP Compliance', () => {
     expect(isCompressibleImage('audio/mpeg')).toBe(false);
     expect(estimateDataUrlBytes('data:image/png;base64,QUJD')).toBe(3);
     expect(estimateDataUrlBytes('data:image/png;base64,QUI=')).toBe(2);
+  });
+
+  it('ships valid macOS icon.icns and Windows icon.ico binaries', () => {
+    const icns = readFileSync(resolve(process.cwd(), 'build/icon.icns'));
+    expect(icns.subarray(0, 4).toString('ascii')).toBe('icns');
+    expect(icns.readUInt32BE(4)).toBe(icns.length);
+    const ico = readFileSync(resolve(process.cwd(), 'build/icon.ico'));
+    expect(ico.length).toBeGreaterThan(100);
+  });
+});
+
+describe('Multi-Currency Formatting & Diagnostics Ring Buffer', () => {
+  it('formats INR/USD/EUR/JPY accurately and tracks active profile currency', () => {
+    setActiveCurrency('INR');
+    expect(getActiveCurrency()).toBe('INR');
+    expect(getCurrencySymbol()).toBe('₹');
+    expect(getCurrencyLocale()).toBe('en-IN');
+    expect(formatMoney(125000, 'INR', { decimals: 0 })).toBe('₹1,25,000');
+    expect(formatMoney(150000, 'INR', { compact: true })).toBe('₹1.50L');
+
+    expect(formatMoney(1250.5, 'USD')).toBe('$1,250.50');
+    expect(formatMoney(2500000, 'USD', { compact: true })).toBe('$2.50M');
+    expect(getCurrencySymbol('EUR')).toBe('€');
+    expect(getCurrencySymbol('GBP')).toBe('£');
+    expect(formatMoney(5000, 'JPY')).toBe('¥5,000');
+
+    setActiveCurrency('USD');
+    expect(getActiveCurrency()).toBe('USD');
+    setActiveCurrency('INR');
+  });
+
+  it('records and caps non-fatal diagnostics cleanly', () => {
+    clearDiagnostics();
+    for (let i = 0; i < 60; i++) {
+      logDiagnostic('test.scope', new Error(`err-${i}`));
+    }
+    const list = getDiagnostics();
+    expect(list.length).toBe(50);
+    expect(list[0].message).toBe('err-10');
+    expect(list[49].message).toBe('err-59');
+    clearDiagnostics();
+    expect(getDiagnostics().length).toBe(0);
   });
 });

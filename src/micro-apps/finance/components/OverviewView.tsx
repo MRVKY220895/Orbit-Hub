@@ -34,7 +34,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
                   key={p.label}
                   type="button"
                   onClick={() => onQuickAddPreset(p.category, p.account)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#12151E] border border-white/8 hover:border-emerald-500/40 text-[11px] font-medium text-slate-200 transition"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-orbit-card border border-white/8 hover:border-emerald-500/40 text-[11px] font-medium text-slate-200 transition"
                 >
                   <span className={iconStyle.text}>{iconStyle.icon}</span>
                   <span>{p.label}</span>
@@ -46,7 +46,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
           <button
             type="button"
             onClick={onOpenPayday}
-            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#12151E] border border-white/10 hover:border-emerald-500/40 text-xs font-medium text-slate-200 transition"
+            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-orbit-card border border-white/10 hover:border-emerald-500/40 text-xs font-medium text-slate-200 transition"
           >
             {envelopeSummary.pendingTransfers > 0 ? (
               <>
@@ -86,7 +86,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
           </div>
         </div>
 
-        <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4">
+        <div className="rounded-2xl bg-orbit-card border border-white/8 p-4">
           <div className="flex items-center justify-between mb-2.5">
             <span className="text-xs font-medium text-slate-400">Income ({describeDateRange(dateRange)})</span>
             <div className="w-7 h-7 rounded-lg bg-emerald-500/15 flex items-center justify-center text-emerald-400">
@@ -106,7 +106,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
           </div>
         </div>
 
-        <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4">
+        <div className="rounded-2xl bg-orbit-card border border-white/8 p-4">
           <div className="flex items-center justify-between mb-2.5">
             <span className="text-xs font-medium text-slate-400">Spent vs Monthly Plan</span>
             <div className="w-7 h-7 rounded-lg bg-rose-500/15 flex items-center justify-center text-rose-400">
@@ -137,7 +137,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
           </div>
         </div>
 
-        <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4">
+        <div className="rounded-2xl bg-orbit-card border border-white/8 p-4">
           <div className="flex items-center justify-between mb-2.5">
             <span className="text-xs font-medium text-slate-400">Plan Remaining ({formatMonthLabel(activeMonth)})</span>
             <div className="w-7 h-7 rounded-lg bg-indigo-500/15 flex items-center justify-center text-indigo-400">
@@ -160,7 +160,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
 
       {/* Actual Account Balances Quick Strip (All Banks Visible Above the Fold) */}
       {accounts.length > 0 && (
-        <div className="rounded-2xl bg-[#12151E] border border-white/8 p-3.5 space-y-2.5">
+        <div className="rounded-2xl bg-orbit-card border border-white/8 p-3.5 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
               <Wallet className="w-3.5 h-3.5 text-emerald-400" /> Actual Account Balances ({accounts.length})
@@ -177,7 +177,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
                   key={acc.name}
                   type="button"
                   onClick={() => onSelectAccountLedger(acc.name)}
-                  className="text-left p-2.5 rounded-xl bg-[#0B0D12] border border-white/6 hover:border-emerald-500/40 transition flex flex-col justify-between gap-1.5"
+                  className="text-left p-2.5 rounded-xl bg-orbit-bg border border-white/6 hover:border-emerald-500/40 transition flex flex-col justify-between gap-1.5"
                 >
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span
@@ -213,7 +213,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
         const displayedEnvs = showAllEnvelopes ? filteredEnvs : filteredEnvs.slice(0, 6);
 
         return (
-          <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-3">
+          <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Layers className="w-4 h-4 text-indigo-400" />
@@ -223,7 +223,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {/* Filter Pill */}
-                <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-[#0B0D12] border border-white/8">
+                <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-orbit-bg border border-white/8">
                   {(
                     [
                       { id: 'all', label: 'All' },
@@ -246,7 +246,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
                 </div>
 
                 {/* Custom Layout Switcher */}
-                <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-[#0B0D12] border border-white/8">
+                <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-orbit-bg border border-white/8">
                   <button
                     type="button"
                     onClick={() => changeEnvViewMode('pie')}
@@ -316,7 +316,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
                       key={env.id}
                       type="button"
                       onClick={() => onSelectCategoryLedger(env.category)}
-                      className="text-left p-3 rounded-xl bg-[#0B0D12]/80 border border-white/6 hover:border-emerald-500/40 transition flex items-center justify-between gap-3"
+                      className="text-left p-3 rounded-xl bg-orbit-bg/80 border border-white/6 hover:border-emerald-500/40 transition flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0 flex-1 space-y-1.5">
                         <div className="flex items-center gap-2 min-w-0">
@@ -380,7 +380,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
                       key={env.id}
                       type="button"
                       onClick={() => onSelectCategoryLedger(env.category)}
-                      className="text-left p-2.5 rounded-xl bg-[#0B0D12]/80 border border-white/6 hover:border-emerald-500/40 transition space-y-1.5"
+                      className="text-left p-2.5 rounded-xl bg-orbit-bg/80 border border-white/6 hover:border-emerald-500/40 transition space-y-1.5"
                     >
                       <div className="flex items-center justify-between gap-1.5">
                         <div className="flex items-center gap-1.5 min-w-0">
@@ -446,7 +446,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
 
       {/* Upcoming Unpaid Bills Countdown Strip */}
       {envelopeSummary.upcomingBills.length > 0 && (
-        <div className="rounded-2xl bg-[#12151E] border border-amber-500/20 p-4 space-y-3">
+        <div className="rounded-2xl bg-orbit-card border border-amber-500/20 p-4 space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <CalendarClock className="w-4 h-4 text-amber-400" />
@@ -464,7 +464,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
               return (
                 <div
                   key={bill.id}
-                  className="p-2.5 rounded-xl bg-[#0B0D12] border border-white/6 flex flex-col justify-between gap-2"
+                  className="p-2.5 rounded-xl bg-orbit-bg border border-white/6 flex flex-col justify-between gap-2"
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <span className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${iconStyle.bg} ${iconStyle.text}`}>
@@ -505,7 +505,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-5 space-y-5">
           {/* Account Balances (with expandable Accumulated Category Buckets) */}
-          <div className="rounded-2xl bg-[#12151E] border border-white/8 p-5">
+          <div className="rounded-2xl bg-orbit-card border border-white/8 p-5">
             <div className="flex items-center justify-between mb-3">
               <div>
                 <h3 className="text-sm font-semibold text-white">Accounts & Balances</h3>
@@ -529,7 +529,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
                 return (
                   <div
                     key={acc.name}
-                    className="rounded-xl bg-[#0B0D12]/80 border border-white/5 overflow-hidden transition"
+                    className="rounded-xl bg-orbit-bg/80 border border-white/5 overflow-hidden transition"
                   >
                     <div className="flex items-center justify-between text-xs py-2 px-2.5 hover:bg-[#141824] transition">
                       <div className="flex items-center gap-2 min-w-0">
@@ -595,7 +595,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
 
                     {/* Expanded Accumulated Category Buckets */}
                     {isExpanded && accBuckets.length > 0 && (
-                      <div className="px-3 pb-2.5 pt-1.5 border-t border-white/5 space-y-1.5 bg-[#0E1118]/60">
+                      <div className="px-3 pb-2.5 pt-1.5 border-t border-white/5 space-y-1.5 bg-orbit-sidebar/60">
                         {accBuckets.map((b) => {
                           const catStyle = getCategoryIcon(b.category, 'expense', 'w-3 h-3', customCategoryIcons);
                           const over = b.remaining < 0;
@@ -633,7 +633,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
           </div>
 
           {/* Top Spending Categories */}
-          <div className="rounded-2xl bg-[#12151E] border border-white/8 p-5">
+          <div className="rounded-2xl bg-orbit-card border border-white/8 p-5">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-sm font-semibold text-white">Top Spending Categories</h3>
               <span className="text-[11px] font-mono-num text-slate-400">
@@ -685,7 +685,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
         {/* Right Column: Spending Pulse Chart + Recent Activity */}
         <div className="lg:col-span-7 space-y-5">
           {spendSparkline.length > 1 && (
-            <div className="rounded-2xl bg-[#12151E] border border-white/8 p-5">
+            <div className="rounded-2xl bg-orbit-card border border-white/8 p-5">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-sm font-semibold text-white">Spending Pulse</h3>
                 <span className="text-[11px] text-slate-400">{describeDateRange(dateRange)}</span>
@@ -718,7 +718,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
           )}
 
           {/* Recent Transactions (with Budget % Spent/Remaining + Unbudgeted Highlight Toggle) */}
-          <div className="rounded-2xl bg-[#12151E] border border-white/8 p-5">
+          <div className="rounded-2xl bg-orbit-card border border-white/8 p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div className="flex items-center gap-2.5">
                 <h3 className="text-sm font-semibold text-white">Recent Activity</h3>

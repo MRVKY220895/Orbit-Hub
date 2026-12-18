@@ -11,20 +11,20 @@ export const CommunityThreadsTab: React.FC<{ ctx: CommunityAppController }> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Left: Thread List + New Thread */}
           <div className="lg:col-span-4 space-y-3">
-            <form onSubmit={handleCreateThread} className="p-3.5 rounded-2xl bg-[#12151E] border border-white/10 space-y-2">
+            <form onSubmit={handleCreateThread} className="p-3.5 rounded-2xl bg-orbit-card border border-white/10 space-y-2">
               <div className="text-xs font-bold text-white">Start a Community Thread</div>
               <input
                 value={newThreadTitle}
                 onChange={(e) => setNewThreadTitle(e.target.value)}
                 placeholder="Thread topic (e.g. Ideas for v3.17)"
-                className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                 required
               />
               <div className="flex items-center gap-2">
                 <select
                   value={newThreadTopic}
                   onChange={(e) => setNewThreadTopic(e.target.value as CommunityThread['topic'])}
-                  className="flex-1 px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+                  className="flex-1 px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
                 >
                   <option>App Improvement</option>
                   <option>General Chat</option>
@@ -60,7 +60,7 @@ export const CommunityThreadsTab: React.FC<{ ctx: CommunityAppController }> = ({
                     className={`p-3 rounded-2xl border cursor-pointer transition ${
                       activeThreadId === t.id
                         ? 'bg-emerald-500/12 border-emerald-500/40'
-                        : 'bg-[#12151E] border-white/8 hover:border-white/20'
+                        : 'bg-orbit-card border-white/8 hover:border-white/20'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -97,7 +97,7 @@ export const CommunityThreadsTab: React.FC<{ ctx: CommunityAppController }> = ({
           </div>
 
           {/* Right: Active Thread Live Chat */}
-          <div className="lg:col-span-8 rounded-2xl bg-[#12151E] border border-white/10 flex flex-col min-h-[460px] max-h-[600px]">
+          <div className="lg:col-span-8 rounded-2xl bg-orbit-card border border-white/10 flex flex-col min-h-[460px] max-h-[600px]">
             {!activeThread ? (
               <div className="flex-1 flex items-center justify-center text-xs text-slate-500 p-8">
                 Select a thread on the left or start a new one to chat with the community.
@@ -153,7 +153,7 @@ export const CommunityThreadsTab: React.FC<{ ctx: CommunityAppController }> = ({
                             ? 'bg-emerald-500/10 border-emerald-500/30'
                             : m.authorRole === 'moderator'
                             ? 'bg-indigo-500/10 border-indigo-500/30'
-                            : 'bg-[#0B0D12] border-white/6'
+                            : 'bg-orbit-bg border-white/6'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2 mb-1">
@@ -202,7 +202,7 @@ export const CommunityThreadsTab: React.FC<{ ctx: CommunityAppController }> = ({
                         ? 'Write a message in this thread...'
                         : 'Sign in via Orbit Cloud to chat'
                     }
-                    className="flex-1 px-3.5 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                    className="flex-1 px-3.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                   />
                   <button
                     type="submit"

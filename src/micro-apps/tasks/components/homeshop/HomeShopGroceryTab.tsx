@@ -13,25 +13,25 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
           {/* Quick Add / Edit Bar */}
           <form
             onSubmit={handleSaveGroceryItem}
-            className="p-4 rounded-2xl bg-[#12151E] border border-white/8 grid grid-cols-1 sm:grid-cols-7 gap-2"
+            className="p-4 rounded-2xl bg-orbit-card border border-white/8 grid grid-cols-1 sm:grid-cols-7 gap-2"
           >
             <input
               value={gName}
               onChange={(e) => setGName(e.target.value)}
               placeholder="Item (e.g. Organic Milk, Basmati Rice)"
-              className="sm:col-span-2 px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="sm:col-span-2 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
               required
             />
             <input
               value={gQty}
               onChange={(e) => setGQty(e.target.value)}
               placeholder="Qty (e.g. 2L, 5kg)"
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
             />
             <select
               value={gCat}
               onChange={(e) => setGCat(e.target.value as GroceryPantryItem['category'])}
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
             >
               {GROCERY_CATS.map((c) => (
                 <option key={c} value={c}>
@@ -42,7 +42,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
             <select
               value={gStock}
               onChange={(e) => setGStock(e.target.value as PantryStockStatus)}
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
             >
               <option value="out_of_stock">Out of Stock (Buy)</option>
               <option value="running_low">Running Low</option>
@@ -54,7 +54,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
               value={gPrice}
               onChange={(e) => setGPrice(e.target.value)}
               placeholder="Est ₹"
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
             />
             <div className="flex items-center gap-1.5">
               <button
@@ -78,7 +78,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                 value={gLink}
                 onChange={(e) => setGLink(e.target.value)}
                 placeholder="Optional Store / Blinkit / Amazon Link (https://...)"
-                className="flex-1 min-w-[200px] px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/8 text-[11px] text-slate-200"
+                className="flex-1 min-w-[200px] px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/8 text-[11px] text-slate-200"
               />
               {gLink.trim().startsWith('http') && (
                 <button
@@ -95,7 +95,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
           </form>
 
           {/* Filter, View Switcher (List Default!) & Export Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-[#12151E] border border-white/8">
+          <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-orbit-card border border-white/8">
             <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
@@ -122,7 +122,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
               <select
                 value={gCatFilter}
                 onChange={(e) => setGCatFilter(e.target.value)}
-                className="px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-[11px] text-slate-300"
+                className="px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-[11px] text-slate-300"
               >
                 <option value="ALL">All Aisles</option>
                 {GROCERY_CATS.map((c) => (
@@ -137,14 +137,14 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                   value={gSearch}
                   onChange={(e) => setGSearch(e.target.value)}
                   placeholder="Search..."
-                  className="pl-7 pr-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-[11px] text-white w-28"
+                  className="pl-7 pr-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-[11px] text-white w-28"
                 />
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
               {/* List (Default) | Cards Switcher */}
-              <div className="flex items-center p-0.5 rounded-xl bg-[#0B0D12] border border-white/10">
+              <div className="flex items-center p-0.5 rounded-xl bg-orbit-bg border border-white/10">
                 <button
                   type="button"
                   onClick={() => setGViewMode('list')}
@@ -221,7 +221,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
               No items in this view. Add groceries above or send missing ingredients from Recipes!
             </div>
           ) : gViewMode === 'list' ? (
-            <div className="rounded-2xl bg-[#12151E] border border-white/10 divide-y divide-white/6 overflow-hidden">
+            <div className="rounded-2xl bg-orbit-card border border-white/10 divide-y divide-white/6 overflow-hidden">
               {filteredGrocery.map((item) => (
                 <div
                   key={item.id}
@@ -272,9 +272,9 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                     }
                     className={`px-2 py-0.5 rounded-lg border text-[10px] font-semibold cursor-pointer ${STOCK_META[item.stockStatus].cls}`}
                   >
-                    <option value="out_of_stock" className="bg-[#0B0D12] text-rose-300">Need to Buy</option>
-                    <option value="running_low" className="bg-[#0B0D12] text-amber-300">Running Low</option>
-                    <option value="in_pantry" className="bg-[#0B0D12] text-emerald-300">In Pantry</option>
+                    <option value="out_of_stock" className="bg-orbit-bg text-rose-300">Need to Buy</option>
+                    <option value="running_low" className="bg-orbit-bg text-amber-300">Running Low</option>
+                    <option value="in_pantry" className="bg-orbit-bg text-emerald-300">In Pantry</option>
                   </select>
                   <div className="flex items-center gap-1">
                     {item.link && (
@@ -314,7 +314,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                 <div
                   key={item.id}
                   className={`p-3.5 rounded-2xl border transition flex flex-col justify-between gap-2.5 ${
-                    item.checked ? 'bg-emerald-500/10 border-emerald-500/35' : 'bg-[#12151E] border-white/10'
+                    item.checked ? 'bg-emerald-500/10 border-emerald-500/35' : 'bg-orbit-card border-white/10'
                   }`}
                 >
                   <div className="flex items-start gap-2.5">
@@ -354,9 +354,9 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                       }
                       className={`px-2 py-0.5 rounded-lg border text-[10px] font-semibold ${STOCK_META[item.stockStatus].cls}`}
                     >
-                      <option value="out_of_stock" className="bg-[#0B0D12] text-rose-300">Need to Buy</option>
-                      <option value="running_low" className="bg-[#0B0D12] text-amber-300">Running Low</option>
-                      <option value="in_pantry" className="bg-[#0B0D12] text-emerald-300">In Pantry</option>
+                      <option value="out_of_stock" className="bg-orbit-bg text-rose-300">Need to Buy</option>
+                      <option value="running_low" className="bg-orbit-bg text-amber-300">Running Low</option>
+                      <option value="in_pantry" className="bg-orbit-bg text-emerald-300">In Pantry</option>
                     </select>
                     <div className="flex items-center gap-1">
                       <button type="button" onClick={() => startEditGrocery(item)} className="p-1 text-slate-400 hover:text-white cursor-pointer">

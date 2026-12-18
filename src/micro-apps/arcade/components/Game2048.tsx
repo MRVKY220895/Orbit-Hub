@@ -142,7 +142,7 @@ export const Game2048: React.FC<Game2048Props> = ({ highScore, onNewHighScore })
   return (
     <div className="flex flex-col items-center gap-4">
       <div className="w-full max-w-[440px] flex items-center justify-between text-xs font-mono-num">
-        <span className="px-3 py-1 rounded-xl bg-[#0B0D12] border border-white/10 text-white font-bold">
+        <span className="px-3 py-1 rounded-xl bg-orbit-bg border border-white/10 text-white font-bold">
           Score: {score}
         </span>
         <span className="px-3 py-1 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 font-bold inline-flex items-center gap-1">
@@ -157,7 +157,7 @@ export const Game2048: React.FC<Game2048Props> = ({ highScore, onNewHighScore })
         </button>
       </div>
 
-      <div className="p-3.5 rounded-2xl bg-[#0B0D12] border border-white/10 grid grid-cols-4 gap-3 w-[440px] max-w-full aspect-square">
+      <div className="p-3.5 rounded-2xl bg-orbit-bg border border-white/10 grid grid-cols-4 gap-3 w-[440px] max-w-full aspect-square">
         {grid.flat().map((val, idx) => (
           <div
             key={idx}

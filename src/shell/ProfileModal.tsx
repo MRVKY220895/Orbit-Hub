@@ -92,7 +92,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-md p-0 sm:p-4">
-      <div className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl bg-[#12151E] border border-white/10 shadow-2xl overflow-hidden">
+      <div className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl bg-orbit-card border border-white/10 shadow-2xl overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/8">
           <div className="flex items-center gap-2.5">
@@ -151,7 +151,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         <div className="p-5 space-y-5 max-h-[82vh] overflow-y-auto">
           {/* Unified Local -> Global Cloud Account Banner */}
           {!isOnboarding && (
-            <div className="p-3.5 rounded-2xl bg-[#0B0D12] border border-emerald-500/25 space-y-2.5">
+            <div className="p-3.5 rounded-2xl bg-orbit-bg border border-emerald-500/25 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
                   <div className="text-xs font-bold text-white flex flex-wrap items-center gap-1.5">
@@ -271,7 +271,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                       className={`flex items-center justify-between gap-3 p-3 rounded-xl border transition cursor-pointer ${
                         isActive
                           ? 'bg-emerald-500/10 border-emerald-500/40'
-                          : 'bg-[#0B0D12] border-white/8 hover:border-white/20'
+                          : 'bg-orbit-bg border-white/8 hover:border-white/20'
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
@@ -308,9 +308,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                               title="Admin-only: Assign role for this profile"
                               className={`px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase cursor-pointer bg-transparent ${ROLE_META[pRole].badgeCls}`}
                             >
-                              <option value="member" className="bg-[#12151E] text-white">Member</option>
-                              <option value="moderator" className="bg-[#12151E] text-white">Moderator</option>
-                              <option value="admin" className="bg-[#12151E] text-white">Admin</option>
+                              <option value="member" className="bg-orbit-card text-white">Member</option>
+                              <option value="moderator" className="bg-orbit-card text-white">Moderator</option>
+                              <option value="admin" className="bg-orbit-card text-white">Admin</option>
                             </select>
                           ) : (
                             <span
@@ -365,7 +365,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
           {(creating || isOnboarding) && (
             <form
               onSubmit={handleSubmit}
-              className="rounded-xl bg-[#0B0D12] border border-emerald-500/30 p-4 space-y-3.5"
+              className="rounded-xl bg-orbit-bg border border-emerald-500/30 p-4 space-y-3.5"
             >
               <div className="flex items-center gap-2 text-xs font-bold text-white">
                 <UserPlus className="w-4 h-4 text-emerald-400" />
@@ -381,7 +381,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   placeholder="e.g. Alex, Priya, Sam..."
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-[#12151E] border border-white/10 text-sm text-white focus:border-emerald-500 focus:outline-none"
+                  className="w-full px-3 py-2.5 rounded-xl bg-orbit-card border border-white/10 text-sm text-white focus:border-emerald-500 focus:outline-none"
                 />
               </div>
 
@@ -391,12 +391,12 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   <select
                     value={currency}
                     onChange={(e) => setCurrency(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl bg-[#12151E] border border-white/10 text-sm text-white focus:outline-none"
+                    className="w-full px-3 py-2.5 rounded-xl bg-orbit-card border border-white/10 text-sm text-white focus:outline-none"
                   >
-                    <option value="INR" className="bg-[#12151E]">INR (₹)</option>
-                    <option value="USD" className="bg-[#12151E]">USD ($)</option>
-                    <option value="EUR" className="bg-[#12151E]">EUR (€)</option>
-                    <option value="GBP" className="bg-[#12151E]">GBP (£)</option>
+                    <option value="INR" className="bg-orbit-card">INR (₹)</option>
+                    <option value="USD" className="bg-orbit-card">USD ($)</option>
+                    <option value="EUR" className="bg-orbit-card">EUR (€)</option>
+                    <option value="GBP" className="bg-orbit-card">GBP (£)</option>
                   </select>
                 </div>
 
@@ -409,7 +409,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     placeholder="Orbit Hub"
                     value={driveFolder}
                     onChange={(e) => setDriveFolder(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:border-emerald-500 focus:outline-none"
+                    className="w-full px-3 py-2.5 rounded-xl bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:border-emerald-500 focus:outline-none"
                   />
                 </div>
               </div>

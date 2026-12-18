@@ -9,7 +9,7 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
   const { accounts, activeMonth, categories, completedPayouts, completedTransfers, customCategoryIcons, editDraft, editingItemId, handleAddEnvelope, handleDeleteEnvelope, handleDirectPayout, handleEnvelopeAmountChange, handleExecuteAllRemaining, hubStayEnvelopes, inlineAddTarget, newAccount, newAmount, newCategory, newLabel, newSubCategory, openInlineAdd, pendingPayouts, pendingTransfers, plan, saveEditItem, setEditDraft, setEditingItemId, setInlineAddTarget, setNewAccount, setNewAmount, setNewCategory, setNewLabel, setNewSubCategory, setShowStep3Details, setSplitFilter, showStep3Details, splitFilter, startEditItem, subCategoriesMap, totalCompletedCount, totalPendingCount, unmarkKey } = ctx;
   const renderTransferCard = usePaydayTransferCard(ctx);
   return (
-          <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-4">
+          <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <button
                 type="button"
@@ -44,7 +44,7 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
             {showStep3Details && (
               <div className="space-y-4 pt-3 border-t border-white/6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1 p-1 rounded-xl bg-[#0B0D12] border border-white/8 w-fit">
+                  <div className="flex items-center gap-1 p-1 rounded-xl bg-orbit-bg border border-white/8 w-fit">
                     <button
                       type="button"
                       onClick={() => setSplitFilter('pending')}
@@ -100,7 +100,7 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                 {inlineAddTarget?.kind === 'new-bank' && (
                   <form
                     onSubmit={handleAddEnvelope}
-                    className="rounded-2xl bg-[#0B0D12] border border-emerald-500/35 p-4 space-y-3"
+                    className="rounded-2xl bg-orbit-bg border border-emerald-500/35 p-4 space-y-3"
                   >
                     <div className="flex items-center justify-between">
                       <div>
@@ -122,12 +122,12 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                         <select
                           value={newAccount}
                           onChange={(e) => setNewAccount(e.target.value)}
-                          className="w-full px-2.5 py-2 rounded-xl bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                          className="w-full px-2.5 py-2 rounded-xl bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                         >
                           {accounts
                             .filter((a) => a.name !== plan.hubAccount)
                             .map((a) => (
-                              <option key={a.name} value={a.name} className="bg-[#12151E]">{a.name}</option>
+                              <option key={a.name} value={a.name} className="bg-orbit-card">{a.name}</option>
                             ))}
                         </select>
                       </div>
@@ -140,7 +140,7 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                           placeholder="e.g. Internet, EMI..."
                           value={newLabel}
                           onChange={(e) => setNewLabel(e.target.value)}
-                          className="w-full px-2.5 py-2 rounded-xl bg-[#12151E] border border-white/10 text-xs text-white focus:border-emerald-500 focus:outline-none"
+                          className="w-full px-2.5 py-2 rounded-xl bg-orbit-card border border-white/10 text-xs text-white focus:border-emerald-500 focus:outline-none"
                         />
                       </div>
                       <div>
@@ -151,10 +151,10 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                             setNewCategory(e.target.value);
                             setNewSubCategory('');
                           }}
-                          className="w-full px-2.5 py-2 rounded-xl bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                          className="w-full px-2.5 py-2 rounded-xl bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                         >
                           {categories.map((c) => (
-                            <option key={c} value={c} className="bg-[#12151E]">{c}</option>
+                            <option key={c} value={c} className="bg-orbit-card">{c}</option>
                           ))}
                         </select>
                       </div>
@@ -163,11 +163,11 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                         <select
                           value={newSubCategory}
                           onChange={(e) => setNewSubCategory(e.target.value)}
-                          className="w-full px-2.5 py-2 rounded-xl bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                          className="w-full px-2.5 py-2 rounded-xl bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                         >
-                          <option value="" className="bg-[#12151E]">All {newCategory}</option>
+                          <option value="" className="bg-orbit-card">All {newCategory}</option>
                           {(subCategoriesMap[newCategory] || []).map((sub) => (
-                            <option key={sub} value={sub} className="bg-[#12151E]">{sub}</option>
+                            <option key={sub} value={sub} className="bg-orbit-card">{sub}</option>
                           ))}
                         </select>
                       </div>
@@ -182,7 +182,7 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                             placeholder="1000"
                             value={newAmount}
                             onChange={(e) => setNewAmount(e.target.value)}
-                            className="flex-1 min-w-0 px-2.5 py-2 rounded-xl bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                            className="flex-1 min-w-0 px-2.5 py-2 rounded-xl bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
                           />
                           <button
                             type="submit"
@@ -211,7 +211,7 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
               )}
 
               {(pendingPayouts.length > 0 || inlineAddTarget?.kind === 'direct') && (
-                <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-3">
+                <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-400">
                       Pending Direct Payouts ({pendingPayouts.length})
@@ -233,7 +233,7 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                   {inlineAddTarget?.kind === 'direct' && (
                     <form
                       onSubmit={handleAddEnvelope}
-                      className="rounded-xl bg-[#0B0D12] border border-amber-500/35 p-3 space-y-2.5"
+                      className="rounded-xl bg-orbit-bg border border-amber-500/35 p-3 space-y-2.5"
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-[11px] font-semibold text-amber-300">
@@ -255,16 +255,16 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                           placeholder="Payee / Label (e.g. Rent, Family Support)"
                           value={newLabel}
                           onChange={(e) => setNewLabel(e.target.value)}
-                          className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:border-amber-500 focus:outline-none"
+                          className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:border-amber-500 focus:outline-none"
                         />
                         <select
                           value={newAccount}
                           onChange={(e) => setNewAccount(e.target.value)}
                           title="Pay from which account"
-                          className="px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                          className="px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                         >
                           {accounts.map((a) => (
-                            <option key={a.name} value={a.name} className="bg-[#12151E]">From: {a.name}</option>
+                            <option key={a.name} value={a.name} className="bg-orbit-card">From: {a.name}</option>
                           ))}
                         </select>
                         <select
@@ -273,20 +273,20 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                             setNewCategory(e.target.value);
                             setNewSubCategory('');
                           }}
-                          className="px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                          className="px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                         >
                           {categories.map((c) => (
-                            <option key={c} value={c} className="bg-[#12151E]">{c}</option>
+                            <option key={c} value={c} className="bg-orbit-card">{c}</option>
                           ))}
                         </select>
                         <select
                           value={newSubCategory}
                           onChange={(e) => setNewSubCategory(e.target.value)}
-                          className="px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                          className="px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                         >
-                          <option value="" className="bg-[#12151E]">All {newCategory}</option>
+                          <option value="" className="bg-orbit-card">All {newCategory}</option>
                           {(subCategoriesMap[newCategory] || []).map((sub) => (
-                            <option key={sub} value={sub} className="bg-[#12151E]">{sub}</option>
+                            <option key={sub} value={sub} className="bg-orbit-card">{sub}</option>
                           ))}
                         </select>
                         <div className="flex gap-1.5">
@@ -298,7 +298,7 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                             placeholder="₹ Amount"
                             value={newAmount}
                             onChange={(e) => setNewAmount(e.target.value)}
-                            className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                            className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
                           />
                           <button
                             type="submit"
@@ -318,50 +318,50 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                         return (
                           <div
                             key={item.id}
-                            className="p-2.5 rounded-xl bg-[#0B0D12] border border-emerald-500/40 space-y-2"
+                            className="p-2.5 rounded-xl bg-orbit-bg border border-emerald-500/40 space-y-2"
                           >
                             <div className="grid grid-cols-2 gap-1.5">
                               <input
                                 type="text"
                                 value={editDraft.label}
                                 onChange={(e) => setEditDraft({ ...editDraft, label: e.target.value })}
-                                className="px-2 py-1 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                                className="px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                               />
                               <input
                                 type="number"
                                 step="100"
                                 value={editDraft.amount}
                                 onChange={(e) => setEditDraft({ ...editDraft, amount: parseFloat(e.target.value) || 0 })}
-                                className="px-2 py-1 rounded-lg bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                                className="px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
                               />
                             </div>
                             <div className="grid grid-cols-3 gap-1.5">
                               <select
                                 value={editDraft.account}
                                 onChange={(e) => setEditDraft({ ...editDraft, account: e.target.value })}
-                                className="px-1.5 py-1 rounded-lg bg-[#12151E] border border-white/10 text-[10px] text-white focus:outline-none"
+                                className="px-1.5 py-1 rounded-lg bg-orbit-card border border-white/10 text-[10px] text-white focus:outline-none"
                               >
                                 {accounts.map((a) => (
-                                  <option key={a.name} value={a.name} className="bg-[#12151E]">{a.name}</option>
+                                  <option key={a.name} value={a.name} className="bg-orbit-card">{a.name}</option>
                                 ))}
                               </select>
                               <select
                                 value={editDraft.category}
                                 onChange={(e) => setEditDraft({ ...editDraft, category: e.target.value, subCategory: undefined })}
-                                className="px-1.5 py-1 rounded-lg bg-[#12151E] border border-white/10 text-[10px] text-white focus:outline-none"
+                                className="px-1.5 py-1 rounded-lg bg-orbit-card border border-white/10 text-[10px] text-white focus:outline-none"
                               >
                                 {categories.map((c) => (
-                                  <option key={c} value={c} className="bg-[#12151E]">{c}</option>
+                                  <option key={c} value={c} className="bg-orbit-card">{c}</option>
                                 ))}
                               </select>
                               <select
                                 value={editDraft.subCategory || ''}
                                 onChange={(e) => setEditDraft({ ...editDraft, subCategory: e.target.value || undefined })}
-                                className="px-1.5 py-1 rounded-lg bg-[#12151E] border border-white/10 text-[10px] text-white focus:outline-none"
+                                className="px-1.5 py-1 rounded-lg bg-orbit-card border border-white/10 text-[10px] text-white focus:outline-none"
                               >
-                                <option value="" className="bg-[#12151E]">All {editDraft.category}</option>
+                                <option value="" className="bg-orbit-card">All {editDraft.category}</option>
                                 {(subCategoriesMap[editDraft.category] || []).map((sub) => (
-                                  <option key={sub} value={sub} className="bg-[#12151E]">{sub}</option>
+                                  <option key={sub} value={sub} className="bg-orbit-card">{sub}</option>
                                 ))}
                               </select>
                             </div>
@@ -390,7 +390,7 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                       return (
                         <div
                           key={item.id}
-                          className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#0B0D12] border border-white/6"
+                          className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-orbit-bg border border-white/6"
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${iconStyle.bg} ${iconStyle.text}`}>
@@ -409,7 +409,7 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                               step="100"
                               value={item.amount}
                               onChange={(e) => handleEnvelopeAmountChange(item.id, parseFloat(e.target.value) || 0)}
-                              className="w-20 px-2 py-1 rounded-lg bg-[#12151E] border border-white/10 text-right font-mono-num text-xs text-white focus:outline-none"
+                              className="w-20 px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-right font-mono-num text-xs text-white focus:outline-none"
                             />
                             <button
                               type="button"
@@ -442,7 +442,7 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
               )}
 
               {pendingTransfers.length === 0 && pendingPayouts.length === 0 && (
-                <div className="rounded-2xl bg-[#12151E] border border-emerald-500/25 p-8 text-center space-y-1">
+                <div className="rounded-2xl bg-orbit-card border border-emerald-500/25 p-8 text-center space-y-1">
                   <CheckCircle2 className="w-8 h-8 text-emerald-400 mx-auto mb-2" />
                   <p className="text-sm font-semibold text-white">All payday transfers & payouts are complete for {formatMonthLabel(activeMonth)}!</p>
                   <p className="text-xs text-slate-400">Switch to the Completed tab to review or undo any mark.</p>
@@ -466,7 +466,7 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
               )}
 
               {completedPayouts.length > 0 && (
-                <div className="rounded-2xl bg-[#12151E] border border-emerald-500/20 p-4 space-y-2.5">
+                <div className="rounded-2xl bg-orbit-card border border-emerald-500/20 p-4 space-y-2.5">
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-emerald-400">
                     Completed Direct Payouts ({completedPayouts.length})
                   </h3>
@@ -477,7 +477,7 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                       return (
                         <div
                           key={item.id}
-                          className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#0B0D12] border border-emerald-500/20"
+                          className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-orbit-bg border border-emerald-500/20"
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${iconStyle.bg} ${iconStyle.text}`}>
@@ -505,7 +505,7 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
               )}
 
               {splitFilter === 'completed' && completedTransfers.length === 0 && completedPayouts.length === 0 && (
-                <div className="rounded-2xl bg-[#12151E] border border-white/8 p-8 text-center">
+                <div className="rounded-2xl bg-orbit-card border border-white/8 p-8 text-center">
                   <p className="text-xs text-slate-400">No transfers marked completed for {formatMonthLabel(activeMonth)} yet.</p>
                 </div>
               )}
@@ -513,7 +513,7 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
           )}
 
           {/* Hub Daily Envelopes Summary */}
-          <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-3">
+          <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-semibold text-white">Stays in {plan.hubAccount} (Daily Envelopes)</h3>
@@ -536,7 +536,7 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
             {inlineAddTarget?.kind === 'stay' && (
               <form
                 onSubmit={handleAddEnvelope}
-                className="rounded-xl bg-[#0B0D12] border border-emerald-500/35 p-3 space-y-2.5"
+                className="rounded-xl bg-orbit-bg border border-emerald-500/35 p-3 space-y-2.5"
               >
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-semibold text-emerald-400">
@@ -558,7 +558,7 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                     placeholder="Budget label (e.g. Grocery, Milk)"
                     value={newLabel}
                     onChange={(e) => setNewLabel(e.target.value)}
-                    className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:border-emerald-500 focus:outline-none"
+                    className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:border-emerald-500 focus:outline-none"
                   />
                   <select
                     value={newCategory}
@@ -566,20 +566,20 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                       setNewCategory(e.target.value);
                       setNewSubCategory('');
                     }}
-                    className="px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                    className="px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                   >
                     {categories.map((c) => (
-                      <option key={c} value={c} className="bg-[#12151E]">{c}</option>
+                      <option key={c} value={c} className="bg-orbit-card">{c}</option>
                     ))}
                   </select>
                   <select
                     value={newSubCategory}
                     onChange={(e) => setNewSubCategory(e.target.value)}
-                    className="px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                    className="px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                   >
-                    <option value="" className="bg-[#12151E]">All {newCategory}</option>
+                    <option value="" className="bg-orbit-card">All {newCategory}</option>
                     {(subCategoriesMap[newCategory] || []).map((sub) => (
-                      <option key={sub} value={sub} className="bg-[#12151E]">{sub}</option>
+                      <option key={sub} value={sub} className="bg-orbit-card">{sub}</option>
                     ))}
                   </select>
                   <div className="flex gap-1.5">
@@ -591,7 +591,7 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                       placeholder="₹ Amount"
                       value={newAmount}
                       onChange={(e) => setNewAmount(e.target.value)}
-                      className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                      className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
                     />
                     <button
                       type="submit"
@@ -611,21 +611,21 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                   return (
                     <div
                       key={item.id}
-                      className="p-2.5 rounded-xl bg-[#0B0D12] border border-emerald-500/40 space-y-2"
+                      className="p-2.5 rounded-xl bg-orbit-bg border border-emerald-500/40 space-y-2"
                     >
                       <div className="grid grid-cols-2 gap-1.5">
                         <input
                           type="text"
                           value={editDraft.label}
                           onChange={(e) => setEditDraft({ ...editDraft, label: e.target.value })}
-                          className="px-2 py-1 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                          className="px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                         />
                         <input
                           type="number"
                           step="100"
                           value={editDraft.amount}
                           onChange={(e) => setEditDraft({ ...editDraft, amount: parseFloat(e.target.value) || 0 })}
-                          className="px-2 py-1 rounded-lg bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                          className="px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
                         />
                       </div>
                       <div className="grid grid-cols-3 gap-1.5">
@@ -639,29 +639,29 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                               mode: nextAcc === plan.hubAccount ? 'stay' : 'transfer',
                             });
                           }}
-                          className="px-1.5 py-1 rounded-lg bg-[#12151E] border border-white/10 text-[10px] text-white focus:outline-none"
+                          className="px-1.5 py-1 rounded-lg bg-orbit-card border border-white/10 text-[10px] text-white focus:outline-none"
                         >
                           {accounts.map((a) => (
-                            <option key={a.name} value={a.name} className="bg-[#12151E]">{a.name}</option>
+                            <option key={a.name} value={a.name} className="bg-orbit-card">{a.name}</option>
                           ))}
                         </select>
                         <select
                           value={editDraft.category}
                           onChange={(e) => setEditDraft({ ...editDraft, category: e.target.value, subCategory: undefined })}
-                          className="px-1.5 py-1 rounded-lg bg-[#12151E] border border-white/10 text-[10px] text-white focus:outline-none"
+                          className="px-1.5 py-1 rounded-lg bg-orbit-card border border-white/10 text-[10px] text-white focus:outline-none"
                         >
                           {categories.map((c) => (
-                            <option key={c} value={c} className="bg-[#12151E]">{c}</option>
+                            <option key={c} value={c} className="bg-orbit-card">{c}</option>
                           ))}
                         </select>
                         <select
                           value={editDraft.subCategory || ''}
                           onChange={(e) => setEditDraft({ ...editDraft, subCategory: e.target.value || undefined })}
-                          className="px-1.5 py-1 rounded-lg bg-[#12151E] border border-white/10 text-[10px] text-white focus:outline-none"
+                          className="px-1.5 py-1 rounded-lg bg-orbit-card border border-white/10 text-[10px] text-white focus:outline-none"
                         >
-                          <option value="" className="bg-[#12151E]">All {editDraft.category}</option>
+                          <option value="" className="bg-orbit-card">All {editDraft.category}</option>
                           {(subCategoriesMap[editDraft.category] || []).map((sub) => (
-                            <option key={sub} value={sub} className="bg-[#12151E]">{sub}</option>
+                            <option key={sub} value={sub} className="bg-orbit-card">{sub}</option>
                           ))}
                         </select>
                       </div>
@@ -690,7 +690,7 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                 return (
                   <div
                     key={item.id}
-                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/6 text-xs"
+                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/6 text-xs"
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <span className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${catIcon.bg} ${catIcon.text}`}>
@@ -709,7 +709,7 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                         step="100"
                         value={item.amount}
                         onChange={(e) => handleEnvelopeAmountChange(item.id, parseFloat(e.target.value) || 0)}
-                        className="w-20 px-1.5 py-0.5 rounded bg-[#12151E] border border-white/8 text-right font-mono-num text-xs text-white focus:outline-none"
+                        className="w-20 px-1.5 py-0.5 rounded bg-orbit-card border border-white/8 text-right font-mono-num text-xs text-white focus:outline-none"
                       />
                       <button
                         type="button"

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { orbitPrompt } from '../../../../shell/ConfirmDialog';
 import type { ComputedAccount } from '../../store';
 import type { SplitContact, SplitExpense, SplitGroup, SplitSettlement } from '../../types';
 import { buildTextSnapshot, computeGroupBalances, TransferSuggestion } from './splitsMeta';
@@ -307,7 +308,14 @@ export function useSplitsView({ groups, contacts = [], accounts, categories, onS
       setCopiedId(group.id);
       setTimeout(() => setCopiedId(null), 2200);
     } catch {
-      window.prompt('Copy snapshot text:', txt);
+      await orbitPrompt({
+        title: 'Copy Snapshot Text',
+        message: 'Clipboard access was blocked. Select and copy the text below:',
+        defaultValue: txt,
+        confirmLabel: 'Done',
+        cancelLabel: 'Close',
+        readOnly: true,
+      });
     }
   };
   return {

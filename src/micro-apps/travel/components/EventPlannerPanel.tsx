@@ -166,19 +166,19 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="rounded-2xl bg-[#12151E] border border-purple-500/25 p-4">
+          <div className="rounded-2xl bg-orbit-card border border-purple-500/25 p-4">
             <div className="text-[10px] uppercase font-bold text-slate-400">Upcoming Events</div>
             <div className="text-2xl font-mono-num font-extrabold text-purple-300 mt-1">
               {upcomingEvents.length}
             </div>
           </div>
-          <div className="rounded-2xl bg-[#12151E] border border-emerald-500/25 p-4">
+          <div className="rounded-2xl bg-orbit-card border border-emerald-500/25 p-4">
             <div className="text-[10px] uppercase font-bold text-slate-400">Total Guests Invited</div>
             <div className="text-2xl font-mono-num font-extrabold text-emerald-300 mt-1">
               {events.reduce((a, e) => a + e.guests.reduce((x, g) => x + g.partySize, 0), 0)}
             </div>
           </div>
-          <div className="rounded-2xl bg-[#12151E] border border-amber-500/25 p-4">
+          <div className="rounded-2xl bg-orbit-card border border-amber-500/25 p-4">
             <div className="text-[10px] uppercase font-bold text-slate-400">Total Vendor Budget</div>
             <div className="text-xl font-mono-num font-extrabold text-amber-300 mt-1">
               ₹
@@ -187,14 +187,14 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
                 .toLocaleString()}
             </div>
           </div>
-          <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4">
+          <div className="rounded-2xl bg-orbit-card border border-white/8 p-4">
             <div className="text-[10px] uppercase font-bold text-slate-400">Past Events</div>
             <div className="text-2xl font-mono-num font-extrabold text-slate-300 mt-1">{pastEvents.length}</div>
           </div>
         </div>
 
         {events.length === 0 ? (
-          <div className="rounded-2xl bg-[#12151E] border border-white/8 p-10 text-center space-y-3">
+          <div className="rounded-2xl bg-orbit-card border border-white/8 p-10 text-center space-y-3">
             <PartyPopper className="w-10 h-10 text-purple-400 mx-auto" />
             <p className="text-xs text-slate-400">
               No events planned yet. Create an event to manage guests, WhatsApp RSVPs, vendors, and timeline!
@@ -218,7 +218,7 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
                 <div
                   key={ev.id}
                   onClick={() => setSelectedId(ev.id)}
-                  className="rounded-2xl bg-[#12151E] border border-white/8 hover:border-purple-400/60 p-4 space-y-2.5 cursor-pointer transition"
+                  className="rounded-2xl bg-orbit-card border border-white/8 hover:border-purple-400/60 p-4 space-y-2.5 cursor-pointer transition"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -256,7 +256,7 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
     return (
       <form
         onSubmit={handleCreateEvent}
-        className="rounded-2xl bg-[#12151E] border border-purple-500/30 p-5 space-y-4 max-w-2xl mx-auto"
+        className="rounded-2xl bg-orbit-card border border-purple-500/30 p-5 space-y-4 max-w-2xl mx-auto"
       >
         <h2 className="text-base font-bold text-white flex items-center gap-2">
           <PartyPopper className="w-5 h-5 text-purple-400" /> Create New Event
@@ -270,7 +270,7 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
               placeholder="e.g., Birthday Dinner, Housewarming..."
               value={evTitle}
               onChange={(e) => setEvTitle(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
             />
           </div>
           <div>
@@ -278,10 +278,10 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
             <select
               value={evKind}
               onChange={(e) => setEvKind(e.target.value as EventKind)}
-              className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
             >
               {(Object.keys(KIND_META) as EventKind[]).map((k) => (
-                <option key={k} value={k} className="bg-[#12151E]">
+                <option key={k} value={k} className="bg-orbit-card">
                   {KIND_META[k].label}
                 </option>
               ))}
@@ -293,7 +293,7 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
               type="date"
               value={evDate}
               onChange={(e) => setEvDate(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+              className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
             />
           </div>
           <div>
@@ -302,7 +302,7 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
               type="time"
               value={evTime}
               onChange={(e) => setEvTime(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+              className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
             />
           </div>
           <div>
@@ -312,7 +312,7 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
               placeholder="Hall, Restaurant, Home..."
               value={evVenue}
               onChange={(e) => setEvVenue(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
             />
           </div>
           <div>
@@ -321,7 +321,7 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
               type="number"
               value={evBudget}
               onChange={(e) => setEvBudget(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+              className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
             />
           </div>
         </div>
@@ -350,7 +350,7 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -445,7 +445,7 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border transition ${
               innerTab === t.id
                 ? 'bg-purple-500/15 border-purple-500/40 text-purple-300'
-                : 'bg-[#12151E] border-white/8 text-slate-400 hover:text-white'
+                : 'bg-orbit-card border-white/8 text-slate-400 hover:text-white'
             }`}
           >
             {t.icon} {t.label}
@@ -472,21 +472,21 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
               setGPhone('');
               setGSize(1);
             }}
-            className="rounded-2xl bg-[#12151E] border border-white/8 p-3.5 flex flex-wrap gap-2 items-center"
+            className="rounded-2xl bg-orbit-card border border-white/8 p-3.5 flex flex-wrap gap-2 items-center"
           >
             <input
               type="text"
               placeholder="Guest / Family Name *"
               value={gName}
               onChange={(e) => setGName(e.target.value)}
-              className="flex-1 min-w-[160px] px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="flex-1 min-w-[160px] px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
             />
             <input
               type="text"
               placeholder="Phone (optional)"
               value={gPhone}
               onChange={(e) => setGPhone(e.target.value)}
-              className="w-36 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+              className="w-36 px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
             />
             <input
               type="number"
@@ -494,7 +494,7 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
               value={gSize}
               onChange={(e) => setGSize(Number(e.target.value))}
               title="Number of people"
-              className="w-20 px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+              className="w-20 px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
             />
             <button
               type="submit"
@@ -505,7 +505,7 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
             </button>
           </form>
 
-          <div className="rounded-2xl bg-[#12151E] border border-white/8 divide-y divide-white/6 overflow-hidden">
+          <div className="rounded-2xl bg-orbit-card border border-white/8 divide-y divide-white/6 overflow-hidden">
             {activeEvent!.guests.length === 0 ? (
               <p className="text-xs text-slate-400 text-center py-8">No guests added yet.</p>
             ) : (
@@ -528,11 +528,11 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
                           ),
                         }))
                       }
-                      className="px-2 py-1 rounded-lg bg-[#0B0D12] border border-white/10 text-[11px] text-white"
+                      className="px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-[11px] text-white"
                     >
-                      <option value="invited" className="bg-[#12151E]">Invited</option>
-                      <option value="confirmed" className="bg-[#12151E]">Confirmed ✓</option>
-                      <option value="declined" className="bg-[#12151E]">Declined</option>
+                      <option value="invited" className="bg-orbit-card">Invited</option>
+                      <option value="confirmed" className="bg-orbit-card">Confirmed ✓</option>
+                      <option value="declined" className="bg-orbit-card">Declined</option>
                     </select>
                     <button
                       type="button"
@@ -593,42 +593,42 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
               setVEst('');
               setVAct('');
             }}
-            className="rounded-2xl bg-[#12151E] border border-white/8 p-3.5 grid grid-cols-2 sm:grid-cols-12 gap-2 items-end"
+            className="rounded-2xl bg-orbit-card border border-white/8 p-3.5 grid grid-cols-2 sm:grid-cols-12 gap-2 items-end"
           >
             <input
               type="text"
               placeholder="Role (Venue/Catering)"
               value={vRole}
               onChange={(e) => setVRole(e.target.value)}
-              className="col-span-1 sm:col-span-2 px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="col-span-1 sm:col-span-2 px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
             />
             <input
               type="text"
               placeholder="Vendor Name *"
               value={vName}
               onChange={(e) => setVName(e.target.value)}
-              className="col-span-1 sm:col-span-3 px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="col-span-1 sm:col-span-3 px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
             />
             <input
               type="text"
               placeholder="Contact"
               value={vContact}
               onChange={(e) => setVContact(e.target.value)}
-              className="col-span-1 sm:col-span-2 px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="col-span-1 sm:col-span-2 px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
             />
             <input
               type="number"
               placeholder="Est ₹"
               value={vEst}
               onChange={(e) => setVEst(e.target.value)}
-              className="col-span-1 sm:col-span-2 px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+              className="col-span-1 sm:col-span-2 px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
             />
             <input
               type="number"
               placeholder="Actual ₹"
               value={vAct}
               onChange={(e) => setVAct(e.target.value)}
-              className="col-span-1 sm:col-span-1 px-2 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+              className="col-span-1 sm:col-span-1 px-2 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
             />
             <button
               type="submit"
@@ -643,7 +643,7 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
             {activeEvent!.vendors.map((v) => (
               <div
                 key={v.id}
-                className="rounded-2xl bg-[#12151E] border border-white/8 p-3.5 flex flex-wrap items-center justify-between gap-2"
+                className="rounded-2xl bg-orbit-card border border-white/8 p-3.5 flex flex-wrap items-center justify-between gap-2"
               >
                 <div>
                   <div className="text-xs font-bold text-white">
@@ -709,21 +709,21 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
               setCTime('');
               setCText('');
             }}
-            className="rounded-2xl bg-[#12151E] border border-white/8 p-3.5 flex gap-2"
+            className="rounded-2xl bg-orbit-card border border-white/8 p-3.5 flex gap-2"
           >
             <input
               type="text"
               placeholder="Time (e.g. 7:00 PM)"
               value={cTime}
               onChange={(e) => setCTime(e.target.value)}
-              className="w-32 px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="w-32 px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
             />
             <input
               type="text"
               placeholder="Run-of-show task / checklist item..."
               value={cText}
               onChange={(e) => setCText(e.target.value)}
-              className="flex-1 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="flex-1 px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
             />
             <button
               type="submit"
@@ -738,7 +738,7 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
             {activeEvent!.checklist.map((item) => (
               <div
                 key={item.id}
-                className="px-3.5 py-2.5 rounded-xl bg-[#12151E] border border-white/8 flex items-center justify-between gap-2"
+                className="px-3.5 py-2.5 rounded-xl bg-orbit-card border border-white/8 flex items-center justify-between gap-2"
               >
                 <button
                   type="button"

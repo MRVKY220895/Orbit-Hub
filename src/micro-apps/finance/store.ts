@@ -1,4 +1,5 @@
 import { loadMicroAppData, saveMicroAppData } from '../../core/db';
+import { formatMoney, getActiveCurrency } from '../../core/currency';
 import type {
   AccountMeta,
   CategoryBudget,
@@ -562,17 +563,7 @@ export function mergeFinanceDatabases(local: FinanceDatabase, remote: FinanceDat
 }
 
 export function formatINR(amount: number, compact = false): string {
-  const abs = Math.abs(amount);
-  const sign = amount < 0 ? '-' : '';
-  if (compact) {
-    if (abs >= 10000000) return `${sign}₹${(abs / 10000000).toFixed(2)}Cr`;
-    if (abs >= 100000) return `${sign}₹${(abs / 100000).toFixed(2)}L`;
-    if (abs >= 1000) return `${sign}₹${(abs / 1000).toFixed(1)}k`;
-  }
-  return `${sign}₹${abs.toLocaleString('en-IN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+  return formatMoney(amount, getActiveCurrency(), { compact });
 }
 
 export interface ComputedAccount extends AccountMeta {

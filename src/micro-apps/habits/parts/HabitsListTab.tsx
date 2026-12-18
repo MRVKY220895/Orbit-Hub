@@ -14,14 +14,14 @@ export const HabitsListTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =
             {/* Add Habit Form */}
             <form
               onSubmit={handleAddHabit}
-              className="rounded-2xl bg-[#12151E] border border-white/8 p-3.5 flex flex-wrap items-center gap-2.5"
+              className="rounded-2xl bg-orbit-card border border-white/8 p-3.5 flex flex-wrap items-center gap-2.5"
             >
               <input
                 type="text"
                 placeholder="New daily habit (e.g., Drink 3L Water, Read 20 min, Sleep 8h...)"
                 value={newHabitName}
                 onChange={(e) => setNewHabitName(e.target.value)}
-                className="flex-1 min-w-[200px] px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500/60 focus:outline-none"
+                className="flex-1 min-w-[200px] px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500/60 focus:outline-none"
               />
               <div className="flex items-center gap-1">
                 {HABIT_COLORS.map((c) => (
@@ -39,10 +39,10 @@ export const HabitsListTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =
               <select
                 value={newHabitTarget}
                 onChange={(e) => setNewHabitTarget(Number(e.target.value))}
-                className="px-2.5 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200 focus:outline-none"
+                className="px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200 focus:outline-none"
               >
                 {[3, 4, 5, 6, 7].map((n) => (
-                  <option key={n} value={n} className="bg-[#12151E]">
+                  <option key={n} value={n} className="bg-orbit-card">
                     {n} days/wk
                   </option>
                 ))}
@@ -57,7 +57,7 @@ export const HabitsListTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =
             </form>
 
             {/* 7-Day Habit Tracker Table */}
-            <div className="rounded-2xl bg-[#12151E] border border-white/8 overflow-hidden">
+            <div className="rounded-2xl bg-orbit-card border border-white/8 overflow-hidden">
               <div className="px-4 py-3 border-b border-white/6 flex items-center justify-between">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-slate-300">
                   7-Day Check-In Matrix
@@ -116,7 +116,7 @@ export const HabitsListTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =
                                     className={`w-7 h-7 rounded-lg mx-auto flex items-center justify-center border transition ${
                                       done
                                         ? 'text-slate-950 border-transparent'
-                                        : 'bg-[#0B0D12] border-white/10 hover:border-white/30 text-transparent'
+                                        : 'bg-orbit-bg border-white/10 hover:border-white/30 text-transparent'
                                     }`}
                                     style={done ? { backgroundColor: h.color } : undefined}
                                   >
@@ -149,7 +149,7 @@ export const HabitsListTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =
             </div>
 
             {/* 12-Week Combined Activity Heatmap */}
-            <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-3">
+            <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
                   <Calendar className="w-3.5 h-3.5 text-emerald-400" /> 12-Week Consistency Heatmap (Habits + Gym + Runs)

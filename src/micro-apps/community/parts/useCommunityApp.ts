@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { addDoc, collection, deleteDoc, doc, increment, onSnapshot, orderBy, query, setDoc, updateDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, getDocs, increment, onSnapshot, orderBy, query, setDoc, updateDoc, writeBatch, arrayUnion, arrayRemove } from 'firebase/firestore';
 import { getFirebaseInstances, isFirebaseConfigured } from '../../../core/firebaseConfig';
+import { logDiagnostic } from '../../../core/diagnostics';
 import { orbitConfirm } from '../../../shell/ConfirmDialog';
 import { clearRoleCache, isPrimaryCloudAdmin, resolveOrbitUserRole } from '../../../core/rbac';
 import type { OrbitUserRole } from '../../../core/rbac';
@@ -60,6 +61,7 @@ export function useCommunityApp({ profile }: MicroAppProps) {
   const [severity, setSeverity] = useState<NonNullable<CommunityPost['severity']>>('medium');
   const [submitting, setSubmitting] = useState(false);
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
+  const [postComments, setPostComments] = useState<Record<string, CommunityComment[]>>({});
   const [releaseDrafts, setReleaseDrafts] = useState<Record<string, string>>({});
 
   const isAdmin = resolvedRole === 'admin';
@@ -126,7 +128,9 @@ export function useCommunityApp({ profile }: MicroAppProps) {
           setThreads(list);
           setActiveThreadId((curr) => (curr && list.some((t) => t.id === curr) ? curr : list[0]?.id || null));
         },
-        () => {}
+        (err) => {
+          logDiagnostic('community.threadsSnapshot', err);
+        }
       );
       return () => {
         unsubPosts();
@@ -153,6 +157,32 @@ export function useCommunityApp({ profile }: MicroAppProps) {
       setThreadMessages(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ThreadMessage, 'id'>) })));
     });
   }, [activeThreadId]);
+
+  // Live subscription to subcollection comments for each visible community post (no 100-comment cap, zero write races)
+  const postIdKey = useMemo(() => posts.map((p) => p.id).join(','), [posts]);
+  useEffect(() => {
+    if (!postIdKey || !isFirebaseConfigured()) {
+      setPostComments({});
+      return;
+    }
+    const { db } = getFirebaseInstances();
+    const unsubs = postIdKey.split(',').filter(Boolean).map((pid) =>
+      onSnapshot(
+        query(collection(db, 'communityPosts', pid, 'comments'), orderBy('createdAt', 'asc')),
+        (snap) => {
+          const list = snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<CommunityComment, 'id'>),
+          }));
+          setPostComments((prev) => ({ ...prev, [pid]: list }));
+        },
+        (err) => logDiagnostic('community.postComments', err)
+      )
+    );
+    return () => {
+      unsubs.forEach((u) => u());
+    };
+  }, [postIdKey]);
 
   const activeThread = useMemo(
     () => threads.find((t) => t.id === activeThreadId) || null,
@@ -310,10 +340,26 @@ export function useCommunityApp({ profile }: MicroAppProps) {
     }
   };
 
+  const cascadeDeleteSubcollection = async (
+    db: ReturnType<typeof getFirebaseInstances>['db'],
+    parentCollection: string,
+    parentId: string,
+    subcollection: string
+  ) => {
+    const snap = await getDocs(collection(db, parentCollection, parentId, subcollection));
+    const docs = snap.docs;
+    for (let i = 0; i < docs.length; i += 400) {
+      const batch = writeBatch(db);
+      docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+      await batch.commit();
+    }
+  };
+
   const handleDeleteThread = async (threadId: string) => {
-    if (!(await orbitConfirm({ title: 'Delete Thread', message: 'Delete this thread? (Admin / Moderator action)' }))) return;
+    if (!(await orbitConfirm({ title: 'Delete Thread', message: 'Delete this thread and all its messages? (Admin / Moderator action)' }))) return;
     try {
       const { db } = getFirebaseInstances();
+      await cascadeDeleteSubcollection(db, 'communityThreads', threadId, 'messages');
       await deleteDoc(doc(db, 'communityThreads', threadId));
       if (activeThreadId === threadId) setActiveThreadId(null);
       showToast('Thread deleted.');
@@ -333,7 +379,9 @@ export function useCommunityApp({ profile }: MicroAppProps) {
     try {
       const { db } = getFirebaseInstances();
       await deleteDoc(doc(db, 'communityThreads', threadId, 'messages', msgId));
-    } catch {}
+    } catch (err) {
+      logDiagnostic('community.deleteMessage', err);
+    }
   };
 
   // ---- Admin-Only Roles Handlers ----
@@ -420,21 +468,20 @@ export function useCommunityApp({ profile }: MicroAppProps) {
     if (!canPost || !cloud.user) return;
     const text = (commentDrafts[post.id] || '').trim();
     if (!text) return;
-    const { db } = getFirebaseInstances();
-    const newComment: CommunityComment = {
-      id: `c_${Date.now().toString(36)}`,
-      authorUid: cloud.user.uid,
-      authorName: isAdmin ? ADMIN_DISPLAY_NAME : profile?.name || cloud.user.email?.split('@')[0] || 'User',
-      isAdmin,
-      isModerator: isModerator && !isAdmin,
-      text: text.slice(0, 1000),
-      createdAt: new Date().toISOString(),
-    };
-    await updateDoc(doc(db, 'communityPosts', post.id), {
-      comments: [...(post.comments || []), newComment],
-      updatedAt: new Date().toISOString(),
-    });
-    setCommentDrafts((prev) => ({ ...prev, [post.id]: '' }));
+    try {
+      const { db } = getFirebaseInstances();
+      await addDoc(collection(db, 'communityPosts', post.id, 'comments'), {
+        authorUid: cloud.user.uid,
+        authorName: isAdmin ? ADMIN_DISPLAY_NAME : profile?.name || cloud.user.email?.split('@')[0] || 'User',
+        isAdmin,
+        isModerator: isModerator && !isAdmin,
+        text: text.slice(0, 1000),
+        createdAt: new Date().toISOString(),
+      });
+      setCommentDrafts((prev) => ({ ...prev, [post.id]: '' }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to post reply.');
+    }
   };
 
   const handleAdminUpdate = async (
@@ -451,10 +498,15 @@ export function useCommunityApp({ profile }: MicroAppProps) {
   };
 
   const handleDeletePost = async (postId: string) => {
-    if (!(await orbitConfirm({ title: 'Delete Post', message: 'Delete this post permanently?' }))) return;
-    const { db } = getFirebaseInstances();
-    await deleteDoc(doc(db, 'communityPosts', postId));
-    showToast('Post deleted.');
+    if (!(await orbitConfirm({ title: 'Delete Post', message: 'Delete this post and all replies permanently?' }))) return;
+    try {
+      const { db } = getFirebaseInstances();
+      await cascadeDeleteSubcollection(db, 'communityPosts', postId, 'comments');
+      await deleteDoc(doc(db, 'communityPosts', postId));
+      showToast('Post deleted.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete post.');
+    }
   };
   return {
     activeThread,
@@ -497,6 +549,7 @@ export function useCommunityApp({ profile }: MicroAppProps) {
     newThreadTitle,
     newThreadTopic,
     platform,
+    postComments,
     postType,
     posts,
     profile,

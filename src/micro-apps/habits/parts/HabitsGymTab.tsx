@@ -12,7 +12,7 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
             {/* Left 8 cols: Active Workout Logger OR Planned Splits */}
             <div className="lg:col-span-8 space-y-4">
               {activeWorkout ? (
-                <div className="rounded-2xl bg-[#12151E] border border-emerald-500/40 p-4 sm:p-5 space-y-4">
+                <div className="rounded-2xl bg-orbit-card border border-emerald-500/40 p-4 sm:p-5 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/8">
                     <div>
                       <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
@@ -54,7 +54,7 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
 
                   <div className="space-y-3">
                     {activeWorkout.exercises.map((ex, exIdx) => (
-                      <div key={exIdx} className="rounded-xl bg-[#0B0D12] border border-white/8 p-3 space-y-2">
+                      <div key={exIdx} className="rounded-xl bg-orbit-bg border border-white/8 p-3 space-y-2">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
                             <h3 className="text-xs font-bold text-white">{ex.exerciseName}</h3>
@@ -115,7 +115,7 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
                                       return { ...curr, exercises: next };
                                     });
                                   }}
-                                  className="w-full px-2 py-1 rounded-lg bg-[#12151E] border border-white/10 text-xs font-mono-num text-white"
+                                  className="w-full px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white"
                                 />
                                 <span className="text-[10px] text-slate-400">kg</span>
                               </div>
@@ -134,7 +134,7 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
                                       return { ...curr, exercises: next };
                                     });
                                   }}
-                                  className="w-full px-2 py-1 rounded-lg bg-[#12151E] border border-white/10 text-xs font-mono-num text-white"
+                                  className="w-full px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white"
                                 />
                                 <span className="text-[10px] text-slate-400">reps</span>
                               </div>
@@ -174,12 +174,12 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
                     placeholder="Workout notes (energy level, form cues...)"
                     value={activeWorkout.notes}
                     onChange={(e) => setActiveWorkout({ ...activeWorkout, notes: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white placeholder:text-slate-500 focus:outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white placeholder:text-slate-500 focus:outline-none"
                   />
                 </div>
               ) : (
                 /* Planned Workouts Builder & Launcher */
-                <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 sm:p-5 space-y-4">
+                <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 sm:p-5 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h2 className="text-sm font-bold text-white">Planned Workout Splits</h2>
@@ -233,21 +233,21 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
                   {editingPlan && selectedPlan && (
                     <form
                       onSubmit={handleUpdatePlanMeta}
-                      className="p-3 rounded-xl bg-[#0B0D12] border border-indigo-500/30 flex flex-wrap items-center gap-2"
+                      className="p-3 rounded-xl bg-orbit-bg border border-indigo-500/30 flex flex-wrap items-center gap-2"
                     >
                       <input
                         type="text"
                         value={editPlanName}
                         onChange={(e) => setEditPlanName(e.target.value)}
                         placeholder="Split name"
-                        className="flex-1 min-w-[160px] px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white"
+                        className="flex-1 min-w-[160px] px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white"
                       />
                       <input
                         type="text"
                         value={editPlanDays}
                         onChange={(e) => setEditPlanDays(e.target.value)}
                         placeholder="Days (e.g., Mon / Thu)"
-                        className="w-36 px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white"
+                        className="w-36 px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white"
                       />
                       <button
                         type="submit"
@@ -275,7 +275,7 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
                         className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
                           selectedPlan?.id === p.id
                             ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                            : 'bg-[#0B0D12] border-white/8 text-slate-400 hover:text-white'
+                            : 'bg-orbit-bg border-white/8 text-slate-400 hover:text-white'
                         }`}
                       >
                         {p.name} <span className="text-[10px] opacity-60">({p.dayLabel})</span>
@@ -289,7 +289,7 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
                       {selectedPlan.exercises.map((ex) => (
                         <div
                           key={ex.id}
-                          className="px-3 py-2.5 rounded-xl bg-[#0B0D12] border border-white/6 flex items-center justify-between gap-2"
+                          className="px-3 py-2.5 rounded-xl bg-orbit-bg border border-white/6 flex items-center justify-between gap-2"
                         >
                           <div>
                             <div className="text-xs font-semibold text-white">{ex.name}</div>
@@ -314,14 +314,14 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
                           placeholder="Add exercise (e.g., Deadlift)"
                           value={newExName}
                           onChange={(e) => setNewExName(e.target.value)}
-                          className="col-span-12 sm:col-span-4 px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white placeholder:text-slate-500"
+                          className="col-span-12 sm:col-span-4 px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white placeholder:text-slate-500"
                         />
                         <input
                           type="text"
                           placeholder="Muscle"
                           value={newExGroup}
                           onChange={(e) => setNewExGroup(e.target.value)}
-                          className="col-span-4 sm:col-span-3 px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                          className="col-span-4 sm:col-span-3 px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                         />
                         <input
                           type="number"
@@ -329,14 +329,14 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
                           value={newExSets}
                           onChange={(e) => setNewExSets(Number(e.target.value))}
                           title="Target sets"
-                          className="col-span-3 sm:col-span-2 px-2 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+                          className="col-span-3 sm:col-span-2 px-2 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
                         />
                         <input
                           type="text"
                           placeholder="Reps"
                           value={newExReps}
                           onChange={(e) => setNewExReps(e.target.value)}
-                          className="col-span-3 sm:col-span-2 px-2 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+                          className="col-span-3 sm:col-span-2 px-2 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
                         />
                         <button
                           type="submit"
@@ -360,7 +360,7 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
                         placeholder="Split name (e.g., Arms & Core, Upper Body)"
                         value={newPlanName}
                         onChange={(e) => setNewPlanName(e.target.value)}
-                        className="flex-1 min-w-[180px] px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white placeholder:text-slate-500"
+                        className="flex-1 min-w-[180px] px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white placeholder:text-slate-500"
                       />
                       <div className="flex flex-wrap gap-1">
                         {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => {
@@ -383,7 +383,7 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
                               className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition ${
                                 active
                                   ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300'
-                                  : 'bg-[#0B0D12] border-white/10 text-slate-400 hover:text-white'
+                                  : 'bg-orbit-bg border-white/10 text-slate-400 hover:text-white'
                               }`}
                             >
                               {day}
@@ -404,7 +404,7 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
               )}
 
               {/* Recent Workout History */}
-              <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-2.5">
+              <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-2.5">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
                   Recent Gym Sessions ({db.workoutSessions.length})
                 </h3>
@@ -415,7 +415,7 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
                     {db.workoutSessions.slice(0, 8).map((s) => (
                       <div
                         key={s.id}
-                        className="p-3 rounded-xl bg-[#0B0D12] border border-white/6 flex flex-wrap items-center justify-between gap-2"
+                        className="p-3 rounded-xl bg-orbit-bg border border-white/6 flex flex-wrap items-center justify-between gap-2"
                       >
                         <div>
                           <div className="text-xs font-semibold text-white">{s.planName}</div>
@@ -445,7 +445,7 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
 
             {/* Right 4 cols: Body Weight Tracker + Exercise PRs */}
             <div className="lg:col-span-4 space-y-4">
-              <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-3">
+              <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-300">
                     <Scale className="w-3.5 h-3.5 text-indigo-400" /> Body Weight Tracker
@@ -473,7 +473,7 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
                       type="date"
                       value={weightDate}
                       onChange={(e) => setWeightDate(e.target.value)}
-                      className="px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+                      className="px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
                     />
                     <input
                       type="number"
@@ -481,7 +481,7 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
                       placeholder="Weight (kg)"
                       value={weightInput}
                       onChange={(e) => setWeightInput(e.target.value)}
-                      className="px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white"
+                      className="px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
                     />
                   </div>
                   <input
@@ -489,7 +489,7 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
                     placeholder="Note (optional)"
                     value={weightNote}
                     onChange={(e) => setWeightNote(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                    className="w-full px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                   />
                   <button
                     type="submit"
@@ -510,14 +510,14 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
                               type="date"
                               value={editWeightDate}
                               onChange={(e) => setEditWeightDate(e.target.value)}
-                              className="px-1.5 py-0.5 rounded bg-[#0B0D12] border border-white/10 text-[10px] font-mono-num text-white w-24"
+                              className="px-1.5 py-0.5 rounded bg-orbit-bg border border-white/10 text-[10px] font-mono-num text-white w-24"
                             />
                             <input
                               type="number"
                               step="0.1"
                               value={editWeightVal}
                               onChange={(e) => setEditWeightVal(e.target.value)}
-                              className="px-1.5 py-0.5 rounded bg-[#0B0D12] border border-white/10 text-[10px] font-mono-num text-white w-14"
+                              className="px-1.5 py-0.5 rounded bg-orbit-bg border border-white/10 text-[10px] font-mono-num text-white w-14"
                             />
                             <button
                               type="button"
@@ -559,7 +559,7 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
                 )}
               </div>
 
-              <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-2.5">
+              <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-2.5">
                 <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-300">
                   <Trophy className="w-3.5 h-3.5" /> Personal Records (PRs)
                 </div>
@@ -570,7 +570,7 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
                     {exercisePRs.slice(0, 8).map((pr) => (
                       <div
                         key={pr.name}
-                        className="p-2 rounded-xl bg-[#0B0D12] border border-white/6 flex items-center justify-between text-xs"
+                        className="p-2 rounded-xl bg-orbit-bg border border-white/6 flex items-center justify-between text-xs"
                       >
                         <span className="text-slate-200 truncate">{pr.name}</span>
                         <span className="font-mono-num font-bold text-amber-300 shrink-0">

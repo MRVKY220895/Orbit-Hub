@@ -187,7 +187,7 @@ export const HubHome: React.FC<HubHomeProps> = ({
         <button
           type="button"
           onClick={() => onSelectApp('finance')}
-          className="text-left rounded-2xl bg-[#12151E] border border-emerald-500/25 hover:border-emerald-400/60 p-4 transition"
+          className="text-left rounded-2xl bg-orbit-card border border-emerald-500/25 hover:border-emerald-400/60 p-4 transition"
         >
           <div className="text-[10px] uppercase font-bold text-slate-400">Total Balances</div>
           <div className="text-xl font-mono-num font-extrabold text-emerald-300 mt-1">
@@ -203,7 +203,7 @@ export const HubHome: React.FC<HubHomeProps> = ({
         <button
           type="button"
           onClick={() => onSelectApp('tasks')}
-          className="text-left rounded-2xl bg-[#12151E] border border-indigo-500/25 hover:border-indigo-400/60 p-4 transition"
+          className="text-left rounded-2xl bg-orbit-card border border-indigo-500/25 hover:border-indigo-400/60 p-4 transition"
         >
           <div className="text-[10px] uppercase font-bold text-slate-400">Tasks & Due Today</div>
           <div className="text-xl font-mono-num font-extrabold text-white mt-1">
@@ -217,7 +217,7 @@ export const HubHome: React.FC<HubHomeProps> = ({
         <button
           type="button"
           onClick={() => onSelectApp('habits')}
-          className="text-left rounded-2xl bg-[#12151E] border border-amber-500/25 hover:border-amber-400/60 p-4 transition"
+          className="text-left rounded-2xl bg-orbit-card border border-amber-500/25 hover:border-amber-400/60 p-4 transition"
         >
           <div className="text-[10px] uppercase font-bold text-slate-400">Habits & Gym Today</div>
           <div className="text-xl font-mono-num font-extrabold text-amber-300 mt-1">
@@ -231,7 +231,7 @@ export const HubHome: React.FC<HubHomeProps> = ({
         <button
           type="button"
           onClick={() => onSelectApp('travel')}
-          className="text-left rounded-2xl bg-[#12151E] border border-cyan-500/25 hover:border-cyan-400/60 p-4 transition"
+          className="text-left rounded-2xl bg-orbit-card border border-cyan-500/25 hover:border-cyan-400/60 p-4 transition"
         >
           <div className="text-[10px] uppercase font-bold text-slate-400">Next Planned Trip</div>
           <div className="text-base font-extrabold text-cyan-300 truncate mt-1">
@@ -249,7 +249,7 @@ export const HubHome: React.FC<HubHomeProps> = ({
 
       {/* Today's Reminders Strip */}
       {snap && snap.todayReminders.length > 0 && (
-        <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-2.5">
+        <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-2.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-cyan-300">
               <Bell className="w-3.5 h-3.5" /> Today's Calendar Reminders ({snap.todayReminders.length})
@@ -267,7 +267,7 @@ export const HubHome: React.FC<HubHomeProps> = ({
               <div
                 key={r.id}
                 onClick={() => onSelectApp('tasks')}
-                className="p-2.5 rounded-xl bg-[#0B0D12] border border-white/6 hover:border-cyan-500/40 cursor-pointer flex items-center justify-between gap-2 text-xs"
+                className="p-2.5 rounded-xl bg-orbit-bg border border-white/6 hover:border-cyan-500/40 cursor-pointer flex items-center justify-between gap-2 text-xs"
               >
                 <span className="font-semibold text-white truncate">{r.title}</span>
                 {r.time && <span className="font-mono-num text-[10px] text-cyan-300 shrink-0">{r.time}</span>}
@@ -285,7 +285,7 @@ export const HubHome: React.FC<HubHomeProps> = ({
             <button
               key={app.id}
               onClick={() => onSelectApp(app.id)}
-              className="group text-left rounded-2xl p-4 border bg-[#12151E] border-white/8 hover:border-emerald-500/50 transition flex items-start gap-3.5"
+              className="group text-left rounded-2xl p-4 border bg-orbit-card border-white/8 hover:border-emerald-500/50 transition flex items-start gap-3.5"
             >
               <div
                 className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"

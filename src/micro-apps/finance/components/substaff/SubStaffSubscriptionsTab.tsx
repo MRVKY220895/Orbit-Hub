@@ -12,19 +12,19 @@ export const SubStaffSubscriptionsTab: React.FC<{ ctx: SubStaffController }> = (
         <div className="space-y-4">
           <form
             onSubmit={handleSaveSub}
-            className="p-4 rounded-2xl bg-[#12151E] border border-white/8 grid grid-cols-1 sm:grid-cols-6 gap-2.5"
+            className="p-4 rounded-2xl bg-orbit-card border border-white/8 grid grid-cols-1 sm:grid-cols-6 gap-2.5"
           >
             <input
               value={subName}
               onChange={(e) => setSubName(e.target.value)}
               placeholder="Subscription (e.g. Netflix, iCloud)"
-              className="sm:col-span-2 px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="sm:col-span-2 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
               required
             />
             <select
               value={subCat}
               onChange={(e) => setSubCat(e.target.value as SubscriptionItem['category'])}
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
             >
               <option>OTT / Streaming</option>
               <option>Cloud &amp; Software</option>
@@ -39,13 +39,13 @@ export const SubStaffSubscriptionsTab: React.FC<{ ctx: SubStaffController }> = (
               value={subAmount}
               onChange={(e) => setSubAmount(e.target.value)}
               placeholder="Amount"
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
               required
             />
             <select
               value={subCycle}
               onChange={(e) => setSubCycle(e.target.value as SubscriptionItem['billingCycle'])}
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
             >
               <option value="monthly">Monthly</option>
               <option value="quarterly">Quarterly</option>
@@ -56,12 +56,12 @@ export const SubStaffSubscriptionsTab: React.FC<{ ctx: SubStaffController }> = (
               type="date"
               value={subRenewal}
               onChange={(e) => setSubRenewal(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
             />
             <select
               value={subAccount}
               onChange={(e) => setSubAccount(e.target.value)}
-              className="sm:col-span-2 px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+              className="sm:col-span-2 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
             >
               {(accounts.length > 0 ? accounts : [defaultAccount]).map((acc) => (
                 <option key={acc} value={acc}>
@@ -73,7 +73,7 @@ export const SubStaffSubscriptionsTab: React.FC<{ ctx: SubStaffController }> = (
               value={subUrl}
               onChange={(e) => setSubUrl(e.target.value)}
               placeholder="Manage URL (optional)"
-              className="sm:col-span-2 px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="sm:col-span-2 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
             />
             <div className="sm:col-span-2 flex items-center gap-2">
               <button
@@ -105,8 +105,8 @@ export const SubStaffSubscriptionsTab: React.FC<{ ctx: SubStaffController }> = (
                   key={s.id}
                   className={`p-4 rounded-2xl border transition ${
                     s.status === 'active'
-                      ? 'bg-[#12151E] border-white/10'
-                      : 'bg-[#12151E]/50 border-white/5 opacity-65'
+                      ? 'bg-orbit-card border-white/10'
+                      : 'bg-orbit-card/50 border-white/5 opacity-65'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">

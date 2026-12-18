@@ -19,7 +19,7 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
   }
   return (
     <div className="flex flex-col h-full">
-      <div className="sticky top-0 z-20 bg-[#0B0D12]/90 backdrop-blur-md border-b border-white/6 px-4 sm:px-6 py-2.5 flex items-center justify-between gap-2">
+      <div className="sticky top-0 z-20 bg-orbit-bg/90 backdrop-blur-md border-b border-white/6 px-4 sm:px-6 py-2.5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
           {(
             [

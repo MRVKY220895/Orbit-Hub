@@ -124,6 +124,16 @@ service cloud.firestore {
           && request.resource.data.comments is list && request.resource.data.comments.size() <= 100
         );
       allow delete: if isModerator() || (isVerifiedUser() && resource.data.authorUid == request.auth.uid);
+
+      match /comments/{commentId} {
+        allow read: if true;
+        allow create: if isVerifiedUser()
+          && request.resource.data.authorUid == request.auth.uid
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000
+          && (request.resource.data.isAdmin == false || isAdmin())
+          && (request.resource.data.isModerator == false || isModerator());
+        allow delete: if isModerator() || (isVerifiedUser() && resource.data.authorUid == request.auth.uid);
+      }
     }
 
     // 4. General Community Discussion Threads (/communityThreads/{threadId} + messages)

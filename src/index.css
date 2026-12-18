@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+@theme inline {
+  --color-orbit-bg: var(--orbit-bg);
+  --color-orbit-sidebar: var(--orbit-sidebar);
+  --color-orbit-card: var(--orbit-card);
+  --color-orbit-text: var(--orbit-text);
+  --color-orbit-muted: var(--orbit-muted);
+}
+
 @layer base {
   :root {
     --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -165,22 +173,29 @@
    ============================================================================ */
 html.light body,
 html.light [class*="bg-[#0B0D12]"] {
-  background-color: #F4F6FA !important;
-  color: #0F172A !important;
+  background-color: var(--orbit-bg) !important;
+  color: var(--orbit-text) !important;
 }
 
 html.light [class*="bg-[#0E1118]"] {
-  background-color: #F8FAFC !important;
-  color: #0F172A !important;
+  background-color: var(--orbit-sidebar) !important;
+  color: var(--orbit-text) !important;
 }
 
+html.light .bg-orbit-card,
 html.light [class*="bg-[#12151E]"],
 html.light [class*="bg-[#141824]"],
 html.light [class*="bg-[#151924]"],
 html.light [class*="bg-[#181C27]"],
 html.light [class*="bg-[#10131B]"] {
-  background-color: #FFFFFF !important;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+html.light [class*="bg-[#12151E]"],
+html.light [class*="bg-[#141824]"],
+html.light [class*="bg-[#151924]"],
+html.light [class*="bg-[#181C27]"],
+html.light [class*="bg-[#10131B]"] {
+  background-color: var(--orbit-card) !important;
 }
 
 html.light .from-\[\#151B28\],

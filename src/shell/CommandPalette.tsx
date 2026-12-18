@@ -210,7 +210,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl rounded-2xl bg-[#12151E] border border-white/15 shadow-2xl overflow-hidden"
+        className="w-full max-w-xl rounded-2xl bg-orbit-card border border-white/15 shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-2.5 px-4 py-3 border-b border-white/8">

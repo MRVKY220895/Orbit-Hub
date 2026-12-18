@@ -12,7 +12,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
   if (!ctx.isOpen) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4">
-      <div className="w-full sm:max-w-xl rounded-t-2xl sm:rounded-2xl bg-[#12151E] border border-white/10 shadow-2xl overflow-hidden">
+      <div className="w-full sm:max-w-xl rounded-t-2xl sm:rounded-2xl bg-orbit-card border border-white/10 shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/8">
           <h2 className="text-base font-semibold text-white">
             {editing ? 'Edit Transaction' : splitMode ? 'Split Expense Transaction' : 'New Transaction'}
@@ -27,7 +27,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4 max-h-[86vh] overflow-y-auto">
           {/* Type Switcher */}
-          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#0B0D12] border border-white/6">
+          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-orbit-bg border border-white/6">
             {(['expense', 'income', 'transfer'] as TransactionType[]).map((t) => {
               const active = type === t;
               const activeStyles =
@@ -117,7 +117,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                         setCalcExpr(String(evaluatedAmount));
                       }
                     }}
-                    className={`w-full pl-8 ${amountIsExpr ? 'pr-24' : 'pr-3'} py-2.5 rounded-xl bg-[#0B0D12] border border-white/10 focus:border-emerald-500/60 focus:outline-none text-xl font-bold font-mono-num text-white placeholder:text-slate-600`}
+                    className={`w-full pl-8 ${amountIsExpr ? 'pr-24' : 'pr-3'} py-2.5 rounded-xl bg-orbit-bg border border-white/10 focus:border-emerald-500/60 focus:outline-none text-xl font-bold font-mono-num text-white placeholder:text-slate-600`}
                   />
                   {amountIsExpr && evaluatedAmount > 0 && (
                     <button
@@ -148,7 +148,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                     Single mode
                   </button>
                 </div>
-                <div className="px-3.5 py-2.5 rounded-xl bg-[#0B0D12] border border-indigo-500/30 text-xl font-bold font-mono-num text-indigo-300">
+                <div className="px-3.5 py-2.5 rounded-xl bg-orbit-bg border border-indigo-500/30 text-xl font-bold font-mono-num text-indigo-300">
                   ₹{splitTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                 </div>
               </div>
@@ -163,17 +163,17 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                   required
                   value={account}
                   onChange={(e) => setAccount(e.target.value)}
-                  className={`w-full px-3 py-3 rounded-xl bg-[#0B0D12] border border-white/10 text-sm focus:border-emerald-500 focus:outline-none ${
+                  className={`w-full px-3 py-3 rounded-xl bg-orbit-bg border border-white/10 text-sm focus:border-emerald-500 focus:outline-none ${
                     account ? 'text-white' : 'text-slate-400'
                   }`}
                 >
-                  <option value="" disabled className="bg-[#12151E] text-slate-400">
+                  <option value="" disabled className="bg-orbit-card text-slate-400">
                     Select account...
                   </option>
                   {accounts.map((a) => {
                     const bal = accountBalanceMap.get(a);
                     return (
-                      <option key={a} value={a} className="bg-[#12151E] text-white">
+                      <option key={a} value={a} className="bg-orbit-card text-white">
                         {bal !== undefined ? `${a} (${formatINR(bal)})` : a}
                       </option>
                     );
@@ -207,7 +207,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
               setShowCalc(false);
             };
             return (
-              <div className="rounded-xl bg-[#0B0D12] border border-emerald-500/35 p-3 space-y-2.5">
+              <div className="rounded-xl bg-orbit-bg border border-emerald-500/35 p-3 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <input
                     type="text"
@@ -225,7 +225,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                         applyResult();
                       }
                     }}
-                    className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                    className="flex-1 px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
                   />
                   <span className="text-xs font-mono-num font-bold text-emerald-400 shrink-0 min-w-[74px] text-right">
                     = {evalResult !== null ? formatINR(evalResult) : '—'}
@@ -249,7 +249,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                               ? 'bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300'
                               : isClear
                               ? 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-300'
-                              : 'bg-[#12151E] hover:bg-white/10 text-white border border-white/6'
+                              : 'bg-orbit-card hover:bg-white/10 text-white border border-white/6'
                           }`}
                         >
                           {btn === 'BKSP' ? <Delete className="w-3.5 h-3.5" /> : isEquals ? '= Apply' : btn}
@@ -273,17 +273,17 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                   required
                   value={account}
                   onChange={(e) => setAccount(e.target.value)}
-                  className={`w-full px-3 py-2.5 rounded-xl bg-[#0B0D12] border border-white/10 text-sm focus:border-indigo-500 focus:outline-none ${
+                  className={`w-full px-3 py-2.5 rounded-xl bg-orbit-bg border border-white/10 text-sm focus:border-indigo-500 focus:outline-none ${
                     account ? 'text-white' : 'text-slate-400'
                   }`}
                 >
-                  <option value="" disabled className="bg-[#12151E] text-slate-400">
+                  <option value="" disabled className="bg-orbit-card text-slate-400">
                     Select source account...
                   </option>
                   {accounts.map((a) => {
                     const bal = accountBalanceMap.get(a);
                     return (
-                      <option key={a} value={a} className="bg-[#12151E] text-white">
+                      <option key={a} value={a} className="bg-orbit-card text-white">
                         {bal !== undefined ? `${a} (${formatINR(bal)})` : a}
                       </option>
                     );
@@ -301,17 +301,17 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                   required
                   value={toAccount}
                   onChange={(e) => setToAccount(e.target.value)}
-                  className={`w-full px-3 py-2.5 rounded-xl bg-[#0B0D12] border border-white/10 text-sm focus:border-indigo-500 focus:outline-none ${
+                  className={`w-full px-3 py-2.5 rounded-xl bg-orbit-bg border border-white/10 text-sm focus:border-indigo-500 focus:outline-none ${
                     toAccount ? 'text-white' : 'text-slate-400'
                   }`}
                 >
-                  <option value="" disabled className="bg-[#12151E] text-slate-400">
+                  <option value="" disabled className="bg-orbit-card text-slate-400">
                     Select destination account...
                   </option>
                   {accounts.map((a) => {
                     const bal = accountBalanceMap.get(a);
                     return (
-                      <option key={a} value={a} className="bg-[#12151E] text-white">
+                      <option key={a} value={a} className="bg-orbit-card text-white">
                         {bal !== undefined ? `${a} (${formatINR(bal)})` : a}
                       </option>
                     );
@@ -325,7 +325,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
           {account && computedAccounts.length > 0 && (
             <div
               title="Live preview — applies only when you click Save"
-              className="rounded-xl bg-[#0B0D12] border border-white/10 px-3 py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-[11px]"
+              className="rounded-xl bg-orbit-bg border border-white/10 px-3 py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-[11px]"
             >
               {/* Account Balance (Before → After) */}
               {type === 'transfer' ? (
@@ -475,7 +475,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
 
           {/* Split Rows Editor */}
           {splitMode && type === 'expense' && (
-            <div className="space-y-2 p-3 rounded-xl bg-[#0B0D12] border border-white/8">
+            <div className="space-y-2 p-3 rounded-xl bg-orbit-bg border border-white/8">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-indigo-300">
                   Split Items
@@ -500,10 +500,10 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                     onChange={(e) =>
                       setSplits((prev) => prev.map((r) => (r.id === row.id ? { ...r, category: e.target.value } : r)))
                     }
-                    className="col-span-5 px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                    className="col-span-5 px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                   >
                     {categories.map((c) => (
-                      <option key={c} value={c} className="bg-[#12151E]">{c}</option>
+                      <option key={c} value={c} className="bg-orbit-card">{c}</option>
                     ))}
                   </select>
                   <input
@@ -514,7 +514,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                     onChange={(e) =>
                       setSplits((prev) => prev.map((r) => (r.id === row.id ? { ...r, amount: e.target.value } : r)))
                     }
-                    className="col-span-3 px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                    className="col-span-3 px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
                   />
                   <input
                     type="text"
@@ -523,7 +523,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                     onChange={(e) =>
                       setSplits((prev) => prev.map((r) => (r.id === row.id ? { ...r, note: e.target.value } : r)))
                     }
-                    className="col-span-3 px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                    className="col-span-3 px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                   />
                   <button
                     type="button"
@@ -582,7 +582,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                       placeholder="New category (e.g. Food)"
                       value={customCategory}
                       onChange={(e) => setCustomCategory(e.target.value)}
-                      className="w-full h-[44px] px-3 rounded-xl bg-[#0B0D12] border border-emerald-500/50 text-sm text-white focus:outline-none"
+                      className="w-full h-[44px] px-3 rounded-xl bg-orbit-bg border border-emerald-500/50 text-sm text-white focus:outline-none"
                     />
                   ) : (
                     <div className="relative">
@@ -592,7 +592,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                           setSubDropdownOpen(false);
                           setCatDropdownOpen((v) => !v);
                         }}
-                        className={`w-full h-[44px] px-3 rounded-xl bg-[#0B0D12] border flex items-center justify-between gap-2 text-sm text-white transition ${
+                        className={`w-full h-[44px] px-3 rounded-xl bg-orbit-bg border flex items-center justify-between gap-2 text-sm text-white transition ${
                           catDropdownOpen ? 'border-emerald-500' : 'border-white/10 hover:border-emerald-500/50'
                         }`}
                       >
@@ -606,7 +606,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                       </button>
 
                       {catDropdownOpen && (
-                        <div className="absolute left-0 right-0 top-full mt-1.5 rounded-xl bg-[#12151E] border border-white/15 shadow-2xl overflow-hidden z-40">
+                        <div className="absolute left-0 right-0 top-full mt-1.5 rounded-xl bg-orbit-card border border-white/15 shadow-2xl overflow-hidden z-40">
                           <div className="p-2 border-b border-white/8">
                             <div className="relative">
                               <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
@@ -616,7 +616,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                                 placeholder="Search categories..."
                                 value={catSearch}
                                 onChange={(e) => setCatSearch(e.target.value)}
-                                className="w-full pl-8 pr-2.5 py-1.5 rounded-lg bg-[#0B0D12] border border-white/10 text-xs text-white focus:border-emerald-500 focus:outline-none"
+                                className="w-full pl-8 pr-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/10 text-xs text-white focus:border-emerald-500 focus:outline-none"
                               />
                             </div>
                           </div>
@@ -684,7 +684,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                       placeholder={`e.g. Milk, Grocery under ${effectiveParent}`}
                       value={customSubCategory}
                       onChange={(e) => setCustomSubCategory(e.target.value)}
-                      className="w-full h-[44px] px-3 rounded-xl bg-[#0B0D12] border border-indigo-500/50 text-sm text-white focus:outline-none"
+                      className="w-full h-[44px] px-3 rounded-xl bg-orbit-bg border border-indigo-500/50 text-sm text-white focus:outline-none"
                     />
                   ) : (
                     <div className="relative">
@@ -694,7 +694,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                           setCatDropdownOpen(false);
                           setSubDropdownOpen((v) => !v);
                         }}
-                        className={`w-full h-[44px] px-3 rounded-xl bg-[#0B0D12] border flex items-center justify-between gap-2 text-sm transition ${
+                        className={`w-full h-[44px] px-3 rounded-xl bg-orbit-bg border flex items-center justify-between gap-2 text-sm transition ${
                           subDropdownOpen
                             ? 'border-indigo-500 text-white'
                             : 'border-white/10 hover:border-indigo-500/50 text-white'
@@ -707,7 +707,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                       </button>
 
                       {subDropdownOpen && (
-                        <div className="absolute left-0 right-0 top-full mt-1.5 rounded-xl bg-[#12151E] border border-white/15 shadow-2xl overflow-hidden z-40">
+                        <div className="absolute left-0 right-0 top-full mt-1.5 rounded-xl bg-orbit-card border border-white/15 shadow-2xl overflow-hidden z-40">
                           <div className="max-h-52 overflow-y-auto p-1.5 space-y-0.5">
                             <button
                               type="button"
@@ -775,7 +775,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                   required
                   value={dateStr}
                   onChange={(e) => setDateStr(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white focus:border-emerald-500 focus:outline-none cursor-pointer"
+                  className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white focus:border-emerald-500 focus:outline-none cursor-pointer"
                 />
               </div>
               <div className="relative">
@@ -785,7 +785,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                   required
                   value={timeStr}
                   onChange={(e) => setTimeStr(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white focus:border-emerald-500 focus:outline-none cursor-pointer"
+                  className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white focus:border-emerald-500 focus:outline-none cursor-pointer"
                 />
               </div>
             </div>
@@ -801,7 +801,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
               placeholder="Optional description or breakdown..."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-sm text-white placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none resize-none"
+              className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-sm text-white placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none resize-none"
             />
           </div>
 

@@ -7,7 +7,7 @@ export const HomeShopCookModal: React.FC<{ ctx: HomeShopController }> = ({ ctx }
   return (
     <>
       {cookRecipe && (
-        <div className="fixed inset-0 z-50 bg-[#0B0D12]/96 backdrop-blur-xl flex flex-col p-4 sm:p-8 overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-orbit-bg/96 backdrop-blur-xl flex flex-col p-4 sm:p-8 overflow-y-auto">
           <div className="max-w-4xl w-full mx-auto flex-1 flex flex-col gap-5">
             <div className="flex items-center justify-between gap-3 pb-3 border-b border-white/10">
               <div>
@@ -31,7 +31,7 @@ export const HomeShopCookModal: React.FC<{ ctx: HomeShopController }> = ({ ctx }
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 flex-1">
               {/* Left: Tap-to-check Ingredients + Kitchen Timer */}
               <div className="space-y-4">
-                <div className="p-4 rounded-2xl bg-[#12151E] border border-white/10 space-y-2.5">
+                <div className="p-4 rounded-2xl bg-orbit-card border border-white/10 space-y-2.5">
                   <div className="text-xs font-bold uppercase tracking-wider text-emerald-300">
                     Ingredients Checklist ({Object.values(cookCheckedIngs).filter(Boolean).length}/{cookRecipe.ingredients.length})
                   </div>
@@ -46,7 +46,7 @@ export const HomeShopCookModal: React.FC<{ ctx: HomeShopController }> = ({ ctx }
                           className={`w-full text-left px-3 py-2 rounded-xl border flex items-center gap-2 text-xs transition cursor-pointer ${
                             done
                               ? 'bg-emerald-500/15 border-emerald-500/30 text-slate-400 line-through'
-                              : 'bg-[#0B0D12] border-white/8 text-white'
+                              : 'bg-orbit-bg border-white/8 text-white'
                           }`}
                         >
                           {done ? <CheckSquare className="w-4 h-4 text-emerald-400 shrink-0" /> : <Square className="w-4 h-4 text-slate-500 shrink-0" />}
@@ -59,7 +59,7 @@ export const HomeShopCookModal: React.FC<{ ctx: HomeShopController }> = ({ ctx }
                 </div>
 
                 {/* Kitchen Timer */}
-                <div className="p-4 rounded-2xl bg-[#12151E] border border-amber-500/25 space-y-3">
+                <div className="p-4 rounded-2xl bg-orbit-card border border-amber-500/25 space-y-3">
                   <div className="text-xs font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
                     <Timer className="w-4 h-4" /> Kitchen Timer
                   </div>
@@ -75,7 +75,7 @@ export const HomeShopCookModal: React.FC<{ ctx: HomeShopController }> = ({ ctx }
                           setCookTimerSec(m * 60);
                           setCookTimerRunning(true);
                         }}
-                        className="py-1.5 rounded-lg bg-[#0B0D12] hover:bg-amber-500/20 border border-white/10 text-xs font-bold text-amber-300 cursor-pointer"
+                        className="py-1.5 rounded-lg bg-orbit-bg hover:bg-amber-500/20 border border-white/10 text-xs font-bold text-amber-300 cursor-pointer"
                       >
                         {m}m
                       </button>
@@ -106,7 +106,7 @@ export const HomeShopCookModal: React.FC<{ ctx: HomeShopController }> = ({ ctx }
               </div>
 
               {/* Right: Giant Focused Step-by-Step Card */}
-              <div className="lg:col-span-2 p-6 rounded-3xl bg-[#12151E] border border-white/10 flex flex-col justify-between gap-6">
+              <div className="lg:col-span-2 p-6 rounded-3xl bg-orbit-card border border-white/10 flex flex-col justify-between gap-6">
                 <div>
                   <div className="flex items-center justify-between text-xs text-slate-400 mb-3">
                     <span className="font-bold uppercase tracking-wider text-amber-400">

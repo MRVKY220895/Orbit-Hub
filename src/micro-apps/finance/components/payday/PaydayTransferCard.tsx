@@ -20,8 +20,8 @@ export function usePaydayTransferCard(ctx: PaydayPlanController) {
         key={group.account}
         className={`rounded-2xl border p-4 space-y-3 transition ${
           done
-            ? 'bg-[#12151E]/60 border-emerald-500/30'
-            : 'bg-[#12151E] border-white/8 hover:border-white/15'
+            ? 'bg-orbit-card/60 border-emerald-500/30'
+            : 'bg-orbit-card border-white/8 hover:border-white/15'
         }`}
       >
         <div className="flex items-start justify-between gap-3">
@@ -53,12 +53,12 @@ export function usePaydayTransferCard(ctx: PaydayPlanController) {
                       },
                     })
                   }
-                  className="bg-[#0B0D12] border border-white/10 rounded px-1.5 py-0.5 text-[10px] text-emerald-400 font-medium focus:outline-none max-w-[165px]"
+                  className="bg-orbit-bg border border-white/10 rounded px-1.5 py-0.5 text-[10px] text-emerald-400 font-medium focus:outline-none max-w-[165px]"
                 >
                   {accounts
                     .filter((a) => a.name !== group.account)
                     .map((a) => (
-                      <option key={a.name} value={a.name} className="bg-[#12151E]">
+                      <option key={a.name} value={a.name} className="bg-orbit-card">
                         {a.name}
                       </option>
                     ))}
@@ -106,50 +106,50 @@ export function usePaydayTransferCard(ctx: PaydayPlanController) {
             const isEditing = editingItemId === item.id && editDraft;
             if (isEditing) {
               return (
-                <div key={item.id} className="py-2 space-y-2 bg-[#0B0D12] p-2.5 rounded-xl my-1 border border-emerald-500/30">
+                <div key={item.id} className="py-2 space-y-2 bg-orbit-bg p-2.5 rounded-xl my-1 border border-emerald-500/30">
                   <div className="grid grid-cols-2 gap-2">
                     <input
                       type="text"
                       value={editDraft.label}
                       onChange={(e) => setEditDraft({ ...editDraft, label: e.target.value })}
                       placeholder="Budget name"
-                      className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                      className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                     />
                     <input
                       type="number"
                       step="100"
                       value={editDraft.amount}
                       onChange={(e) => setEditDraft({ ...editDraft, amount: parseFloat(e.target.value) || 0 })}
-                      className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                      className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
                     />
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     <select
                       value={editDraft.account}
                       onChange={(e) => setEditDraft({ ...editDraft, account: e.target.value })}
-                      className="px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-[11px] text-white focus:outline-none"
+                      className="px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-[11px] text-white focus:outline-none"
                     >
                       {accounts.map((a) => (
-                        <option key={a.name} value={a.name} className="bg-[#12151E]">{a.name}</option>
+                        <option key={a.name} value={a.name} className="bg-orbit-card">{a.name}</option>
                       ))}
                     </select>
                     <select
                       value={editDraft.category}
                       onChange={(e) => setEditDraft({ ...editDraft, category: e.target.value, subCategory: undefined })}
-                      className="px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-[11px] text-white focus:outline-none"
+                      className="px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-[11px] text-white focus:outline-none"
                     >
                       {categories.map((c) => (
-                        <option key={c} value={c} className="bg-[#12151E]">{c}</option>
+                        <option key={c} value={c} className="bg-orbit-card">{c}</option>
                       ))}
                     </select>
                     <select
                       value={editDraft.subCategory || ''}
                       onChange={(e) => setEditDraft({ ...editDraft, subCategory: e.target.value || undefined })}
-                      className="px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-[11px] text-white focus:outline-none"
+                      className="px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-[11px] text-white focus:outline-none"
                     >
-                      <option value="" className="bg-[#12151E]">All {editDraft.category}</option>
+                      <option value="" className="bg-orbit-card">All {editDraft.category}</option>
                       {(subCategoriesMap[editDraft.category] || []).map((sub) => (
-                        <option key={sub} value={sub} className="bg-[#12151E]">{sub}</option>
+                        <option key={sub} value={sub} className="bg-orbit-card">{sub}</option>
                       ))}
                     </select>
                   </div>
@@ -194,7 +194,7 @@ export function usePaydayTransferCard(ctx: PaydayPlanController) {
                     step="100"
                     value={item.amount}
                     onChange={(e) => handleEnvelopeAmountChange(item.id, parseFloat(e.target.value) || 0)}
-                    className="w-22 px-2 py-1 rounded-lg bg-[#0B0D12] border border-white/8 text-right font-mono-num text-xs text-white focus:border-emerald-500 focus:outline-none"
+                    className="w-22 px-2 py-1 rounded-lg bg-orbit-bg border border-white/8 text-right font-mono-num text-xs text-white focus:border-emerald-500 focus:outline-none"
                   />
                   <button
                     type="button"
@@ -222,7 +222,7 @@ export function usePaydayTransferCard(ctx: PaydayPlanController) {
         {inlineAddTarget?.kind === 'transfer' && inlineAddTarget.account === group.account ? (
           <form
             onSubmit={handleAddEnvelope}
-            className="rounded-xl bg-[#0B0D12] border border-emerald-500/35 p-3 space-y-2.5"
+            className="rounded-xl bg-orbit-bg border border-emerald-500/35 p-3 space-y-2.5"
           >
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-emerald-400">
@@ -245,7 +245,7 @@ export function usePaydayTransferCard(ctx: PaydayPlanController) {
                 placeholder="Budget name (e.g. Internet, Sewage...)"
                 value={newLabel}
                 onChange={(e) => setNewLabel(e.target.value)}
-                className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:border-emerald-500 focus:outline-none"
+                className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:border-emerald-500 focus:outline-none"
               />
               <input
                 type="number"
@@ -255,7 +255,7 @@ export function usePaydayTransferCard(ctx: PaydayPlanController) {
                 placeholder="Monthly amount ₹"
                 value={newAmount}
                 onChange={(e) => setNewAmount(e.target.value)}
-                className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:border-emerald-500 focus:outline-none"
+                className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:border-emerald-500 focus:outline-none"
               />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -265,20 +265,20 @@ export function usePaydayTransferCard(ctx: PaydayPlanController) {
                   setNewCategory(e.target.value);
                   setNewSubCategory('');
                 }}
-                className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
               >
                 {categories.map((c) => (
-                  <option key={c} value={c} className="bg-[#12151E]">{c}</option>
+                  <option key={c} value={c} className="bg-orbit-card">{c}</option>
                 ))}
               </select>
               <select
                 value={newSubCategory}
                 onChange={(e) => setNewSubCategory(e.target.value)}
-                className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
               >
-                <option value="" className="bg-[#12151E]">Sub-Category: All {newCategory}</option>
+                <option value="" className="bg-orbit-card">Sub-Category: All {newCategory}</option>
                 {(subCategoriesMap[newCategory] || []).map((sub) => (
-                  <option key={sub} value={sub} className="bg-[#12151E]">{sub}</option>
+                  <option key={sub} value={sub} className="bg-orbit-card">{sub}</option>
                 ))}
               </select>
             </div>

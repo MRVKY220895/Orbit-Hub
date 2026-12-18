@@ -280,7 +280,7 @@ export const TetrisGame: React.FC<TetrisGameProps> = ({ highScore, onNewHighScor
 
       <div className="w-56 space-y-3">
         {/* Next Piece Preview */}
-        <div className="rounded-2xl bg-[#0B0D12] border border-white/8 p-3.5 space-y-2">
+        <div className="rounded-2xl bg-orbit-bg border border-white/8 p-3.5 space-y-2">
           <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Next Piece</div>
           <div className="flex items-center justify-center h-16">
             <div
@@ -297,7 +297,7 @@ export const TetrisGame: React.FC<TetrisGameProps> = ({ highScore, onNewHighScor
             </div>
           </div>
         </div>
-        <div className="rounded-2xl bg-[#0B0D12] border border-white/8 p-3.5 space-y-2 text-xs font-mono-num">
+        <div className="rounded-2xl bg-orbit-bg border border-white/8 p-3.5 space-y-2 text-xs font-mono-num">
           <div className="flex justify-between">
             <span className="text-slate-400">Score</span>
             <strong className="text-white">{score}</strong>
@@ -337,7 +337,7 @@ export const TetrisGame: React.FC<TetrisGameProps> = ({ highScore, onNewHighScor
           </button>
         </div>
 
-        <div className="rounded-2xl bg-[#0B0D12] border border-white/8 p-3 text-[11px] text-slate-400 space-y-1">
+        <div className="rounded-2xl bg-orbit-bg border border-white/8 p-3 text-[11px] text-slate-400 space-y-1">
           <div className="font-bold text-slate-200">Controls</div>
           <div>← / → : Move Left / Right</div>
           <div>↑ : Rotate Piece</div>

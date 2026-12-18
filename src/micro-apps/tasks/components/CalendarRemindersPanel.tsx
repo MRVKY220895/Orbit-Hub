@@ -12,7 +12,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       {/* Left: Interactive Monthly Calendar with Pastel Highlights & Small Icons */}
-      <div className="lg:col-span-7 rounded-2xl bg-[#12151E] border border-white/8 p-4 sm:p-5 space-y-4">
+      <div className="lg:col-span-7 rounded-2xl bg-orbit-card border border-white/8 p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <CalendarIcon className="w-4 h-4 text-emerald-400" />
@@ -69,7 +69,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
         </div>
 
         {/* Bulk Festivals Import / Export & Cross-App Sync Bar */}
-        <div className="flex flex-wrap items-center gap-1.5 p-2.5 rounded-xl bg-[#0B0D12] border border-white/6">
+        <div className="flex flex-wrap items-center gap-1.5 p-2.5 rounded-xl bg-orbit-bg border border-white/6">
           {onSyncAcrossApps && (
             <button
               type="button"
@@ -147,7 +147,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
               ? 'bg-teal-500/18 border-teal-400/50'
               : primaryIcon
                 ? getIconStyle(primaryIcon).cellBg
-                : 'bg-[#0B0D12] border-white/6';
+                : 'bg-orbit-bg border-white/6';
 
             // Unique icons for this day
             const iconBadges = Array.from(
@@ -235,7 +235,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
                   <div
                     key={`${item.dateKey}_${item.reminder.id}`}
                     onClick={() => jumpToDate(item.dateKey)}
-                    className="p-2.5 rounded-xl bg-[#0B0D12] border border-white/6 hover:border-emerald-500/40 cursor-pointer flex items-center justify-between gap-2"
+                    className="p-2.5 rounded-xl bg-orbit-bg border border-white/6 hover:border-emerald-500/40 cursor-pointer flex items-center justify-between gap-2"
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <span className={`p-1.5 rounded-lg shrink-0 ${iconMeta.chipCls}`}>
@@ -265,7 +265,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
 
       {/* Right: Selected Day Details + Quick Add Reminder */}
       <div className="lg:col-span-5 space-y-4">
-        <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 sm:p-5 space-y-3.5">
+        <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 sm:p-5 space-y-3.5">
           <div className="flex items-start justify-between gap-2">
             <div>
               <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
@@ -305,33 +305,33 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
               placeholder="Add reminder (e.g., Pay rent, Doctor visit, Birthday...)"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500/60 focus:outline-none"
+              className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500/60 focus:outline-none"
             />
             <div className="grid grid-cols-3 gap-2">
               <input
                 type="time"
                 value={time}
                 onChange={(e) => setTime(e.target.value)}
-                className="px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-slate-200 focus:outline-none"
+                className="px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-slate-200 focus:outline-none"
               />
               <select
                 value={repeat}
                 onChange={(e) => setRepeat(e.target.value as ReminderRepeat)}
-                className="px-2 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200 focus:outline-none"
+                className="px-2 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200 focus:outline-none"
               >
-                <option value="none" className="bg-[#12151E]">Once</option>
-                <option value="daily" className="bg-[#12151E]">Daily</option>
-                <option value="weekly" className="bg-[#12151E]">Weekly</option>
-                <option value="monthly" className="bg-[#12151E]">Monthly</option>
-                <option value="yearly" className="bg-[#12151E]">Yearly</option>
+                <option value="none" className="bg-orbit-card">Once</option>
+                <option value="daily" className="bg-orbit-card">Daily</option>
+                <option value="weekly" className="bg-orbit-card">Weekly</option>
+                <option value="monthly" className="bg-orbit-card">Monthly</option>
+                <option value="yearly" className="bg-orbit-card">Yearly</option>
               </select>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as ReminderCategory)}
-                className="px-2 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200 focus:outline-none"
+                className="px-2 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200 focus:outline-none"
               >
                 {(Object.keys(CATEGORY_META) as ReminderCategory[]).map((k) => (
-                  <option key={k} value={k} className="bg-[#12151E]">
+                  <option key={k} value={k} className="bg-orbit-card">
                     {CATEGORY_META[k].label}
                   </option>
                 ))}
@@ -343,10 +343,10 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
               <select
                 value={tone}
                 onChange={(e) => setTone(e.target.value as ReminderToneId)}
-                className="flex-1 px-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200 focus:outline-none"
+                className="flex-1 px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200 focus:outline-none"
               >
                 {REMINDER_TONES.map((rt) => (
-                  <option key={rt.id} value={rt.id} className="bg-[#12151E]">
+                  <option key={rt.id} value={rt.id} className="bg-orbit-card">
                     Tone: {rt.label}
                   </option>
                 ))}
@@ -373,20 +373,20 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
 
             {/* Scheduled WhatsApp Message Fields */}
             {waEnabled && (
-              <div className="p-2.5 rounded-xl bg-[#0B0D12] border border-emerald-500/30 space-y-2">
+              <div className="p-2.5 rounded-xl bg-orbit-bg border border-emerald-500/30 space-y-2">
                 <input
                   type="text"
                   placeholder="Recipient WhatsApp phone with country code (e.g. 919876543210, optional)"
                   value={waPhone}
                   onChange={(e) => setWaPhone(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-[11px] font-mono-num text-white"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-[11px] font-mono-num text-white"
                 />
                 <textarea
                   rows={2}
                   placeholder="Scheduled WhatsApp message to send at reminder time..."
                   value={waMsg}
                   onChange={(e) => setWaMsg(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white"
                 />
                 <label className="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer">
                   <input
@@ -406,7 +406,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
                 placeholder="Optional note..."
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                className="flex-1 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white placeholder:text-slate-500 focus:outline-none"
+                className="flex-1 px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white placeholder:text-slate-500 focus:outline-none"
               />
               <button
                 type="submit"
@@ -420,7 +420,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
         </div>
 
         {/* Reminders on Selected Date */}
-        <div className="rounded-2xl bg-[#12151E] border border-white/8 p-4 space-y-2.5">
+        <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-2.5">
           <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
             Reminders & Synced Events ({selectedDayReminders.length})
           </div>
@@ -438,48 +438,48 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
                     <form
                       key={rem.id}
                       onSubmit={handleSaveEditedReminder}
-                      className="p-3 rounded-xl bg-[#0B0D12] border border-emerald-500/40 space-y-2"
+                      className="p-3 rounded-xl bg-orbit-bg border border-emerald-500/40 space-y-2"
                     >
                       <input
                         type="text"
                         required
                         value={editTitle}
                         onChange={(e) => setEditTitle(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                       />
                       <div className="grid grid-cols-3 gap-1.5">
                         <input
                           type="date"
                           value={editDate}
                           onChange={(e) => setEditDate(e.target.value)}
-                          className="px-2 py-1 rounded-lg bg-[#12151E] border border-white/10 text-[11px] text-slate-200"
+                          className="px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-[11px] text-slate-200"
                         />
                         <input
                           type="time"
                           value={editTime}
                           onChange={(e) => setEditTime(e.target.value)}
-                          className="px-2 py-1 rounded-lg bg-[#12151E] border border-white/10 text-[11px] font-mono-num text-slate-200"
+                          className="px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-[11px] font-mono-num text-slate-200"
                         />
                         <select
                           value={editRepeat}
                           onChange={(e) => setEditRepeat(e.target.value as ReminderRepeat)}
-                          className="px-2 py-1 rounded-lg bg-[#12151E] border border-white/10 text-[11px] text-slate-200"
+                          className="px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-[11px] text-slate-200"
                         >
-                          <option value="none" className="bg-[#12151E]">Once</option>
-                          <option value="daily" className="bg-[#12151E]">Daily</option>
-                          <option value="weekly" className="bg-[#12151E]">Weekly</option>
-                          <option value="monthly" className="bg-[#12151E]">Monthly</option>
-                          <option value="yearly" className="bg-[#12151E]">Yearly</option>
+                          <option value="none" className="bg-orbit-card">Once</option>
+                          <option value="daily" className="bg-orbit-card">Daily</option>
+                          <option value="weekly" className="bg-orbit-card">Weekly</option>
+                          <option value="monthly" className="bg-orbit-card">Monthly</option>
+                          <option value="yearly" className="bg-orbit-card">Yearly</option>
                         </select>
                       </div>
                       <div className="grid grid-cols-2 gap-1.5">
                         <select
                           value={editCategory}
                           onChange={(e) => setEditCategory(e.target.value as ReminderCategory)}
-                          className="px-2 py-1 rounded-lg bg-[#12151E] border border-white/10 text-[11px] text-slate-200"
+                          className="px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-[11px] text-slate-200"
                         >
                           {(Object.keys(CATEGORY_META) as ReminderCategory[]).map((k) => (
-                            <option key={k} value={k} className="bg-[#12151E]">
+                            <option key={k} value={k} className="bg-orbit-card">
                               {CATEGORY_META[k].label}
                             </option>
                           ))}
@@ -489,7 +489,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
                           placeholder="Notes..."
                           value={editNotes}
                           onChange={(e) => setEditNotes(e.target.value)}
-                          className="px-2 py-1 rounded-lg bg-[#12151E] border border-white/10 text-[11px] text-slate-200"
+                          className="px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-[11px] text-slate-200"
                         />
                       </div>
                       <div className="flex justify-end gap-1.5">
@@ -517,7 +517,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
                     className={`p-3 rounded-xl border flex items-start justify-between gap-2.5 transition ${
                       done
                         ? 'bg-teal-500/12 border-teal-400/40'
-                        : 'bg-[#0B0D12] border-white/6'
+                        : 'bg-orbit-bg border-white/6'
                     }`}
                   >
                     <div className="flex items-start gap-2.5 min-w-0">
@@ -621,7 +621,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
               {selectedDayTasks.map((t) => (
                 <div
                   key={t.id}
-                  className="p-2.5 rounded-xl bg-[#0B0D12] border border-amber-500/20 flex items-center justify-between gap-2"
+                  className="p-2.5 rounded-xl bg-orbit-bg border border-amber-500/20 flex items-center justify-between gap-2"
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <button

@@ -111,7 +111,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4">
-      <div className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl bg-[#12151E] border border-white/10 shadow-2xl overflow-hidden">
+      <div className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl bg-orbit-card border border-white/10 shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/8">
           <h2 className="text-base font-semibold text-white">
             {editing ? 'Edit Task' : 'New Task'}
@@ -127,7 +127,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4 max-h-[85vh] overflow-y-auto">
           {/* Workspace Switcher: Personal vs Work */}
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#0B0D12] border border-white/6">
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-orbit-bg border border-white/6">
             {(['personal', 'work'] as const).map((w) => (
               <button
                 key={w}
@@ -157,7 +157,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               placeholder="e.g. Renew car insurance, Prepare sprint demo..."
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0D12] border border-white/10 text-sm text-white focus:border-emerald-500 focus:outline-none"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-orbit-bg border border-white/10 text-sm text-white focus:border-emerald-500 focus:outline-none"
             />
           </div>
 
@@ -169,12 +169,12 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as TaskStatus)}
-                className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+                className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
               >
-                <option value="backlog" className="bg-[#12151E]">Backlog</option>
-                <option value="todo" className="bg-[#12151E]">To Do</option>
-                <option value="in_progress" className="bg-[#12151E]">In Progress</option>
-                <option value="done" className="bg-[#12151E]">Done</option>
+                <option value="backlog" className="bg-orbit-card">Backlog</option>
+                <option value="todo" className="bg-orbit-card">To Do</option>
+                <option value="in_progress" className="bg-orbit-card">In Progress</option>
+                <option value="done" className="bg-orbit-card">Done</option>
               </select>
             </div>
             <div>
@@ -184,12 +184,12 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               <select
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as TaskPriority)}
-                className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+                className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
               >
-                <option value="urgent" className="bg-[#12151E]">Urgent</option>
-                <option value="high" className="bg-[#12151E]">High</option>
-                <option value="medium" className="bg-[#12151E]">Medium</option>
-                <option value="low" className="bg-[#12151E]">Low</option>
+                <option value="urgent" className="bg-orbit-card">Urgent</option>
+                <option value="high" className="bg-orbit-card">High</option>
+                <option value="medium" className="bg-orbit-card">Medium</option>
+                <option value="low" className="bg-orbit-card">Low</option>
               </select>
             </div>
           </div>
@@ -203,7 +203,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 type="date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
-                className="w-full px-2.5 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                className="w-full px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white focus:outline-none"
               />
             </div>
             <div>
@@ -214,7 +214,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 type="time"
                 value={dueTime}
                 onChange={(e) => setDueTime(e.target.value)}
-                className="w-full px-2.5 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                className="w-full px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white focus:outline-none"
               />
             </div>
             <div>
@@ -224,12 +224,12 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               <select
                 value={recurring}
                 onChange={(e) => setRecurring(e.target.value as TaskRecurrence)}
-                className="w-full px-2.5 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+                className="w-full px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
               >
-                <option value="none" className="bg-[#12151E]">One-time</option>
-                <option value="daily" className="bg-[#12151E]">Daily</option>
-                <option value="weekly" className="bg-[#12151E]">Weekly</option>
-                <option value="monthly" className="bg-[#12151E]">Monthly</option>
+                <option value="none" className="bg-orbit-card">One-time</option>
+                <option value="daily" className="bg-orbit-card">Daily</option>
+                <option value="weekly" className="bg-orbit-card">Weekly</option>
+                <option value="monthly" className="bg-orbit-card">Monthly</option>
               </select>
             </div>
           </div>
@@ -243,7 +243,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               placeholder="e.g. Home, Office, Docs, Health"
               value={tagsText}
               onChange={(e) => setTagsText(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+              className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
             />
           </div>
 
@@ -264,7 +264,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                     addSubtask();
                   }
                 }}
-                className="flex-1 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+                className="flex-1 px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
               />
               <button
                 type="button"
@@ -279,7 +279,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 {subtasks.map((s) => (
                   <div
                     key={s.id}
-                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#0B0D12] border border-white/6 text-xs"
+                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/6 text-xs"
                   >
                     <button
                       type="button"
@@ -321,7 +321,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               placeholder="Optional context, links, or notes..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+              className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
             />
           </div>
 

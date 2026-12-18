@@ -66,7 +66,7 @@ export const MemoryMatchGame: React.FC<MemoryMatchGameProps> = ({ bestScore, onN
   return (
     <div className="flex flex-col items-center gap-4">
       <div className="w-full max-w-[440px] flex items-center justify-between text-xs font-mono-num">
-        <span className="px-3 py-1 rounded-xl bg-[#0B0D12] border border-white/10 text-white font-bold">
+        <span className="px-3 py-1 rounded-xl bg-orbit-bg border border-white/10 text-white font-bold">
           Moves: {moves}
         </span>
         <span className="px-3 py-1 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 font-bold inline-flex items-center gap-1">
@@ -94,7 +94,7 @@ export const MemoryMatchGame: React.FC<MemoryMatchGameProps> = ({ bestScore, onN
                   ? 'bg-emerald-500/20 border-emerald-500/50'
                   : revealed
                   ? 'bg-indigo-500/20 border-indigo-400/50'
-                  : 'bg-[#0B0D12] border-white/10 hover:border-white/30'
+                  : 'bg-orbit-bg border-white/10 hover:border-white/30'
               }`}
             >
               {revealed ? card.sym : '?'}

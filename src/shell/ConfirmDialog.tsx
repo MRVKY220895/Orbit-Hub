@@ -9,8 +9,23 @@ export interface ConfirmOptions {
   tone?: 'danger' | 'primary' | 'info';
 }
 
+export interface PromptOptions {
+  title?: string;
+  message: string;
+  defaultValue?: string;
+  placeholder?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  inputType?: 'text' | 'number';
+  readOnly?: boolean;
+}
+
 interface PendingConfirm extends ConfirmOptions {
   resolve: (accepted: boolean) => void;
+}
+
+interface PendingPrompt extends PromptOptions {
+  resolve: (value: string | null) => void;
 }
 
 interface ToastItem {
@@ -20,6 +35,7 @@ interface ToastItem {
 }
 
 let confirmListener: ((item: PendingConfirm | null) => void) | null = null;
+let promptListener: ((item: PendingPrompt | null) => void) | null = null;
 let toastListener: ((items: ToastItem[]) => void) | null = null;
 let toastSeq = 1;
 let activeToasts: ToastItem[] = [];
@@ -61,15 +77,44 @@ export function orbitAlert(message: string, tone: ToastItem['tone'] = 'warn'): v
   }, 4500);
 }
 
+/**
+ * Non-blocking in-app replacement for window.prompt().
+ * Resolves to the entered string on confirm, or null when cancelled/dismissed.
+ */
+export function orbitPrompt(options: PromptOptions | string): Promise<string | null> {
+  const opts: PromptOptions = typeof options === 'string' ? { message: options } : options;
+  if (!promptListener) return Promise.resolve(null);
+  return new Promise<string | null>((resolve) => {
+    promptListener?.({
+      title: opts.title || 'Input Required',
+      message: opts.message,
+      defaultValue: opts.defaultValue ?? '',
+      placeholder: opts.placeholder ?? '',
+      confirmLabel: opts.confirmLabel || (opts.readOnly ? 'Done' : 'Confirm'),
+      cancelLabel: opts.cancelLabel || 'Cancel',
+      inputType: opts.inputType || 'text',
+      readOnly: Boolean(opts.readOnly),
+      resolve,
+    });
+  });
+}
+
 export const OrbitDialogHost: React.FC = () => {
   const [pending, setPending] = useState<PendingConfirm | null>(null);
+  const [pendingPrompt, setPendingPrompt] = useState<PendingPrompt | null>(null);
+  const [promptValue, setPromptValue] = useState('');
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   useEffect(() => {
     confirmListener = setPending;
+    promptListener = (item) => {
+      setPromptValue(item?.defaultValue ?? '');
+      setPendingPrompt(item);
+    };
     toastListener = setToasts;
     return () => {
       confirmListener = null;
+      promptListener = null;
       toastListener = null;
     };
   }, []);
@@ -89,11 +134,31 @@ export const OrbitDialogHost: React.FC = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, [pending]);
 
+  useEffect(() => {
+    if (!pendingPrompt) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        const fn = pendingPrompt.resolve;
+        setPendingPrompt(null);
+        fn(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [pendingPrompt]);
+
   const closePending = (accepted: boolean) => {
     if (!pending) return;
     const fn = pending.resolve;
     setPending(null);
     fn(accepted);
+  };
+
+  const closePrompt = (value: string | null) => {
+    if (!pendingPrompt) return;
+    const fn = pendingPrompt.resolve;
+    setPendingPrompt(null);
+    fn(value);
   };
 
   return (
@@ -108,7 +173,7 @@ export const OrbitDialogHost: React.FC = () => {
           onClick={() => closePending(false)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl bg-[#12151E] border border-white/12 shadow-2xl p-5 space-y-4"
+            className="w-full max-w-sm rounded-2xl bg-orbit-card border border-white/12 shadow-2xl p-5 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start gap-3">
@@ -163,6 +228,68 @@ export const OrbitDialogHost: React.FC = () => {
         </div>
       )}
 
+      {pendingPrompt && (
+        <div
+          className="fixed inset-0 z-[92] flex items-center justify-center bg-black/72 backdrop-blur-[2px] p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="orbit-prompt-title"
+          onClick={() => closePrompt(null)}
+        >
+          <form
+            className="w-full max-w-sm rounded-2xl bg-orbit-card border border-white/12 shadow-2xl p-5 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={(e) => {
+              e.preventDefault();
+              closePrompt(promptValue);
+            }}
+          >
+            <div>
+              <h3 id="orbit-prompt-title" className="text-sm font-extrabold text-white">
+                {pendingPrompt.title}
+              </h3>
+              <p className="text-xs text-slate-300 mt-1 leading-relaxed whitespace-pre-line">
+                {pendingPrompt.message}
+              </p>
+            </div>
+            {pendingPrompt.readOnly ? (
+              <textarea
+                readOnly
+                autoFocus
+                rows={4}
+                value={promptValue}
+                onFocus={(e) => e.currentTarget.select()}
+                className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/12 text-xs text-slate-100 font-mono focus:outline-none focus:border-emerald-500/60"
+              />
+            ) : (
+              <input
+                type={pendingPrompt.inputType || 'text'}
+                autoFocus
+                value={promptValue}
+                placeholder={pendingPrompt.placeholder}
+                onChange={(e) => setPromptValue(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/12 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-500/60"
+              />
+            )}
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/8">
+              <button
+                type="button"
+                onClick={() => closePrompt(null)}
+                className="px-3.5 py-1.5 rounded-xl bg-white/8 hover:bg-white/12 text-xs font-semibold text-slate-200 transition cursor-pointer"
+              >
+                {pendingPrompt.cancelLabel}
+              </button>
+              <button
+                type="submit"
+                className="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition cursor-pointer"
+              >
+                {pendingPrompt.confirmLabel}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {toasts.length > 0 && (
         <div className="fixed bottom-20 sm:bottom-5 right-4 z-[95] flex flex-col gap-2 max-w-sm">
           {toasts.map((t) => (
@@ -170,10 +297,10 @@ export const OrbitDialogHost: React.FC = () => {
               key={t.id}
               className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border shadow-2xl text-xs font-semibold ${
                 t.tone === 'warn'
-                  ? 'bg-[#12151E] border-amber-500/45 text-amber-300'
+                  ? 'bg-orbit-card border-amber-500/45 text-amber-300'
                   : t.tone === 'success'
-                  ? 'bg-[#12151E] border-emerald-500/45 text-emerald-300'
-                  : 'bg-[#12151E] border-indigo-500/45 text-indigo-300'
+                  ? 'bg-orbit-card border-emerald-500/45 text-emerald-300'
+                  : 'bg-orbit-card border-indigo-500/45 text-indigo-300'
               }`}
             >
               {t.tone === 'success' ? (

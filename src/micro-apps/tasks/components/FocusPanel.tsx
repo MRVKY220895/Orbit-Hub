@@ -159,7 +159,7 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
       {/* LEFT: POMODORO FOCUS CLOCK */}
-      <div className="lg:col-span-6 rounded-2xl bg-[#12151E] border border-white/8 p-6 flex flex-col items-center justify-between space-y-5">
+      <div className="lg:col-span-6 rounded-2xl bg-orbit-card border border-white/8 p-6 flex flex-col items-center justify-between space-y-5">
         <div className="w-full flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Flame className="w-4 h-4 text-amber-400" />
@@ -169,7 +169,7 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
             <span className="text-[11px] font-mono-num px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 font-semibold">
               Today: {todayStats.count} sessions · {todayStats.minutes}m
             </span>
-            <div className="inline-flex rounded-full bg-[#0B0D12] border border-white/8 p-0.5">
+            <div className="inline-flex rounded-full bg-orbit-bg border border-white/8 p-0.5">
               <button
                 type="button"
                 onClick={() => setPomodoroVisual('ring')}
@@ -208,7 +208,7 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
         </div>
 
         {/* Mode Switcher Pills */}
-        <div className="flex flex-wrap items-center justify-center gap-1.5 p-1 rounded-xl bg-[#0B0D12] border border-white/6">
+        <div className="flex flex-wrap items-center justify-center gap-1.5 p-1 rounded-xl bg-orbit-bg border border-white/6">
           {(Object.keys(POMODORO_PRESETS) as PomodoroMode[]).map((m) => (
             <button
               key={m}
@@ -462,11 +462,11 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
                 const picked = openTasks.find((t) => t.id === e.target.value);
                 setPomodoroLinkedTask(e.target.value, picked?.title || '');
               }}
-              className="flex-1 px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
+              className="flex-1 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
             >
-              <option value="" className="bg-[#12151E]">Free focus session (no linked task)</option>
+              <option value="" className="bg-orbit-card">Free focus session (no linked task)</option>
               {openTasks.map((t) => (
-                <option key={t.id} value={t.id} className="bg-[#12151E]">
+                <option key={t.id} value={t.id} className="bg-orbit-card">
                   [{t.workspace === 'work' ? 'Work' : 'Personal'}] {t.title}
                 </option>
               ))}
@@ -490,7 +490,7 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
       {/* RIGHT: DAILY TOP 3 PRIORITIES + BRAIN-DUMP SCRATCHPAD */}
       <div className="lg:col-span-6 space-y-5">
         {/* Daily Top 3 MITs */}
-        <div className="rounded-2xl bg-[#12151E] border border-white/8 p-5 space-y-3">
+        <div className="rounded-2xl bg-orbit-card border border-white/8 p-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               <Target className="w-4 h-4 text-emerald-400" />
@@ -508,7 +508,7 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
                 return (
                   <div
                     key={t.id}
-                    className="p-2.5 rounded-xl bg-[#0B0D12] border border-white/6 flex items-center justify-between gap-2 text-xs"
+                    className="p-2.5 rounded-xl bg-orbit-bg border border-white/6 flex items-center justify-between gap-2 text-xs"
                   >
                     <button
                       type="button"
@@ -545,15 +545,15 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
                   onSaveTop3([...dailyTop3Ids, e.target.value].slice(0, 3));
                 }
               }}
-              className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-dashed border-white/15 text-xs text-slate-300 focus:outline-none"
+              className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-dashed border-white/15 text-xs text-slate-300 focus:outline-none"
             >
-              <option value="" className="bg-[#12151E]">
+              <option value="" className="bg-orbit-card">
                 + Pick a must-win task for today ({3 - top3Tasks.length} slot{3 - top3Tasks.length > 1 ? 's' : ''} left)
               </option>
               {openTasks
                 .filter((t) => !dailyTop3Ids.includes(t.id))
                 .map((t) => (
-                  <option key={t.id} value={t.id} className="bg-[#12151E]">
+                  <option key={t.id} value={t.id} className="bg-orbit-card">
                     {t.title}
                   </option>
                 ))}
@@ -562,7 +562,7 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
         </div>
 
         {/* Quick Brain-Dump Scratchpad */}
-        <div className="rounded-2xl bg-[#12151E] border border-white/8 p-5 space-y-3">
+        <div className="rounded-2xl bg-orbit-card border border-white/8 p-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-bold text-white flex items-center gap-2">
@@ -580,7 +580,7 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
             placeholder="Jot down quick thoughts, phone numbers, reminders, or ideas mid-focus..."
             value={scratchpad}
             onChange={(e) => onSaveScratchpad(e.target.value)}
-            className="w-full p-3 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200 placeholder:text-slate-600 focus:border-emerald-500/60 focus:outline-none leading-relaxed"
+            className="w-full p-3 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200 placeholder:text-slate-600 focus:border-emerald-500/60 focus:outline-none leading-relaxed"
           />
 
           <div className="flex flex-wrap items-center justify-end gap-2">

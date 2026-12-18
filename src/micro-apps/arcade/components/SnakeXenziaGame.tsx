@@ -185,7 +185,7 @@ export const SnakeXenziaGame: React.FC<SnakeXenziaGameProps> = ({ highScore, onN
       {/* Header & Controls */}
       <div className="w-full max-w-[568px] flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-2 font-mono-num">
-          <span className="px-3 py-1 rounded-xl bg-[#0B0D12] border border-white/10 text-white font-bold">
+          <span className="px-3 py-1 rounded-xl bg-orbit-bg border border-white/10 text-white font-bold">
             Score: {score}
           </span>
           <span className="px-3 py-1 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 font-bold inline-flex items-center gap-1">
@@ -211,11 +211,11 @@ export const SnakeXenziaGame: React.FC<SnakeXenziaGameProps> = ({ highScore, onN
           <select
             value={speedMs}
             onChange={(e) => setSpeedMs(Number(e.target.value))}
-            className="px-2 py-1 rounded-lg bg-[#0B0D12] border border-white/10 text-[11px] text-slate-200"
+            className="px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-[11px] text-slate-200"
           >
-            <option value={150} className="bg-[#12151E]">Relaxed</option>
-            <option value={115} className="bg-[#12151E]">Classic</option>
-            <option value={75} className="bg-[#12151E]">Fast</option>
+            <option value={150} className="bg-orbit-card">Relaxed</option>
+            <option value={115} className="bg-orbit-card">Classic</option>
+            <option value={75} className="bg-orbit-card">Fast</option>
           </select>
         </div>
       </div>

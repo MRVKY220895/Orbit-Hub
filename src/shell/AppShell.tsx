@@ -194,9 +194,9 @@ export const AppShell: React.FC<AppShellProps> = ({
   })();
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-[#0B0D12] text-slate-100 overflow-hidden">
+    <div className="h-screen w-screen flex flex-col bg-orbit-bg text-slate-100 overflow-hidden">
       {/* Top Bar (Frameless Windows Desktop Titlebar + Mobile Header) */}
-      <header className="h-12 shrink-0 bg-[#0E1118] border-b border-white/6 flex items-center justify-between px-3 sm:px-4 app-drag select-none">
+      <header className="h-12 shrink-0 bg-orbit-sidebar border-b border-white/6 flex items-center justify-between px-3 sm:px-4 app-drag select-none">
         <div className="flex items-center gap-2.5 app-no-drag">
           <button
             onClick={() => onSelectApp('hub')}
@@ -376,7 +376,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           onMouseLeave={() => {
             if (!railPinned) setRailExpanded(false);
           }}
-          className={`hidden sm:flex shrink-0 flex-col py-3 bg-[#0E1118] border-r border-white/6 transition-all duration-200 ${
+          className={`hidden sm:flex shrink-0 flex-col py-3 bg-orbit-sidebar border-r border-white/6 transition-all duration-200 ${
             isSidebarOpen ? 'w-52 px-2.5' : 'w-16 items-center'
           }`}
         >
@@ -505,7 +505,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       </div>
 
       {/* Android / Mobile Bottom Navigation Bar */}
-      <nav className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0E1118]/95 backdrop-blur-lg border-t border-white/8 px-2 py-1.5 pb-safe flex items-center justify-start gap-1 overflow-x-auto no-scrollbar">
+      <nav className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-orbit-sidebar/95 backdrop-blur-lg border-t border-white/8 px-2 py-1.5 pb-safe flex items-center justify-start gap-1 overflow-x-auto no-scrollbar">
         <button
           onClick={() => onSelectApp('hub')}
           className={`shrink-0 flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-medium transition ${

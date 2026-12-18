@@ -100,6 +100,29 @@ interface FirebaseInstances {
 
 let cachedInstances: FirebaseInstances | null = null;
 let emulatorsConnected = false;
+let appCheckInitialized = false;
+
+/**
+ * Optional Firebase App Check hook (reCAPTCHA Enterprise).
+ * Activates automatically in production when VITE_FIREBASE_APPCHECK_SITE_KEY is configured,
+ * using a dynamic import so local/offline users incur zero extra initial bundle cost.
+ */
+function initOptionalAppCheck(app: FirebaseApp, useEmulator: boolean): void {
+  if (appCheckInitialized || useEmulator) return;
+  const siteKey = import.meta.env.VITE_FIREBASE_APPCHECK_SITE_KEY?.trim();
+  if (!siteKey) return;
+  appCheckInitialized = true;
+  import('firebase/app-check')
+    .then(({ initializeAppCheck, ReCaptchaEnterpriseProvider }) => {
+      initializeAppCheck(app, {
+        provider: new ReCaptchaEnterpriseProvider(siteKey),
+        isTokenAutoRefreshEnabled: true,
+      });
+    })
+    .catch(() => {
+      appCheckInitialized = false;
+    });
+}
 
 /**
  * Lazily initializes Firebase ONLY when configured and explicitly invoked.
@@ -115,6 +138,7 @@ export function getFirebaseInstances(): FirebaseInstances {
   const useEmulator = isFirebaseEmulatorMode();
   const existing = getApps();
   const app = existing.length > 0 ? existing[0] : initializeApp(cfg);
+  initOptionalAppCheck(app, useEmulator);
   const auth = getAuth(app);
 
   let db: Firestore;
