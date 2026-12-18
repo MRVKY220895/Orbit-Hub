@@ -433,3 +433,37 @@ html.privacy-blur .font-mono-num {
 html.privacy-blur .font-mono-num:hover {
   filter: blur(0px);
 }
+
+/* Transparent frosted glass walkthrough — bypasses html.light solid card overrides */
+.orbit-walkthrough-glass {
+  background: rgba(18, 21, 30, 0.46);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.36);
+}
+.orbit-walkthrough-subglass {
+  background: rgba(11, 13, 18, 0.30);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+html.light .orbit-walkthrough-glass {
+  background: rgba(255, 255, 255, 0.52);
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.14);
+}
+html.light .orbit-walkthrough-subglass {
+  background: rgba(248, 250, 252, 0.46);
+  border: 1px solid rgba(15, 23, 42, 0.10);
+}
+
+@keyframes orbitSpotPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.22), 0 0 24px rgba(16, 185, 129, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 7px rgba(16, 185, 129, 0.14), 0 0 32px rgba(16, 185, 129, 0.62);
+  }
+}
+.orbit-spot-ring {
+  animation: orbitSpotPulse 1.9s ease-in-out infinite;
+}

@@ -1,4 +1,7 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { APP_VERSION } from '../version';
 import { encryptVaultPayload, decryptVaultPayload } from '../vaultCrypto';
 import { mergeFinanceDatabases } from '../../micro-apps/finance/store';
 import {
@@ -327,5 +330,22 @@ describe('Tab Order & Delta Sync Helpers', () => {
       countSnapshotRecords(JSON.stringify({ microApps: [{ appId: 'p::finance', payload: { transactions: [{}] } }] }))
     ).toBe(5);
     expect(countSnapshotRecords('not-json')).toBe(0);
+  });
+});
+
+describe('Release Integrity & CSP Compliance', () => {
+  it('keeps APP_VERSION synced with package.json', () => {
+    const pkg = JSON.parse(readFileSync(resolve(process.cwd(), 'package.json'), 'utf8')) as { version: string };
+    expect(APP_VERSION).toBe(pkg.version);
+  });
+
+  it('serves Keep-Awake Mini popup as a strict CSP-safe external script', () => {
+    const html = readFileSync(resolve(process.cwd(), 'public/keep-awake.html'), 'utf8');
+    expect(html).toContain('<script src="./keep-awake.js" defer></script>');
+    // Ensure zero inline executable script blocks
+    const scriptTags = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+    expect(scriptTags.length).toBe(1);
+    expect(scriptTags[0][1]).toMatch(/src="\.\/keep-awake\.js"/);
+    expect(scriptTags[0][2].trim()).toBe('');
   });
 });

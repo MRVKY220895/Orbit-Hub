@@ -258,8 +258,11 @@ export const MouseWigglerCard: React.FC = () => {
   };
 
   const handlePopOutMiniWindow = () => {
+    const safeIntervalSec = Math.min(3600, Math.max(10, Math.round(intervalSec)));
+    const safeDurationMin = Math.min(1440, Math.max(0, Math.round(durationMin)));
+    const popupUrl = `./keep-awake.html?intervalSec=${encodeURIComponent(String(safeIntervalSec))}&durationMin=${encodeURIComponent(String(safeDurationMin))}`;
     const popup = window.open(
-      '',
+      popupUrl,
       'orbit-keep-awake-mini',
       'width=340,height=290,menubar=no,toolbar=no,location=no,status=no,resizable=yes'
     );
@@ -267,139 +270,8 @@ export const MouseWigglerCard: React.FC = () => {
       appendLog('Popup blocked by browser — allow popups for this site to use Mini Window.', 'warn');
       return;
     }
-
-    const intervalMs = Math.max(10, intervalSec) * 1000;
-    const stopMs = durationMin > 0 ? durationMin * 60 * 1000 : 0;
-
-    const html = `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<title>Orbit Keep-Awake Mini</title>
-<style>
-  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-  body { margin: 0; padding: 14px; background: #0B0D12; color: #F8FAFC; }
-  .card { background: #12151E; border: 1px solid rgba(16,185,129,0.4); border-radius: 16px; padding: 14px; }
-  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .badge { font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 999px; background: rgba(16,185,129,0.2); color: #34D399; text-transform: uppercase; }
-  .title { font-size: 13px; font-weight: 800; }
-  .sub { font-size: 11px; color: #94A3B8; margin-top: 6px; line-height: 1.4; }
-  .stats { display: flex; justify-content: space-between; margin-top: 12px; padding: 8px 10px; background: #0B0D12; border-radius: 10px; font-family: ui-monospace, monospace; font-size: 11px; color: #34D399; }
-  .log { margin-top: 10px; max-height: 82px; overflow-y: auto; font-family: ui-monospace, monospace; font-size: 10px; color: #CBD5E1; background: #0B0D12; padding: 8px; border-radius: 10px; }
-  button { margin-top: 12px; width: 100%; border: 0; border-radius: 10px; padding: 8px 12px; font-weight: 700; font-size: 12px; cursor: pointer; background: rgba(244,63,94,0.2); color: #FDA4AF; border: 1px solid rgba(244,63,94,0.4); }
-  button.start { background: #10B981; color: #020617; border: 0; }
-</style>
-</head>
-<body>
-  <div class="card">
-    <div class="row">
-      <div class="title">Orbit Keep-Awake Mini</div>
-      <span id="badge" class="badge">Active</span>
-    </div>
-    <div class="sub">Keep this small window un-minimized (tucked in a corner). You can freely switch tabs in your main browser window!</div>
-    <div class="stats">
-      <span id="status">Wake Lock: Starting...</span>
-      <span id="pulses">Pulses: 0</span>
-    </div>
-    <div id="log" class="log"></div>
-    <button id="toggleBtn" type="button">Stop &amp; Release</button>
-  </div>
-<script>
-  let wakeLock = null, audioCtx = null, osc = null, timer = null, stopTimer = null, running = false, count = 0;
-  const logEl = document.getElementById('log');
-  const statusEl = document.getElementById('status');
-  const pulsesEl = document.getElementById('pulses');
-  const badgeEl = document.getElementById('badge');
-  const btn = document.getElementById('toggleBtn');
-
-  function addLog(msg) {
-    const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    const div = document.createElement('div');
-    div.textContent = t + ' · ' + msg;
-    logEl.prepend(div);
-    while (logEl.children.length > 20) logEl.removeChild(logEl.lastChild);
-  }
-
-  async function reqLock() {
-    try {
-      if (navigator.wakeLock) {
-        wakeLock = await navigator.wakeLock.request('screen');
-        statusEl.textContent = 'Screen Awake ON';
-        wakeLock.addEventListener('release', () => { if (running) statusEl.textContent = 'Re-acquiring...'; });
-        return true;
-      }
-    } catch {}
-    statusEl.textContent = 'Audio Hold ON';
-    return false;
-  }
-
-  function startAudio() {
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      audioCtx = new AC();
-      osc = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
-      osc.frequency.value = 20;
-      g.gain.value = 0.00001;
-      osc.connect(g); g.connect(audioCtx.destination);
-      osc.start();
-    } catch {}
-  }
-
-  async function start() {
-    running = true; count = 0;
-    badgeEl.textContent = 'Active';
-    btn.textContent = 'Stop & Release';
-    btn.className = '';
-    startAudio();
-    const ok = await reqLock();
-    addLog(ok ? 'Screen Wake Lock + Silent Audio active' : 'Silent Audio keep-alive active');
-    const pulse = async () => {
-      if (!wakeLock) await reqLock();
-      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-      count++;
-      pulsesEl.textContent = 'Pulses: ' + count;
-      addLog('Keep-Awake Pulse #' + count);
-    };
-    pulse();
-    timer = setInterval(pulse, ${intervalMs});
-    if (${stopMs} > 0) {
-      stopTimer = setTimeout(() => { stop(); addLog('Auto-stop timer reached.'); }, ${stopMs});
-    }
-  }
-
-  async function stop() {
-    running = false;
-    clearInterval(timer); clearTimeout(stopTimer);
-    try { if (wakeLock) await wakeLock.release(); } catch {}
-    wakeLock = null;
-    try { if (osc) osc.stop(); if (audioCtx) await audioCtx.close(); } catch {}
-    osc = null; audioCtx = null;
-    badgeEl.textContent = 'Stopped';
-    statusEl.textContent = 'Idle';
-    btn.textContent = 'Start Keep-Awake';
-    btn.className = 'start';
-    addLog('Stopped Keep-Awake.');
-  }
-
-  document.addEventListener('visibilitychange', () => {
-    if (running && document.visibilityState === 'visible') {
-      reqLock();
-      addLog('Mini window visible — Wake Lock verified.');
-    }
-  });
-  btn.addEventListener('click', () => running ? stop() : start());
-  window.addEventListener('beforeunload', () => stop());
-  start();
-</script>
-</body>
-</html>`;
-
-    popup.document.open();
-    popup.document.write(html);
-    popup.document.close();
-    appendLog('Opened Pop-Out Mini Keep-Awake Window — safe to switch tabs in main window!', 'info');
+    popup.focus?.();
+    appendLog('Opened CSP-safe Pop-Out Mini Keep-Awake Window — safe to switch tabs in main window!', 'info');
   };
 
   return (

@@ -1,5 +1,5 @@
-const CACHE_NAME = 'orbit-hub-v1';
-const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
+const CACHE_NAME = 'orbit-hub-v2';
+const ASSETS = ['./', './index.html', './manifest.json', './icon.svg', './keep-awake.html', './keep-awake.js'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
