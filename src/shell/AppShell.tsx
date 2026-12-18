@@ -82,7 +82,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [cloud, setCloud] = useState<CloudSyncStatus>(() => getCloudSyncStatus());
   const [userRole, setUserRole] = useState<OrbitUserRole>('local');
   const [isOnline, setIsOnline] = useState<boolean>(() => navigator.onLine);
-  const [appVersion, setAppVersion] = useState<string>('3.23.2');
+  const [appVersion, setAppVersion] = useState<string>('3.24.0');
   const [railPinned, setRailPinned] = useState<boolean>(
     () => localStorage.getItem('orbitSidebarPinned') === '1'
   );
@@ -110,10 +110,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       window.orbitDesktop.getVersion().then((v) => v && setAppVersion(v)).catch(() => {});
     }
     const unsubPomo = subscribePomodoro(setPomo);
-    const unsubCloud = subscribeCloudSyncStatus((st) => {
-      setCloud(st);
-      resolveOrbitUserRole(st.user).then(setUserRole).catch(() => setUserRole('local'));
-    });
+    const unsubCloud = subscribeCloudSyncStatus(setCloud);
     loadTabOrderPreferences().then((p) => setDockOrder(p.dockApps));
     const onOrderChange = (e: Event) => {
       const detail = (e as CustomEvent<Required<TabOrderPreferences>>).detail;
@@ -128,6 +125,13 @@ export const AppShell: React.FC<AppShellProps> = ({
       window.removeEventListener(TAB_ORDER_EVENT, onOrderChange);
     };
   }, []);
+
+  // Re-evaluate per-profile RBAC role whenever cloud user OR active profile changes
+  useEffect(() => {
+    resolveOrbitUserRole(cloud.user, activeProfile)
+      .then(setUserRole)
+      .catch(() => setUserRole('local'));
+  }, [cloud.user?.email, cloud.user?.emailVerified, activeProfile?.id, activeProfile?.role, activeProfile?.name, activeProfile?.email]);
 
   const orderedApps = applyItemOrder(MICRO_APPS, dockOrder);
   const currentApp = orderedApps.find((a) => a.id === activeAppId);

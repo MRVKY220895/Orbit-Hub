@@ -42,6 +42,12 @@ import {
 } from 'firebase/firestore';
 import { getFirebaseInstances, isFirebaseConfigured } from '../../core/firebaseConfig';
 import {
+  clearRoleCache,
+  isPrimaryCloudAdmin,
+  resolveOrbitUserRole,
+  type OrbitUserRole,
+} from '../../core/rbac';
+import {
   getCloudSyncStatus,
   subscribeCloudSyncStatus,
   signInWithEmail,
@@ -122,7 +128,7 @@ export interface ThreadMessage {
 export interface CommunityRoleDoc {
   email: string;
   name?: string;
-  role: 'moderator' | 'member';
+  role: 'admin' | 'moderator' | 'member';
   assignedBy: string;
   updatedAt: string;
 }
@@ -151,7 +157,7 @@ export const CommunityApp: React.FC<MicroAppProps> = ({ profile }) => {
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [threadMessages, setThreadMessages] = useState<ThreadMessage[]>([]);
   const [rolesList, setRolesList] = useState<CommunityRoleDoc[]>([]);
-  const [isAssignedMod, setIsAssignedMod] = useState(false);
+  const [resolvedRole, setResolvedRole] = useState<OrbitUserRole>('local');
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -165,6 +171,7 @@ export const CommunityApp: React.FC<MicroAppProps> = ({ profile }) => {
   // Admin Roles Manager state
   const [roleEmail, setRoleEmail] = useState('');
   const [roleName, setRoleName] = useState('');
+  const [roleGrantType, setRoleGrantType] = useState<'moderator' | 'admin'>('moderator');
 
   // Inline Cloud / Admin Sign-In state
   const [showAuthCard, setShowAuthCard] = useState(false);
@@ -195,10 +202,9 @@ export const CommunityApp: React.FC<MicroAppProps> = ({ profile }) => {
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [releaseDrafts, setReleaseDrafts] = useState<Record<string, string>>({});
 
-  const isAdmin =
-    Boolean(cloud.user?.emailVerified) &&
-    (cloud.user?.email || '').toLowerCase() === ADMIN_EMAIL;
-  const isModerator = isAdmin || isAssignedMod;
+  const isAdmin = resolvedRole === 'admin';
+  const isPrimaryOwner = isAdmin && isPrimaryCloudAdmin(cloud.user);
+  const isModerator = resolvedRole === 'admin' || resolvedRole === 'moderator';
   const myRole: 'admin' | 'moderator' | 'member' = isAdmin
     ? 'admin'
     : isModerator
@@ -215,28 +221,12 @@ export const CommunityApp: React.FC<MicroAppProps> = ({ profile }) => {
     return subscribeCloudSyncStatus(setCloud);
   }, []);
 
-  // Check if current verified user has been assigned Moderator role by Vignesh R
+  // Strictly resolve RBAC role from BOTH verified Cloud email AND active Orbit Profile
   useEffect(() => {
-    if (!isFirebaseConfigured() || !cloud.user?.email || !cloud.user.emailVerified) {
-      setIsAssignedMod(false);
-      return;
-    }
-    const emailKey = cloud.user.email.toLowerCase();
-    if (emailKey === ADMIN_EMAIL) {
-      setIsAssignedMod(true);
-      return;
-    }
-    try {
-      const { db } = getFirebaseInstances();
-      getDoc(doc(db, 'communityRoles', emailKey))
-        .then((snap) => {
-          setIsAssignedMod(snap.exists() && (snap.data() as CommunityRoleDoc).role === 'moderator');
-        })
-        .catch(() => setIsAssignedMod(false));
-    } catch {
-      setIsAssignedMod(false);
-    }
-  }, [cloud.user?.email, cloud.user?.emailVerified]);
+    resolveOrbitUserRole(cloud.user, profile)
+      .then(setResolvedRole)
+      .catch(() => setResolvedRole('local'));
+  }, [cloud.user?.email, cloud.user?.emailVerified, profile?.id, profile?.role, profile?.name, profile?.email]);
 
   // Admin-only live subscription to /communityRoles
   useEffect(() => {
@@ -489,7 +479,7 @@ export const CommunityApp: React.FC<MicroAppProps> = ({ profile }) => {
   // ---- Admin-Only Roles Handlers ----
   const handleAssignModerator = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isAdmin || !roleEmail.trim()) return;
+    if (!isPrimaryOwner || !roleEmail.trim()) return;
     const key = roleEmail.trim().toLowerCase();
     if (key === ADMIN_EMAIL) {
       showToast('Vignesh R is already the permanent Admin.');
@@ -500,23 +490,25 @@ export const CommunityApp: React.FC<MicroAppProps> = ({ profile }) => {
       await setDoc(doc(db, 'communityRoles', key), {
         email: key,
         name: roleName.trim() || key.split('@')[0],
-        role: 'moderator',
+        role: roleGrantType,
         assignedBy: ADMIN_DISPLAY_NAME,
         updatedAt: new Date().toISOString(),
       } satisfies CommunityRoleDoc);
+      clearRoleCache(key);
       setRoleEmail('');
       setRoleName('');
-      showToast(`Assigned Moderator role to ${key}`);
+      showToast(`Assigned ${roleGrantType === 'admin' ? 'Admin' : 'Moderator'} role to ${key}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Role update failed.');
     }
   };
 
   const handleRevokeModerator = async (emailKey: string) => {
-    if (!isAdmin) return;
+    if (!isPrimaryOwner) return;
     const { db } = getFirebaseInstances();
     await deleteDoc(doc(db, 'communityRoles', emailKey));
-    showToast(`Revoked Moderator role for ${emailKey}`);
+    clearRoleCache(emailKey);
+    showToast(`Revoked elevated role for ${emailKey}`);
   };
 
   // ---- Bugs / Feature Posts Handlers ----
@@ -1300,26 +1292,26 @@ export const CommunityApp: React.FC<MicroAppProps> = ({ profile }) => {
         </div>
       )}
 
-      {/* ================= SECTION 3: ADMIN-ONLY ROLES MANAGER ================= */}
-      {section === 'roles' && isAdmin && (
+          {/* ================= SECTION 3: ADMIN-ONLY ROLES MANAGER ================= */}
+      {section === 'roles' && isPrimaryOwner && (
         <div className="p-5 rounded-2xl bg-[#12151E] border border-amber-500/30 space-y-4">
           <div>
             <div className="text-sm font-extrabold text-amber-300 flex items-center gap-2">
               <ShieldCheck className="w-4 h-4" />
-              Role Management (Exclusive to Admin: {ADMIN_DISPLAY_NAME})
+              Role Management (Exclusive to Primary Admin: {ADMIN_DISPLAY_NAME})
             </div>
             <p className="text-xs text-slate-400 mt-1">
-              Assign trusted community testers as <strong>Moderators</strong>. Moderators can delete/lock threads, delete messages, and triage bugs — only Admin (<code>{ADMIN_EMAIL}</code>) can assign or revoke roles.
+              Grant <strong>Moderator</strong> or <strong>Admin</strong> access to verified Orbit Cloud emails. Only Primary Admin (<code>{ADMIN_EMAIL}</code>) can assign or revoke roles.
             </p>
           </div>
 
-          <form onSubmit={handleAssignModerator} className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+          <form onSubmit={handleAssignModerator} className="grid grid-cols-1 sm:grid-cols-5 gap-2">
             <input
               type="email"
               required
               value={roleEmail}
               onChange={(e) => setRoleEmail(e.target.value)}
-              placeholder="Moderator Email (must be verified in Orbit Cloud)"
+              placeholder="Verified User Email"
               className="sm:col-span-2 px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
             />
             <input
@@ -1328,11 +1320,19 @@ export const CommunityApp: React.FC<MicroAppProps> = ({ profile }) => {
               placeholder="Display Name (optional)"
               className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
             />
+            <select
+              value={roleGrantType}
+              onChange={(e) => setRoleGrantType(e.target.value as 'moderator' | 'admin')}
+              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+            >
+              <option value="moderator">Role: Moderator</option>
+              <option value="admin">Role: Admin</option>
+            </select>
             <button
               type="submit"
               className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs cursor-pointer"
             >
-              + Assign Moderator
+              + Assign Role
             </button>
           </form>
 

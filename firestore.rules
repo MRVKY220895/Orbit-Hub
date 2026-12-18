@@ -12,12 +12,22 @@ service cloud.firestore {
       return isVerifiedUser() && request.auth.uid == userId;
     }
 
-    // Single hardcoded Admin (Vignesh R) with mandatory email_verified == true
-    function isAdmin() {
+    // Primary Owner (Vignesh R) — exclusive authority to grant/revoke roles in /communityRoles
+    function isPrimaryOwner() {
       return isVerifiedUser() && request.auth.token.email == 'vickykalam34@gmail.com';
     }
 
-    // Moderator role assigned exclusively by Admin in /communityRoles/{email}
+    // Admin: Primary Owner OR verified user explicitly granted role == 'admin' by Primary Owner
+    function isAdmin() {
+      return isPrimaryOwner() || (
+        isVerifiedUser()
+        && request.auth.token.email != null
+        && exists(/databases/$(database)/documents/communityRoles/$(request.auth.token.email))
+        && get(/databases/$(database)/documents/communityRoles/$(request.auth.token.email)).data.role == 'admin'
+      );
+    }
+
+    // Moderator: Admin OR verified user explicitly granted role == 'moderator' by Primary Owner
     function isModerator() {
       return isAdmin() || (
         isVerifiedUser()
@@ -84,14 +94,14 @@ service cloud.firestore {
       allow delete: if isVerifiedOwner(userId);
     }
 
-    // 2. Community Roles (ONLY Admin Vignesh R can assign/revoke moderators; users can read own role)
+    // 2. Community Roles (EXCLUSIVELY Primary Owner Vignesh R can assign/revoke admin & moderator roles)
     match /communityRoles/{emailKey} {
-      allow read: if isAdmin() || (isVerifiedUser() && request.auth.token.email == emailKey);
-      allow create, update: if isAdmin()
+      allow read: if isPrimaryOwner() || (isVerifiedUser() && request.auth.token.email == emailKey);
+      allow create, update: if isPrimaryOwner()
         && request.resource.data.keys().hasOnly(['email', 'name', 'role', 'assignedBy', 'updatedAt'])
-        && request.resource.data.role in ['moderator', 'member']
+        && request.resource.data.role in ['admin', 'moderator', 'member']
         && request.resource.data.email is string && request.resource.data.email.size() <= 160;
-      allow delete: if isAdmin();
+      allow delete: if isPrimaryOwner();
     }
 
     // 3. Open Community Bugs & Feature Roadmap (/communityPosts/{postId})

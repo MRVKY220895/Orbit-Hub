@@ -1,6 +1,7 @@
 import { doc, getDoc } from 'firebase/firestore';
 import { getFirebaseInstances, isFirebaseConfigured } from './firebaseConfig';
 import type { CloudSyncStatus } from './firebaseSync';
+import type { UserProfile } from './types';
 
 export const PERMANENT_ADMIN_EMAIL = 'vickykalam34@gmail.com';
 export const PERMANENT_ADMIN_NAME = 'Vignesh R';
@@ -35,7 +36,7 @@ export const ROLE_META: Record<OrbitUserRole, RoleMeta> = {
     label: 'Member',
     shortLabel: 'Member',
     badgeCls: 'bg-slate-500/20 text-slate-300 border-slate-500/35',
-    description: 'Verified Orbit Cloud member — can create threads, chat, report bugs, and upvote.',
+    description: 'Standard Orbit user — can create threads, chat, report bugs, and upvote.',
   },
   local: {
     role: 'local',
@@ -46,38 +47,94 @@ export const ROLE_META: Record<OrbitUserRole, RoleMeta> = {
   },
 };
 
-const modRoleCache = new Map<string, boolean>();
+const cloudRoleCache = new Map<string, 'admin' | 'moderator' | 'member'>();
 
 /**
- * Strictly resolves RBAC role from verified Firebase Auth email + Firestore /communityRoles/{email}.
- * NEVER grants Admin or Moderator based on local profile name!
+ * True ONLY when the verified Firebase Auth account is the primary owner (vickykalam34@gmail.com).
  */
-export async function resolveOrbitUserRole(user: CloudSyncStatus['user']): Promise<OrbitUserRole> {
+export function isPrimaryCloudAdmin(user: CloudSyncStatus['user']): boolean {
+  return Boolean(user?.emailVerified && (user.email || '').trim().toLowerCase() === PERMANENT_ADMIN_EMAIL);
+}
+
+/**
+ * Determines if a specific Orbit Profile has been explicitly configured/granted Admin role.
+ * Newly created profiles ALWAYS have role: 'member' and NEVER inherit Admin automatically!
+ */
+export function isConfiguredAdminProfile(profile: UserProfile | null | undefined): boolean {
+  if (!profile) return false;
+  if (profile.role === 'admin') return true;
+  if (profile.role === 'member' || profile.role === 'moderator') return false;
+  // Legacy primary profile compatibility (before role field was added)
+  if ((profile.email || '').trim().toLowerCase() === PERMANENT_ADMIN_EMAIL) return true;
+  return profile.name.trim().toLowerCase() === PERMANENT_ADMIN_NAME.toLowerCase();
+}
+
+/**
+ * Synchronous per-profile display role for profile lists (e.g. Switch Profile modal).
+ */
+export function getProfileEffectiveRole(
+  profile: UserProfile,
+  cloudUser: CloudSyncStatus['user'],
+  cloudEmailRole?: 'admin' | 'moderator' | 'member'
+): OrbitUserRole {
+  if (!cloudUser || !cloudUser.email || !cloudUser.emailVerified) {
+    return 'local';
+  }
+  const effectiveCloud =
+    cloudEmailRole ||
+    ((cloudUser.email || '').trim().toLowerCase() === PERMANENT_ADMIN_EMAIL ? 'admin' : 'member');
+
+  if (effectiveCloud === 'admin') {
+    if (isConfiguredAdminProfile(profile)) return 'admin';
+    if (profile.role === 'moderator') return 'moderator';
+    return 'member';
+  }
+  if (effectiveCloud === 'moderator') {
+    if (profile.role === 'member') return 'member';
+    return 'moderator';
+  }
+  return 'member';
+}
+
+/**
+ * Strictly resolves RBAC role from BOTH:
+ * 1) Verified Firebase Auth email + Firestore /communityRoles/{email}
+ * 2) The specific active Orbit Profile's configured role
+ * Newly created profiles NEVER inherit Admin access automatically!
+ */
+export async function resolveOrbitUserRole(
+  user: CloudSyncStatus['user'],
+  profile?: UserProfile | null
+): Promise<OrbitUserRole> {
   if (!user || !user.email || !user.emailVerified) {
     return 'local';
   }
   const emailKey = user.email.trim().toLowerCase();
+  let cloudRole: 'admin' | 'moderator' | 'member' = 'member';
+
   if (emailKey === PERMANENT_ADMIN_EMAIL) {
-    return 'admin';
+    cloudRole = 'admin';
+  } else if (isFirebaseConfigured()) {
+    if (cloudRoleCache.has(emailKey)) {
+      cloudRole = cloudRoleCache.get(emailKey)!;
+    } else {
+      try {
+        const { db } = getFirebaseInstances();
+        const snap = await getDoc(doc(db, 'communityRoles', emailKey));
+        const r = snap.exists() ? snap.data()?.role : 'member';
+        cloudRole = r === 'admin' || r === 'moderator' ? r : 'member';
+        cloudRoleCache.set(emailKey, cloudRole);
+      } catch {
+        cloudRole = 'member';
+      }
+    }
   }
-  if (!isFirebaseConfigured()) {
-    return 'member';
-  }
-  if (modRoleCache.has(emailKey)) {
-    return modRoleCache.get(emailKey) ? 'moderator' : 'member';
-  }
-  try {
-    const { db } = getFirebaseInstances();
-    const snap = await getDoc(doc(db, 'communityRoles', emailKey));
-    const isMod = snap.exists() && snap.data()?.role === 'moderator';
-    modRoleCache.set(emailKey, isMod);
-    return isMod ? 'moderator' : 'member';
-  } catch {
-    return 'member';
-  }
+
+  if (!profile) return cloudRole;
+  return getProfileEffectiveRole(profile, user, cloudRole);
 }
 
 export function clearRoleCache(email?: string): void {
-  if (email) modRoleCache.delete(email.trim().toLowerCase());
-  else modRoleCache.clear();
+  if (email) cloudRoleCache.delete(email.trim().toLowerCase());
+  else cloudRoleCache.clear();
 }

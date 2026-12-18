@@ -455,6 +455,13 @@ export default function App() {
         onSelectProfile={handleSelectProfile}
         onCreateProfile={handleCreateProfile}
         onDeleteProfile={handleDeleteProfile}
+        onUpdateProfileRole={async (profileId, role) => {
+          const target = profiles.find((p) => p.id === profileId);
+          if (!target) return;
+          const updated = await updateProfileMeta({ ...target, role });
+          setProfiles(updated);
+          handleDataMutated();
+        }}
         onOpenSyncForActive={() => setSyncModalOpen(true)}
       />
 

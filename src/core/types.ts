@@ -11,6 +11,8 @@ export interface UserProfile {
   id: string;
   name: string;
   email?: string;
+  /** Per-profile RBAC role — newly created profiles always default to 'member' unless granted by Admin */
+  role?: 'admin' | 'moderator' | 'member';
   avatarColor: string;
   /** Optional profile photo data URL */
   avatarDataUrl?: string;

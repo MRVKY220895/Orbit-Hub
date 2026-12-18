@@ -6,7 +6,13 @@ import {
   subscribeCloudSyncStatus,
   type CloudSyncStatus,
 } from '../core/firebaseSync';
-import { ROLE_META, resolveOrbitUserRole, type OrbitUserRole } from '../core/rbac';
+import {
+  ROLE_META,
+  getProfileEffectiveRole,
+  isPrimaryCloudAdmin,
+  resolveOrbitUserRole,
+  type OrbitUserRole,
+} from '../core/rbac';
 import type { UserProfile } from '../core/types';
 
 interface ProfileModalProps {
@@ -18,6 +24,7 @@ interface ProfileModalProps {
   onSelectProfile: (profileId: string) => void;
   onCreateProfile: (name: string, currency: string, driveFolder: string) => Promise<void>;
   onDeleteProfile: (profileId: string) => Promise<void>;
+  onUpdateProfileRole?: (profileId: string, role: 'admin' | 'moderator' | 'member') => Promise<void>;
   onOpenSyncForActive: () => void;
 }
 
@@ -30,6 +37,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   onSelectProfile,
   onCreateProfile,
   onDeleteProfile,
+  onUpdateProfileRole,
   onOpenSyncForActive,
 }) => {
   const [creating, setCreating] = useState(isOnboarding);
@@ -42,11 +50,16 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    return subscribeCloudSyncStatus((st) => {
-      setCloud(st);
-      resolveOrbitUserRole(st.user).then(setUserRole).catch(() => setUserRole('local'));
-    });
+    return subscribeCloudSyncStatus(setCloud);
   }, []);
+
+  useEffect(() => {
+    resolveOrbitUserRole(cloud.user, activeProfile)
+      .then(setUserRole)
+      .catch(() => setUserRole('local'));
+  }, [cloud.user?.email, cloud.user?.emailVerified, activeProfile?.id, activeProfile?.role, activeProfile?.name]);
+
+  const canManageProfileRoles = isPrimaryCloudAdmin(cloud.user);
 
   if (!isOpen && !isOnboarding) return null;
 
@@ -249,28 +262,40 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                        {isActive ? (
-                          <>
-                            <span
-                              className={`px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase ${ROLE_META[userRole].badgeCls}`}
-                              title={ROLE_META[userRole].description}
+                        {(() => {
+                          const pRole = getProfileEffectiveRole(p, cloud.user);
+                          return canManageProfileRoles && onUpdateProfileRole ? (
+                            <select
+                              value={pRole === 'local' ? 'member' : pRole}
+                              onChange={(ev) =>
+                                onUpdateProfileRole(p.id, ev.target.value as 'admin' | 'moderator' | 'member')
+                              }
+                              title="Admin-only: Assign role for this profile"
+                              className={`px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase cursor-pointer bg-transparent ${ROLE_META[pRole].badgeCls}`}
                             >
-                              {ROLE_META[userRole].label}
-                            </span>
+                              <option value="member" className="bg-[#12151E] text-white">Member</option>
+                              <option value="moderator" className="bg-[#12151E] text-white">Moderator</option>
+                              <option value="admin" className="bg-[#12151E] text-white">Admin</option>
+                            </select>
+                          ) : (
                             <span
-                              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold ${
-                                cloud.user && cloud.unlocked
-                                  ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                                  : 'bg-white/5 text-slate-400 border border-white/10'
-                              }`}
+                              className={`px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase ${ROLE_META[pRole].badgeCls}`}
+                              title={ROLE_META[pRole].description}
                             >
-                              <Cloud className="w-3 h-3" />
-                              {cloud.user && cloud.unlocked ? 'Global' : 'Local'}
+                              {ROLE_META[pRole].label}
                             </span>
-                          </>
-                        ) : (
-                          <span className="px-2 py-0.5 rounded-full border border-white/10 bg-white/5 text-[10px] font-semibold text-slate-400">
-                            Local Profile
+                          );
+                        })()}
+                        {isActive && (
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold ${
+                              cloud.user && cloud.unlocked
+                                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                                : 'bg-white/5 text-slate-400 border border-white/10'
+                            }`}
+                          >
+                            <Cloud className="w-3 h-3" />
+                            {cloud.user && cloud.unlocked ? 'Global' : 'Local'}
                           </span>
                         )}
                         {profiles.length > 1 && (

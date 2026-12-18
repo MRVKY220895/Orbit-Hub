@@ -98,6 +98,7 @@ export async function createProfile(name: string, currency = 'INR', email?: stri
     id: `prof_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
     name: name.trim() || 'User',
     email: email?.trim() || undefined,
+    role: 'member',
     avatarColor: PROFILE_COLORS[existing.length % PROFILE_COLORS.length],
     currency,
     createdAt: new Date().toISOString(),
