@@ -292,6 +292,70 @@ export interface SplitGroup {
   updatedAt: string;
 }
 
+export interface SubscriptionItem {
+  id: string;
+  name: string;
+  provider?: string;
+  category: 'OTT / Streaming' | 'Cloud & Software' | 'Telecom & Internet' | 'Fitness & Health' | 'News & Music' | 'Other';
+  amount: number;
+  billingCycle: 'monthly' | 'quarterly' | 'half-yearly' | 'yearly';
+  /** YYYY-MM-DD */
+  nextRenewalDate: string;
+  account?: string;
+  status: 'active' | 'paused' | 'cancelled';
+  url?: string;
+  notes?: string;
+  autoSyncCalendar?: boolean;
+  updatedAt: string;
+}
+
+export interface StaffPaymentLog {
+  id: string;
+  /** YYYY-MM */
+  monthKey: string;
+  amount: number;
+  paidDate: string;
+  note?: string;
+  loggedToLedger?: boolean;
+}
+
+export interface HomeStaffMember {
+  id: string;
+  name: string;
+  role: 'Maid / Housekeeping' | 'Cook' | 'Driver' | 'Gardener' | 'Watchman / Security' | 'Car Wash' | 'Tutor / Care' | 'Other';
+  phone?: string;
+  upiId?: string;
+  monthlySalary: number;
+  /** 1..31 */
+  payDay: number;
+  account?: string;
+  active: boolean;
+  leavesThisMonth?: number;
+  notes?: string;
+  payments: StaffPaymentLog[];
+  updatedAt: string;
+}
+
+export interface InvoiceRecord {
+  id: string;
+  invoiceNo?: string;
+  vendor: string;
+  category: string;
+  amount: number;
+  /** YYYY-MM-DD */
+  issueDate: string;
+  /** YYYY-MM-DD */
+  dueDate?: string;
+  status: 'unpaid' | 'paid' | 'warranty';
+  paymentRef?: string;
+  notes?: string;
+  /** Optional small receipt/invoice file (PDF/image data URL) */
+  attachmentName?: string;
+  attachmentDataUrl?: string;
+  loggedToLedger?: boolean;
+  updatedAt: string;
+}
+
 export interface FinanceDatabase {
   version: number;
   currency: string;
@@ -311,5 +375,8 @@ export interface FinanceDatabase {
   wealthProfile?: WealthProfile;
   splitGroups?: SplitGroup[];
   splitContacts?: SplitContact[];
+  subscriptions?: SubscriptionItem[];
+  homeStaff?: HomeStaffMember[];
+  invoices?: InvoiceRecord[];
   updatedAt: string;
 }

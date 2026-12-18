@@ -21,9 +21,15 @@ import {
   ChevronLeft,
   CheckSquare,
   X,
+  ShoppingCart,
+  BookHeart,
 } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, AreaChart, Area, Cell } from 'recharts';
-import { syncAllAppsToCalendar } from '../../core/crossAppSync';
+import {
+  addCrossAppGoalToFinance,
+  logCrossAppExpenseToFinance,
+  syncAllAppsToCalendar,
+} from '../../core/crossAppSync';
 import { loadSetting, saveSetting } from '../../core/db';
 import { SHASHTI_AND_FESTIVALS_PACK } from './festivalArtwork';
 import type { MicroAppProps, TabOrderPreferences } from '../../core/types';
@@ -52,12 +58,16 @@ import { NotesPanel } from './components/NotesPanel';
 import { FocusPanel } from './components/FocusPanel';
 import { CalendarRemindersPanel } from './components/CalendarRemindersPanel';
 import { GoalsPanel } from './components/GoalsPanel';
+import { HomeShopPanel } from './components/HomeShopPanel';
+import { LifestylePanel } from './components/LifestylePanel';
 import { MouseWigglerCard } from './components/MouseWigglerCard';
 
 type TasksTab =
   | 'dashboard'
   | 'tasks'
   | 'calendar'
+  | 'shopping'
+  | 'lifestyle'
   | 'goals'
   | 'notes'
   | 'focus'
@@ -493,6 +503,8 @@ export const TasksApp: React.FC<MicroAppProps> = ({
               { id: 'dashboard' as TasksTab, label: 'Dashboard', icon: <LayoutDashboard className="w-4 h-4 text-indigo-400" /> },
               { id: 'tasks' as TasksTab, label: 'Tasks', icon: <Kanban className="w-4 h-4 text-emerald-400" /> },
               { id: 'calendar' as TasksTab, label: 'Calendar & Reminders', icon: <CalendarDays className="w-4 h-4 text-cyan-400" /> },
+              { id: 'shopping' as TasksTab, label: 'Home & Shop', icon: <ShoppingCart className="w-4 h-4 text-emerald-400" /> },
+              { id: 'lifestyle' as TasksTab, label: 'Media & Journal', icon: <BookHeart className="w-4 h-4 text-pink-400" /> },
               { id: 'goals' as TasksTab, label: 'Goals', icon: <Target className="w-4 h-4 text-amber-400" /> },
               { id: 'notes' as TasksTab, label: 'Notes', icon: <BookOpen className="w-4 h-4 text-indigo-400" /> },
               { id: 'focus' as TasksTab, label: 'Focus & Pomodoro', icon: <Flame className="w-4 h-4 text-amber-400" /> },
@@ -1284,6 +1296,53 @@ export const TasksApp: React.FC<MicroAppProps> = ({
               </div>
             )}
           </>
+        )}
+
+        {tab === 'shopping' && (
+          <HomeShopPanel
+            groceryItems={db.groceryItems || []}
+            wishlistItems={db.wishlistItems || []}
+            recipes={db.recipes || []}
+            onSaveGrocery={(groceryItems) => persistPatch((curr) => ({ ...curr, groceryItems }))}
+            onSaveWishlist={(wishlistItems) => persistPatch((curr) => ({ ...curr, wishlistItems }))}
+            onSaveRecipes={(recipes) => persistPatch((curr) => ({ ...curr, recipes }))}
+            onLogExpenseToFinance={async (payload) => {
+              await logCrossAppExpenseToFinance(profile.id, payload);
+              onDataMutated();
+            }}
+            onCreateFinanceGoal={async (payload) => {
+              await addCrossAppGoalToFinance(profile.id, payload);
+              onDataMutated();
+            }}
+            onNotify={showToast}
+          />
+        )}
+
+        {tab === 'lifestyle' && (
+          <LifestylePanel
+            journalEntries={db.journalEntries || []}
+            watchlist={db.watchlist || []}
+            onSaveJournal={(journalEntries) => persistPatch((curr) => ({ ...curr, journalEntries }))}
+            onSaveWatchlist={(watchlist) => persistPatch((curr) => ({ ...curr, watchlist }))}
+            onCreateTaskFromJournal={(title, dueDate) => {
+              const now = new Date().toISOString();
+              const item: TaskItem = {
+                id: `tsk_${Date.now().toString(36)}`,
+                title,
+                workspace: 'personal',
+                status: 'todo',
+                priority: 'high',
+                dueDate,
+                tags: ['journal'],
+                subtasks: [],
+                recurring: 'none',
+                createdAt: now,
+                updatedAt: now,
+              };
+              persistPatch((curr) => ({ ...curr, tasks: [item, ...curr.tasks] }));
+            }}
+            onNotify={showToast}
+          />
         )}
       </div>
 

@@ -202,6 +202,67 @@ export async function syncAllAppsToCalendar(profileId: string): Promise<CrossApp
     }
   }
 
+  // 4B. FINANCES -> SUBSCRIPTIONS, HOME STAFF PAYDAYS & UNPAID INVOICES
+  if (financeDb?.subscriptions) {
+    for (const sub of financeDb.subscriptions) {
+      if (sub.status !== 'active' || !sub.nextRenewalDate || sub.autoSyncCalendar === false) continue;
+      upsertGen({
+        id: `rem_sub_${sub.id}`,
+        title: `Subscription Renewal: ${sub.name} (₹${sub.amount.toLocaleString('en-IN')})`,
+        date: sub.nextRenewalDate,
+        time: '09:00',
+        repeat: sub.billingCycle === 'monthly' ? 'monthly' : sub.billingCycle === 'yearly' ? 'yearly' : 'none',
+        category: 'bill',
+        icon: 'bill',
+        sourceType: 'bill',
+        sourceId: sub.id,
+        notes: `${sub.category} · ${sub.billingCycle} · Account: ${sub.account || 'Default'}`,
+        createdAt: nowIso,
+      });
+      billsCount++;
+    }
+  }
+
+  if (financeDb?.homeStaff) {
+    for (const staff of financeDb.homeStaff) {
+      if (!staff.active || !staff.payDay) continue;
+      upsertGen({
+        id: `rem_staff_${staff.id}`,
+        title: `Home Staff Salary: ${staff.name} (${staff.role}) — ₹${staff.monthlySalary.toLocaleString('en-IN')}`,
+        date: makeMonthlyDateForDay(staff.payDay),
+        time: '09:30',
+        repeat: 'monthly',
+        category: 'bill',
+        icon: 'bill',
+        sourceType: 'bill',
+        sourceId: staff.id,
+        notes: `${staff.upiId ? `UPI: ${staff.upiId} · ` : ''}${staff.phone ? `Phone: ${staff.phone}` : 'Monthly salary'}`,
+        createdAt: nowIso,
+      });
+      billsCount++;
+    }
+  }
+
+  if (financeDb?.invoices) {
+    for (const inv of financeDb.invoices) {
+      if (inv.status !== 'unpaid' || !inv.dueDate) continue;
+      upsertGen({
+        id: `rem_inv_${inv.id}`,
+        title: `Invoice Due: ${inv.vendor} (₹${inv.amount.toLocaleString('en-IN')})`,
+        date: inv.dueDate,
+        time: '10:00',
+        repeat: 'none',
+        category: 'bill',
+        icon: 'bill',
+        sourceType: 'bill',
+        sourceId: inv.id,
+        notes: inv.invoiceNo ? `Invoice #${inv.invoiceNo}` : inv.category,
+        createdAt: nowIso,
+      });
+      billsCount++;
+    }
+  }
+
   // 5. LIFE DESK -> GOALS WITH TARGET DATES
   if (currentTasks.goals) {
     for (const goal of currentTasks.goals) {
@@ -284,4 +345,70 @@ export async function syncAllAppsToCalendar(profileId: string): Promise<CrossApp
     totalSynced: generated.length,
     syncedAt: nowIso,
   };
+}
+
+/**
+ * Cross-app helper: Log an expense directly into Orbit Finances from Life Desk (Grocery checkout / Wishlist).
+ */
+export async function logCrossAppExpenseToFinance(
+  profileId: string,
+  payload: { amount: number; category: string; subCategory?: string; notes: string }
+): Promise<void> {
+  if (!payload.amount || payload.amount <= 0) return;
+  const financeDb = await loadMicroAppData<FinanceDatabase>(profileId, 'finance');
+  if (!financeDb) return;
+  const now = new Date();
+  const account = financeDb.accounts?.[0]?.name || 'Primary Bank';
+  const displayTime = now.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+  const txn = {
+    id: `txn_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    timestamp: now.toISOString(),
+    displayTime,
+    type: 'expense' as const,
+    amount: Math.round(payload.amount * 100) / 100,
+    category: payload.category || 'Shopping',
+    subCategory: payload.subCategory,
+    account,
+    notes: payload.notes,
+    updatedAt: now.toISOString(),
+  };
+  await saveMicroAppData<FinanceDatabase>(profileId, 'finance', {
+    ...financeDb,
+    transactions: [txn, ...(financeDb.transactions || [])],
+    updatedAt: now.toISOString(),
+  });
+}
+
+/**
+ * Cross-app helper: Create a Savings Goal in Orbit Finances directly from Life Desk Wishlist.
+ */
+export async function addCrossAppGoalToFinance(
+  profileId: string,
+  payload: { name: string; targetAmount: number }
+): Promise<void> {
+  if (!payload.name.trim() || payload.targetAmount <= 0) return;
+  const financeDb = await loadMicroAppData<FinanceDatabase>(profileId, 'finance');
+  if (!financeDb) return;
+  const nowIso = new Date().toISOString();
+  const newGoal = {
+    id: `goal_${Date.now().toString(36)}`,
+    name: payload.name.trim(),
+    kind: 'savings' as const,
+    targetAmount: payload.targetAmount,
+    manualAmount: 0,
+    monthlyContribution: Math.max(500, Math.round(payload.targetAmount / 12)),
+    updatedAt: nowIso,
+  };
+  await saveMicroAppData<FinanceDatabase>(profileId, 'finance', {
+    ...financeDb,
+    goals: [newGoal, ...(financeDb.goals || [])],
+    updatedAt: nowIso,
+  });
 }

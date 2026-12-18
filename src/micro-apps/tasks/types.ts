@@ -173,6 +173,84 @@ export interface LifeGoal {
   updatedAt: string;
 }
 
+export type PantryStockStatus = 'out_of_stock' | 'running_low' | 'in_pantry';
+
+export interface GroceryPantryItem {
+  id: string;
+  name: string;
+  qty: string;
+  category: 'Produce' | 'Dairy & Eggs' | 'Grains & Staples' | 'Spices & Oils' | 'Snacks & Drinks' | 'Cleaning & Home' | 'Personal Care' | 'Other';
+  stockStatus: PantryStockStatus;
+  /** Checked off in cart while shopping */
+  checked: boolean;
+  estPrice?: number;
+  link?: string;
+  notes?: string;
+  updatedAt: string;
+}
+
+export interface WishlistItem {
+  id: string;
+  name: string;
+  category: 'Tech & Gadgets' | 'Home & Appliance' | 'Fashion' | 'Travel & Gear' | 'Health & Fitness' | 'Gift' | 'Other';
+  targetPrice: number;
+  savedAmount?: number;
+  priority: 'must' | 'nice' | 'dream';
+  status: 'researching' | 'saving' | 'ready' | 'purchased';
+  link?: string;
+  notes?: string;
+  syncedToFinanceGoal?: boolean;
+  updatedAt: string;
+}
+
+export interface RecipeIngredient {
+  name: string;
+  qty: string;
+}
+
+export interface RecipeItem {
+  id: string;
+  name: string;
+  mealType: 'Breakfast' | 'Lunch' | 'Dinner' | 'Snack' | 'Festive' | 'Drink / Dessert';
+  diet: 'veg' | 'non-veg' | 'egg' | 'vegan';
+  prepMins: number;
+  servings: number;
+  ingredients: RecipeIngredient[];
+  steps: string;
+  link?: string;
+  rating?: number;
+  tags?: string[];
+  updatedAt: string;
+}
+
+export interface WatchlistItem {
+  id: string;
+  title: string;
+  kind: 'movie' | 'series' | 'anime' | 'documentary';
+  platform: 'Netflix' | 'Prime Video' | 'JioHotstar' | 'YouTube' | 'Apple TV+' | 'Theater' | 'Other';
+  status: 'want' | 'watching' | 'completed' | 'dropped';
+  season?: number;
+  episode?: number;
+  rating?: number;
+  genre?: string;
+  link?: string;
+  recommendedBy?: string;
+  notes?: string;
+  updatedAt: string;
+}
+
+export interface JournalEntry {
+  /** YYYY-MM-DD */
+  date: string;
+  mood: 'great' | 'calm' | 'okay' | 'stressed' | 'low';
+  energy: number; // 1..5
+  gratitude: string[];
+  reflection: string;
+  tomorrowPriority?: string;
+  tags: string[];
+  updatedAt: string;
+}
+
 export interface TasksDatabase {
   version: number;
   tasks: TaskItem[];
@@ -189,6 +267,16 @@ export interface TasksDatabase {
   focusSessions?: FocusSessionLog[];
   dailyTop3Ids?: string[];
   scratchpad?: string;
+  /** Short-term home grocery & pantry stock sticker-list */
+  groceryItems?: GroceryPantryItem[];
+  /** Long-term things to buy wishlist */
+  wishlistItems?: WishlistItem[];
+  /** Home recipes & cooking */
+  recipes?: RecipeItem[];
+  /** Movies, series & watchlist */
+  watchlist?: WatchlistItem[];
+  /** Daily journal entries */
+  journalEntries?: JournalEntry[];
   /** AES-256-GCM encrypted personal details vault — only decryptable inside Orbit Hub */
   encryptedVault?: EncryptedVaultBlob;
   updatedAt: string;

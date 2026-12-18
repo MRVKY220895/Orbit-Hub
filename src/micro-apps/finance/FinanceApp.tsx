@@ -9,6 +9,7 @@ import {
   Plus,
   UserCircle2,
   Users,
+  Repeat,
 } from 'lucide-react';
 import { syncAllAppsToCalendar } from '../../core/crossAppSync';
 import type { MicroAppProps, TabOrderPreferences } from '../../core/types';
@@ -54,6 +55,7 @@ import { BudgetsView } from './components/BudgetsView';
 import { AnalyticsView } from './components/AnalyticsView';
 import { ProfileView } from './components/ProfileView';
 import { SplitsView } from './components/SplitsView';
+import { SubscriptionsStaffView } from './components/SubscriptionsStaffView';
 import { TransactionModal } from './components/TransactionModal';
 import { IconPickerModal } from './components/IconPickerModal';
 import {
@@ -62,7 +64,7 @@ import {
   type DateRangeFilter,
 } from './components/DateRangeBar';
 
-type FinanceTab = 'overview' | 'ledger' | 'splits' | 'accounts' | 'budgets' | 'analytics' | 'profile' | 'settings';
+type FinanceTab = 'overview' | 'ledger' | 'splits' | 'accounts' | 'budgets' | 'subs' | 'analytics' | 'profile' | 'settings';
 
 export const FinanceApp: React.FC<MicroAppProps> = ({
   profile,
@@ -1092,7 +1094,8 @@ export const FinanceApp: React.FC<MicroAppProps> = ({
     { id: 'ledger', label: 'Ledger', shortcut: '3', icon: <ListOrdered className="w-4 h-4" /> },
     { id: 'splits', label: 'Splits', shortcut: '4', icon: <Users className="w-4 h-4" /> },
     { id: 'budgets', label: 'Bills & Goals', shortcut: '5', icon: <Trophy className="w-4 h-4" /> },
-    { id: 'analytics', label: 'Analytics', shortcut: '6', icon: <PieChart className="w-4 h-4" /> },
+    { id: 'subs', label: 'Subs & Staff', shortcut: '6', icon: <Repeat className="w-4 h-4" /> },
+    { id: 'analytics', label: 'Analytics', shortcut: '7', icon: <PieChart className="w-4 h-4" /> },
     { id: 'profile', label: 'Wealth & Loans', shortcut: '7', icon: <UserCircle2 className="w-4 h-4" /> },
     { id: 'settings', label: 'Settings', shortcut: '8', icon: <Settings className="w-4 h-4" /> },
   ];
@@ -1381,6 +1384,34 @@ export const FinanceApp: React.FC<MicroAppProps> = ({
               file.text().then((txt) => handleImportCSV(txt));
             }}
             onResetAllFinance={handleResetAllFinance}
+          />
+        )}
+
+        {tab === 'subs' && (
+          <SubscriptionsStaffView
+            currency={db.currency || 'INR'}
+            accounts={computedAccounts.map((a) => a.name)}
+            subscriptions={db.subscriptions || []}
+            homeStaff={db.homeStaff || []}
+            invoices={db.invoices || []}
+            onSaveSubscriptions={async (subscriptions) => {
+              await persistPatch((curr) => ({ ...curr, subscriptions }));
+              syncAllAppsToCalendar(profile.id).catch(() => {});
+              showToast('Subscriptions updated & synced to Calendar');
+            }}
+            onSaveHomeStaff={async (homeStaff) => {
+              await persistPatch((curr) => ({ ...curr, homeStaff }));
+              syncAllAppsToCalendar(profile.id).catch(() => {});
+              showToast('Home Staff updated & synced to Calendar');
+            }}
+            onSaveInvoices={async (invoices) => {
+              await persistPatch((curr) => ({ ...curr, invoices }));
+              syncAllAppsToCalendar(profile.id).catch(() => {});
+              showToast('Invoices updated');
+            }}
+            onLogExpenseToLedger={async ({ amount, category, subCategory, account, notes }) => {
+              await handleLogExpenseQuick(account, category, amount, notes, subCategory);
+            }}
           />
         )}
 
