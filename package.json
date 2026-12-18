@@ -30,6 +30,9 @@
         "portable"
       ]
     },
+    "nsis": {
+      "include": "build/installer.nsh"
+    },
     "mac": {
       "category": "public.app-category.productivity",
       "target": [
