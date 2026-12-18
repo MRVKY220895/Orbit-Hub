@@ -1,4 +1,5 @@
 import React from 'react';
+import { getCurrencySymbol } from '../../../../core/currency';
 import { Plus, Trash2, Copy, Check, Download, ExternalLink, CheckSquare, Square, ArrowUpRight, Search, Pencil, X, List, LayoutGrid, Link2, Loader2, Upload } from 'lucide-react';
 import type { GroceryPantryItem, PantryStockStatus } from '../../types';
 import { GROCERY_CATS, STOCK_META, formatINR } from './homeShopMeta';
@@ -53,7 +54,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
               min="0"
               value={gPrice}
               onChange={(e) => setGPrice(e.target.value)}
-              placeholder="Est ₹"
+              placeholder={`Est ${getCurrencySymbol()}`}
               className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
             />
             <div className="flex items-center gap-1.5">

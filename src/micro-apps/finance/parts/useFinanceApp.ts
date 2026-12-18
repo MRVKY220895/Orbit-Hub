@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import { getCurrencySymbol } from '../../../core/currency';
 import type { MicroAppProps, TabOrderPreferences } from '../../../core/types';
 import { DEFAULT_FINANCE_TAB_ORDER, loadTabOrderPreferences, TAB_ORDER_EVENT } from '../../../core/tabOrder';
 import { exportFinanceCSV, formatDisplayTime, parseFinanceCSV } from '../csvCodec';
@@ -533,7 +534,7 @@ export function useFinanceApp({ profile, onDataMutated, syncVersion, theme, font
       );
       return { ...curr, splitGroups: updatedGroups, recurringBills: updatedBills };
     });
-    showToast(`Posted ₹${myShare.toLocaleString('en-IN')} ${bill.name} share to ${linkedPerson}'s Splits`);
+    showToast(`Posted ${getCurrencySymbol()}${myShare.toLocaleString('en-IN')} ${bill.name} share to ${linkedPerson}'s Splits`);
   };
 
   const handlePayRecurringBill = async (bill: RecurringBillConfig, monthKey: string) => {
@@ -570,7 +571,7 @@ export function useFinanceApp({ profile, onDataMutated, syncVersion, theme, font
       updatedAt: nowIso,
     };
 
-    let toastMsg = `Logged ₹${payAmt.toLocaleString('en-IN')} for ${bill.name}`;
+    let toastMsg = `Logged ${getCurrencySymbol()}${payAmt.toLocaleString('en-IN')} for ${bill.name}`;
 
     await persistPatch((curr) => {
       const transactions = [txn, ...curr.transactions];
@@ -634,7 +635,7 @@ export function useFinanceApp({ profile, onDataMutated, syncVersion, theme, font
           syncedMode: 'full',
         };
         nextExpenses = [exp, ...nextExpenses];
-        toastMsg = `Paid ₹${bill.amount.toLocaleString('en-IN')} in Ledger · ${person} owes ₹${otherOwes.toLocaleString('en-IN')} in Splits`;
+        toastMsg = `Paid ${getCurrencySymbol()}${bill.amount.toLocaleString('en-IN')} in Ledger · ${person} owes ${getCurrencySymbol()}${otherOwes.toLocaleString('en-IN')} in Splits`;
       } else if (shareMode === 'family-pays-installment') {
         const isInstallment = payAmt < myShare;
         if (isInstallment) {
@@ -680,7 +681,7 @@ export function useFinanceApp({ profile, onDataMutated, syncVersion, theme, font
           syncedAccount: bill.account,
         };
         nextSettlements = [stl, ...nextSettlements];
-        toastMsg = `Paid ₹${payAmt.toLocaleString('en-IN')} to ${person} · Synced in Ledger & Splits`;
+        toastMsg = `Paid ${getCurrencySymbol()}${payAmt.toLocaleString('en-IN')} to ${person} · Synced in Ledger & Splits`;
       }
 
       const updatedGroups = groups.map((g) =>
@@ -741,7 +742,7 @@ export function useFinanceApp({ profile, onDataMutated, syncVersion, theme, font
       const accounts = extractAccountsFromTransactions(transactions, curr.accounts);
       return { ...curr, transactions, accounts };
     });
-    showToast(`Logged ₹${amount.toLocaleString('en-IN')} reimbursement into ${account}`);
+    showToast(`Logged ${getCurrencySymbol()}${amount.toLocaleString('en-IN')} reimbursement into ${account}`);
   };
   return {
     accountNames,

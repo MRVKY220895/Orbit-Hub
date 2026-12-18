@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useRef } from 'react';
+import { getCurrencySymbol } from '../../../core/currency';
 import { orbitConfirm } from '../../../shell/ConfirmDialog';
 import {
   Search,
@@ -358,7 +359,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Find transaction (notes, category, sub-category, account, ₹)..."
+            placeholder={`Find transaction (notes, category, sub-category, account, ${getCurrencySymbol()})...`}
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);

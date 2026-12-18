@@ -1,4 +1,5 @@
 import React from 'react';
+import { getCurrencySymbol } from '../../../../core/currency';
 import { CheckCircle2, Plus, Trash2, X, CheckCheck, Edit3, Clock, ChevronDown, ChevronUp } from 'lucide-react';
 import { formatINR, formatMonthLabel } from '../../store';
 import { getCategoryIcon } from '../../icons';
@@ -172,7 +173,7 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                         </select>
                       </div>
                       <div>
-                        <label className="block text-[10px] text-slate-400 mb-1">Monthly Amount (₹)</label>
+                        <label className="block text-[10px] text-slate-400 mb-1">{`Monthly Amount (${getCurrencySymbol()})`}</label>
                         <div className="flex gap-1.5">
                           <input
                             type="number"
@@ -295,7 +296,7 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                             required
                             min="0"
                             step="100"
-                            placeholder="₹ Amount"
+                            placeholder={`${getCurrencySymbol()} Amount`}
                             value={newAmount}
                             onChange={(e) => setNewAmount(e.target.value)}
                             className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
@@ -588,7 +589,7 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                       required
                       min="0"
                       step="100"
-                      placeholder="₹ Amount"
+                      placeholder={`${getCurrencySymbol()} Amount`}
                       value={newAmount}
                       onChange={(e) => setNewAmount(e.target.value)}
                       className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"

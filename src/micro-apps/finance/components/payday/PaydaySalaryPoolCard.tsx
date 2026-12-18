@@ -1,4 +1,5 @@
 import React from 'react';
+import { getCurrencySymbol } from '../../../../core/currency';
 import { CheckCircle2, Plus, Trash2, X, Edit3, IndianRupee, Copy, ChevronDown, ChevronUp } from 'lucide-react';
 import { formatINR } from '../../store';
 import type { PaydayPlanController } from './usePaydayPlan';
@@ -122,7 +123,7 @@ export const PaydaySalaryPoolCard: React.FC<{ ctx: PaydayPlanController }> = ({ 
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[10px] text-slate-400 mb-1">Original Salary ₹</label>
+                      <label className="block text-[10px] text-slate-400 mb-1">{`Original Salary ${getCurrencySymbol()}`}</label>
                       <input
                         type="number"
                         step="500"
@@ -133,7 +134,7 @@ export const PaydaySalaryPoolCard: React.FC<{ ctx: PaydayPlanController }> = ({ 
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] text-slate-400 mb-1">Budgeted Share ₹</label>
+                      <label className="block text-[10px] text-slate-400 mb-1">{`Budgeted Share ${getCurrencySymbol()}`}</label>
                       <input
                         type="number"
                         step="500"
@@ -250,7 +251,7 @@ export const PaydaySalaryPoolCard: React.FC<{ ctx: PaydayPlanController }> = ({ 
                         </select>
                       </div>
                       <div>
-                        <label className="block text-[10px] text-slate-500 mb-0.5">Original ₹</label>
+                        <label className="block text-[10px] text-slate-500 mb-0.5">{`Original ${getCurrencySymbol()}`}</label>
                         <input
                           type="number"
                           step="500"
@@ -267,7 +268,7 @@ export const PaydaySalaryPoolCard: React.FC<{ ctx: PaydayPlanController }> = ({ 
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] text-slate-500 mb-0.5">Budgeted ₹</label>
+                        <label className="block text-[10px] text-slate-500 mb-0.5">{`Budgeted ${getCurrencySymbol()}`}</label>
                         <input
                           type="number"
                           step="500"

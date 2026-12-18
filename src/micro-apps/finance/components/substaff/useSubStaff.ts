@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { getCurrencySymbol } from '../../../../core/currency';
 import { orbitConfirm, orbitAlert } from '../../../../shell/ConfirmDialog';
 import { compressImageFileToDataUrl } from '../../../../core/imageCompress';
 import type { HomeStaffMember, InvoiceRecord, StaffLeaveRecord, StaffLeaveType, SubscriptionItem } from '../../types';
@@ -368,7 +369,7 @@ export function useSubStaff({ currency, accounts, subscriptions, homeStaff, invo
       subCategory: member.role,
       account: member.account || defaultAccount,
       notes: `${member.name} (${member.role}) — ${selectedMonth} Net Salary${
-        calc.deductionAmount > 0 ? ` (after ₹${calc.deductionAmount} leave deduction)` : ''
+        calc.deductionAmount > 0 ? ` (after ${getCurrencySymbol()}${calc.deductionAmount} leave deduction)` : ''
       }`,
     });
   };

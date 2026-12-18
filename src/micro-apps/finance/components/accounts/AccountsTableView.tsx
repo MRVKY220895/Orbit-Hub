@@ -1,4 +1,5 @@
 import React from 'react';
+import { getCurrencySymbol } from '../../../../core/currency';
 import { Plus, X, RefreshCw, Trash2, ChevronDown, ChevronRight } from 'lucide-react';
 import { formatINR } from '../../store';
 import { getAccountBadge, getCategoryIcon } from '../../icons';
@@ -153,7 +154,7 @@ export const AccountsTableView: React.FC<{ ctx: AccountsViewController }> = ({ c
                                   <input
                                     type="number"
                                     step="100"
-                                    placeholder="Payday Add ₹"
+                                    placeholder={`Payday Add ${getCurrencySymbol()}`}
                                     value={bucketAmount}
                                     onChange={(e) => setBucketAmount(e.target.value)}
                                     className="px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/10 text-xs font-mono-num text-white focus:outline-none"

@@ -1,4 +1,5 @@
 import React from 'react';
+import { getCurrencySymbol } from '../../../core/currency';
 import { ResponsiveContainer, AreaChart, Area, Tooltip, XAxis } from 'recharts';
 import { TrendingUp, TrendingDown, Wallet, Sparkles, Layers, ArrowRight, CheckCircle2, Clock, Zap, CalendarClock, LayoutGrid, List, PieChart, ChevronDown, ChevronRight, AlertCircle } from 'lucide-react';
 import { computeEnvelopeMonthStatus, formatINR, formatMonthLabel, getMonthKey } from '../store';
@@ -227,7 +228,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
                   {(
                     [
                       { id: 'all', label: 'All' },
-                      { id: 'unused', label: 'Unused (₹0)' },
+                      { id: 'unused', label: `Unused (${getCurrencySymbol()}0)` },
                       { id: 'daily', label: 'Daily' },
                       { id: 'tight', label: '≥75%' },
                     ] as const

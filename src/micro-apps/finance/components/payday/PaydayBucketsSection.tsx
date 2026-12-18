@@ -1,4 +1,5 @@
 import React from 'react';
+import { getCurrencySymbol } from '../../../../core/currency';
 import { Plus, Trash2, Send, Wallet, RefreshCw, ArrowRightLeft } from 'lucide-react';
 import { formatINR } from '../../store';
 import { getAccountBadge, getCategoryIcon } from '../../icons';
@@ -207,7 +208,7 @@ export const PaydayBucketsSection: React.FC<{ ctx: PaydayPlanController }> = ({ 
                               required
                               min="0"
                               step="100"
-                              placeholder="₹ Amount"
+                              placeholder={`${getCurrencySymbol()} Amount`}
                               value={newAmount}
                               onChange={(e) => setNewAmount(e.target.value)}
                               className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"

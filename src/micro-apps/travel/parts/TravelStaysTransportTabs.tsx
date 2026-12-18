@@ -1,4 +1,5 @@
 import React from 'react';
+import { getCurrencySymbol } from '../../../core/currency';
 import { MapPin, Trash2 } from 'lucide-react';
 import { buildGoogleMapsLegUrl, buildGoogleMapsPlaceUrl } from '../store';
 import type { TripTransport } from '../types';
@@ -54,7 +55,7 @@ export const TravelStaysTransportTabs: React.FC<{ ctx: TravelAppController }> = 
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-1">
-                    <label className="text-[10px] text-slate-400 block mb-1">Est ₹</label>
+                    <label className="text-[10px] text-slate-400 block mb-1">{`Est ${getCurrencySymbol()}`}</label>
                     <input
                       type="number"
                       placeholder="8000"
@@ -64,7 +65,7 @@ export const TravelStaysTransportTabs: React.FC<{ ctx: TravelAppController }> = 
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-1">
-                    <label className="text-[10px] text-slate-400 block mb-1">Actual ₹</label>
+                    <label className="text-[10px] text-slate-400 block mb-1">{`Actual ${getCurrencySymbol()}`}</label>
                     <input
                       type="number"
                       placeholder="0"
@@ -107,9 +108,9 @@ export const TravelStaysTransportTabs: React.FC<{ ctx: TravelAppController }> = 
                           </div>
                         </div>
                         <div className="text-right font-mono-num">
-                          <div className="text-xs text-slate-400">Est ₹{st.costTotal.toLocaleString()}</div>
+                          <div className="text-xs text-slate-400">Est {getCurrencySymbol()}{st.costTotal.toLocaleString()}</div>
                           <label className="inline-flex items-center gap-1 text-xs font-bold text-emerald-300">
-                            Act ₹
+                            Act {getCurrencySymbol()}
                             <input
                               type="number"
                               value={st.actualCost ?? ''}
@@ -244,7 +245,7 @@ export const TravelStaysTransportTabs: React.FC<{ ctx: TravelAppController }> = 
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-1">
-                    <label className="text-[10px] text-slate-400 block mb-1">Est ₹</label>
+                    <label className="text-[10px] text-slate-400 block mb-1">{`Est ${getCurrencySymbol()}`}</label>
                     <input
                       type="number"
                       placeholder="4500"
@@ -254,7 +255,7 @@ export const TravelStaysTransportTabs: React.FC<{ ctx: TravelAppController }> = 
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-2">
-                    <label className="text-[10px] text-slate-400 block mb-1">Actual ₹</label>
+                    <label className="text-[10px] text-slate-400 block mb-1">{`Actual ${getCurrencySymbol()}`}</label>
                     <input
                       type="number"
                       placeholder="Optional"
@@ -311,9 +312,9 @@ export const TravelStaysTransportTabs: React.FC<{ ctx: TravelAppController }> = 
                         </div>
                       </div>
                       <div className="flex items-center gap-3 font-mono-num text-xs">
-                        <span className="text-slate-400">Est ₹{tr.cost.toLocaleString()}</span>
+                        <span className="text-slate-400">Est {getCurrencySymbol()}{tr.cost.toLocaleString()}</span>
                         <label className="inline-flex items-center gap-1 text-emerald-300 font-bold">
-                          Act ₹
+                          Act {getCurrencySymbol()}
                           <input
                             type="number"
                             value={tr.actualCost ?? ''}

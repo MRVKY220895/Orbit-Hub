@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { getCurrencySymbol } from '../../../core/currency';
 import { orbitConfirm } from '../../../shell/ConfirmDialog';
 import {
   PartyPopper,
@@ -181,7 +182,7 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
           <div className="rounded-2xl bg-orbit-card border border-amber-500/25 p-4">
             <div className="text-[10px] uppercase font-bold text-slate-400">Total Vendor Budget</div>
             <div className="text-xl font-mono-num font-extrabold text-amber-300 mt-1">
-              ₹
+              {getCurrencySymbol()}
               {events
                 .reduce((a, e) => a + e.vendors.reduce((x, v) => x + (v.actualCost ?? v.estimatedCost), 0), 0)
                 .toLocaleString()}
@@ -239,7 +240,7 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
                   <div className="pt-2 border-t border-white/6 flex items-center justify-between text-[11px]">
                     <span className="text-emerald-300 font-semibold">{confirmed} confirmed</span>
                     <span className="font-mono-num text-amber-300 font-semibold">
-                      Budget ₹{ev.budgetTarget.toLocaleString()}
+                      Budget {getCurrencySymbol()}{ev.budgetTarget.toLocaleString()}
                     </span>
                   </div>
                 </div>
@@ -316,7 +317,7 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
             />
           </div>
           <div>
-            <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Target Budget ₹</label>
+            <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">{`Target Budget ${getCurrencySymbol()}`}</label>
             <input
               type="number"
               value={evBudget}
@@ -381,7 +382,7 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
               </a>
             )}
             <span className="text-amber-300">
-              Est ₹{totalVendorEst.toLocaleString()} · Act ₹{totalVendorAct.toLocaleString()} / Target ₹
+              Est {getCurrencySymbol()}{totalVendorEst.toLocaleString()} · Act {getCurrencySymbol()}{totalVendorAct.toLocaleString()} / Target {getCurrencySymbol()}
               {activeEvent!.budgetTarget.toLocaleString()}
             </span>
           </div>
@@ -618,14 +619,14 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
             />
             <input
               type="number"
-              placeholder="Est ₹"
+              placeholder={`Est ${getCurrencySymbol()}`}
               value={vEst}
               onChange={(e) => setVEst(e.target.value)}
               className="col-span-1 sm:col-span-2 px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
             />
             <input
               type="number"
-              placeholder="Actual ₹"
+              placeholder={`Actual ${getCurrencySymbol()}`}
               value={vAct}
               onChange={(e) => setVAct(e.target.value)}
               className="col-span-1 sm:col-span-1 px-2 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
@@ -655,9 +656,9 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
                   {v.contact && <div className="text-[10px] text-slate-400 mt-0.5">{v.contact}</div>}
                 </div>
                 <div className="flex items-center gap-2.5 text-xs font-mono-num">
-                  <span className="text-slate-400">Est ₹{v.estimatedCost.toLocaleString()}</span>
+                  <span className="text-slate-400">Est {getCurrencySymbol()}{v.estimatedCost.toLocaleString()}</span>
                   <span className="text-emerald-300 font-bold">
-                    Act ₹{(v.actualCost ?? 0).toLocaleString()}
+                    Act {getCurrencySymbol()}{(v.actualCost ?? 0).toLocaleString()}
                   </span>
                   <button
                     type="button"

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { getCurrencySymbol } from '../../../../core/currency';
 import { orbitPrompt } from '../../../../shell/ConfirmDialog';
 import { fetchUrlPreview } from '../../../../core/urlPreview';
 import type { GroceryPantryItem, PantryStockStatus, RecipeItem, ReusableChecklist, WishlistItem } from '../../types';
@@ -228,7 +229,7 @@ export function useHomeShop({ groceryItems, wishlistItems, wishlistMembers, reci
       ...list.map(
         (i) =>
           `${i.checked ? '☑' : '☐'} ${i.name} (${i.qty}) [${STOCK_META[i.stockStatus].label}]${
-            i.estPrice ? ` — ₹${i.estPrice}` : ''
+            i.estPrice ? ` — ${getCurrencySymbol()}${i.estPrice}` : ''
           }${i.link ? ` · ${i.link}` : ''}`
       ),
     ];

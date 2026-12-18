@@ -1,4 +1,5 @@
 import React from 'react';
+import { getCurrencySymbol } from '../../core/currency';
 import { Compass, MapPin, Navigation, Hotel, Plane, CheckSquare, Plus, Trash2, ExternalLink, Calendar, Users, Wallet, FileSpreadsheet, FileText, Split, LayoutGrid, Bell, ChevronLeft, PartyPopper } from 'lucide-react';
 import type { MicroAppProps } from '../../core/types';
 import { buildGoogleMapsPlaceUrl, removeEventFromCalendar, syncEventToCalendar } from './store';
@@ -169,8 +170,8 @@ export const TravelApp: React.FC<MicroAppProps> = (props) => {
                     </span>
                     <span className="inline-flex items-center gap-1">
                       <Wallet className="w-3.5 h-3.5 text-amber-400" />
-                      Est ₹{budgetSummary.totalEst.toLocaleString()} · Actual ₹
-                      {budgetSummary.totalAct.toLocaleString()} / Target ₹
+                      Est {getCurrencySymbol()}{budgetSummary.totalEst.toLocaleString()} · Actual {getCurrencySymbol()}
+                      {budgetSummary.totalAct.toLocaleString()} / Target {getCurrencySymbol()}
                       {activeTrip.budgetTarget.toLocaleString()}
                     </span>
                   </div>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { getCurrencySymbol } from '../../../../core/currency';
 import { Plus, Edit3, Check, ArrowRight, X, Scale, Layers, ChevronDown, ChevronRight } from 'lucide-react';
 import { formatINR } from '../../store';
 import type { ComputedAccount } from '../../store';
@@ -279,7 +280,7 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                           <input
                             type="number"
                             step="100"
-                            placeholder="Monthly Payday Add ₹"
+                            placeholder={`Monthly Payday Add ${getCurrencySymbol()}`}
                             value={bucketAmount}
                             onChange={(e) => setBucketAmount(e.target.value)}
                             className="flex-1 px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
@@ -325,7 +326,7 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                                   <input
                                     type="number"
                                     step="100"
-                                    placeholder="Payday ₹"
+                                    placeholder={`Payday ${getCurrencySymbol()}`}
                                     value={bucketEditDraft.amount}
                                     onChange={(e) =>
                                       setBucketEditDraft({ ...bucketEditDraft, amount: parseFloat(e.target.value) || 0 })
@@ -558,7 +559,7 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                           type="number"
                           step="0.01"
                           autoFocus
-                          placeholder="Real ₹"
+                          placeholder={`Real ${getCurrencySymbol()}`}
                           value={actualBalInput}
                           onChange={(e) => setActualBalInput(e.target.value)}
                           onKeyDown={(e) => {

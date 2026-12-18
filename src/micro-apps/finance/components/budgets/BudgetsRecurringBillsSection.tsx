@@ -1,4 +1,5 @@
 import React from 'react';
+import { getCurrencySymbol } from '../../../../core/currency';
 import { Plus, Trash2, Repeat, X, Edit3, CalendarClock, Users, RotateCcw } from 'lucide-react';
 import { computeEnvelopeMonthStatus, doesTransactionMatchEnvelope, formatINR, formatMonthLabel } from '../../store';
 import { getCategoryIcon } from '../../icons';
@@ -76,8 +77,8 @@ export const BudgetsRecurringBillsSection: React.FC<{ ctx: BudgetsViewController
               {(
                 [
                   { id: 'regular', label: 'Regular (My Bill)', sub: 'Paid by me in full' },
-                  { id: 'i-pay-split', label: 'I Pay Full → Split', sub: 'e.g. ACT Internet ₹6k split 50/50' },
-                  { id: 'family-pays-installment', label: 'Family Pays → I Repay', sub: 'e.g. Insurance ₹40k (₹2k/mo) or OTT ₹300' },
+                  { id: 'i-pay-split', label: 'I Pay Full → Split', sub: `e.g. ACT Internet ${getCurrencySymbol()}6k split 50/50` },
+                  { id: 'family-pays-installment', label: 'Family Pays → I Repay', sub: `e.g. Insurance ${getCurrencySymbol()}40k (${getCurrencySymbol()}2k/mo) or OTT ${getCurrencySymbol()}300` },
                 ] as const
               ).map((m) => (
                 <button
@@ -140,7 +141,7 @@ export const BudgetsRecurringBillsSection: React.FC<{ ctx: BudgetsViewController
               </div>
               <div>
                 <label className="block text-[10px] text-slate-400 mb-1">
-                  {billShareMode === 'regular' ? 'Amount ₹' : 'Full Cycle Bill ₹'}
+                  {billShareMode === 'regular' ? `Amount ${getCurrencySymbol()}` : `Full Cycle Bill ${getCurrencySymbol()}`}
                 </label>
                 <input
                   type="number"
@@ -252,7 +253,7 @@ export const BudgetsRecurringBillsSection: React.FC<{ ctx: BudgetsViewController
                     </div>
                     <div>
                       <label className="block text-[10px] text-slate-400 mb-1">
-                        My Total Share ₹ {fullAmt > 0 ? `(auto ${formatINR(myShareNum, true)})` : ''}
+                        My Total Share {getCurrencySymbol()} {fullAmt > 0 ? `(auto ${formatINR(myShareNum, true)})` : ''}
                       </label>
                       <input
                         type="number"
@@ -274,7 +275,7 @@ export const BudgetsRecurringBillsSection: React.FC<{ ctx: BudgetsViewController
                       <>
                         <div>
                           <label className="block text-[10px] text-slate-400 mb-1">
-                            Monthly Payment ₹ {suggestedMonthly > 0 ? `(auto ${formatINR(suggestedMonthly, true)})` : ''}
+                            Monthly Payment {getCurrencySymbol()} {suggestedMonthly > 0 ? `(auto ${formatINR(suggestedMonthly, true)})` : ''}
                           </label>
                           <input
                             type="number"
@@ -286,7 +287,7 @@ export const BudgetsRecurringBillsSection: React.FC<{ ctx: BudgetsViewController
                           />
                         </div>
                         <div>
-                          <label className="block text-[10px] text-slate-400 mb-1">Already Paid This Cycle ₹</label>
+                          <label className="block text-[10px] text-slate-400 mb-1">{`Already Paid This Cycle ${getCurrencySymbol()}`}</label>
                           <input
                             type="number"
                             step="100"

@@ -1,4 +1,5 @@
 import React from 'react';
+import { getCurrencySymbol } from '../../../core/currency';
 import { X, ArrowRight, Trash2, Plus, Search, Calendar, Clock, Split, Wallet, Layers, AlertTriangle, Calculator, Delete, ChevronDown } from 'lucide-react';
 import { getCategoryIcon } from '../icons';
 import { formatINR } from '../store';
@@ -90,7 +91,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                 </div>
                 <div className="relative">
                   <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-lg font-semibold text-slate-400">
-                    ₹
+                    {getCurrencySymbol()}
                   </span>
                   <input
                     type="text"
@@ -149,7 +150,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                   </button>
                 </div>
                 <div className="px-3.5 py-2.5 rounded-xl bg-orbit-bg border border-indigo-500/30 text-xl font-bold font-mono-num text-indigo-300">
-                  ₹{splitTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  {getCurrencySymbol()}{splitTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                 </div>
               </div>
             )}
@@ -369,7 +370,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                   </span>
                   {livePreview.fromAfter < 0 && type === 'expense' && (
                     <span
-                      title={`Drops ${account} below ₹0 by ${formatINR(Math.abs(livePreview.fromAfter))}`}
+                      title={`Drops ${account} below ${getCurrencySymbol()}0 by ${formatINR(Math.abs(livePreview.fromAfter))}`}
                       className="inline-flex items-center gap-0.5 text-[10px] font-sans font-semibold px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-400"
                     >
                       <AlertTriangle className="w-3 h-3" /> Low
@@ -509,7 +510,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                   <input
                     type="number"
                     step="0.01"
-                    placeholder="₹"
+                    placeholder={`${getCurrencySymbol()}`}
                     value={row.amount}
                     onChange={(e) =>
                       setSplits((prev) => prev.map((r) => (r.id === row.id ? { ...r, amount: e.target.value } : r)))

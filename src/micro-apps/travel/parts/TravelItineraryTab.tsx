@@ -1,4 +1,5 @@
 import React from 'react';
+import { getCurrencySymbol } from '../../../core/currency';
 import { MapPin, Navigation, Trash2, ExternalLink, ArrowUp, ArrowDown, Clock, CheckCircle2, Circle, ArrowRight } from 'lucide-react';
 import { buildGoogleMapsLegUrl, buildGoogleMapsPlaceUrl } from '../store';
 import { TripMapAndVisitedPanel } from '../components/TripMapAndVisitedPanel';
@@ -73,8 +74,8 @@ export const TravelItineraryTab: React.FC<{ ctx: TravelAppController }> = ({ ctx
                     Drive Time: <strong>{dayTotals.mins} min</strong>
                   </span>
                   <span className="px-3 py-1 rounded-xl bg-orbit-card border border-white/8 text-emerald-300">
-                    Est: <strong>₹{dayTotals.est.toLocaleString()}</strong> · Actual:{' '}
-                    <strong>₹{dayTotals.act.toLocaleString()}</strong>
+                    Est: <strong>{getCurrencySymbol()}{dayTotals.est.toLocaleString()}</strong> · Actual:{' '}
+                    <strong>{getCurrencySymbol()}{dayTotals.act.toLocaleString()}</strong>
                   </span>
                 </div>
 
@@ -154,7 +155,7 @@ export const TravelItineraryTab: React.FC<{ ctx: TravelAppController }> = ({ ctx
                   </div>
 
                   <div className="col-span-1 sm:col-span-2">
-                    <label className="text-[10px] font-semibold text-slate-400 block mb-1">Est. Cost ₹</label>
+                    <label className="text-[10px] font-semibold text-slate-400 block mb-1">{`Est. Cost ${getCurrencySymbol()}`}</label>
                     <input
                       type="number"
                       placeholder="500"
@@ -164,7 +165,7 @@ export const TravelItineraryTab: React.FC<{ ctx: TravelAppController }> = ({ ctx
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-2">
-                    <label className="text-[10px] font-semibold text-slate-400 block mb-1">Actual ₹</label>
+                    <label className="text-[10px] font-semibold text-slate-400 block mb-1">{`Actual ${getCurrencySymbol()}`}</label>
                     <input
                       type="number"
                       placeholder="Optional"
@@ -288,10 +289,10 @@ export const TravelItineraryTab: React.FC<{ ctx: TravelAppController }> = ({ ctx
                                 )}
                                 {stop.travelMinsFromPrev && <span>{stop.travelMinsFromPrev}m drive</span>}
                                 <span className="text-slate-300">
-                                  Est ₹{(stop.estimatedCost || 0).toLocaleString()}
+                                  Est {getCurrencySymbol()}{(stop.estimatedCost || 0).toLocaleString()}
                                 </span>
                                 <label className="inline-flex items-center gap-1 text-amber-300">
-                                  Actual ₹
+                                  Actual {getCurrencySymbol()}
                                   <input
                                     type="number"
                                     value={stop.actualCost ?? ''}

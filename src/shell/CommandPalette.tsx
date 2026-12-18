@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { getCurrencySymbol } from '../core/currency';
 import {
   Search,
   X,
@@ -179,7 +180,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             id: `tx_${tx.id}`,
             appId: 'finance',
             badge: tx.type,
-            title: `${tx.category}${tx.subCategory ? ` › ${tx.subCategory}` : ''} — ₹${Math.abs(tx.amount).toLocaleString()}`,
+            title: `${tx.category}${tx.subCategory ? ` › ${tx.subCategory}` : ''} — ${getCurrencySymbol()}${Math.abs(tx.amount).toLocaleString()}`,
             subtitle: `${tx.account} · ${tx.timestamp.slice(0, 10)}${tx.notes ? ` · ${tx.notes}` : ''}`,
             icon: <Wallet className="w-3.5 h-3.5 text-emerald-400" />,
           });

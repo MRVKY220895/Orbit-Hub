@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { getCurrencySymbol } from '../../../core/currency';
 import { orbitConfirm } from '../../../shell/ConfirmDialog';
 import {
   Landmark,
@@ -266,7 +267,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
-              <label className="block text-[10px] text-slate-400 mb-1">Original Loan ₹</label>
+              <label className="block text-[10px] text-slate-400 mb-1">{`Original Loan ${getCurrencySymbol()}`}</label>
               <input
                 type="number"
                 step="0.01"
@@ -278,7 +279,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
             </div>
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-[10px] text-slate-400">Pending Principal ₹ *</label>
+                <label className="text-[10px] text-slate-400">{`Pending Principal ${getCurrencySymbol()} *`}</label>
                 <button
                   type="button"
                   onClick={() => {
@@ -317,7 +318,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
               />
             </div>
             <div>
-              <label className="block text-[10px] text-slate-400 mb-1">Closed Principal ₹</label>
+              <label className="block text-[10px] text-slate-400 mb-1">{`Closed Principal ${getCurrencySymbol()}`}</label>
               <input
                 type="number"
                 step="0.01"
@@ -339,7 +340,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
               />
             </div>
             <div>
-              <label className="block text-[10px] text-slate-400 mb-1">Interest Paid So Far ₹</label>
+              <label className="block text-[10px] text-slate-400 mb-1">{`Interest Paid So Far ${getCurrencySymbol()}`}</label>
               <input
                 type="number"
                 step="0.01"
@@ -353,7 +354,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
 
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             <div>
-              <label className="block text-[10px] text-slate-400 mb-1">Monthly EMI ₹</label>
+              <label className="block text-[10px] text-slate-400 mb-1">{`Monthly EMI ${getCurrencySymbol()}`}</label>
               <input
                 type="number"
                 step="0.01"
@@ -467,7 +468,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
                 </div>
                 {preview.schedule.length > 12 && (
                   <p className="text-[10px] text-slate-500">
-                    Showing next 12 of {preview.schedule.length} EMIs — save the loan to view the complete schedule until ₹0.
+                    Showing next 12 of {preview.schedule.length} EMIs — save the loan to view the complete schedule until {getCurrencySymbol()}0.
                   </p>
                 )}
               </div>
@@ -648,7 +649,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
                       <Calculator className="w-3.5 h-3.5" /> Prepayment Simulator:
                     </span>
                     <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
-                      <span>Lump Sum ₹</span>
+                      <span>{`Lump Sum ${getCurrencySymbol()}`}</span>
                       <input
                         type="number"
                         step="10000"
@@ -664,7 +665,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
                       />
                     </div>
                     <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
-                      <span>+Extra /mo ₹</span>
+                      <span>{`+Extra /mo ${getCurrencySymbol()}`}</span>
                       <input
                         type="number"
                         step="1000"
@@ -712,8 +713,8 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
                     >
                       {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                       {isExpanded
-                        ? `EMI Amortization Schedule (${analytics.schedule.length} EMIs until ₹0)`
-                        : `Show EMI Amortization Schedule (${analytics.schedule.length} EMIs until ₹0)`}
+                        ? `EMI Amortization Schedule (${analytics.schedule.length} EMIs until ${getCurrencySymbol()}0)`
+                        : `Show EMI Amortization Schedule (${analytics.schedule.length} EMIs until ${getCurrencySymbol()}0)`}
                     </button>
 
                     {isExpanded && (

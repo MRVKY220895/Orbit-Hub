@@ -1,4 +1,5 @@
 import React from 'react';
+import { getCurrencySymbol } from '../../../core/currency';
 import { Trash2, CheckCircle2, Circle, Sparkles, Send } from 'lucide-react';
 import type { TravelAppController } from './useTravelApp';
 
@@ -13,19 +14,19 @@ export const TravelBudgetSplitsChecklistTabs: React.FC<{ ctx: TravelAppControlle
                   <div className="rounded-2xl bg-orbit-card border border-white/8 p-4">
                     <div className="text-[10px] uppercase font-bold text-slate-400">Target Budget</div>
                     <div className="text-lg font-mono-num font-extrabold text-white mt-1">
-                      ₹{activeTrip.budgetTarget.toLocaleString()}
+                      {getCurrencySymbol()}{activeTrip.budgetTarget.toLocaleString()}
                     </div>
                   </div>
                   <div className="rounded-2xl bg-orbit-card border border-white/8 p-4">
                     <div className="text-[10px] uppercase font-bold text-slate-400">Planned Estimate</div>
                     <div className="text-lg font-mono-num font-extrabold text-indigo-300 mt-1">
-                      ₹{budgetSummary.totalEst.toLocaleString()}
+                      {getCurrencySymbol()}{budgetSummary.totalEst.toLocaleString()}
                     </div>
                   </div>
                   <div className="rounded-2xl bg-orbit-card border border-white/8 p-4">
                     <div className="text-[10px] uppercase font-bold text-slate-400">Actual Spent</div>
                     <div className="text-lg font-mono-num font-extrabold text-emerald-300 mt-1">
-                      ₹{budgetSummary.totalAct.toLocaleString()}
+                      {getCurrencySymbol()}{budgetSummary.totalAct.toLocaleString()}
                     </div>
                   </div>
                   <div className="rounded-2xl bg-orbit-card border border-white/8 p-4">
@@ -33,7 +34,7 @@ export const TravelBudgetSplitsChecklistTabs: React.FC<{ ctx: TravelAppControlle
                       Per Person ({activeTrip.travelers})
                     </div>
                     <div className="text-lg font-mono-num font-extrabold text-amber-300 mt-1">
-                      ₹
+                      {getCurrencySymbol()}
                       {Math.round(
                         (budgetSummary.totalAct > 0 ? budgetSummary.totalAct : budgetSummary.totalEst) /
                           Math.max(1, activeTrip.travelers)
@@ -47,8 +48,8 @@ export const TravelBudgetSplitsChecklistTabs: React.FC<{ ctx: TravelAppControlle
                     <thead>
                       <tr className="border-b border-white/8 text-[10px] uppercase text-slate-400">
                         <th className="py-3 px-4">Category</th>
-                        <th className="py-3 px-4 text-right">Estimated ₹</th>
-                        <th className="py-3 px-4 text-right">Actual Spent ₹</th>
+                        <th className="py-3 px-4 text-right">{`Estimated ${getCurrencySymbol()}`}</th>
+                        <th className="py-3 px-4 text-right">{`Actual Spent ${getCurrencySymbol()}`}</th>
                         <th className="py-3 px-4 text-right">Variance</th>
                       </tr>
                     </thead>
@@ -63,14 +64,14 @@ export const TravelBudgetSplitsChecklistTabs: React.FC<{ ctx: TravelAppControlle
   return (
                           <tr key={row.label}>
                             <td className="py-3 px-4 font-sans font-semibold text-white">{row.label}</td>
-                            <td className="py-3 px-4 text-right text-slate-300">₹{row.est.toLocaleString()}</td>
-                            <td className="py-3 px-4 text-right text-white font-bold">₹{row.act.toLocaleString()}</td>
+                            <td className="py-3 px-4 text-right text-slate-300">{getCurrencySymbol()}{row.est.toLocaleString()}</td>
+                            <td className="py-3 px-4 text-right text-white font-bold">{getCurrencySymbol()}{row.act.toLocaleString()}</td>
                             <td
                               className={`py-3 px-4 text-right font-bold ${
                                 diff >= 0 ? 'text-emerald-300' : 'text-rose-400'
                               }`}
                             >
-                              {diff >= 0 ? `+₹${diff.toLocaleString()} saved` : `-₹${Math.abs(diff).toLocaleString()} over`}
+                              {diff >= 0 ? `+${getCurrencySymbol()}${diff.toLocaleString()} saved` : `-${getCurrencySymbol()}${Math.abs(diff).toLocaleString()} over`}
                             </td>
                           </tr>
                         );
@@ -78,10 +79,10 @@ export const TravelBudgetSplitsChecklistTabs: React.FC<{ ctx: TravelAppControlle
                       <tr className="bg-white/[0.03] font-extrabold">
                         <td className="py-3.5 px-4 font-sans text-white">TOTAL</td>
                         <td className="py-3.5 px-4 text-right text-indigo-300">
-                          ₹{budgetSummary.totalEst.toLocaleString()}
+                          {getCurrencySymbol()}{budgetSummary.totalEst.toLocaleString()}
                         </td>
                         <td className="py-3.5 px-4 text-right text-emerald-300">
-                          ₹{budgetSummary.totalAct.toLocaleString()}
+                          {getCurrencySymbol()}{budgetSummary.totalAct.toLocaleString()}
                         </td>
                         <td
                           className={`py-3.5 px-4 text-right ${
@@ -91,8 +92,8 @@ export const TravelBudgetSplitsChecklistTabs: React.FC<{ ctx: TravelAppControlle
                           }`}
                         >
                           {budgetSummary.totalEst - budgetSummary.totalAct >= 0
-                            ? `₹${(budgetSummary.totalEst - budgetSummary.totalAct).toLocaleString()} under est`
-                            : `₹${Math.abs(budgetSummary.totalEst - budgetSummary.totalAct).toLocaleString()} over est`}
+                            ? `${getCurrencySymbol()}${(budgetSummary.totalEst - budgetSummary.totalAct).toLocaleString()} under est`
+                            : `${getCurrencySymbol()}${Math.abs(budgetSummary.totalEst - budgetSummary.totalAct).toLocaleString()} over est`}
                         </td>
                       </tr>
                     </tbody>
@@ -190,7 +191,7 @@ export const TravelBudgetSplitsChecklistTabs: React.FC<{ ctx: TravelAppControlle
                       />
                     </div>
                     <div className="col-span-1 sm:col-span-3">
-                      <label className="text-[10px] text-slate-400 block mb-1">Amount ₹ *</label>
+                      <label className="text-[10px] text-slate-400 block mb-1">{`Amount ${getCurrencySymbol()} *`}</label>
                       <input
                         type="number"
                         placeholder="2400"
@@ -242,7 +243,7 @@ export const TravelBudgetSplitsChecklistTabs: React.FC<{ ctx: TravelAppControlle
                           </div>
                           <div className="flex items-center gap-2">
                             <span className="text-xs font-mono-num font-bold text-emerald-300">
-                              ₹{exp.amount.toLocaleString()}
+                              {getCurrencySymbol()}{exp.amount.toLocaleString()}
                             </span>
                             <button
                               type="button"
@@ -270,7 +271,7 @@ export const TravelBudgetSplitsChecklistTabs: React.FC<{ ctx: TravelAppControlle
                       Who Owes Whom
                     </h3>
                     <span className="text-xs font-mono-num font-bold text-emerald-300">
-                      Total: ₹{splitCalc.totalSpent.toLocaleString()}
+                      Total: {getCurrencySymbol()}{splitCalc.totalSpent.toLocaleString()}
                     </span>
                   </div>
 
@@ -287,7 +288,7 @@ export const TravelBudgetSplitsChecklistTabs: React.FC<{ ctx: TravelAppControlle
                             <strong>{s.from}</strong> → <strong>{s.to}</strong>
                           </span>
                           <span className="font-mono-num font-extrabold text-amber-300">
-                            ₹{s.amount.toLocaleString()}
+                            {getCurrencySymbol()}{s.amount.toLocaleString()}
                           </span>
                         </div>
                       ))}

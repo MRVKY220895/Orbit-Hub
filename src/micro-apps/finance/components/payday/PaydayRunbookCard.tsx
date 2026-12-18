@@ -1,4 +1,5 @@
 import React from 'react';
+import { getCurrencySymbol } from '../../../../core/currency';
 import { orbitConfirm } from '../../../../shell/ConfirmDialog';
 import { ArrowRight, Trash2, Edit3, Check, ShieldCheck, AlertTriangle, Wand2, SlidersHorizontal, ArrowUp, ArrowDown, Eye, EyeOff, RotateCcw } from 'lucide-react';
 import { formatINR } from '../../store';
@@ -27,15 +28,15 @@ export const PaydayRunbookCard: React.FC<{ ctx: PaydayPlanController }> = ({ ctx
                   </h3>
                   <p className="text-[11px] text-slate-400">
                     {upiLoadAnalysis.anyOverLimit
-                      ? 'One or more source accounts exceed the ₹1L UPI daily limit. Click Auto-Optimize to split across both salary accounts!'
-                      : 'All payday outflows stay safely within the ₹1,00,000 daily UPI limit per bank account.'}
+                      ? `One or more source accounts exceed the ${getCurrencySymbol()}1L UPI daily limit. Click Auto-Optimize to split across both salary accounts!`
+                      : `All payday outflows stay safely within the ${getCurrencySymbol()}1,00,000 daily UPI limit per bank account.`}
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-2">
                 <div className="flex items-center gap-1 text-[11px] text-slate-400">
-                  <span>Limit ₹</span>
+                  <span>{`Limit ${getCurrencySymbol()}`}</span>
                   <input
                     type="number"
                     step="10000"

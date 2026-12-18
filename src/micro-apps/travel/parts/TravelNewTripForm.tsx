@@ -1,4 +1,5 @@
 import React from 'react';
+import { getCurrencySymbol } from '../../../core/currency';
 import { Compass } from 'lucide-react';
 import { calcDaysBetween } from '../store';
 import type { TravelAppController } from './useTravelApp';
@@ -80,7 +81,7 @@ export const TravelNewTripForm: React.FC<{ ctx: TravelAppController }> = ({ ctx 
               </div>
               <div>
                 <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
-                  Target Budget (₹)
+                  Target Budget ({getCurrencySymbol()})
                 </label>
                 <input
                   type="number"

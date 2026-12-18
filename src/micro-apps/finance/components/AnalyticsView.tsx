@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { getCurrencySymbol } from '../../../core/currency';
 import {
   ResponsiveContainer,
   ComposedChart,
@@ -248,11 +249,11 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       { slot: 'Late Night (22-4)', spend: 0, count: 0 },
     ];
     const ticketBuckets = [
-      { label: '< ₹100', count: 0, spend: 0 },
-      { label: '₹100–500', count: 0, spend: 0 },
-      { label: '₹500–2k', count: 0, spend: 0 },
-      { label: '₹2k–10k', count: 0, spend: 0 },
-      { label: '₹10k+', count: 0, spend: 0 },
+      { label: `< ${getCurrencySymbol()}100`, count: 0, spend: 0 },
+      { label: `${getCurrencySymbol()}100–500`, count: 0, spend: 0 },
+      { label: `${getCurrencySymbol()}500–2k`, count: 0, spend: 0 },
+      { label: `${getCurrencySymbol()}2k–10k`, count: 0, spend: 0 },
+      { label: `${getCurrencySymbol()}10k+`, count: 0, spend: 0 },
     ];
     const freqByCategory = new Map<string, { count: number; total: number }>();
 

@@ -6,6 +6,7 @@ import {
   Cell,
   Tooltip,
 } from 'recharts';
+import { getCurrencySymbol } from '../../../core/currency';
 import {
   UserCircle2,
   TrendingUp,
@@ -530,7 +531,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               </div>
             </div>
             <div>
-              <label className="block text-[11px] text-slate-400 mb-1">Monthly SIP ₹</label>
+              <label className="block text-[11px] text-slate-400 mb-1">{`Monthly SIP ${getCurrencySymbol()}`}</label>
               <input
                 type="number"
                 step="500"
@@ -551,7 +552,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               />
             </div>
             <div>
-              <label className="block text-[11px] text-slate-400 mb-1">Invested ₹ / Current ₹</label>
+              <label className="block text-[11px] text-slate-400 mb-1">{`Invested ${getCurrencySymbol()} / Current ${getCurrencySymbol()}`}</label>
               <div className="flex gap-1.5">
                 <input
                   type="number"
@@ -826,7 +827,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div>
-                <label className="block text-[10px] text-slate-400 mb-1">Invested Amount ₹</label>
+                <label className="block text-[10px] text-slate-400 mb-1">{`Invested Amount ${getCurrencySymbol()}`}</label>
                 <input
                   type="number"
                   step="0.01"
@@ -837,7 +838,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-[10px] text-slate-400 mb-1">Current Value ₹</label>
+                <label className="block text-[10px] text-slate-400 mb-1">{`Current Value ${getCurrencySymbol()}`}</label>
                 <input
                   type="number"
                   step="0.01"

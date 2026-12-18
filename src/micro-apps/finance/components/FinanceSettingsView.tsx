@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { getCurrencySymbol } from '../../../core/currency';
 import {
   Tags,
   ShieldAlert,
@@ -160,7 +161,7 @@ export const FinanceSettingsView: React.FC<FinanceSettingsViewProps> = ({
     {
       id: 'payday',
       label: 'Payday & UPI Defaults',
-      desc: 'Hub bank, ₹1L limit & guide rules',
+      desc: `Hub bank, ${getCurrencySymbol()}1L limit & guide rules`,
       icon: <SlidersHorizontal className="w-4 h-4" />,
     },
     {
@@ -388,7 +389,7 @@ export const FinanceSettingsView: React.FC<FinanceSettingsViewProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">Monthly Limit (₹)</label>
+                    <label className="block text-[11px] text-slate-400 mb-1">{`Monthly Limit (${getCurrencySymbol()})`}</label>
                     <input
                       type="number"
                       min="1"
@@ -425,7 +426,7 @@ export const FinanceSettingsView: React.FC<FinanceSettingsViewProps> = ({
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <div className="flex items-center gap-1 text-xs font-mono-num">
-                            <span className="text-slate-500">₹</span>
+                            <span className="text-slate-500">{`${getCurrencySymbol()}`}</span>
                             <input
                               type="number"
                               min="1"
@@ -487,7 +488,7 @@ export const FinanceSettingsView: React.FC<FinanceSettingsViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] text-slate-400 mb-1">Daily UPI Limit per Account (₹)</label>
+                  <label className="block text-[11px] text-slate-400 mb-1">{`Daily UPI Limit per Account (${getCurrencySymbol()})`}</label>
                   <input
                     type="number"
                     step="10000"

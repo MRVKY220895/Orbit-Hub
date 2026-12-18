@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { getCurrencySymbol } from '../../../core/currency';
 import { orbitConfirm } from '../../../shell/ConfirmDialog';
 import {
   Target,
@@ -325,7 +326,7 @@ export const GoalsPanel: React.FC<GoalsPanelProps> = ({
           <label className="text-[10px] text-slate-400 block mb-1">Unit (optional)</label>
           <input
             type="text"
-            placeholder="km / books / kg / ₹"
+            placeholder={`km / books / kg / ${getCurrencySymbol()}`}
             value={unit}
             onChange={(e) => setUnit(e.target.value)}
             className="w-full px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"

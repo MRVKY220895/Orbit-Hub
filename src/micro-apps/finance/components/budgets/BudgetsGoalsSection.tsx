@@ -1,4 +1,5 @@
 import React from 'react';
+import { getCurrencySymbol } from '../../../../core/currency';
 import { Plus, Trash2, Trophy, X, TrendingUp } from 'lucide-react';
 import { formatINR, formatMonthLabel } from '../../store';
 import type { BudgetsViewController } from './useBudgetsView';
@@ -68,7 +69,7 @@ export const BudgetsGoalsSection: React.FC<{ ctx: BudgetsViewController }> = ({ 
               </select>
             </div>
             <div>
-              <label className="block text-[11px] text-slate-400 mb-1">Target / Monthly ₹</label>
+              <label className="block text-[11px] text-slate-400 mb-1">{`Target / Monthly ${getCurrencySymbol()}`}</label>
               <div className="flex gap-1.5">
                 <input
                   type="number"

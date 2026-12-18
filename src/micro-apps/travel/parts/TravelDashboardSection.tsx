@@ -1,4 +1,5 @@
 import React from 'react';
+import { getCurrencySymbol } from '../../../core/currency';
 import { Compass, Plus, Bell } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
 import { daysUntilTrip } from '../store';
@@ -43,10 +44,10 @@ export const TravelDashboardSection: React.FC<{ ctx: TravelAppController }> = ({
               <div className="rounded-2xl bg-orbit-card border border-amber-500/25 p-4">
                 <div className="text-[10px] uppercase font-bold text-slate-400">Total Travel Budget</div>
                 <div className="text-xl font-mono-num font-extrabold text-amber-300 mt-1">
-                  ₹{tripBuckets.totalActual.toLocaleString()}
+                  {getCurrencySymbol()}{tripBuckets.totalActual.toLocaleString()}
                 </div>
                 <div className="text-[10px] text-slate-500 font-mono-num">
-                  Actual / ₹{tripBuckets.totalBudget.toLocaleString()} target
+                  Actual / {getCurrencySymbol()}{tripBuckets.totalBudget.toLocaleString()} target
                 </div>
               </div>
             </div>
@@ -55,7 +56,7 @@ export const TravelDashboardSection: React.FC<{ ctx: TravelAppController }> = ({
             {db.trips.length > 0 && (
               <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                  Trip Budget vs Estimated vs Actual Spend (₹)
+                  Trip Budget vs Estimated vs Actual Spend ({getCurrencySymbol()})
                 </h3>
                 <div className="h-48">
                   <ResponsiveContainer width="100%" height="100%">
@@ -181,7 +182,7 @@ export const TravelDashboardSection: React.FC<{ ctx: TravelAppController }> = ({
                               onClick={(e) => e.stopPropagation()}
                             >
                               <span className="font-mono-num text-amber-300 font-semibold">
-                                Budget ₹{t.budgetTarget.toLocaleString()}
+                                Budget {getCurrencySymbol()}{t.budgetTarget.toLocaleString()}
                               </span>
                               <button
                                 type="button"

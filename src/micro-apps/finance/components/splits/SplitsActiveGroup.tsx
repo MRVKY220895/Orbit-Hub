@@ -1,4 +1,5 @@
 import React from 'react';
+import { getCurrencySymbol } from '../../../../core/currency';
 import { orbitConfirm } from '../../../../shell/ConfirmDialog';
 import { Plus, Trash2, X, Copy, Check, Image as ImageIcon, ArrowRight, CheckCircle2, Link2, UserPlus, Receipt, Share2, ExternalLink } from 'lucide-react';
 import { formatINR } from '../../store';
@@ -167,7 +168,7 @@ export const SplitsActiveGroup: React.FC<{ ctx: SplitsViewController }> = ({ ctx
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] text-slate-400 mb-1">Total Amount ₹ *</label>
+                      <label className="block text-[10px] text-slate-400 mb-1">{`Total Amount ${getCurrencySymbol()} *`}</label>
                       <input
                         type="number"
                         required
@@ -207,7 +208,7 @@ export const SplitsActiveGroup: React.FC<{ ctx: SplitsViewController }> = ({ ctx
                               : 'bg-orbit-bg text-slate-400 border border-white/8'
                           }`}
                         >
-                          {mode === 'equal' ? 'Equal Split' : mode === 'exact' ? 'Exact ₹' : 'Percentage %'}
+                          {mode === 'equal' ? 'Equal Split' : mode === 'exact' ? `Exact ${getCurrencySymbol()}` : 'Percentage %'}
                         </button>
                       ))}
                     </div>
@@ -230,7 +231,7 @@ export const SplitsActiveGroup: React.FC<{ ctx: SplitsViewController }> = ({ ctx
                                   {m}
                                 </span>
                                 <span className="font-mono-num text-[11px] text-emerald-400">
-                                  {sIncluded[m] !== false && totalNum > 0 ? formatINR(totalNum / includedCount) : '₹0'}
+                                  {sIncluded[m] !== false && totalNum > 0 ? formatINR(totalNum / includedCount) : `${getCurrencySymbol()}0`}
                                 </span>
                               </label>
                             ) : (
@@ -239,7 +240,7 @@ export const SplitsActiveGroup: React.FC<{ ctx: SplitsViewController }> = ({ ctx
                                 <input
                                   type="number"
                                   step="0.01"
-                                  placeholder={sSplitMode === 'exact' ? '₹' : '%'}
+                                  placeholder={sSplitMode === 'exact' ? `${getCurrencySymbol()}` : '%'}
                                   value={sCustomValues[m] || ''}
                                   onChange={(e) => setSCustomValues({ ...sCustomValues, [m]: e.target.value })}
                                   className="w-20 px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-right font-mono-num text-xs text-white focus:outline-none"

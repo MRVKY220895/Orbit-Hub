@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { getCurrencySymbol } from '../../../core/currency';
 import {
   Bell,
   CalendarClock,
@@ -365,7 +366,7 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
             </div>
 
             <div>
-              <label className="block text-[10px] text-slate-400 mb-1">Sum Assured (₹)</label>
+              <label className="block text-[10px] text-slate-400 mb-1">{`Sum Assured (${getCurrencySymbol()})`}</label>
               <input
                 type="number"
                 value={cover}
@@ -387,7 +388,7 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
               </select>
             </div>
             <div>
-              <label className="block text-[10px] text-slate-400 mb-1">{freq} Premium (₹)</label>
+              <label className="block text-[10px] text-slate-400 mb-1">{freq} Premium ({getCurrencySymbol()})</label>
               <input
                 type="number"
                 value={prem}

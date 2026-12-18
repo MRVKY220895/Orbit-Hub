@@ -1,4 +1,5 @@
 import React from 'react';
+import { getCurrencySymbol } from '../../../core/currency';
 import { Plus, ArrowLeftRight, X, LayoutGrid, LayoutDashboard, List, Wallet, PiggyBank, Building2, Send, Layers, BarChart3, PieChart as PieChartIcon } from 'lucide-react';
 import { formatINR } from '../store';
 import { getAccountBadge } from '../icons';
@@ -281,7 +282,7 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
           </div>
           <div className="flex gap-1.5">
             <div className="flex-1 min-w-0">
-              <label className="block text-[11px] text-slate-400 mb-1">Opening ₹</label>
+              <label className="block text-[11px] text-slate-400 mb-1">{`Opening ${getCurrencySymbol()}`}</label>
               <input
                 type="number"
                 step="0.01"

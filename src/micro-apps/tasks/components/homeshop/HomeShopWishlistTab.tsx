@@ -1,4 +1,5 @@
 import React from 'react';
+import { getCurrencySymbol } from '../../../../core/currency';
 import { Plus, Trash2, ExternalLink, Sparkles, ArrowUpRight, RotateCcw, Pencil, X, Users, Link2, Loader2 } from 'lucide-react';
 import type { WishlistItem } from '../../types';
 import { formatINR } from './homeShopMeta';
@@ -116,7 +117,7 @@ export const HomeShopWishlistTab: React.FC<{ ctx: HomeShopController }> = ({ ctx
               min="0"
               value={wPrice}
               onChange={(e) => setWPrice(e.target.value)}
-              placeholder="Target Price ₹"
+              placeholder={`Target Price ${getCurrencySymbol()}`}
               className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
             />
             <select

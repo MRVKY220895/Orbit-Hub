@@ -1,4 +1,5 @@
 import React from 'react';
+import { getCurrencySymbol } from '../../../../core/currency';
 import { CheckCircle2, Plus, Trash2, X, Send, Edit3, Check } from 'lucide-react';
 import { formatINR } from '../../store';
 import { getAccountBadge, getCategoryIcon } from '../../icons';
@@ -252,7 +253,7 @@ export function usePaydayTransferCard(ctx: PaydayPlanController) {
                 required
                 min="0"
                 step="100"
-                placeholder="Monthly amount ₹"
+                placeholder={`Monthly amount ${getCurrencySymbol()}`}
                 value={newAmount}
                 onChange={(e) => setNewAmount(e.target.value)}
                 className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:border-emerald-500 focus:outline-none"

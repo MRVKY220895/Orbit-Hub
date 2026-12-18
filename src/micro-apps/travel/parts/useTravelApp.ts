@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { getCurrencySymbol } from '../../../core/currency';
 import { orbitConfirm } from '../../../shell/ConfirmDialog';
 import type { MicroAppProps } from '../../../core/types';
 import { buildGoogleMapsDayRouteUrl, calcDaysBetween, classifyTripBucket, computeTripSettlements, copyTripSplitsToFinances, daysUntilTrip, ESSENTIAL_PACKING_ITEMS, loadTravelDB, logPlannerExpenseToFinances, removeTripFromCalendar, saveTravelDB, syncTripToCalendar } from '../store';
@@ -326,7 +327,7 @@ export function useTravelApp({ profile, onDataMutated, syncVersion }: MicroAppPr
       notes: activeTrip ? `Trip: ${activeTrip.title}` : undefined,
     });
     onDataMutated();
-    showToast(`Logged ₹${amount.toLocaleString()} to Finances Ledger (${accountName})`);
+    showToast(`Logged ${getCurrencySymbol()}${amount.toLocaleString()} to Finances Ledger (${accountName})`);
   };
 
   const handleSaveEvents = async (events: PlannerEvent[]) => {

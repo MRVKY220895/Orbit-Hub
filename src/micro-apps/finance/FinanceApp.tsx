@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { getCurrencySymbol } from '../../core/currency';
 import { orbitConfirm } from '../../shell/ConfirmDialog';
 import { LayoutDashboard, ListOrdered, Landmark, Settings, Trophy, PieChart, Plus, UserCircle2, Users, Repeat } from 'lucide-react';
 import { syncAllAppsToCalendar } from '../../core/crossAppSync';
@@ -190,7 +191,7 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
       const accounts = extractAccountsFromTransactions(transactions, curr.accounts);
       return { ...curr, transactions, accounts };
     });
-    showToast(`Transferred ₹${amount.toLocaleString('en-IN')} → ${toAccount}`);
+    showToast(`Transferred ${getCurrencySymbol()}${amount.toLocaleString('en-IN')} → ${toAccount}`);
   };
 
   const handleLogExpenseQuick = async (
@@ -219,7 +220,7 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
       const accounts = extractAccountsFromTransactions(transactions, curr.accounts);
       return { ...curr, transactions, accounts };
     });
-    showToast(`Logged ₹${amount.toLocaleString('en-IN')} for ${category}`);
+    showToast(`Logged ${getCurrencySymbol()}${amount.toLocaleString('en-IN')} for ${category}`);
   };
 
   const handleLogSalaryIncome = async (
@@ -245,7 +246,7 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
       const accounts = extractAccountsFromTransactions(transactions, curr.accounts);
       return { ...curr, transactions, accounts };
     });
-    showToast(`Logged ₹${amount.toLocaleString('en-IN')} salary into ${account}`);
+    showToast(`Logged ${getCurrencySymbol()}${amount.toLocaleString('en-IN')} salary into ${account}`);
   };
 
   const handleSaveCustomIcon = async (config: CustomIconConfig | null) => {
