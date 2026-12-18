@@ -1,7 +1,7 @@
 rules_version = '2';
 
 // Orbit Hub — Audited 5/5 Zero-Leak Firestore Security Rules (100% Free Spark Plan)
-// Strict per-UID isolation for private workspaces + Open Community with Vignesh R Admin role.
+// Strict per-UID isolation for private workspaces + Open Community Threads & Role-Based Moderation.
 service cloud.firestore {
   match /databases/{database}/documents {
     function isVerifiedUser() {
@@ -15,6 +15,16 @@ service cloud.firestore {
     // Single hardcoded Admin (Vignesh R) with mandatory email_verified == true
     function isAdmin() {
       return isVerifiedUser() && request.auth.token.email == 'vickykalam34@gmail.com';
+    }
+
+    // Moderator role assigned exclusively by Admin in /communityRoles/{email}
+    function isModerator() {
+      return isAdmin() || (
+        isVerifiedUser()
+        && request.auth.token.email != null
+        && exists(/databases/$(database)/documents/communityRoles/$(request.auth.token.email))
+        && get(/databases/$(database)/documents/communityRoles/$(request.auth.token.email)).data.role == 'moderator'
+      );
     }
 
     function isValidEncryptedBlob(b) {
@@ -35,7 +45,7 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // 1. Key canary verifier (/users/{uid}/orbitMeta/keyCanary)
+    // 1. Private User Encrypted Workspace
     match /users/{userId}/orbitMeta/{docId} {
       allow read: if isVerifiedOwner(userId) && docId == 'keyCanary';
       allow create, update: if isVerifiedOwner(userId)
@@ -47,7 +57,6 @@ service cloud.firestore {
       allow delete: if isVerifiedOwner(userId) && docId == 'keyCanary';
     }
 
-    // 2. Encrypted workspace snapshot header / inline doc (/users/{uid}/orbitDocs/workspace_snapshot)
     match /users/{userId}/orbitDocs/{docId} {
       allow read: if isVerifiedOwner(userId) && docId == 'workspace_snapshot';
       allow create, update: if isVerifiedOwner(userId)
@@ -64,7 +73,6 @@ service cloud.firestore {
       allow delete: if isVerifiedOwner(userId) && docId == 'workspace_snapshot';
     }
 
-    // 3. Encrypted 550 KB chunks (/users/{uid}/orbitChunks/workspace_snapshot_{n})
     match /users/{userId}/orbitChunks/{chunkId} {
       allow read: if isVerifiedOwner(userId);
       allow create, update: if isVerifiedOwner(userId)
@@ -76,8 +84,17 @@ service cloud.firestore {
       allow delete: if isVerifiedOwner(userId);
     }
 
-    // 4. Open Community Board (/communityPosts/{postId})
-    // Public read; verified users can create, upvote & comment; only Admin (Vignesh R) can triage status & schedule releases
+    // 2. Community Roles (ONLY Admin Vignesh R can assign/revoke moderators; users can read own role)
+    match /communityRoles/{emailKey} {
+      allow read: if isAdmin() || (isVerifiedUser() && request.auth.token.email == emailKey);
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['email', 'name', 'role', 'assignedBy', 'updatedAt'])
+        && request.resource.data.role in ['moderator', 'member']
+        && request.resource.data.email is string && request.resource.data.email.size() <= 160;
+      allow delete: if isAdmin();
+    }
+
+    // 3. Open Community Bugs & Feature Roadmap (/communityPosts/{postId})
     match /communityPosts/{postId} {
       allow read: if true;
       allow create: if isVerifiedUser()
@@ -87,13 +104,34 @@ service cloud.firestore {
         && request.resource.data.status == 'open'
         && request.resource.data.scheduledRelease == ''
         && (request.resource.data.authorIsAdmin == false || isAdmin());
-      allow update: if isAdmin()
+      allow update: if isModerator()
         || (
           isVerifiedUser()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['upvoterUids', 'comments', 'updatedAt'])
           && request.resource.data.comments is list && request.resource.data.comments.size() <= 100
         );
-      allow delete: if isAdmin() || (isVerifiedUser() && resource.data.authorUid == request.auth.uid);
+      allow delete: if isModerator() || (isVerifiedUser() && resource.data.authorUid == request.auth.uid);
+    }
+
+    // 4. General Community Discussion Threads (/communityThreads/{threadId} + messages)
+    match /communityThreads/{threadId} {
+      allow read: if true;
+      allow create: if isVerifiedUser()
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 160
+        && request.resource.data.topic is string && request.resource.data.topic.size() <= 40;
+      allow update: if isModerator()
+        || (isVerifiedUser() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessageAt', 'messageCount']));
+      allow delete: if isModerator() || (isVerifiedUser() && resource.data.authorUid == request.auth.uid);
+
+      match /messages/{msgId} {
+        allow read: if true;
+        allow create: if isVerifiedUser()
+          && request.resource.data.authorUid == request.auth.uid
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1500
+          && (request.resource.data.authorRole == 'member' || (request.resource.data.authorRole == 'moderator' && isModerator()) || (request.resource.data.authorRole == 'admin' && isAdmin()));
+        allow delete: if isModerator() || (isVerifiedUser() && resource.data.authorUid == request.auth.uid);
+      }
     }
   }
 }

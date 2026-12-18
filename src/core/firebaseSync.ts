@@ -420,7 +420,7 @@ export async function pushEncryptedSnapshotToCloud(): Promise<boolean> {
 
   emitStatus({ syncing: true, lastError: null });
   try {
-    const snapshotJson = await exportCompleteOrbitSnapshot('3.15.0');
+    const snapshotJson = await exportCompleteOrbitSnapshot('3.16.0');
     const encryptedBlob = await encryptVaultPayload({ snapshotJson }, inMemorySyncPassphrase);
     const serializedBlob = JSON.stringify(encryptedBlob);
     const byteLength = new TextEncoder().encode(serializedBlob).byteLength;

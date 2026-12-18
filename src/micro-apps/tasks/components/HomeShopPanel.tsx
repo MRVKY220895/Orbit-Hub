@@ -124,10 +124,10 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
   }, [initialSubTab]);
   const groceryImportRef = React.useRef<HTMLInputElement>(null);
 
-  // Reusable Checklists state
+  // Reusable Checklists state (Row-by-Row Builder — no plain textarea!)
   const [clTitle, setClTitle] = useState('');
   const [clCat, setClCat] = useState<ReusableChecklist['category']>('Home');
-  const [clItemsRaw, setClItemsRaw] = useState('');
+  const [clRows, setClRows] = useState<string[]>(['', '', '']);
   const [editingClId, setEditingClId] = useState<string | null>(null);
   const [clQuickAdd, setClQuickAdd] = useState<Record<string, string>>({});
 
@@ -453,8 +453,7 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
   const handleSaveChecklist = (e: React.FormEvent) => {
     e.preventDefault();
     if (!clTitle.trim()) return;
-    const parsedItems = clItemsRaw
-      .split('\n')
+    const parsedItems = clRows
       .map((s) => s.trim())
       .filter(Boolean)
       .map((text, idx) => ({ id: `ci_${Date.now().toString(36)}_${idx}`, text, done: false }));
@@ -482,10 +481,11 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
         updatedAt: new Date().toISOString(),
       };
       onSaveChecklists([cl, ...reusableChecklists]);
+      onNotify(`Created reusable checklist "${cl.title}"!`);
     }
     setEditingClId(null);
     setClTitle('');
-    setClItemsRaw('');
+    setClRows(['', '', '']);
   };
 
   const handleCheckoutCheckedToFinance = async () => {
@@ -1647,18 +1647,48 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
         </div>
       )}
 
-      {/* ================= REUSABLE CHECKLISTS ================= */}
+      {/* ================= REUSABLE CHECKLISTS (ROW-BY-ROW STICKER BUILDER) ================= */}
       {subTab === 'checklists' && (
         <div className="space-y-4">
           <form
             onSubmit={handleSaveChecklist}
-            className="p-4 rounded-2xl bg-[#12151E] border border-white/8 space-y-2.5"
+            className="p-4 rounded-2xl bg-[#12151E] border border-white/8 space-y-3"
           >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-cyan-300 flex items-center gap-1.5">
+                <ListChecks className="w-4 h-4" />
+                {editingClId ? 'Edit Reusable Checklist' : 'Create Reusable Sticker Checklist'}
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] text-slate-500">Quick Starter:</span>
+                {(
+                  [
+                    ['Exam Day Kit', 'Routine', ['Hall Ticket / Admit Card', 'Photo ID Card', '2 Blue/Black Pens', 'Pencil, Eraser & Scale', 'Transparent Water Bottle', 'Analog Watch']],
+                    ['Leaving Home', 'Home', ['Turn off gas regulator', 'Switch off geyser & AC', 'Lock balcony & back door', 'Keys + Wallet + Phone']],
+                    ['Weekend Trip', 'Travel', ['Phone Charger & Powerbank', 'Clothes & Innerwear', 'Toiletries & Medicines', 'ID Proof & Cash']],
+                  ] as const
+                ).map(([presetTitle, presetCat, presetItems]) => (
+                  <button
+                    key={presetTitle}
+                    type="button"
+                    onClick={() => {
+                      setClTitle(presetTitle);
+                      setClCat(presetCat);
+                      setClRows([...presetItems]);
+                    }}
+                    className="px-2 py-0.5 rounded-lg bg-white/6 hover:bg-white/12 text-[10px] text-slate-300 cursor-pointer"
+                  >
+                    + {presetTitle}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
               <input
                 value={clTitle}
                 onChange={(e) => setClTitle(e.target.value)}
-                placeholder="Checklist Name (e.g. Leaving Home, Weekend Packing, Car Check)"
+                placeholder="Checklist Name (e.g. Exam Day Kit, Leaving Home)"
                 className="sm:col-span-2 px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
                 required
               />
@@ -1679,7 +1709,7 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
                   type="submit"
                   className="flex-1 px-3 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" /> {editingClId ? 'Update' : 'Create'}
+                  <Plus className="w-3.5 h-3.5" /> {editingClId ? 'Save' : 'Create'}
                 </button>
                 {editingClId && (
                   <button
@@ -1687,7 +1717,7 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
                     onClick={() => {
                       setEditingClId(null);
                       setClTitle('');
-                      setClItemsRaw('');
+                      setClRows(['', '', '']);
                     }}
                     className="p-2 rounded-xl bg-white/8 text-slate-300 cursor-pointer"
                   >
@@ -1696,13 +1726,49 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
                 )}
               </div>
             </div>
-            <textarea
-              rows={3}
-              value={clItemsRaw}
-              onChange={(e) => setClItemsRaw(e.target.value)}
-              placeholder={'Checklist items (one per line)\nTurn off gas cylinder\nLock balcony door\nPack phone charger'}
-              className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
-            />
+
+            {/* Interactive Row-by-Row Checklist Builder */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] text-slate-400">
+                <span>Checklist Items (each item is its own row — press Enter to add next row)</span>
+                <button
+                  type="button"
+                  onClick={() => setClRows((prev) => [...prev, ''])}
+                  className="text-cyan-400 hover:underline font-semibold flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" /> Add Row
+                </button>
+              </div>
+              {clRows.map((rowVal, idx) => (
+                <div key={idx} className="flex items-center gap-2">
+                  <span className="w-5 text-[10px] font-mono text-slate-500 text-right">{idx + 1}.</span>
+                  <Square className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                  <input
+                    value={rowVal}
+                    onChange={(e) =>
+                      setClRows((prev) => prev.map((v, i) => (i === idx ? e.target.value : v)))
+                    }
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        setClRows((prev) => [...prev.slice(0, idx + 1), '', ...prev.slice(idx + 1)]);
+                      }
+                    }}
+                    placeholder={`Item ${idx + 1} (e.g. Hall Ticket, Pens, Charger)`}
+                    className="flex-1 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                  />
+                  <button
+                    type="button"
+                    disabled={clRows.length <= 1}
+                    onClick={() => setClRows((prev) => prev.filter((_, i) => i !== idx))}
+                    className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 disabled:opacity-25 cursor-pointer"
+                    title="Remove row"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
           </form>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1751,7 +1817,7 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
                             setEditingClId(cl.id);
                             setClTitle(cl.title);
                             setClCat(cl.category);
-                            setClItemsRaw(cl.items.map((i) => i.text).join('\n'));
+                            setClRows(cl.items.length > 0 ? cl.items.map((i) => i.text) : ['']);
                           }}
                           className="p-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer"
                         >
