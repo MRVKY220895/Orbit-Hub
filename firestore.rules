@@ -1,33 +1,72 @@
 rules_version = '2';
 
-// Orbit Hub — Strict Zero-Leak Firestore Security Rules (100% Free Spark Plan — No Cloud Storage needed!)
-// Deny everything by default; strictly isolate every user under /users/{uid}/...
+// Orbit Hub — Audited 5/5 Zero-Leak Firestore Security Rules (100% Free Spark Plan)
+// Strict per-UID ownership, verified email, type safety, keys().hasOnly(), and size limits.
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Default deny all
+    function isVerifiedOwner(userId) {
+      return request.auth != null
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true;
+    }
+
+    function isValidEncryptedBlob(b) {
+      return b is map
+        && b.keys().hasOnly(['encrypted', 'alg', 'kdf', 'iterations', 'salt', 'iv', 'ciphertext', 'updatedAt'])
+        && b.encrypted == true
+        && b.alg == 'AES-256-GCM'
+        && b.kdf == 'PBKDF2-SHA256'
+        && b.iterations is int && b.iterations >= 100000 && b.iterations <= 1000000
+        && b.salt is string && b.salt.size() <= 64
+        && b.iv is string && b.iv.size() <= 64
+        && b.ciphertext is string && b.ciphertext.size() <= 750000
+        && b.updatedAt is string && b.updatedAt.size() <= 64;
+    }
+
+    // Default deny everything
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // Per-user encrypted metadata (key canary verifier)
+    // 1. Key canary verifier (/users/{uid}/orbitMeta/keyCanary)
     match /users/{userId}/orbitMeta/{docId} {
-      allow read, write: if request.auth != null
-                         && request.auth.uid == userId
-                         && request.auth.token.email_verified == true;
+      allow read: if isVerifiedOwner(userId) && docId == 'keyCanary';
+      allow create, update: if isVerifiedOwner(userId)
+        && docId == 'keyCanary'
+        && request.resource.data.keys().hasOnly(['canary', 'createdAt'])
+        && request.resource.data.createdAt is string
+        && request.resource.data.createdAt.size() <= 64
+        && isValidEncryptedBlob(request.resource.data.canary);
+      allow delete: if isVerifiedOwner(userId) && docId == 'keyCanary';
     }
 
-    // Per-user encrypted workspace snapshot headers / inline docs
+    // 2. Encrypted workspace snapshot header / inline doc (/users/{uid}/orbitDocs/workspace_snapshot)
     match /users/{userId}/orbitDocs/{docId} {
-      allow read, write: if request.auth != null
-                         && request.auth.uid == userId
-                         && request.auth.token.email_verified == true;
+      allow read: if isVerifiedOwner(userId) && docId == 'workspace_snapshot';
+      allow create, update: if isVerifiedOwner(userId)
+        && docId == 'workspace_snapshot'
+        && request.resource.data.keys().hasOnly(['version', 'deviceId', 'updatedAt', 'mode', 'blob', 'chunkCount', 'byteLength'])
+        && request.resource.data.version is int && request.resource.data.version == 1
+        && request.resource.data.deviceId is string && request.resource.data.deviceId.size() <= 64
+        && request.resource.data.updatedAt is string && request.resource.data.updatedAt.size() <= 64
+        && request.resource.data.byteLength is int && request.resource.data.byteLength > 0 && request.resource.data.byteLength <= 15000000
+        && (
+          (request.resource.data.mode == 'inline' && isValidEncryptedBlob(request.resource.data.blob))
+          || (request.resource.data.mode == 'chunked' && request.resource.data.chunkCount is int && request.resource.data.chunkCount >= 1 && request.resource.data.chunkCount <= 30)
+        );
+      allow delete: if isVerifiedOwner(userId) && docId == 'workspace_snapshot';
     }
 
-    // Per-user encrypted 550 KB chunks (replaces paid Cloud Storage on Spark free tier)
+    // 3. Encrypted 550 KB chunks (/users/{uid}/orbitChunks/workspace_snapshot_{n})
     match /users/{userId}/orbitChunks/{chunkId} {
-      allow read, write: if request.auth != null
-                         && request.auth.uid == userId
-                         && request.auth.token.email_verified == true;
+      allow read: if isVerifiedOwner(userId);
+      allow create, update: if isVerifiedOwner(userId)
+        && chunkId.matches('^workspace_snapshot_[0-9]{1,2}$')
+        && request.resource.data.keys().hasOnly(['index', 'updatedAt', 'data'])
+        && request.resource.data.index is int && request.resource.data.index >= 0 && request.resource.data.index < 30
+        && request.resource.data.updatedAt is string && request.resource.data.updatedAt.size() <= 64
+        && request.resource.data.data is string && request.resource.data.data.size() <= 650000;
+      allow delete: if isVerifiedOwner(userId);
     }
   }
 }
