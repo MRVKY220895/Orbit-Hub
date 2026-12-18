@@ -11,3 +11,4 @@ Backups*/
 *.log
 .env
 .env.local
+.firebase/
