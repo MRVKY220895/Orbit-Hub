@@ -82,7 +82,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [cloud, setCloud] = useState<CloudSyncStatus>(() => getCloudSyncStatus());
   const [userRole, setUserRole] = useState<OrbitUserRole>('local');
   const [isOnline, setIsOnline] = useState<boolean>(() => navigator.onLine);
-  const [appVersion, setAppVersion] = useState<string>('3.22.0');
+  const [appVersion, setAppVersion] = useState<string>('3.22.1');
   const [railPinned, setRailPinned] = useState<boolean>(
     () => localStorage.getItem('orbitSidebarPinned') === '1'
   );
@@ -290,10 +290,11 @@ export const AppShell: React.FC<AppShellProps> = ({
 
           <button
             onClick={onOpenSync}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-medium transition ${syncPill.cls}`}
+            title={`Orbit Cloud Sync: ${syncPill.label}`}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold transition cursor-pointer ${syncPill.cls}`}
           >
             {syncPill.icon}
-            <span className="hidden xs:inline">{syncPill.label}</span>
+            <span className="hidden sm:inline">{syncPill.label}</span>
           </button>
 
           {/* Global Profile Switcher Avatar Pill */}

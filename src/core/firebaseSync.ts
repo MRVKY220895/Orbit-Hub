@@ -46,6 +46,7 @@ import {
 const INLINE_LIMIT_BYTES = 600_000; // Safe margin well below Firestore's 1 MiB document limit
 const CHUNK_CHAR_SIZE = 550_000; // ~550 KB ASCII base64/JSON per Firestore chunk doc
 const DEVICE_ID_KEY = 'orbit_cloud_device_id';
+const SESSION_PASSPHRASE_KEY = 'orbit_cloud_session_passphrase';
 
 function getDeviceId(): string {
   let id = localStorage.getItem(DEVICE_ID_KEY);
@@ -167,9 +168,19 @@ export function initCloudAuthListener(): void {
           },
           lastError: null,
         });
+        // Auto-unlock within the same browser/app session if user already entered passphrase before refresh
+        if (user.emailVerified && !inMemorySyncPassphrase) {
+          const cachedPass = sessionStorage.getItem(SESSION_PASSPHRASE_KEY);
+          if (cachedPass && cachedPass.length >= 8) {
+            unlockAndStartRealtimeSync(cachedPass).catch(() => {
+              sessionStorage.removeItem(SESSION_PASSPHRASE_KEY);
+            });
+          }
+        }
       } else {
         stopRealtimeSync();
         inMemorySyncPassphrase = null;
+        sessionStorage.removeItem(SESSION_PASSPHRASE_KEY);
         emitStatus({
           configured: true,
           user: null,
@@ -314,6 +325,7 @@ export async function signOutCloud(): Promise<void> {
 export function lockCloudSyncKey(): void {
   stopRealtimeSync();
   inMemorySyncPassphrase = null;
+  sessionStorage.removeItem(SESSION_PASSPHRASE_KEY);
   emitStatus({ unlocked: false, liveConnected: false });
 }
 
@@ -369,6 +381,9 @@ export async function unlockAndStartRealtimeSync(passphrase: string): Promise<{ 
     }
 
     inMemorySyncPassphrase = trimmed;
+    try {
+      sessionStorage.setItem(SESSION_PASSPHRASE_KEY, trimmed);
+    } catch {}
     emitStatus({ unlocked: true, syncing: false, lastError: null });
 
     // Start real-time snapshot listener across Web / Windows / macOS
@@ -377,7 +392,7 @@ export async function unlockAndStartRealtimeSync(passphrase: string): Promise<{ 
     if (isNewCloudVault) {
       await pushEncryptedSnapshotToCloud();
     } else {
-      await pullEncryptedSnapshotFromCloud();
+      await pullEncryptedSnapshotFromCloud(true);
     }
 
     return { isNewCloudVault };
@@ -460,7 +475,7 @@ export async function pushEncryptedSnapshotToCloud(): Promise<boolean> {
 
   emitStatus({ syncing: true, lastError: null });
   try {
-    const snapshotJson = await exportCompleteOrbitSnapshot('3.21.0');
+    const snapshotJson = await exportCompleteOrbitSnapshot('3.22.1');
     const encryptedBlob = await encryptVaultPayload({ snapshotJson }, inMemorySyncPassphrase);
     const serializedBlob = JSON.stringify(encryptedBlob);
     const byteLength = new TextEncoder().encode(serializedBlob).byteLength;
