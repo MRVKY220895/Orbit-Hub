@@ -1,5 +1,5 @@
 const { app, BrowserWindow, ipcMain, shell, dialog, powerSaveBlocker } = require('electron');
-const { execFile, exec } = require('child_process');
+const { execFile, exec, spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -219,8 +219,76 @@ ipcMain.handle('updater:installLocal', async () => {
 });
 
 // ============================================================================
-// GIT PULL & REINSTALL UPDATER (WINDOWS & MACOS)
+// GIT PULL & REINSTALL UPDATER (WINDOWS & MACOS) — STREAMING + CANCELLABLE
 // ============================================================================
+let activeUpdateChild = null;
+let updateCancelRequested = false;
+
+function killActiveUpdateChild() {
+  if (!activeUpdateChild) return;
+  const pid = activeUpdateChild.pid;
+  try {
+    if (process.platform === 'win32' && pid) {
+      exec(`taskkill /pid ${pid} /T /F`, () => {});
+    } else {
+      activeUpdateChild.kill('SIGTERM');
+    }
+  } catch {}
+  activeUpdateChild = null;
+}
+
+function spawnStep(cmd, cwd, onLine) {
+  return new Promise((resolve, reject) => {
+    if (updateCancelRequested) {
+      return reject(new Error('__CANCELLED__'));
+    }
+    const child = spawn(cmd, { cwd, shell: true, windowsHide: true });
+    activeUpdateChild = child;
+    let lastErrorLines = [];
+
+    const handleChunk = (buf) => {
+      const lines = buf.toString('utf8').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      for (const line of lines) {
+        if (onLine) onLine(line);
+        lastErrorLines.push(line);
+        if (lastErrorLines.length > 8) lastErrorLines.shift();
+      }
+    };
+
+    child.stdout?.on('data', handleChunk);
+    child.stderr?.on('data', handleChunk);
+
+    child.on('error', (err) => {
+      if (activeUpdateChild === child) activeUpdateChild = null;
+      reject(err);
+    });
+
+    child.on('close', (code) => {
+      if (activeUpdateChild === child) activeUpdateChild = null;
+      if (updateCancelRequested) {
+        return reject(new Error('__CANCELLED__'));
+      }
+      if (code === 0) {
+        resolve();
+      } else {
+        reject(new Error(lastErrorLines.slice(-3).join(' | ') || `Command exited with code ${code}`));
+      }
+    });
+  });
+}
+
+ipcMain.handle('updater:cancelGit', async () => {
+  updateCancelRequested = true;
+  killActiveUpdateChild();
+  sendUpdateStatus({
+    state: 'cancelled',
+    percent: 0,
+    message: 'Update stopped by user. Click Retry to run again.',
+    platform: process.platform,
+  });
+  return { ok: true };
+});
+
 function execAsync(cmd, cwd, timeoutMs = 600000) {
   return new Promise((resolve, reject) => {
     exec(cmd, { cwd, timeout: timeoutMs, maxBuffer: 10 * 1024 * 1024 }, (err, stdout, stderr) => {
@@ -369,62 +437,70 @@ ipcMain.handle(
       return payload;
     }
 
-    const isMac = process.platform === 'darwin';
-    try {
-      sendUpdateStatus({
-        state: 'downloading',
-        percent: 20,
-        message: `Step 1/4: Pulling latest commits from origin/${targetBranch}...`,
-        repoPath: resolved,
-        platform: process.platform,
-      });
-      await execAsync(`git pull --ff-only origin ${targetBranch}`, resolved, 120000);
+    updateCancelRequested = false;
+    killActiveUpdateChild();
 
+    const isMac = process.platform === 'darwin';
+    let currentPercent = 5;
+    const emitProgress = (percent, message, logLine) => {
+      currentPercent = Math.max(currentPercent, Math.min(99, percent));
       sendUpdateStatus({
         state: 'downloading',
-        percent: 45,
-        message: 'Step 2/4: Syncing npm dependencies...',
+        percent: currentPercent,
+        message,
+        logLine,
         repoPath: resolved,
         platform: process.platform,
       });
-      await execAsync('npm install --no-audit --no-fund', resolved, 300000);
+    };
+
+    try {
+      emitProgress(10, `Step 1/4: Pulling latest commits from origin/${targetBranch}...`);
+      await spawnStep(`git pull --ff-only origin ${targetBranch}`, resolved, (line) => {
+        emitProgress(20, `Step 1/4: Pulling latest commits from origin/${targetBranch}...`, line);
+      });
+
+      emitProgress(30, 'Step 2/4: Syncing npm dependencies...');
+      await spawnStep('npm install --no-audit --no-fund', resolved, (line) => {
+        emitProgress(42, 'Step 2/4: Syncing npm dependencies...', line);
+      });
+
+      emitProgress(50, 'Step 3/4: Compiling TypeScript & Vite bundle...');
+      await spawnStep('npm run build', resolved, (line) => {
+        let p = currentPercent;
+        if (line.includes('transforming')) p = 56;
+        else if (line.includes('rendering chunks')) p = 62;
+        else if (line.includes('built in')) p = 68;
+        emitProgress(p, 'Step 3/4: Compiling TypeScript & Vite bundle...', line);
+      });
 
       if (!reinstall) {
-        sendUpdateStatus({
-          state: 'downloading',
-          percent: 85,
-          message: 'Step 3/3: Rebuilding Orbit Hub web bundle...',
-          repoPath: resolved,
-          platform: process.platform,
-        });
-        await execAsync('npm run build', resolved, 240000);
         const donePayload = {
           state: 'downloaded',
           percent: 100,
           repoPath: resolved,
           platform: process.platform,
-          message: 'Git pull & rebuild complete! Click Reload / Restart to launch the updated app.',
+          message: 'Git pull & rebuild complete! Click Reload App to apply.',
         };
         sendUpdateStatus(donePayload);
         return donePayload;
       }
 
-      const buildScript = isMac ? 'npm run electron:build:mac' : 'npm run electron:build';
-      sendUpdateStatus({
-        state: 'downloading',
-        percent: 70,
-        message: `Step 3/4: Building ${isMac ? 'macOS (.dmg)' : 'Windows (.exe)'} installer...`,
-        repoPath: resolved,
-        platform: process.platform,
-      });
-      await execAsync(buildScript, resolved, 600000);
+      // Build ONLY the fast Setup installer target (avoids locked portable .exe deadlock!)
+      const builderCmd = isMac
+        ? 'npx electron-builder --mac dmg --publish never'
+        : 'npx electron-builder --win nsis --publish never';
 
-      sendUpdateStatus({
-        state: 'downloading',
-        percent: 95,
-        message: 'Step 4/4: Locating new installer...',
-        repoPath: resolved,
-        platform: process.platform,
+      emitProgress(70, `Step 4/4: Packaging ${isMac ? 'macOS (.dmg)' : 'Windows Setup (.exe)'}...`);
+      await spawnStep(builderCmd, resolved, (line) => {
+        let p = currentPercent;
+        if (line.includes('packaging')) p = 74;
+        else if (line.includes('searching for node modules')) p = 79;
+        else if (line.includes('updating asar')) p = 84;
+        else if (line.includes('building') && line.includes('nsis')) p = 89;
+        else if (line.includes('building') && line.includes('dmg')) p = 89;
+        else if (line.includes('block map')) p = 94;
+        emitProgress(p, `Step 4/4: Packaging ${isMac ? 'macOS (.dmg)' : 'Windows Setup (.exe)'}...`, line);
       });
 
       const releaseDir = path.join(resolved, 'release');
@@ -473,6 +549,17 @@ ipcMain.handle(
       if (fs.existsSync(releaseDir)) shell.openPath(releaseDir);
       return fallbackPayload;
     } catch (err) {
+      if (err?.message === '__CANCELLED__' || updateCancelRequested) {
+        const cancelPayload = {
+          state: 'cancelled',
+          percent: 0,
+          message: 'Update stopped by user. Click Retry to run again.',
+          repoPath: resolved,
+          platform: process.platform,
+        };
+        sendUpdateStatus(cancelPayload);
+        return cancelPayload;
+      }
       const payload = {
         state: 'error',
         message: `Git update/reinstall failed: ${err?.message || 'Unknown error'}`,

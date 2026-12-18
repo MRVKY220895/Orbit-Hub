@@ -10,6 +10,7 @@ import {
   GitBranch,
   FolderOpen,
   Laptop,
+  Square,
 } from 'lucide-react';
 import { loadSetting, saveSetting } from '../core/db';
 import type { UpdateStatusPayload } from '../core/types';
@@ -22,7 +23,7 @@ interface UpdateModalProps {
 const DEFAULT_GIT_REPO = 'https://github.com/MRVKY220895/Orbit-Hub.git';
 
 export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose }) => {
-  const [appVersion, setAppVersion] = useState('3.10.0');
+  const [appVersion, setAppVersion] = useState('3.10.1');
   const [gitRepoUrl, setGitRepoUrl] = useState(DEFAULT_GIT_REPO);
   const [gitBranch, setGitBranch] = useState('main');
   const [gitRepoPath, setGitRepoPath] = useState('');
@@ -139,6 +140,17 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose }) => 
     if (res) setStatus(res);
   };
 
+  const handleStopUpdate = async () => {
+    if (window.orbitDesktop?.cancelGitUpdate) {
+      await window.orbitDesktop.cancelGitUpdate();
+    }
+    setStatus({
+      state: 'cancelled',
+      percent: 0,
+      message: 'Update stopped. Click Retry to run again.',
+    });
+  };
+
   const isBusy = status.state === 'checking' || status.state === 'downloading';
 
   return (
@@ -197,11 +209,24 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose }) => 
             </div>
 
             {status.state === 'downloading' && (
-              <div className="h-2 rounded-full bg-white/10 overflow-hidden mt-2">
-                <div
-                  className="h-full bg-emerald-500 transition-all duration-300"
-                  style={{ width: `${status.percent || 10}%` }}
-                />
+              <div className="space-y-1.5 mt-2">
+                <div className="flex items-center justify-between text-[11px] font-mono-num">
+                  <span className="text-emerald-400 font-semibold">
+                    Progress: {status.percent ?? 5}%
+                  </span>
+                  <span className="text-slate-500">Live build stream</span>
+                </div>
+                <div className="h-2.5 rounded-full bg-white/10 overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-300"
+                    style={{ width: `${status.percent || 5}%` }}
+                  />
+                </div>
+                {status.logLine && (
+                  <div className="text-[10px] font-mono-num text-slate-400 bg-white/[0.03] px-2.5 py-1 rounded-lg border border-white/6 truncate" title={status.logLine}>
+                    › {status.logLine}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -279,21 +304,44 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose }) => 
                 >
                   <RotateCcw className="w-3.5 h-3.5" /> Reload App
                 </button>
+              ) : isBusy ? (
+                <button
+                  type="button"
+                  onClick={handleStopUpdate}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-xs font-semibold text-rose-300 transition"
+                >
+                  <Square className="w-3.5 h-3.5 fill-current" /> Stop Update
+                </button>
+              ) : status.state === 'cancelled' || status.state === 'error' ? (
+                <>
+                  <button
+                    onClick={handleCheckGit}
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/8 hover:bg-white/14 text-xs font-semibold text-white transition"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" /> Check Git
+                  </button>
+                  {isElectron && (
+                    <button
+                      onClick={() => handlePullAndReinstall(true)}
+                      className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-xs font-semibold text-slate-950 transition"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" /> Retry Pull & Reinstall
+                    </button>
+                  )}
+                </>
               ) : (
                 <>
                   <button
                     onClick={handleCheckGit}
-                    disabled={isBusy}
-                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/8 hover:bg-white/14 disabled:opacity-40 text-xs font-semibold text-white transition"
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/8 hover:bg-white/14 text-xs font-semibold text-white transition"
                   >
-                    <RefreshCw className={`w-3.5 h-3.5 ${status.state === 'checking' ? 'animate-spin' : ''}`} />
+                    <RefreshCw className="w-3.5 h-3.5" />
                     Check Git
                   </button>
                   {isElectron && (
                     <button
                       onClick={() => handlePullAndReinstall(true)}
-                      disabled={isBusy}
-                      className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-xs font-semibold text-slate-950 transition"
+                      className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-semibold text-slate-950 transition"
                     >
                       <Download className="w-3.5 h-3.5" />
                       Pull & Reinstall ({isMac ? 'Mac' : 'Win'})

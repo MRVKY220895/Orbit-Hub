@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('orbitDesktop', {
   checkForUpdates: (feedUrl) => ipcRenderer.invoke('updater:check', { feedUrl }),
   checkGitUpdates: (opts) => ipcRenderer.invoke('updater:checkGit', opts),
   pullAndReinstallGit: (opts) => ipcRenderer.invoke('updater:pullAndReinstallGit', opts),
+  cancelGitUpdate: () => ipcRenderer.invoke('updater:cancelGit'),
   pickGitRepoFolder: (defaultPath) => ipcRenderer.invoke('updater:pickGitRepoFolder', defaultPath),
   downloadUpdate: () => ipcRenderer.invoke('updater:download'),
   installUpdate: () => ipcRenderer.send('updater:install'),

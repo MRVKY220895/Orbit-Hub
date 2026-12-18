@@ -19,7 +19,15 @@ export interface UserProfile {
 }
 
 export interface UpdateStatusPayload {
-  state: 'idle' | 'checking' | 'available' | 'up-to-date' | 'downloading' | 'downloaded' | 'error';
+  state:
+    | 'idle'
+    | 'checking'
+    | 'available'
+    | 'up-to-date'
+    | 'downloading'
+    | 'downloaded'
+    | 'cancelled'
+    | 'error';
   version?: string;
   remoteVersion?: string;
   commitsBehind?: number;
@@ -28,6 +36,7 @@ export interface UpdateStatusPayload {
   platform?: string;
   percent?: number;
   message?: string;
+  logLine?: string;
   releaseNotes?: string;
   installerPath?: string;
 }
@@ -100,6 +109,7 @@ declare global {
       checkForUpdates: (feedUrl?: string) => Promise<UpdateStatusPayload>;
       checkGitUpdates?: (opts: { repoUrl?: string; branch?: string; repoPath?: string }) => Promise<UpdateStatusPayload>;
       pullAndReinstallGit?: (opts: { repoUrl?: string; branch?: string; repoPath?: string; reinstall?: boolean }) => Promise<UpdateStatusPayload>;
+      cancelGitUpdate?: () => Promise<{ ok: boolean }>;
       pickGitRepoFolder?: (defaultPath?: string) => Promise<{ canceled: boolean; folderPath?: string }>;
       downloadUpdate: () => Promise<boolean>;
       installUpdate: () => void;
