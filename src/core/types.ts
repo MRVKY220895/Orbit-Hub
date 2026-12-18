@@ -21,9 +21,21 @@ export interface UserProfile {
 export interface UpdateStatusPayload {
   state: 'idle' | 'checking' | 'available' | 'up-to-date' | 'downloading' | 'downloaded' | 'error';
   version?: string;
+  remoteVersion?: string;
+  commitsBehind?: number;
+  latestCommitMessage?: string;
+  repoPath?: string;
+  platform?: string;
   percent?: number;
   message?: string;
   releaseNotes?: string;
+  installerPath?: string;
+}
+
+export interface TabOrderPreferences {
+  dockApps?: string[];
+  financeTabs?: string[];
+  tasksTabs?: string[];
 }
 
 export interface DriveSyncConfig {
@@ -86,6 +98,9 @@ declare global {
       getVersion: () => Promise<string>;
       googleOAuth: (clientId: string, scope: string) => Promise<{ accessToken: string; expiresIn: number }>;
       checkForUpdates: (feedUrl?: string) => Promise<UpdateStatusPayload>;
+      checkGitUpdates?: (opts: { repoUrl?: string; branch?: string; repoPath?: string }) => Promise<UpdateStatusPayload>;
+      pullAndReinstallGit?: (opts: { repoUrl?: string; branch?: string; repoPath?: string; reinstall?: boolean }) => Promise<UpdateStatusPayload>;
+      pickGitRepoFolder?: (defaultPath?: string) => Promise<{ canceled: boolean; folderPath?: string }>;
       downloadUpdate: () => Promise<boolean>;
       installUpdate: () => void;
       installLocalUpdate: () => Promise<{ canceled: boolean; path?: string }>;

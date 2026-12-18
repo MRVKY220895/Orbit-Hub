@@ -1,5 +1,5 @@
 const { app, BrowserWindow, ipcMain, shell, dialog, powerSaveBlocker } = require('electron');
-const { execFile } = require('child_process');
+const { execFile, exec } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -202,9 +202,14 @@ ipcMain.handle('updater:check', async (_event, { feedUrl } = {}) => {
 });
 
 ipcMain.handle('updater:installLocal', async () => {
+  const isMac = process.platform === 'darwin';
   const result = await dialog.showOpenDialog(mainWindow, {
-    title: 'Select Orbit Hub Update Installer (.exe)',
-    filters: [{ name: 'Windows Installer', extensions: ['exe'] }],
+    title: isMac
+      ? 'Select Orbit Hub Update Installer (.dmg / .pkg / .zip)'
+      : 'Select Orbit Hub Update Installer (.exe)',
+    filters: isMac
+      ? [{ name: 'macOS Installer', extensions: ['dmg', 'pkg', 'zip'] }]
+      : [{ name: 'Windows Installer', extensions: ['exe'] }],
     properties: ['openFile'],
   });
   if (result.canceled || !result.filePaths[0]) return { canceled: true };
@@ -212,6 +217,273 @@ ipcMain.handle('updater:installLocal', async () => {
   setTimeout(() => app.quit(), 800);
   return { canceled: false, path: result.filePaths[0] };
 });
+
+// ============================================================================
+// GIT PULL & REINSTALL UPDATER (WINDOWS & MACOS)
+// ============================================================================
+function execAsync(cmd, cwd, timeoutMs = 600000) {
+  return new Promise((resolve, reject) => {
+    exec(cmd, { cwd, timeout: timeoutMs, maxBuffer: 10 * 1024 * 1024 }, (err, stdout, stderr) => {
+      if (err) {
+        reject(new Error((stderr || stdout || err.message || '').trim()));
+      } else {
+        resolve({ stdout: (stdout || '').trim(), stderr: (stderr || '').trim() });
+      }
+    });
+  });
+}
+
+function resolveGitRepoPath(customPath) {
+  const os = require('os');
+  const candidates = [
+    customPath && customPath.trim() ? customPath.trim() : null,
+    path.join(__dirname, '..'),
+    path.join(os.homedir(), 'Downloads', 'Desktop App'),
+    path.join(os.homedir(), 'Orbit-Hub'),
+    path.join(os.homedir(), 'Documents', 'Orbit-Hub'),
+  ].filter(Boolean);
+
+  for (const candidate of candidates) {
+    if (fs.existsSync(path.join(candidate, '.git'))) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+ipcMain.handle('updater:pickGitRepoFolder', async (_event, defaultPath) => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: 'Select Local Orbit Hub Git Repository Folder',
+    defaultPath: defaultPath && fs.existsSync(defaultPath) ? defaultPath : undefined,
+    properties: ['openDirectory'],
+  });
+  if (result.canceled || !result.filePaths || !result.filePaths[0]) {
+    return { canceled: true };
+  }
+  return { canceled: false, folderPath: result.filePaths[0] };
+});
+
+ipcMain.handle('updater:checkGit', async (_event, { repoUrl, branch = 'main', repoPath } = {}) => {
+  const targetBranch = (branch || 'main').trim() || 'main';
+  const resolved = resolveGitRepoPath(repoPath);
+  if (!resolved) {
+    const msg =
+      'Local Git repository folder not found. Click "Select Repo Folder" to point to your cloned Orbit-Hub folder.';
+    const payload = { state: 'error', message: msg, platform: process.platform };
+    sendUpdateStatus(payload);
+    return payload;
+  }
+
+  try {
+    sendUpdateStatus({
+      state: 'checking',
+      message: `Fetching latest updates from Git (${targetBranch})...`,
+      repoPath: resolved,
+      platform: process.platform,
+    });
+
+    if (repoUrl && repoUrl.trim()) {
+      try {
+        await execAsync(`git remote set-url origin "${repoUrl.trim()}"`, resolved, 15000);
+      } catch {
+        // Keep existing origin if set-url fails
+      }
+    }
+
+    await execAsync(`git fetch origin ${targetBranch}`, resolved, 60000);
+    const { stdout: behindStr } = await execAsync(
+      `git rev-list --count HEAD..origin/${targetBranch}`,
+      resolved,
+      15000
+    );
+    const commitsBehind = parseInt(behindStr, 10) || 0;
+
+    let latestCommitMessage = '';
+    try {
+      const { stdout: msgOut } = await execAsync(
+        `git log -1 --pretty=%s origin/${targetBranch}`,
+        resolved,
+        15000
+      );
+      latestCommitMessage = msgOut;
+    } catch {}
+
+    let remoteVersion = app.getVersion();
+    try {
+      const { stdout: pkgStr } = await execAsync(
+        `git show origin/${targetBranch}:package.json`,
+        resolved,
+        15000
+      );
+      const parsed = JSON.parse(pkgStr);
+      if (parsed?.version) remoteVersion = parsed.version;
+    } catch {}
+
+    if (commitsBehind > 0) {
+      const payload = {
+        state: 'available',
+        version: remoteVersion,
+        remoteVersion,
+        commitsBehind,
+        latestCommitMessage,
+        repoPath: resolved,
+        platform: process.platform,
+        message: `${commitsBehind} new commit${commitsBehind > 1 ? 's' : ''} available on ${targetBranch} (v${remoteVersion}).`,
+      };
+      sendUpdateStatus(payload);
+      return payload;
+    }
+
+    const upToDatePayload = {
+      state: 'up-to-date',
+      version: app.getVersion(),
+      remoteVersion,
+      commitsBehind: 0,
+      latestCommitMessage,
+      repoPath: resolved,
+      platform: process.platform,
+      message: `Orbit Hub v${app.getVersion()} is up to date with Git (${targetBranch}).`,
+    };
+    sendUpdateStatus(upToDatePayload);
+    return upToDatePayload;
+  } catch (err) {
+    const msg = `Git check failed: ${err?.message || 'Ensure git is installed and internet is connected.'}`;
+    const payload = { state: 'error', message: msg, repoPath: resolved, platform: process.platform };
+    sendUpdateStatus(payload);
+    return payload;
+  }
+});
+
+ipcMain.handle(
+  'updater:pullAndReinstallGit',
+  async (_event, { branch = 'main', repoPath, reinstall = true } = {}) => {
+    const targetBranch = (branch || 'main').trim() || 'main';
+    const resolved = resolveGitRepoPath(repoPath);
+    if (!resolved) {
+      const payload = {
+        state: 'error',
+        message: 'Local Git repository folder not found. Select your Orbit-Hub folder first.',
+        platform: process.platform,
+      };
+      sendUpdateStatus(payload);
+      return payload;
+    }
+
+    const isMac = process.platform === 'darwin';
+    try {
+      sendUpdateStatus({
+        state: 'downloading',
+        percent: 20,
+        message: `Step 1/4: Pulling latest commits from origin/${targetBranch}...`,
+        repoPath: resolved,
+        platform: process.platform,
+      });
+      await execAsync(`git pull --ff-only origin ${targetBranch}`, resolved, 120000);
+
+      sendUpdateStatus({
+        state: 'downloading',
+        percent: 45,
+        message: 'Step 2/4: Syncing npm dependencies...',
+        repoPath: resolved,
+        platform: process.platform,
+      });
+      await execAsync('npm install --no-audit --no-fund', resolved, 300000);
+
+      if (!reinstall) {
+        sendUpdateStatus({
+          state: 'downloading',
+          percent: 85,
+          message: 'Step 3/3: Rebuilding Orbit Hub web bundle...',
+          repoPath: resolved,
+          platform: process.platform,
+        });
+        await execAsync('npm run build', resolved, 240000);
+        const donePayload = {
+          state: 'downloaded',
+          percent: 100,
+          repoPath: resolved,
+          platform: process.platform,
+          message: 'Git pull & rebuild complete! Click Reload / Restart to launch the updated app.',
+        };
+        sendUpdateStatus(donePayload);
+        return donePayload;
+      }
+
+      const buildScript = isMac ? 'npm run electron:build:mac' : 'npm run electron:build';
+      sendUpdateStatus({
+        state: 'downloading',
+        percent: 70,
+        message: `Step 3/4: Building ${isMac ? 'macOS (.dmg)' : 'Windows (.exe)'} installer...`,
+        repoPath: resolved,
+        platform: process.platform,
+      });
+      await execAsync(buildScript, resolved, 600000);
+
+      sendUpdateStatus({
+        state: 'downloading',
+        percent: 95,
+        message: 'Step 4/4: Locating new installer...',
+        repoPath: resolved,
+        platform: process.platform,
+      });
+
+      const releaseDir = path.join(resolved, 'release');
+      let installerPath = '';
+      if (fs.existsSync(releaseDir)) {
+        const files = fs
+          .readdirSync(releaseDir)
+          .map((name) => ({
+            name,
+            fullPath: path.join(releaseDir, name),
+            mtime: fs.statSync(path.join(releaseDir, name)).mtimeMs,
+          }))
+          .sort((a, b) => b.mtime - a.mtime);
+
+        const match = isMac
+          ? files.find((f) => f.name.endsWith('.dmg') || f.name.endsWith('.pkg'))
+          : files.find((f) => f.name.endsWith('.exe') && f.name.toLowerCase().includes('setup')) ||
+            files.find((f) => f.name.endsWith('.exe'));
+
+        if (match) installerPath = match.fullPath;
+      }
+
+      if (installerPath) {
+        const donePayload = {
+          state: 'downloaded',
+          percent: 100,
+          installerPath,
+          repoPath: resolved,
+          platform: process.platform,
+          message: `Installer ready (${path.basename(installerPath)}). Launching reinstall...`,
+        };
+        sendUpdateStatus(donePayload);
+        await shell.openPath(installerPath);
+        setTimeout(() => app.quit(), 1200);
+        return donePayload;
+      }
+
+      const fallbackPayload = {
+        state: 'downloaded',
+        percent: 100,
+        repoPath: resolved,
+        platform: process.platform,
+        message: 'Build succeeded! Check the release/ folder to run the new installer.',
+      };
+      sendUpdateStatus(fallbackPayload);
+      if (fs.existsSync(releaseDir)) shell.openPath(releaseDir);
+      return fallbackPayload;
+    } catch (err) {
+      const payload = {
+        state: 'error',
+        message: `Git update/reinstall failed: ${err?.message || 'Unknown error'}`,
+        repoPath: resolved,
+        platform: process.platform,
+      };
+      sendUpdateStatus(payload);
+      return payload;
+    }
+  }
+);
 
 ipcMain.handle('updater:download', async () => {
   if (!autoUpdater) return false;

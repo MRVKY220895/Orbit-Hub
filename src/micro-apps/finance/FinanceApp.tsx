@@ -10,7 +10,14 @@ import {
   UserCircle2,
   Users,
 } from 'lucide-react';
-import type { MicroAppProps } from '../../core/types';
+import { syncAllAppsToCalendar } from '../../core/crossAppSync';
+import type { MicroAppProps, TabOrderPreferences } from '../../core/types';
+import {
+  applyItemOrder,
+  DEFAULT_FINANCE_TAB_ORDER,
+  loadTabOrderPreferences,
+  TAB_ORDER_EVENT,
+} from '../../core/tabOrder';
 import { exportFinanceCSV, formatDisplayTime, parseFinanceCSV } from './csvCodec';
 import {
   computeAccountBalances,
@@ -72,6 +79,17 @@ export const FinanceApp: React.FC<MicroAppProps> = ({
   const dbRef = useRef<FinanceDatabase | null>(null);
   const persistChainRef = useRef<Promise<void>>(Promise.resolve());
   const [tab, setTab] = useState<FinanceTab>('overview');
+  const [financeTabOrder, setFinanceTabOrder] = useState<string[]>(DEFAULT_FINANCE_TAB_ORDER);
+
+  useEffect(() => {
+    loadTabOrderPreferences().then((p) => setFinanceTabOrder(p.financeTabs));
+    const onOrderChange = (e: Event) => {
+      const detail = (e as CustomEvent<Required<TabOrderPreferences>>).detail;
+      if (detail?.financeTabs) setFinanceTabOrder(detail.financeTabs);
+    };
+    window.addEventListener(TAB_ORDER_EVENT, onOrderChange);
+    return () => window.removeEventListener(TAB_ORDER_EVENT, onOrderChange);
+  }, []);
   const [openPaydaySignal, setOpenPaydaySignal] = useState(0);
   const [dateRange, setDateRange] = useState<DateRangeFilter>({
     preset: 'month',
@@ -1061,27 +1079,28 @@ export const FinanceApp: React.FC<MicroAppProps> = ({
     );
   }
 
-  // Ordered by real-user frequency: Daily -> Banking & Bills -> Insights & Wealth -> Settings
-  const tabs: Array<{
+  // Default order: Overview -> Accounts -> Ledger -> Splits -> Bills & Goals -> Analytics -> Wealth & Loans -> Settings (customizable in Orbit Settings)
+  const baseTabs: Array<{
     id: FinanceTab;
     label: string;
     shortcut: string;
     icon: React.ReactNode;
     dividerBefore?: boolean;
   }> = [
-    // Group 1: Daily
     { id: 'overview', label: 'Overview', shortcut: '1', icon: <LayoutDashboard className="w-4 h-4" /> },
-    { id: 'ledger', label: 'Ledger', shortcut: '2', icon: <ListOrdered className="w-4 h-4" /> },
-    { id: 'splits', label: 'Splits', shortcut: '3', icon: <Users className="w-4 h-4" /> },
-    // Group 2: Banking, Buckets & Bills
-    { id: 'accounts', label: 'Accounts', shortcut: '4', icon: <Landmark className="w-4 h-4" />, dividerBefore: true },
+    { id: 'accounts', label: 'Accounts', shortcut: '2', icon: <Landmark className="w-4 h-4" /> },
+    { id: 'ledger', label: 'Ledger', shortcut: '3', icon: <ListOrdered className="w-4 h-4" /> },
+    { id: 'splits', label: 'Splits', shortcut: '4', icon: <Users className="w-4 h-4" /> },
     { id: 'budgets', label: 'Bills & Goals', shortcut: '5', icon: <Trophy className="w-4 h-4" /> },
-    // Group 3: Insights & Long-Term Wealth
-    { id: 'analytics', label: 'Analytics', shortcut: '6', icon: <PieChart className="w-4 h-4" />, dividerBefore: true },
+    { id: 'analytics', label: 'Analytics', shortcut: '6', icon: <PieChart className="w-4 h-4" /> },
     { id: 'profile', label: 'Wealth & Loans', shortcut: '7', icon: <UserCircle2 className="w-4 h-4" /> },
-    // Group 4: Unified Control Center
-    { id: 'settings', label: 'Settings', shortcut: '8', icon: <Settings className="w-4 h-4" />, dividerBefore: true },
+    { id: 'settings', label: 'Settings', shortcut: '8', icon: <Settings className="w-4 h-4" /> },
   ];
+
+  const tabs = applyItemOrder(baseTabs, financeTabOrder).map((t, idx) => ({
+    ...t,
+    shortcut: String(idx + 1),
+  }));
 
   const showDateFilter = tab === 'overview' || tab === 'ledger' || tab === 'analytics' || tab === 'accounts';
   const activeMonth = dateRange.month || availableMonths[0] || '2026-12';
@@ -1311,6 +1330,11 @@ export const FinanceApp: React.FC<MicroAppProps> = ({
             categoryKinds={db.categoryKinds}
             onSaveProfile={handleSaveWealthProfile}
             onLogSipPayment={handleLogSipPayment}
+            onSyncToCalendar={async () => {
+              const rep = await syncAllAppsToCalendar(profile.id);
+              onDataMutated();
+              showToast(`Synced ${rep.totalSynced} reminders (${rep.insuranceCount} insurance, ${rep.billsCount} bills, ${rep.sipsCount} SIPs) to Calendar`);
+            }}
           />
         )}
 

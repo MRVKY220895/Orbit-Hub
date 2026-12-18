@@ -50,6 +50,7 @@ import {
 } from './store';
 import { exportTripToExcel, exportTripToPDF } from './exportTrip';
 import { EventPlannerPanel } from './components/EventPlannerPanel';
+import { TripMapAndVisitedPanel } from './components/TripMapAndVisitedPanel';
 import type {
   PlannerEvent,
   StopCategory,
@@ -1216,6 +1217,19 @@ export const TravelApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
             {/* ================= TAB 1: DAY-BY-DAY ROUTE & FROM->TO MAPS ================= */}
             {tripTab === 'itinerary' && (
               <div className="space-y-4">
+                <TripMapAndVisitedPanel
+                  trip={activeTrip}
+                  allTrips={db.trips}
+                  selectedDay={selectedDay}
+                  onToggleStopVisited={(stopId) =>
+                    updateActiveTrip((t) => ({
+                      ...t,
+                      stops: t.stops.map((s) =>
+                        s.id === stopId ? { ...s, visited: !s.visited } : s
+                      ),
+                    }))
+                  }
+                />
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                     {Array.from({ length: activeTrip.numDays }, (_, i) => i + 1).map((dayNum) => {

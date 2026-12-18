@@ -96,7 +96,7 @@ export interface FocusSessionLog {
 }
 
 export type ReminderRepeat = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly';
-export type ReminderCategory = 'personal' | 'work' | 'birthday' | 'bill' | 'health' | 'other';
+export type ReminderCategory = 'personal' | 'work' | 'birthday' | 'bill' | 'health' | 'festival' | 'other';
 export type ReminderIconType =
   | 'vacation'
   | 'dumbbell'
@@ -105,6 +105,8 @@ export type ReminderIconType =
   | 'birthday'
   | 'bill'
   | 'work'
+  | 'festival'
+  | 'shield'
   | 'bell';
 
 export interface CalendarReminder {
@@ -119,7 +121,17 @@ export interface CalendarReminder {
   repeat: ReminderRepeat;
   category: ReminderCategory;
   icon?: ReminderIconType;
-  sourceType?: 'trip' | 'event' | 'gym' | 'goal' | 'manual';
+  sourceType?:
+    | 'trip'
+    | 'event'
+    | 'gym'
+    | 'goal'
+    | 'insurance'
+    | 'bill'
+    | 'sip'
+    | 'loan'
+    | 'festival'
+    | 'manual';
   sourceId?: string;
   /** Alert tone to play when this reminder fires */
   tone?: ReminderToneId;

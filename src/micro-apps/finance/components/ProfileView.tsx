@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+﻿import React, { useMemo, useState } from 'react';
 import {
   ResponsiveContainer,
   PieChart,
@@ -29,9 +29,9 @@ import {
 } from '../store';
 import { computeLoanAnalytics } from '../loanEngine';
 import { LoansSection } from './LoansSection';
+import { InsuranceVaultSection } from './InsuranceVaultSection';
 import type {
   CategoryKind,
-  InsurancePolicy,
   OtherAsset,
   SipHolding,
   Transaction,
@@ -45,6 +45,7 @@ interface ProfileViewProps {
   categoryKinds?: Record<string, CategoryKind>;
   onSaveProfile: (next: WealthProfile) => void;
   onLogSipPayment: (account: string, fundName: string, amount: number) => void;
+  onSyncToCalendar?: () => void;
 }
 
 const ALLOC_COLORS = ['#10B981', '#6366F1', '#F59E0B', '#06B6D4', '#EC4899', '#8B5CF6'];
@@ -65,6 +66,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   categoryKinds,
   onSaveProfile,
   onLogSipPayment,
+  onSyncToCalendar,
 }) => {
   const profile = incomingProfile || createDefaultWealthProfile('My Household');
 
@@ -93,16 +95,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [assetInvested, setAssetInvested] = useState('');
   const [assetCurrent, setAssetCurrent] = useState('');
   const [assetNote, setAssetNote] = useState('');
-
-  // Add / Edit Insurance form
-  const [showAddIns, setShowAddIns] = useState(false);
-  const [editingInsId, setEditingInsId] = useState<string | null>(null);
-  const [insName, setInsName] = useState('');
-  const [insKind, setInsKind] = useState<InsurancePolicy['kind']>('Term Life');
-  const [insCover, setInsCover] = useState('10000000');
-  const [insPrem, setInsPrem] = useState('15000');
-  const [insRenewal, setInsRenewal] = useState('May');
-  const [insPerson, setInsPerson] = useState('Family');
 
   const updateProfile = (partial: Partial<WealthProfile>) => {
     onSaveProfile({
@@ -263,39 +255,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     setAssetCurrent(a.currentValue ? String(a.currentValue) : '');
     setAssetNote(a.note || '');
     setShowAddAsset(true);
-  };
-
-  const handleAddIns = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!insName.trim()) return;
-    const next: InsurancePolicy = {
-      id: editingInsId || `ins_${Date.now().toString(36)}`,
-      name: insName.trim(),
-      kind: insKind,
-      sumAssured: parseFloat(insCover) || 0,
-      annualPremium: parseFloat(insPrem) || 0,
-      renewalMonth: insRenewal.trim() || 'Annual',
-      coveredPerson: insPerson.trim() || 'Family',
-    };
-    if (editingInsId) {
-      updateProfile({ insurances: profile.insurances.map((p) => (p.id === editingInsId ? next : p)) });
-    } else {
-      updateProfile({ insurances: [...profile.insurances, next] });
-    }
-    setEditingInsId(null);
-    setInsName('');
-    setShowAddIns(false);
-  };
-
-  const startEditIns = (pol: InsurancePolicy) => {
-    setEditingInsId(pol.id);
-    setInsName(pol.name);
-    setInsKind(pol.kind);
-    setInsCover(String(pol.sumAssured));
-    setInsPrem(String(pol.annualPremium));
-    setInsRenewal(pol.renewalMonth);
-    setInsPerson(pol.coveredPerson);
-    setShowAddIns(true);
   };
 
   return (
@@ -969,179 +928,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
       </div>
 
-      {/* ===================================================================
-          INSURANCE & FAMILY PROTECTION
-         =================================================================== */}
-      <div className="rounded-2xl bg-[#12151E] border border-white/8 p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-sm font-bold text-white flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-sky-400" /> Insurance & Family Protection
-            </h3>
-            <p className="text-xs text-slate-400">
-              Combined cover: <strong className="font-mono-num text-sky-300">{formatINR(totals.totalCover, true)}</strong> · Annual premiums:{' '}
-              <strong className="font-mono-num text-slate-200">
-                {formatINR(profile.insurances.reduce((s, i) => s + i.annualPremium, 0))}
-              </strong>
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setEditingInsId(null);
-              setInsName('');
-              setInsKind('Term Life');
-              setInsCover('10000000');
-              setInsPrem('15000');
-              setInsRenewal('May');
-              setInsPerson('Family');
-              setShowAddIns((v) => !v);
-            }}
-            className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-medium text-slate-200 transition"
-          >
-            <Plus className="w-3.5 h-3.5" /> Add Policy
-          </button>
-        </div>
-
-        {showAddIns && (
-          <form onSubmit={handleAddIns} className="p-3.5 rounded-xl bg-[#0B0D12] border border-sky-500/30 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-white">
-                {editingInsId ? 'Edit Insurance Policy' : 'Add Insurance Policy'}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowAddIns(false);
-                  setEditingInsId(null);
-                }}
-                className="p-1 text-slate-400 hover:text-white"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-6 gap-2.5 items-end">
-              <div className="sm:col-span-2">
-                <label className="block text-[10px] text-slate-400 mb-1">Policy Name *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. HDFC Ergo Health"
-                  value={insName}
-                  onChange={(e) => setInsName(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] text-slate-400 mb-1">Type</label>
-                <select
-                  value={insKind}
-                  onChange={(e) => setInsKind(e.target.value as InsurancePolicy['kind'])}
-                  className="w-full px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
-                >
-                  <option value="Term Life" className="bg-[#12151E]">Term Life</option>
-                  <option value="Health" className="bg-[#12151E]">Health</option>
-                  <option value="Parents Health" className="bg-[#12151E]">Parents Health</option>
-                  <option value="Vehicle" className="bg-[#12151E]">Vehicle</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-[10px] text-slate-400 mb-1">Covered Person</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Self / Family"
-                  value={insPerson}
-                  onChange={(e) => setInsPerson(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] text-slate-400 mb-1">Sum Assured ₹</label>
-                <input
-                  type="number"
-                  value={insCover}
-                  onChange={(e) => setInsCover(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] text-slate-400 mb-1">Premium /yr & Renewal</label>
-                <div className="flex gap-1">
-                  <input
-                    type="number"
-                    placeholder="₹/yr"
-                    value={insPrem}
-                    onChange={(e) => setInsPrem(e.target.value)}
-                    className="w-1/2 px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs font-mono-num text-white focus:outline-none"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Month"
-                    value={insRenewal}
-                    onChange={(e) => setInsRenewal(e.target.value)}
-                    className="w-1/2 px-2 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
-                  />
-                </div>
-              </div>
-            </div>
-            <div className="flex justify-end gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowAddIns(false);
-                  setEditingInsId(null);
-                }}
-                className="px-3 py-1.5 rounded-lg bg-white/5 text-xs text-slate-400"
-              >
-                Cancel
-              </button>
-              <button type="submit" className="px-4 py-1.5 rounded-lg bg-sky-500 text-slate-950 font-semibold text-xs">
-                {editingInsId ? 'Update Policy' : 'Save Policy'}
-              </button>
-            </div>
-          </form>
-        )}
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-          {profile.insurances.map((pol) => (
-            <div key={pol.id} className="p-3.5 rounded-xl bg-[#0B0D12] border border-white/6 space-y-2">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300">
-                      {pol.kind}
-                    </span>
-                    <span className="text-[10px] text-slate-500">{pol.coveredPerson}</span>
-                  </div>
-                  <div className="text-xs font-bold text-white mt-1">{pol.name}</div>
-                </div>
-                <div className="flex items-center gap-0.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => startEditIns(pol)}
-                    title="Edit policy"
-                    className="p-1 text-slate-400 hover:text-sky-400"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => updateProfile({ insurances: profile.insurances.filter((x) => x.id !== pol.id) })}
-                    title="Delete policy"
-                    className="p-1 text-slate-500 hover:text-rose-400"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-              <div className="flex items-center justify-between text-xs font-mono-num pt-1 border-t border-white/6">
-                <span className="text-sky-300 font-bold">{formatINR(pol.sumAssured, true)} cover</span>
-                <span className="text-slate-400">{formatINR(pol.annualPremium, true)}/yr · {pol.renewalMonth}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+      {/* ENHANCED INSURANCE, PERSONAL HEALTH & FINANCIAL PROTECTION VAULT */}
+      <InsuranceVaultSection
+        insurances={profile.insurances}
+        totalCover={totals.totalCover}
+        onChangeInsurances={(insurances) => updateProfile({ insurances })}
+        onSyncToCalendar={onSyncToCalendar}
+      />
     </div>
   );
 };

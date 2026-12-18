@@ -12,6 +12,7 @@ import {
   setActiveProfileId,
   updateProfileMeta,
 } from './core/db';
+import { syncAllAppsToCalendar } from './core/crossAppSync';
 import { hasValidDriveToken, syncWithGoogleDrive, syncWithLocalFolder } from './core/driveSync';
 import { MICRO_APPS } from './core/registry';
 import { startReminderWatcher, type LiveAlertPayload } from './core/reminderNotifier';
@@ -242,6 +243,8 @@ export default function App() {
       if (cfg.clientId && hasValidDriveToken(activeProfileId) && navigator.onLine) {
         runSync(false);
       }
+      // Keep cross-app Calendar reminders mirrored with Finances, Goals & Planner
+      syncAllAppsToCalendar(activeProfileId).catch(() => {});
     }, 1500);
   }, [activeProfileId, runSync, runLocalFolderSync]);
 

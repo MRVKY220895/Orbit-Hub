@@ -23,7 +23,16 @@ import {
   X,
 } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, AreaChart, Area, Cell } from 'recharts';
-import type { MicroAppProps } from '../../core/types';
+import { syncAllAppsToCalendar } from '../../core/crossAppSync';
+import { loadSetting, saveSetting } from '../../core/db';
+import { SHASHTI_AND_FESTIVALS_PACK } from './festivalArtwork';
+import type { MicroAppProps, TabOrderPreferences } from '../../core/types';
+import {
+  applyItemOrder,
+  DEFAULT_TASKS_TAB_ORDER,
+  loadTabOrderPreferences,
+  TAB_ORDER_EVENT,
+} from '../../core/tabOrder';
 import type { EncryptedVaultBlob } from '../../core/vaultCrypto';
 import { getDeadlineBadge, loadTasksDB, saveTasksDB } from './store';
 import type {
@@ -79,6 +88,17 @@ export const TasksApp: React.FC<MicroAppProps> = ({
   const persistChainRef = useRef<Promise<void>>(Promise.resolve());
 
   const [tab, setTab] = useState<TasksTab>('dashboard');
+  const [tasksTabOrder, setTasksTabOrder] = useState<string[]>(DEFAULT_TASKS_TAB_ORDER);
+
+  useEffect(() => {
+    loadTabOrderPreferences().then((p) => setTasksTabOrder(p.tasksTabs));
+    const onOrderChange = (e: Event) => {
+      const detail = (e as CustomEvent<Required<TabOrderPreferences>>).detail;
+      if (detail?.tasksTabs) setTasksTabOrder(detail.tasksTabs);
+    };
+    window.addEventListener(TAB_ORDER_EVENT, onOrderChange);
+    return () => window.removeEventListener(TAB_ORDER_EVENT, onOrderChange);
+  }, []);
   const [tasksView, setTasksView] = useState<TasksViewMode>('kanban');
   const [scope, setScope] = useState<'all' | TaskWorkspace>('all');
   const [priorityFilter, setPriorityFilter] = useState<'all' | TaskPriority>('all');
@@ -114,6 +134,78 @@ export const TasksApp: React.FC<MicroAppProps> = ({
       active = false;
     };
   }, [profile.id, syncVersion]);
+
+  const handleSyncAcrossApps = useCallback(async () => {
+    const rep = await syncAllAppsToCalendar(profile.id);
+    const refreshed = await loadTasksDB(profile.id);
+    dbRef.current = refreshed;
+    setDb(refreshed);
+    onDataMutated();
+    showToast(
+      `Synced ${rep.totalSynced} items (${rep.insuranceCount} insurance, ${rep.billsCount} bills, ${rep.sipsCount} SIPs, ${rep.loansCount} EMIs, ${rep.tripsCount + rep.eventsCount} trips/events)`
+    );
+  }, [profile.id, onDataMutated, showToast]);
+
+  // Auto-sync cross-app reminders & seed Shashti + Festivals with Murugan/Festival artwork once per profile
+  useEffect(() => {
+    if (tab !== 'calendar') return;
+    let active = true;
+    (async () => {
+      try {
+        await syncAllAppsToCalendar(profile.id);
+        let refreshed = await loadTasksDB(profile.id);
+        const seedKey = `shashtiFestivalsSeeded_v1_${profile.id}`;
+        const alreadySeeded = await loadSetting<boolean>(seedKey, false);
+        if (!alreadySeeded) {
+          const existingKeys = new Set(
+            (refreshed.reminders || []).map((r) => `${r.title.trim().toLowerCase()}__${r.date}`)
+          );
+          const nowIso = new Date().toISOString();
+          const toAdd: CalendarReminder[] = [];
+          const nextImages: Record<string, string> = { ...(refreshed.calendarImages || {}) };
+          SHASHTI_AND_FESTIVALS_PACK.forEach((item, idx) => {
+            const key = `${item.title.toLowerCase()}__${item.date}`;
+            if (!existingKeys.has(key)) {
+              existingKeys.add(key);
+              toAdd.push({
+                id: `rem_shashti_init_${idx}`,
+                title: item.title,
+                date: item.date,
+                time: item.time,
+                repeat: item.repeat,
+                category: 'festival',
+                icon: 'festival',
+                sourceType: 'festival',
+                notes: item.notes,
+                done: false,
+                completedDates: [],
+                createdAt: nowIso,
+              });
+            }
+            if (!nextImages[item.date]) {
+              nextImages[item.date] = item.artwork;
+            }
+          });
+          refreshed = await saveTasksDB(profile.id, {
+            ...refreshed,
+            reminders: [...toAdd, ...(refreshed.reminders || [])],
+            calendarImages: nextImages,
+          });
+          await saveSetting(seedKey, true);
+          onDataMutated();
+        }
+        if (active) {
+          dbRef.current = refreshed;
+          setDb(refreshed);
+        }
+      } catch {
+        // ignore
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [tab, profile.id, onDataMutated]);
 
   const persistPatch = useCallback(
     async (updater: (current: TasksDatabase) => TasksDatabase) => {
@@ -396,16 +488,17 @@ export const TasksApp: React.FC<MicroAppProps> = ({
       {/* Sub-navigation bar */}
       <div className="sticky top-0 z-20 bg-[#0B0D12]/90 backdrop-blur-md border-b border-white/6 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
-          {(
+          {applyItemOrder(
             [
-              { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard className="w-4 h-4 text-indigo-400" /> },
-              { id: 'tasks', label: 'Tasks', icon: <Kanban className="w-4 h-4 text-emerald-400" /> },
-              { id: 'calendar', label: 'Calendar & Reminders', icon: <CalendarDays className="w-4 h-4 text-cyan-400" /> },
-              { id: 'goals', label: 'Goals', icon: <Target className="w-4 h-4 text-amber-400" /> },
-              { id: 'notes', label: 'Notes', icon: <BookOpen className="w-4 h-4 text-indigo-400" /> },
-              { id: 'focus', label: 'Focus & Pomodoro', icon: <Flame className="w-4 h-4 text-amber-400" /> },
-              { id: 'vault', label: 'Personal Vault', icon: <ShieldCheck className="w-4 h-4 text-emerald-400" /> },
-            ] as const
+              { id: 'dashboard' as TasksTab, label: 'Dashboard', icon: <LayoutDashboard className="w-4 h-4 text-indigo-400" /> },
+              { id: 'tasks' as TasksTab, label: 'Tasks', icon: <Kanban className="w-4 h-4 text-emerald-400" /> },
+              { id: 'calendar' as TasksTab, label: 'Calendar & Reminders', icon: <CalendarDays className="w-4 h-4 text-cyan-400" /> },
+              { id: 'goals' as TasksTab, label: 'Goals', icon: <Target className="w-4 h-4 text-amber-400" /> },
+              { id: 'notes' as TasksTab, label: 'Notes', icon: <BookOpen className="w-4 h-4 text-indigo-400" /> },
+              { id: 'focus' as TasksTab, label: 'Focus & Pomodoro', icon: <Flame className="w-4 h-4 text-amber-400" /> },
+              { id: 'vault' as TasksTab, label: 'Personal Vault', icon: <ShieldCheck className="w-4 h-4 text-emerald-400" /> },
+            ],
+            tasksTabOrder
           ).map((t) => (
             <button
               key={t.id}
@@ -729,6 +822,7 @@ export const TasksApp: React.FC<MicroAppProps> = ({
             onSaveReminders={handleSaveReminders}
             onSaveCalendarImages={handleSaveCalendarImages}
             onMarkTaskDone={(id) => handleMoveStatus(id, 'done')}
+            onSyncAcrossApps={handleSyncAcrossApps}
           />
         ) : tab === 'notes' ? (
           <NotesPanel

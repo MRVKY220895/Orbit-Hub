@@ -1,10 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { X, Camera, Sun, Moon, Type, Volume2, Upload, Trash2, Home } from 'lucide-react';
+import { X, Camera, Sun, Moon, Type, Volume2, Upload, Trash2, Home, ArrowUp, ArrowDown, RotateCcw, Layers } from 'lucide-react';
 import { loadSetting, saveSetting } from '../core/db';
 import { playReminderTone, REMINDER_TONES } from '../core/reminderNotifier';
+import {
+  DEFAULT_DOCK_ORDER,
+  DEFAULT_FINANCE_TAB_ORDER,
+  DEFAULT_TASKS_TAB_ORDER,
+  DOCK_LABELS,
+  FINANCE_TAB_LABELS,
+  TASKS_TAB_LABELS,
+  loadTabOrderPreferences,
+  saveTabOrderPreferences,
+} from '../core/tabOrder';
 import type {
   FontStyleMode,
   ReminderToneId,
+  TabOrderPreferences,
   TextSizeMode,
   ThemeMode,
   UserProfile,
@@ -64,6 +75,12 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
   const [customToneName, setCustomToneName] = useState('');
   const [customToneUrl, setCustomToneUrl] = useState('');
   const [startupPage, setStartupPage] = useState('hub');
+  const [tabOrder, setTabOrder] = useState<Required<TabOrderPreferences>>({
+    dockApps: DEFAULT_DOCK_ORDER,
+    financeTabs: DEFAULT_FINANCE_TAB_ORDER,
+    tasksTabs: DEFAULT_TASKS_TAB_ORDER,
+  });
+  const [orderSection, setOrderSection] = useState<'dockApps' | 'financeTabs' | 'tasksTabs'>('financeTabs');
 
   useEffect(() => {
     if (!isOpen) return;
@@ -72,11 +89,13 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
       loadSetting<string>('customReminderToneName', ''),
       loadSetting<string>('customReminderToneDataUrl', ''),
       loadSetting<string>('startupAppId', 'hub'),
-    ]).then(([t, cn, cu, sp]) => {
+      loadTabOrderPreferences(),
+    ]).then(([t, cn, cu, sp, ord]) => {
       setDefaultTone(t);
       setCustomToneName(cn);
       setCustomToneUrl(cu);
       setStartupPage(sp);
+      setTabOrder(ord);
     });
   }, [isOpen]);
 
@@ -121,6 +140,30 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
   const handleStartupChange = async (next: string) => {
     setStartupPage(next);
     await saveSetting('startupAppId', next);
+  };
+
+  const handleMoveTab = async (
+    group: 'dockApps' | 'financeTabs' | 'tasksTabs',
+    index: number,
+    delta: -1 | 1
+  ) => {
+    const list = [...tabOrder[group]];
+    const targetIdx = index + delta;
+    if (targetIdx < 0 || targetIdx >= list.length) return;
+    [list[index], list[targetIdx]] = [list[targetIdx], list[index]];
+    const next = { ...tabOrder, [group]: list };
+    setTabOrder(next);
+    await saveTabOrderPreferences(next);
+  };
+
+  const handleResetTabOrder = async () => {
+    const fresh: Required<TabOrderPreferences> = {
+      dockApps: [...DEFAULT_DOCK_ORDER],
+      financeTabs: [...DEFAULT_FINANCE_TAB_ORDER],
+      tasksTabs: [...DEFAULT_TASKS_TAB_ORDER],
+    };
+    setTabOrder(fresh);
+    await saveTabOrderPreferences(fresh);
   };
 
   return (
@@ -301,6 +344,87 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
             {customToneName && (
               <div className="text-[10px] text-emerald-300">Custom tone loaded: {customToneName}</div>
             )}
+          </div>
+
+          {/* Customize Tab & App Order Across Orbit */}
+          <div className="space-y-2.5 pt-2 border-t border-white/8">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5 text-emerald-400" /> Reorder Tabs & Apps
+              </div>
+              <button
+                type="button"
+                onClick={handleResetTabOrder}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[10px] font-semibold text-slate-300"
+              >
+                <RotateCcw className="w-3 h-3" /> Reset Order
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#0B0D12] border border-white/8">
+              {(
+                [
+                  { id: 'financeTabs', label: 'Finances Tabs' },
+                  { id: 'tasksTabs', label: 'Life Desk Tabs' },
+                  { id: 'dockApps', label: 'Main Dock Apps' },
+                ] as const
+              ).map((sec) => (
+                <button
+                  key={sec.id}
+                  type="button"
+                  onClick={() => setOrderSection(sec.id)}
+                  className={`py-1.5 rounded-lg text-[11px] font-semibold transition ${
+                    orderSection === sec.id
+                      ? 'bg-emerald-500/20 text-emerald-300'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {sec.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+              {tabOrder[orderSection].map((id, idx, arr) => {
+                const labelMap =
+                  orderSection === 'dockApps'
+                    ? DOCK_LABELS
+                    : orderSection === 'financeTabs'
+                      ? FINANCE_TAB_LABELS
+                      : TASKS_TAB_LABELS;
+                return (
+                  <div
+                    key={id}
+                    className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/6 text-xs"
+                  >
+                    <span className="flex items-center gap-2 text-slate-200 font-medium">
+                      <span className="text-[10px] font-mono-num text-slate-500 w-4">{idx + 1}.</span>
+                      {labelMap[id] || id}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => handleMoveTab(orderSection, idx, -1)}
+                        className="p-1 rounded-lg bg-white/5 hover:bg-white/12 disabled:opacity-25 text-slate-300"
+                        title="Move up"
+                      >
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === arr.length - 1}
+                        onClick={() => handleMoveTab(orderSection, idx, 1)}
+                        className="p-1 rounded-lg bg-white/5 hover:bg-white/12 disabled:opacity-25 text-slate-300"
+                        title="Move down"
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>

@@ -967,25 +967,57 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                       )}
                     </div>
 
-                    {/* Clean 2-Tone Reserved vs Free Cash Bar */}
-                    {buckets.length > 0 && (
-                      <div className="space-y-1.5 pt-2 border-t border-white/6">
-                        <div className="h-1.5 rounded-full bg-emerald-500/20 overflow-hidden">
-                          <div
-                            className="h-full bg-indigo-400 rounded-full transition-all"
-                            style={{ width: `${reservedPct}%` }}
-                          />
+                    {/* Account-Level Spent vs Balance Micro-Chart */}
+                    {buckets.length > 0 && (() => {
+                      const totalBudgeted = buckets.reduce((s, b) => s + Math.max(0, b.allocated + (b.carryIn || 0)), 0);
+                      const totalSpent = buckets.reduce((s, b) => s + Math.max(0, b.spent), 0);
+                      const totalBalLeft = buckets.reduce((s, b) => s + Math.max(0, b.remaining), 0);
+                      const overCount = buckets.filter((b) => b.remaining < 0).length;
+                      const spentPct = totalBudgeted > 0 ? Math.min(100, Math.round((totalSpent / totalBudgeted) * 100)) : 0;
+                      const remainPct = Math.max(0, 100 - spentPct);
+                      return (
+                        <div className="space-y-2 pt-2.5 border-t border-white/6">
+                          {/* Dual-color Spent vs Remaining Balance Micro-Bar */}
+                          <div className="flex items-center justify-between text-[10px] font-semibold">
+                            <span className="flex items-center gap-1.5 text-rose-400">
+                              <span className="w-2 h-2 rounded-full bg-rose-400" />
+                              Spent: {formatINR(totalSpent, true)} ({spentPct}%)
+                            </span>
+                            <span className="flex items-center gap-1.5 text-emerald-400">
+                              <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                              Bucket Balance: {formatINR(totalBalLeft, true)}
+                            </span>
+                          </div>
+                          <div className="h-2.5 rounded-full bg-white/8 overflow-hidden flex gap-0.5 p-0.5">
+                            <div
+                              className={`h-full rounded-l-full transition-all duration-500 ${
+                                spentPct >= 95 ? 'bg-rose-500' : spentPct >= 75 ? 'bg-amber-400' : 'bg-indigo-400'
+                              }`}
+                              style={{ width: `${spentPct}%` }}
+                              title={`Spent: ${formatINR(totalSpent)} (${spentPct}%)`}
+                            />
+                            <div
+                              className="h-full rounded-r-full bg-emerald-400/85 transition-all duration-500"
+                              style={{ width: `${remainPct}%` }}
+                              title={`Balance Remaining: ${formatINR(totalBalLeft)} (${remainPct}%)`}
+                            />
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-num">
+                            <span className="text-indigo-300">
+                              Reserved: <strong>{formatINR(reserved)}</strong>
+                              {overCount > 0 && (
+                                <span className="ml-2 px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-400 text-[10px] font-sans font-semibold">
+                                  {overCount} over budget
+                                </span>
+                              )}
+                            </span>
+                            <span className={freeBuffer >= 0 ? 'text-emerald-400 font-semibold' : 'text-amber-400 font-semibold'}>
+                              {freeBuffer >= 0 ? `Free Cash: ${formatINR(freeBuffer)}` : `Short: ${formatINR(freeBuffer)}`}
+                            </span>
+                          </div>
                         </div>
-                        <div className="flex items-center justify-between text-[11px] font-mono-num">
-                          <span className="text-indigo-300">
-                            Reserved in Buckets: <strong>{formatINR(reserved)}</strong>
-                          </span>
-                          <span className={freeBuffer >= 0 ? 'text-emerald-400 font-semibold' : 'text-amber-400 font-semibold'}>
-                            {freeBuffer >= 0 ? `Free: ${formatINR(freeBuffer)}` : `Short: ${formatINR(freeBuffer)}`}
-                          </span>
-                        </div>
-                      </div>
-                    )}
+                      );
+                    })()}
                   </div>
 
                   {/* ZONE 2: Clean, Scannable Category Buckets (Collapsible per card or globally) */}
@@ -1197,52 +1229,104 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                             );
                           }
 
+                          const budgetTotal = Math.max(0, item.allocated + (item.carryIn || 0));
+                          const rawPct = budgetTotal > 0 ? Math.round((item.spent / budgetTotal) * 100) : item.spent > 0 ? 100 : 0;
+                          const clampedSpentPct = Math.min(100, rawPct);
+                          const remPct = Math.max(0, 100 - clampedSpentPct);
+                          const todayDate = new Date();
+                          const daysInMonth = new Date(todayDate.getFullYear(), todayDate.getMonth() + 1, 0).getDate();
+                          const daysLeft = Math.max(1, daysInMonth - todayDate.getDate() + 1);
+                          const safeDaily = item.remaining > 0 ? Math.floor(item.remaining / daysLeft) : 0;
+
                           return (
                             <div
                               key={item.id}
-                              className="group/row px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/5 hover:border-white/12 flex items-center justify-between gap-2 transition"
+                              className={`group/row px-3 py-2.5 rounded-xl bg-[#0B0D12] border transition space-y-2 ${
+                                over
+                                  ? 'border-rose-500/25 hover:border-rose-500/45'
+                                  : 'border-white/5 hover:border-white/15'
+                              }`}
                             >
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${iconStyle.bg} ${iconStyle.text}`}>
-                                  {iconStyle.icon}
-                                </span>
-                                <div className="min-w-0">
-                                  <div className="flex items-center gap-1.5 min-w-0">
-                                    <button
-                                      type="button"
-                                      onClick={() => onOpenCategoryLedger(acc.name, item.category)}
-                                      className="text-xs font-semibold text-white hover:text-emerald-400 transition truncate text-left"
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${iconStyle.bg} ${iconStyle.text}`}>
+                                    {iconStyle.icon}
+                                  </span>
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-1.5 min-w-0">
+                                      <button
+                                        type="button"
+                                        onClick={() => onOpenCategoryLedger(acc.name, item.category)}
+                                        className="text-xs font-semibold text-white hover:text-emerald-400 transition truncate text-left"
+                                      >
+                                        {item.label}
+                                      </button>
+                                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/5 text-slate-400 shrink-0 truncate max-w-[140px]">
+                                        {item.category}
+                                        {item.subCategory ? ` › ${item.subCategory}` : ''}
+                                      </span>
+                                    </div>
+                                    <div className="text-[10px] font-mono-num text-slate-500 truncate flex items-center gap-2">
+                                      <span>
+                                        {item.carryIn > 0 ? `Prev ${formatINR(item.carryIn, true)} + ` : ''}
+                                        Budget {formatINR(item.allocated, true)}
+                                      </span>
+                                      <span className="text-rose-400/90">Spent {formatINR(item.spent, true)}</span>
+                                      {safeDaily > 0 && (
+                                        <span className="text-emerald-400/80 hidden sm:inline">
+                                          · {formatINR(safeDaily, true)}/day left
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <div className="text-right">
+                                    <div
+                                      className={`font-mono-num text-xs font-bold leading-none ${
+                                        over ? 'text-rose-400' : 'text-emerald-400'
+                                      }`}
                                     >
-                                      {item.label}
-                                    </button>
-                                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/5 text-slate-400 shrink-0 truncate max-w-[140px]">
-                                      {item.category}
-                                      {item.subCategory ? ` › ${item.subCategory}` : ''}
-                                    </span>
+                                      {over ? `-${formatINR(Math.abs(item.remaining))}` : formatINR(item.remaining)}
+                                    </div>
+                                    <div className={`text-[9px] font-mono-num mt-0.5 ${over ? 'text-rose-400' : 'text-slate-400'}`}>
+                                      {over ? `${rawPct}% OVER` : `${rawPct}% spent`}
+                                    </div>
                                   </div>
-                                  <div className="text-[10px] font-mono-num text-slate-500 truncate">
-                                    {item.carryIn > 0 ? `Prev ${formatINR(item.carryIn, true)} + ` : ''}
-                                    {formatINR(item.allocated, true)}/mo · Spent {formatINR(item.spent, true)}
-                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => startEditBucket(item)}
+                                    title="Edit bucket, move account, or delete"
+                                    className="p-1 rounded-lg text-slate-500 hover:text-emerald-400 hover:bg-white/5 transition"
+                                  >
+                                    <Edit3 className="w-3.5 h-3.5" />
+                                  </button>
                                 </div>
                               </div>
 
-                              <div className="flex items-center gap-2 shrink-0">
-                                <span
-                                  className={`font-mono-num text-xs font-bold ${
-                                    over ? 'text-rose-400' : 'text-emerald-400'
-                                  }`}
-                                >
-                                  {over ? `-${formatINR(Math.abs(item.remaining))}` : formatINR(item.remaining)}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => startEditBucket(item)}
-                                  title="Edit bucket, move account, or delete"
-                                  className="p-1 rounded-lg text-slate-500 hover:text-emerald-400 hover:bg-white/5 transition"
-                                >
-                                  <Edit3 className="w-3.5 h-3.5" />
-                                </button>
+                              {/* Per-Bucket Spent vs Balance Micro-Chart Bar */}
+                              <div className="h-1.5 rounded-full bg-white/6 overflow-hidden flex gap-0.5">
+                                {clampedSpentPct > 0 && (
+                                  <div
+                                    className={`h-full rounded-l-full transition-all duration-500 ${
+                                      over
+                                        ? 'bg-rose-500'
+                                        : rawPct >= 80
+                                          ? 'bg-amber-400'
+                                          : 'bg-sky-400'
+                                    }`}
+                                    style={{ width: `${clampedSpentPct}%` }}
+                                    title={`Spent: ${formatINR(item.spent)} (${rawPct}%)`}
+                                  />
+                                )}
+                                {!over && remPct > 0 && (
+                                  <div
+                                    className="h-full rounded-r-full bg-emerald-500/75 transition-all duration-500"
+                                    style={{ width: `${remPct}%` }}
+                                    title={`Balance: ${formatINR(item.remaining)} (${remPct}%)`}
+                                  />
+                                )}
                               </div>
                             </div>
                           );

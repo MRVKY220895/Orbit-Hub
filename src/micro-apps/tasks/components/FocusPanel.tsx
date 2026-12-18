@@ -12,6 +12,8 @@ import {
   BookOpen,
   ListTodo,
   Target,
+  Hourglass,
+  Clock,
 } from 'lucide-react';
 import type { FocusSessionLog, TaskItem } from '../types';
 
@@ -76,6 +78,8 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
   const [totalSeconds, setTotalSeconds] = useState(25 * 60);
   const [secondsLeft, setSecondsLeft] = useState(25 * 60);
   const [running, setRunning] = useState(false);
+  const [timerVisual, setTimerVisual] = useState<'ring' | 'sand'>('ring');
+  const [isFlipping, setIsFlipping] = useState(false);
   const [linkedTaskId, setLinkedTaskId] = useState<string>('');
   const [ambientOn, setAmbientOn] = useState(false);
 
@@ -206,6 +210,28 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
             <span className="text-[11px] font-mono-num px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 font-semibold">
               Today: {todayStats.count} sessions · {todayStats.minutes}m
             </span>
+            <div className="inline-flex rounded-full bg-[#0B0D12] border border-white/8 p-0.5">
+              <button
+                type="button"
+                onClick={() => setTimerVisual('ring')}
+                title="Ring Clock View"
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold transition ${
+                  timerVisual === 'ring' ? 'bg-white/12 text-white' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <Clock className="w-3 h-3" /> Ring
+              </button>
+              <button
+                type="button"
+                onClick={() => setTimerVisual('sand')}
+                title="Animated Sand Timer (Hourglass) View"
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold transition ${
+                  timerVisual === 'sand' ? 'bg-amber-500/20 text-amber-300' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <Hourglass className="w-3 h-3" /> Sand
+              </button>
+            </div>
             <button
               type="button"
               onClick={() => setAmbientOn((v) => !v)}
@@ -238,32 +264,170 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
           ))}
         </div>
 
-        {/* Circular Animated Timer */}
-        <div className="relative w-52 h-52 flex items-center justify-center">
-          <svg className="w-52 h-52 -rotate-90" viewBox="0 0 192 192">
-            <circle cx="96" cy="96" r={radius} fill="none" stroke="rgba(148,163,184,0.12)" strokeWidth="8" />
-            <circle
-              cx="96"
-              cy="96"
-              r={radius}
-              fill="none"
-              stroke={strokeColor}
-              strokeWidth="8"
-              strokeLinecap="round"
-              strokeDasharray={circ}
-              strokeDashoffset={offset}
-              className="transition-all duration-500"
-            />
-          </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span className="text-4xl font-extrabold font-mono-num text-white tracking-tight">
-              {mins}:{secs}
-            </span>
-            <span className="text-[11px] text-slate-400 mt-1">
-              {running ? 'Stay in flow...' : secondsLeft === 0 ? 'Session complete!' : MODE_PRESETS[mode].label}
-            </span>
+        {/* Ring Clock OR Animated Sand Timer (Hourglass) */}
+        {timerVisual === 'ring' ? (
+          <div className="relative w-52 h-52 flex items-center justify-center">
+            <svg className="w-52 h-52 -rotate-90" viewBox="0 0 192 192">
+              <circle cx="96" cy="96" r={radius} fill="none" stroke="rgba(148,163,184,0.12)" strokeWidth="8" />
+              <circle
+                cx="96"
+                cy="96"
+                r={radius}
+                fill="none"
+                stroke={strokeColor}
+                strokeWidth="8"
+                strokeLinecap="round"
+                strokeDasharray={circ}
+                strokeDashoffset={offset}
+                className="transition-all duration-500"
+              />
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span className="text-4xl font-extrabold font-mono-num text-white tracking-tight">
+                {mins}:{secs}
+              </span>
+              <span className="text-[11px] text-slate-400 mt-1">
+                {running ? 'Stay in flow...' : secondsLeft === 0 ? 'Session complete!' : MODE_PRESETS[mode].label}
+              </span>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center space-y-2 py-1">
+            {(() => {
+              const fracRemaining = totalSeconds > 0 ? Math.max(0, Math.min(1, secondsLeft / totalSeconds)) : 0;
+              const fracElapsed = 1 - fracRemaining;
+              const topSandHeight = Math.max(0, fracRemaining * 62);
+              const topSandY = 92 - topSandHeight;
+              const botSandHeight = Math.max(0, fracElapsed * 62);
+              const botSandY = 164 - botSandHeight;
+              const funnelDip = running && fracRemaining > 0.04 ? Math.min(8, topSandHeight * 0.25) : 0;
+              return (
+                <div className={`relative w-48 h-48 flex items-center justify-center ${isFlipping ? 'orbit-hourglass-flip' : ''}`}>
+                  <svg viewBox="0 0 180 200" className="w-44 h-48 drop-shadow-[0_12px_24px_rgba(0,0,0,0.45)]">
+                    <defs>
+                      <clipPath id="orbit-top-bulb">
+                        <path d="M44 28 L136 28 C136 64 102 86 92 95 L88 95 C78 86 44 64 44 28 Z" />
+                      </clipPath>
+                      <clipPath id="orbit-bot-bulb">
+                        <path d="M88 103 L92 103 C102 112 136 134 136 170 L44 170 C44 134 78 112 88 103 Z" />
+                      </clipPath>
+                      <linearGradient id="orbit-sand-top" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stopColor="#FDE68A" />
+                        <stop offset="45%" stopColor="#F59E0B" />
+                        <stop offset="100%" stopColor={strokeColor} />
+                      </linearGradient>
+                      <linearGradient id="orbit-sand-bot" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#FCD34D" />
+                        <stop offset="55%" stopColor="#D97706" />
+                        <stop offset="100%" stopColor="#92400E" />
+                      </linearGradient>
+                      <linearGradient id="orbit-frame-cap" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stopColor="#1E293B" />
+                        <stop offset="50%" stopColor="#475569" />
+                        <stop offset="100%" stopColor="#0F172A" />
+                      </linearGradient>
+                      <linearGradient id="orbit-glass-shine" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stopColor="rgba(255,255,255,0.28)" />
+                        <stop offset="40%" stopColor="rgba(255,255,255,0.03)" />
+                        <stop offset="100%" stopColor="rgba(255,255,255,0.14)" />
+                      </linearGradient>
+                    </defs>
+
+                    {/* Side Metallic Support Pillars */}
+                    <rect x="34" y="24" width="4" height="150" rx="2" fill="url(#orbit-frame-cap)" opacity="0.85" />
+                    <rect x="142" y="24" width="4" height="150" rx="2" fill="url(#orbit-frame-cap)" opacity="0.85" />
+
+                    {/* Top & Bottom Beveled Caps */}
+                    <rect x="26" y="16" width="128" height="11" rx="5.5" fill="url(#orbit-frame-cap)" stroke="rgba(255,255,255,0.2)" strokeWidth="1" />
+                    <rect x="26" y="171" width="128" height="11" rx="5.5" fill="url(#orbit-frame-cap)" stroke="rgba(255,255,255,0.2)" strokeWidth="1" />
+
+                    {/* Glass Body */}
+                    <path
+                      d="M44 28 L136 28 C136 64 102 86 92 99 C102 112 136 134 136 170 L44 170 C44 134 78 112 88 99 C78 86 44 64 44 28 Z"
+                      fill="url(#orbit-glass-shine)"
+                      stroke="rgba(203,213,225,0.45)"
+                      strokeWidth="2.2"
+                    />
+
+                    {/* Top Sand with Concave Funnel Vortex */}
+                    {fracRemaining > 0.005 && (
+                      <path
+                        d={`M38 ${topSandY} Q90 ${topSandY + funnelDip * 2} 142 ${topSandY} L142 98 L38 98 Z`}
+                        fill="url(#orbit-sand-top)"
+                        clipPath="url(#orbit-top-bulb)"
+                        className="transition-all duration-700"
+                      />
+                    )}
+
+                    {/* Continuous Flowing Sand Stream + Animated Falling Grains */}
+                    {running && secondsLeft > 0 && (
+                      <g>
+                        <line
+                          x1="90"
+                          y1="95"
+                          x2="90"
+                          y2={Math.max(106, botSandY + 2)}
+                          stroke="#FBBF24"
+                          strokeWidth="2.4"
+                          strokeLinecap="round"
+                          opacity="0.88"
+                        />
+                        <line
+                          x1="90"
+                          y1="95"
+                          x2="90"
+                          y2={Math.max(106, botSandY + 2)}
+                          stroke="#FEF3C7"
+                          strokeWidth="1.4"
+                          strokeDasharray="3 5"
+                          className="orbit-sand-stream"
+                        />
+                        <circle cx="89.5" cy="99" r="1.4" fill="#FEF3C7" className="orbit-sand-grain-1" />
+                        <circle cx="90.8" cy="99" r="1.2" fill="#F59E0B" className="orbit-sand-grain-2" />
+                        <circle cx="89.8" cy="99" r="1.3" fill="#FDE68A" className="orbit-sand-grain-3" />
+                        <circle cx="90" cy={Math.max(106, botSandY - 2)} r="2.6" fill="#FDE68A" opacity="0.65" className="animate-ping" />
+                      </g>
+                    )}
+
+                    {/* Rising Conical Bottom Sand Pile */}
+                    {fracElapsed > 0.005 && (
+                      <path
+                        d={`M38 ${Math.min(172, botSandY + 14)} Q90 ${Math.max(102, botSandY - 12)} 142 ${Math.min(172, botSandY + 14)} L142 174 L38 174 Z`}
+                        fill="url(#orbit-sand-bot)"
+                        clipPath="url(#orbit-bot-bulb)"
+                        className="transition-all duration-700"
+                      />
+                    )}
+
+                    {/* Specular Glass Glare Highlights */}
+                    <path
+                      d="M52 34 C53 56 68 74 82 86"
+                      fill="none"
+                      stroke="rgba(255,255,255,0.38)"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                    />
+                    <path
+                      d="M52 162 C54 142 68 124 82 112"
+                      fill="none"
+                      stroke="rgba(255,255,255,0.22)"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </div>
+              );
+            })()}
+            <div className="text-center">
+              <div className="text-3xl font-extrabold font-mono-num text-white tracking-tight leading-none">
+                {mins}:{secs}
+              </div>
+              <div className="text-[11px] text-slate-400 mt-1">
+                {running ? 'Sand flowing — stay in flow...' : secondsLeft === 0 ? 'Hourglass complete!' : `${Math.round(progress)}% elapsed`}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Controls */}
         <div className="flex items-center gap-3">
@@ -282,8 +446,12 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
             onClick={() => {
               setRunning(false);
               setSecondsLeft(totalSeconds);
+              if (timerVisual === 'sand') {
+                setIsFlipping(true);
+                setTimeout(() => setIsFlipping(false), 580);
+              }
             }}
-            title="Reset timer"
+            title="Reset & flip timer"
             className="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 transition"
           >
             <RotateCcw className="w-4 h-4" />

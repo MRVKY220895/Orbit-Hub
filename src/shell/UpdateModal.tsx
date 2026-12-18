@@ -1,5 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { X, RefreshCw, Download, CheckCircle2, AlertCircle, Sparkles, RotateCcw } from 'lucide-react';
+import {
+  X,
+  RefreshCw,
+  Download,
+  CheckCircle2,
+  AlertCircle,
+  Sparkles,
+  RotateCcw,
+  GitBranch,
+  FolderOpen,
+  Laptop,
+} from 'lucide-react';
 import { loadSetting, saveSetting } from '../core/db';
 import type { UpdateStatusPayload } from '../core/types';
 
@@ -8,21 +19,39 @@ interface UpdateModalProps {
   onClose: () => void;
 }
 
+const DEFAULT_GIT_REPO = 'https://github.com/MRVKY220895/Orbit-Hub.git';
+
 export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose }) => {
-  const [appVersion, setAppVersion] = useState('3.9.0');
-  const [feedUrl, setFeedUrl] = useState('');
+  const [appVersion, setAppVersion] = useState('3.10.0');
+  const [gitRepoUrl, setGitRepoUrl] = useState(DEFAULT_GIT_REPO);
+  const [gitBranch, setGitBranch] = useState('main');
+  const [gitRepoPath, setGitRepoPath] = useState('');
   const [status, setStatus] = useState<UpdateStatusPayload>({ state: 'idle' });
   const isElectron = Boolean(window.orbitDesktop?.isElectron);
+  const platform = window.orbitDesktop?.platform || 'web';
+  const isMac = platform === 'darwin';
 
   useEffect(() => {
     if (!isOpen) return;
-    loadSetting<string>('updateFeedUrl', '').then(setFeedUrl);
+    Promise.all([
+      loadSetting<string>('gitUpdateRepoUrl', DEFAULT_GIT_REPO),
+      loadSetting<string>('gitUpdateBranch', 'main'),
+      loadSetting<string>('gitUpdateRepoPath', ''),
+    ]).then(([url, br, rp]) => {
+      setGitRepoUrl(url || DEFAULT_GIT_REPO);
+      setGitBranch(br || 'main');
+      setGitRepoPath(rp || '');
+    });
+
     if (window.orbitDesktop?.getVersion) {
       window.orbitDesktop.getVersion().then(setAppVersion).catch(() => {});
     }
     if (window.orbitDesktop?.onUpdateStatus) {
       const unsub = window.orbitDesktop.onUpdateStatus((payload) => {
         setStatus(payload);
+        if (payload.repoPath) {
+          setGitRepoPath((prev) => prev || payload.repoPath || '');
+        }
       });
       return unsub;
     }
@@ -30,17 +59,43 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose }) => 
 
   if (!isOpen) return null;
 
-  const handleCheck = async () => {
-    await saveSetting('updateFeedUrl', feedUrl.trim());
+  const persistGitSettings = async () => {
+    await Promise.all([
+      saveSetting('gitUpdateRepoUrl', gitRepoUrl.trim() || DEFAULT_GIT_REPO),
+      saveSetting('gitUpdateBranch', gitBranch.trim() || 'main'),
+      saveSetting('gitUpdateRepoPath', gitRepoPath.trim()),
+    ]);
+  };
 
-    if (isElectron && window.orbitDesktop?.checkForUpdates) {
-      setStatus({ state: 'checking', message: 'Checking for updates...' });
-      const res = await window.orbitDesktop.checkForUpdates(feedUrl.trim());
-      if (res) setStatus(res);
+  const handlePickRepo = async () => {
+    if (!window.orbitDesktop?.pickGitRepoFolder) return;
+    const res = await window.orbitDesktop.pickGitRepoFolder(gitRepoPath || undefined);
+    if (!res.canceled && res.folderPath) {
+      setGitRepoPath(res.folderPath);
+      await saveSetting('gitUpdateRepoPath', res.folderPath);
+    }
+  };
+
+  const handleCheckGit = async () => {
+    await persistGitSettings();
+    if (isElectron && window.orbitDesktop?.checkGitUpdates) {
+      setStatus({ state: 'checking', message: `Checking Git (${gitBranch}) for updates...` });
+      const res = await window.orbitDesktop.checkGitUpdates({
+        repoUrl: gitRepoUrl.trim(),
+        branch: gitBranch.trim() || 'main',
+        repoPath: gitRepoPath.trim() || undefined,
+      });
+      if (res) {
+        setStatus(res);
+        if (res.repoPath) {
+          setGitRepoPath(res.repoPath);
+          await saveSetting('gitUpdateRepoPath', res.repoPath);
+        }
+      }
       return;
     }
 
-    // Android PWA / Web Service Worker update check
+    // Web / PWA fallback
     setStatus({ state: 'checking', message: 'Checking PWA cache for a newer version...' });
     try {
       if ('serviceWorker' in navigator) {
@@ -65,33 +120,45 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose }) => 
     }
   };
 
-  const handleDownload = async () => {
-    if (window.orbitDesktop?.downloadUpdate) {
-      setStatus({ state: 'downloading', percent: 0, message: 'Starting download...' });
-      await window.orbitDesktop.downloadUpdate();
-    }
+  const handlePullAndReinstall = async (reinstall: boolean) => {
+    await persistGitSettings();
+    if (!isElectron || !window.orbitDesktop?.pullAndReinstallGit) return;
+    setStatus({
+      state: 'downloading',
+      percent: 10,
+      message: reinstall
+        ? `Pulling from Git & building ${isMac ? 'macOS .dmg' : 'Windows .exe'} installer...`
+        : 'Pulling from Git & rebuilding bundle...',
+    });
+    const res = await window.orbitDesktop.pullAndReinstallGit({
+      repoUrl: gitRepoUrl.trim(),
+      branch: gitBranch.trim() || 'main',
+      repoPath: gitRepoPath.trim() || undefined,
+      reinstall,
+    });
+    if (res) setStatus(res);
   };
 
-  const handleInstall = () => {
-    if (isElectron && window.orbitDesktop?.installUpdate) {
-      window.orbitDesktop.installUpdate();
-    } else {
-      window.location.reload();
-    }
-  };
+  const isBusy = status.state === 'checking' || status.state === 'downloading';
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
-      <div className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-[#12151E] border border-white/10 shadow-2xl overflow-hidden">
+      <div className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl bg-[#12151E] border border-white/10 shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/8">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center">
               <Sparkles className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-white">App Updates</h2>
+              <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+                Git Auto-Update & Reinstall
+                <span className="text-[10px] font-mono-num px-1.5 py-0.5 rounded bg-white/8 text-slate-300 inline-flex items-center gap-1">
+                  <Laptop className="w-3 h-3" />
+                  {isMac ? 'macOS' : isElectron ? 'Windows' : 'Web'}
+                </span>
+              </h2>
               <p className="text-[11px] text-slate-400">
-                Current version: <span className="font-mono-num text-emerald-400">v{appVersion}</span>
+                Installed: <span className="font-mono-num text-emerald-400">v{appVersion}</span> · Pulls latest from Git & reinstalls
               </p>
             </div>
           </div>
@@ -106,47 +173,87 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose }) => 
         <div className="p-5 space-y-4">
           {/* Status Card */}
           <div className="rounded-xl bg-[#0B0D12] border border-white/8 p-4 space-y-2">
-            <div className="flex items-center gap-2.5">
-              {status.state === 'checking' || status.state === 'downloading' ? (
-                <RefreshCw className="w-4 h-4 text-emerald-400 animate-spin shrink-0" />
+            <div className="flex items-start gap-2.5">
+              {isBusy ? (
+                <RefreshCw className="w-4 h-4 text-emerald-400 animate-spin shrink-0 mt-0.5" />
               ) : status.state === 'up-to-date' || status.state === 'downloaded' ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
               ) : status.state === 'error' ? (
-                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
               ) : (
-                <Download className="w-4 h-4 text-slate-400 shrink-0" />
+                <GitBranch className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
               )}
-              <span className="text-xs font-medium text-slate-200">
-                {status.message || 'Click Check for Updates to verify you have the latest Orbit build.'}
-              </span>
+              <div className="space-y-1 min-w-0">
+                <div className="text-xs font-medium text-slate-200 leading-relaxed">
+                  {status.message ||
+                    'Check GitHub for the latest Orbit Hub commit, then pull, rebuild, and reinstall automatically.'}
+                </div>
+                {status.latestCommitMessage && (
+                  <div className="text-[11px] text-slate-400 font-mono-num truncate">
+                    Latest commit: {status.latestCommitMessage}
+                  </div>
+                )}
+              </div>
             </div>
 
             {status.state === 'downloading' && (
               <div className="h-2 rounded-full bg-white/10 overflow-hidden mt-2">
                 <div
-                  className="h-full bg-emerald-500 transition-all"
-                  style={{ width: `${status.percent || 5}%` }}
+                  className="h-full bg-emerald-500 transition-all duration-300"
+                  style={{ width: `${status.percent || 10}%` }}
                 />
               </div>
             )}
           </div>
 
           {isElectron && (
-            <div>
-              <label className="block text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-1.5">
-                Update Server / Release Feed URL (Optional)
-              </label>
-              <input
-                type="url"
-                placeholder="https://your-host.com/orbit-releases/"
-                value={feedUrl}
-                onChange={(e) => setFeedUrl(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none"
-              />
-              <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
-                Point this to any static folder containing <code className="text-slate-300">latest.yml</code> + the new{' '}
-                <code className="text-slate-300">.exe</code> to update in-place without reinstalling.
-              </p>
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                <div className="sm:col-span-3">
+                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                    Git Repository URL
+                  </label>
+                  <input
+                    type="text"
+                    value={gitRepoUrl}
+                    onChange={(e) => setGitRepoUrl(e.target.value)}
+                    className="w-full px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                    Branch
+                  </label>
+                  <input
+                    type="text"
+                    value={gitBranch}
+                    onChange={(e) => setGitBranch(e.target.value)}
+                    className="w-full px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-white focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                  Local Git Folder (Auto-detected or Browse)
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="Auto-detecting local Orbit-Hub clone..."
+                    value={gitRepoPath}
+                    onChange={(e) => setGitRepoPath(e.target.value)}
+                    className="flex-1 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs font-mono-num text-slate-200 placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handlePickRepo}
+                    className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-slate-200 inline-flex items-center gap-1 shrink-0"
+                  >
+                    <FolderOpen className="w-3.5 h-3.5" /> Browse
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 
@@ -155,40 +262,44 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose }) => 
               <button
                 type="button"
                 onClick={() => window.orbitDesktop?.installLocalUpdate()}
-                className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-medium text-slate-300 transition"
+                disabled={isBusy}
+                className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 disabled:opacity-40 text-xs font-medium text-slate-300 transition"
               >
-                Install Local .exe
+                Install Local {isMac ? '.dmg' : '.exe'}
               </button>
             ) : (
               <div />
             )}
 
-            <div className="flex items-center gap-2">
-              {status.state === 'available' && isElectron && (
-                <button
-                  onClick={handleDownload}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-xs font-semibold text-white transition"
-                >
-                  <Download className="w-3.5 h-3.5" /> Download v{status.version}
-                </button>
-              )}
-
+            <div className="flex flex-wrap items-center gap-2">
               {status.state === 'downloaded' ? (
                 <button
-                  onClick={handleInstall}
+                  onClick={() => window.location.reload()}
                   className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-semibold text-slate-950 transition"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" /> {isElectron ? 'Restart & Install' : 'Reload App'}
+                  <RotateCcw className="w-3.5 h-3.5" /> Reload App
                 </button>
               ) : (
-                <button
-                  onClick={handleCheck}
-                  disabled={status.state === 'checking' || status.state === 'downloading'}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-xs font-semibold text-slate-950 transition"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${status.state === 'checking' ? 'animate-spin' : ''}`} />
-                  Check for Updates
-                </button>
+                <>
+                  <button
+                    onClick={handleCheckGit}
+                    disabled={isBusy}
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/8 hover:bg-white/14 disabled:opacity-40 text-xs font-semibold text-white transition"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${status.state === 'checking' ? 'animate-spin' : ''}`} />
+                    Check Git
+                  </button>
+                  {isElectron && (
+                    <button
+                      onClick={() => handlePullAndReinstall(true)}
+                      disabled={isBusy}
+                      className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-xs font-semibold text-slate-950 transition"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Pull & Reinstall ({isMac ? 'Mac' : 'Win'})
+                    </button>
+                  )}
+                </>
               )}
             </div>
           </div>

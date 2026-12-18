@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Cloud,
   CloudOff,
@@ -18,7 +18,13 @@ import {
   Settings,
 } from 'lucide-react';
 import { MICRO_APPS } from '../core/registry';
-import type { SyncState, ThemeMode, UserProfile } from '../core/types';
+import {
+  applyItemOrder,
+  DEFAULT_DOCK_ORDER,
+  loadTabOrderPreferences,
+  TAB_ORDER_EVENT,
+} from '../core/tabOrder';
+import type { SyncState, TabOrderPreferences, ThemeMode, UserProfile } from '../core/types';
 import { renderMicroAppIcon } from './HubHome';
 
 interface AppShellProps {
@@ -55,7 +61,20 @@ export const AppShell: React.FC<AppShellProps> = ({
   children,
 }) => {
   const isElectron = Boolean(window.orbitDesktop?.isElectron);
-  const currentApp = MICRO_APPS.find((a) => a.id === activeAppId);
+  const [dockOrder, setDockOrder] = useState<string[]>(DEFAULT_DOCK_ORDER);
+
+  useEffect(() => {
+    loadTabOrderPreferences().then((p) => setDockOrder(p.dockApps));
+    const onOrderChange = (e: Event) => {
+      const detail = (e as CustomEvent<Required<TabOrderPreferences>>).detail;
+      if (detail?.dockApps) setDockOrder(detail.dockApps);
+    };
+    window.addEventListener(TAB_ORDER_EVENT, onOrderChange);
+    return () => window.removeEventListener(TAB_ORDER_EVENT, onOrderChange);
+  }, []);
+
+  const orderedApps = applyItemOrder(MICRO_APPS, dockOrder);
+  const currentApp = orderedApps.find((a) => a.id === activeAppId);
 
   const syncPill = (() => {
     switch (syncState) {
@@ -249,7 +268,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
           <div className="w-7 h-px bg-white/8 my-1" />
 
-          {MICRO_APPS.map((app) => {
+          {orderedApps.map((app) => {
             const active = activeAppId === app.id;
             const disabled = app.status !== 'active';
             return (
@@ -293,7 +312,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           <span>Hub</span>
         </button>
 
-        {MICRO_APPS.filter((a) => a.status === 'active').map((app) => {
+        {orderedApps.filter((a) => a.status === 'active').map((app) => {
           const active = activeAppId === app.id;
           return (
             <button

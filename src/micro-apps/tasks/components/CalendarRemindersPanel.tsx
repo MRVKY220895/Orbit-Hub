@@ -22,8 +22,25 @@ import {
   Volume2,
   MessageCircle,
   X,
+  Sparkles,
+  ShieldCheck,
+  Upload,
+  Download,
+  RefreshCw,
+  Edit3,
+  Check,
 } from 'lucide-react';
 import { buildWhatsAppUrl, playReminderTone, REMINDER_TONES } from '../../../core/reminderNotifier';
+import {
+  buildFestivalTemplateCSV,
+  downloadTextFile,
+  exportRemindersToCSV,
+  parseFestivalsCSV,
+} from '../festivalCodec';
+import {
+  getArtworkForFestivalTitle,
+  SHASHTI_AND_FESTIVALS_PACK,
+} from '../festivalArtwork';
 import type { ReminderToneId } from '../../../core/types';
 import type {
   CalendarReminder,
@@ -40,6 +57,7 @@ interface CalendarRemindersPanelProps {
   onSaveReminders: (next: CalendarReminder[]) => void;
   onSaveCalendarImages: (next: Record<string, string>) => void;
   onMarkTaskDone: (id: string) => void;
+  onSyncAcrossApps?: () => Promise<void>;
 }
 
 function resizeImageToDataUrl(file: File, maxDim = 360): Promise<string> {
@@ -75,6 +93,7 @@ const CATEGORY_META: Record<ReminderCategory, { label: string; badge: string; do
   birthday: { label: 'Birthday / Event', badge: 'bg-pink-500/15 text-pink-300', dot: '#EC4899' },
   bill: { label: 'Bill / Payment', badge: 'bg-amber-500/15 text-amber-300', dot: '#F59E0B' },
   health: { label: 'Health / Gym', badge: 'bg-cyan-500/15 text-cyan-300', dot: '#06B6D4' },
+  festival: { label: 'Festival / Holiday', badge: 'bg-fuchsia-500/15 text-fuchsia-300', dot: '#D946EF' },
   other: { label: 'Other', badge: 'bg-white/10 text-slate-300', dot: '#94A3B8' },
 };
 
@@ -84,6 +103,8 @@ function resolveIconType(rem: CalendarReminder): ReminderIconType {
   if (rem.sourceType === 'gym' || rem.id.startsWith('rem_gym_')) return 'dumbbell';
   if (rem.sourceType === 'event' || rem.id.startsWith('rem_event_')) return 'event';
   if (rem.sourceType === 'goal' || rem.id.startsWith('rem_goal_')) return 'goal';
+  if (rem.sourceType === 'insurance') return 'shield';
+  if (rem.sourceType === 'festival' || rem.category === 'festival') return 'festival';
   if (rem.category === 'birthday') return 'birthday';
   if (rem.category === 'bill') return 'bill';
   if (rem.category === 'health') return 'dumbbell';
@@ -139,6 +160,18 @@ function getIconStyle(icon: ReminderIconType): {
         chipCls: 'bg-indigo-500/20 text-indigo-300',
         el: <Briefcase className="w-3 h-3" />,
       };
+    case 'festival':
+      return {
+        cellBg: 'bg-fuchsia-500/12 border-fuchsia-500/35',
+        chipCls: 'bg-fuchsia-500/20 text-fuchsia-300',
+        el: <Sparkles className="w-3 h-3" />,
+      };
+    case 'shield':
+      return {
+        cellBg: 'bg-sky-500/12 border-sky-500/35',
+        chipCls: 'bg-sky-500/20 text-sky-300',
+        el: <ShieldCheck className="w-3 h-3" />,
+      };
     default:
       return {
         cellBg: 'bg-emerald-500/10 border-emerald-500/30',
@@ -183,7 +216,148 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
   onSaveReminders,
   onSaveCalendarImages,
   onMarkTaskDone,
+  onSyncAcrossApps,
 }) => {
+  const [bulkMsg, setBulkMsg] = useState<string | null>(null);
+  const [syncingApps, setSyncingApps] = useState(false);
+  const [editingRemId, setEditingRemId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editDate, setEditDate] = useState('');
+  const [editTime, setEditTime] = useState('');
+  const [editRepeat, setEditRepeat] = useState<ReminderRepeat>('none');
+  const [editCategory, setEditCategory] = useState<ReminderCategory>('personal');
+  const [editNotes, setEditNotes] = useState('');
+
+  const startEditReminder = (rem: CalendarReminder) => {
+    setEditingRemId(rem.id);
+    setEditTitle(rem.title);
+    setEditDate(rem.date);
+    setEditTime(rem.time || '09:00');
+    setEditRepeat(rem.repeat);
+    setEditCategory(rem.category);
+    setEditNotes(rem.notes || '');
+  };
+
+  const handleSaveEditedReminder = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingRemId || !editTitle.trim()) return;
+    const next = reminders.map((r) =>
+      r.id === editingRemId
+        ? {
+            ...r,
+            title: editTitle.trim(),
+            date: editDate || r.date,
+            time: editTime || undefined,
+            repeat: editRepeat,
+            category: editCategory,
+            notes: editNotes.trim() || undefined,
+          }
+        : r
+    );
+    onSaveReminders(next);
+    setEditingRemId(null);
+    showBulkMsg('Reminder updated.');
+  };
+
+  const showBulkMsg = (m: string) => {
+    setBulkMsg(m);
+    setTimeout(() => setBulkMsg(null), 3500);
+  };
+
+  const handleDownloadFestivalTemplate = () => {
+    downloadTextFile(
+      `orbit_festivals_template_${new Date().getFullYear()}.csv`,
+      buildFestivalTemplateCSV(new Date().getFullYear())
+    );
+    showBulkMsg('Downloaded CSV festival template.');
+  };
+
+  const handleExportReminders = () => {
+    downloadTextFile(
+      `orbit_calendar_reminders_${new Date().toISOString().slice(0, 10)}.csv`,
+      exportRemindersToCSV(reminders)
+    );
+    showBulkMsg(`Exported ${reminders.length} calendar reminders & festivals.`);
+  };
+
+  const handleImportFestivalsFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const text = await file.text();
+    const { imported, skipped } = parseFestivalsCSV(text, reminders);
+    if (imported.length > 0) {
+      onSaveReminders([...imported, ...reminders]);
+      const nextImages = { ...calendarImages };
+      for (const rem of imported) {
+        if (rem.category === 'festival' && !nextImages[rem.date]) {
+          nextImages[rem.date] = getArtworkForFestivalTitle(rem.title);
+        }
+      }
+      onSaveCalendarImages(nextImages);
+      showBulkMsg(`Imported ${imported.length} festivals/reminders with artwork (${skipped} skipped).`);
+    } else {
+      showBulkMsg(`No new valid rows found (${skipped} skipped). Use the CSV template format.`);
+    }
+  };
+
+  const handleQuickLoadFestivals = () => {
+    const existingKeys = new Set(
+      reminders.map((r) => `${r.title.trim().toLowerCase()}__${r.date}`)
+    );
+    const nowIso = new Date().toISOString();
+    const toAdd: CalendarReminder[] = [];
+    const nextImages = { ...calendarImages };
+    let artAdded = 0;
+
+    SHASHTI_AND_FESTIVALS_PACK.forEach((item, idx) => {
+      const key = `${item.title.toLowerCase()}__${item.date}`;
+      if (!existingKeys.has(key)) {
+        existingKeys.add(key);
+        toAdd.push({
+          id: `rem_shashti_${Date.now().toString(36)}_${idx}`,
+          title: item.title,
+          date: item.date,
+          time: item.time,
+          repeat: item.repeat,
+          category: 'festival',
+          icon: 'festival',
+          sourceType: 'festival',
+          notes: item.notes,
+          done: false,
+          completedDates: [],
+          createdAt: nowIso,
+        });
+      }
+      if (!nextImages[item.date]) {
+        nextImages[item.date] = item.artwork;
+        artAdded++;
+      }
+    });
+
+    if (toAdd.length > 0) {
+      onSaveReminders([...toAdd, ...reminders]);
+    }
+    if (artAdded > 0) {
+      onSaveCalendarImages(nextImages);
+    }
+    showBulkMsg(
+      toAdd.length > 0 || artAdded > 0
+        ? `Loaded ${toAdd.length} Shashti & Festival dates + ${artAdded} Murugan & Festival artworks into your Calendar!`
+        : 'All Shashti & Festival dates and artworks are already loaded.'
+    );
+  };
+
+  const handleSyncAppsClick = async () => {
+    if (!onSyncAcrossApps) return;
+    setSyncingApps(true);
+    try {
+      await onSyncAcrossApps();
+      showBulkMsg('Synced Insurances, Bills, SIPs, Loans, Goals & Trips into Calendar.');
+    } finally {
+      setSyncingApps(false);
+    }
+  };
   const todayKey = useMemo(() => toDateKey(new Date()), []);
   const [viewDate, setViewDate] = useState(() => {
     const d = new Date();
@@ -386,6 +560,12 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
 
         {/* Legend Strip */}
         <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-400">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-fuchsia-500/15 text-fuchsia-300">
+            <Sparkles className="w-3 h-3" /> Festival
+          </span>
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300">
+            <ShieldCheck className="w-3 h-3" /> Insurance
+          </span>
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300">
             <Palmtree className="w-3 h-3" /> Trip
           </span>
@@ -402,6 +582,54 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
             <Cake className="w-3 h-3" /> Birthday
           </span>
         </div>
+
+        {/* Bulk Festivals Import / Export & Cross-App Sync Bar */}
+        <div className="flex flex-wrap items-center gap-1.5 p-2.5 rounded-xl bg-[#0B0D12] border border-white/6">
+          {onSyncAcrossApps && (
+            <button
+              type="button"
+              disabled={syncingApps}
+              onClick={handleSyncAppsClick}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-[11px] font-semibold text-emerald-300 transition"
+              title="Pull Insurances, Recurring Bills, SIPs, Loans, Goals, Trips & Events into Calendar"
+            >
+              <RefreshCw className={`w-3 h-3 ${syncingApps ? 'animate-spin' : ''}`} />
+              Sync All Apps
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleQuickLoadFestivals}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-fuchsia-500/15 hover:bg-fuchsia-500/25 border border-fuchsia-500/30 text-[11px] font-semibold text-fuchsia-300 transition"
+            title="Load 2026-2027 Monthly Shashti (Murugan image) & Major Festivals with artwork"
+          >
+            <Sparkles className="w-3 h-3" /> Shashti & Festivals + Art
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadFestivalTemplate}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-medium text-slate-300 transition"
+          >
+            <Download className="w-3 h-3" /> CSV Template
+          </button>
+          <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-medium text-slate-200 cursor-pointer transition">
+            <Upload className="w-3 h-3 text-emerald-400" /> Import CSV
+            <input type="file" accept=".csv,text/csv" onChange={handleImportFestivalsFile} className="hidden" />
+          </label>
+          <button
+            type="button"
+            onClick={handleExportReminders}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-medium text-slate-300 transition ml-auto"
+          >
+            <Download className="w-3 h-3" /> Export CSV
+          </button>
+        </div>
+
+        {bulkMsg && (
+          <div className="px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-300">
+            {bulkMsg}
+          </div>
+        )}
 
         {/* Weekday Headers */}
         <div className="grid grid-cols-7 gap-1.5 text-center">
@@ -426,10 +654,15 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
               dayRems.filter((r) => !isReminderDoneOn(r, cell.dateKey!)).length +
               dayTasks.filter((t) => t.status !== 'done').length;
 
-            // Highlight cell with light pastel tint based on highest-priority item on this date
+            // Highlight cell with distinct Completed emerald-teal color when all events on this day are done
+            const allCompletedOnDay = dayRems.length > 0 && openCount === 0;
             const primaryIcon =
               dayRems.length > 0 ? resolveIconType(dayRems[0]) : dayTasks.length > 0 ? 'work' : null;
-            const highlightCls = primaryIcon ? getIconStyle(primaryIcon).cellBg : 'bg-[#0B0D12] border-white/6';
+            const highlightCls = allCompletedOnDay
+              ? 'bg-teal-500/18 border-teal-400/50'
+              : primaryIcon
+                ? getIconStyle(primaryIcon).cellBg
+                : 'bg-[#0B0D12] border-white/6';
 
             // Unique icons for this day
             const iconBadges = Array.from(
@@ -713,35 +946,125 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
               {selectedDayReminders.map((rem) => {
                 const done = isReminderDoneOn(rem, selectedDate);
                 const iconMeta = getIconStyle(resolveIconType(rem));
+                const isEditing = editingRemId === rem.id;
+
+                if (isEditing) {
+                  return (
+                    <form
+                      key={rem.id}
+                      onSubmit={handleSaveEditedReminder}
+                      className="p-3 rounded-xl bg-[#0B0D12] border border-emerald-500/40 space-y-2"
+                    >
+                      <input
+                        type="text"
+                        required
+                        value={editTitle}
+                        onChange={(e) => setEditTitle(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white focus:outline-none"
+                      />
+                      <div className="grid grid-cols-3 gap-1.5">
+                        <input
+                          type="date"
+                          value={editDate}
+                          onChange={(e) => setEditDate(e.target.value)}
+                          className="px-2 py-1 rounded-lg bg-[#12151E] border border-white/10 text-[11px] text-slate-200"
+                        />
+                        <input
+                          type="time"
+                          value={editTime}
+                          onChange={(e) => setEditTime(e.target.value)}
+                          className="px-2 py-1 rounded-lg bg-[#12151E] border border-white/10 text-[11px] font-mono-num text-slate-200"
+                        />
+                        <select
+                          value={editRepeat}
+                          onChange={(e) => setEditRepeat(e.target.value as ReminderRepeat)}
+                          className="px-2 py-1 rounded-lg bg-[#12151E] border border-white/10 text-[11px] text-slate-200"
+                        >
+                          <option value="none" className="bg-[#12151E]">Once</option>
+                          <option value="daily" className="bg-[#12151E]">Daily</option>
+                          <option value="weekly" className="bg-[#12151E]">Weekly</option>
+                          <option value="monthly" className="bg-[#12151E]">Monthly</option>
+                          <option value="yearly" className="bg-[#12151E]">Yearly</option>
+                        </select>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <select
+                          value={editCategory}
+                          onChange={(e) => setEditCategory(e.target.value as ReminderCategory)}
+                          className="px-2 py-1 rounded-lg bg-[#12151E] border border-white/10 text-[11px] text-slate-200"
+                        >
+                          {(Object.keys(CATEGORY_META) as ReminderCategory[]).map((k) => (
+                            <option key={k} value={k} className="bg-[#12151E]">
+                              {CATEGORY_META[k].label}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          type="text"
+                          placeholder="Notes..."
+                          value={editNotes}
+                          onChange={(e) => setEditNotes(e.target.value)}
+                          className="px-2 py-1 rounded-lg bg-[#12151E] border border-white/10 text-[11px] text-slate-200"
+                        />
+                      </div>
+                      <div className="flex justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setEditingRemId(null)}
+                          className="px-2.5 py-1 rounded-lg bg-white/5 text-[11px] text-slate-400"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 font-semibold text-[11px]"
+                        >
+                          <Check className="w-3 h-3" /> Save
+                        </button>
+                      </div>
+                    </form>
+                  );
+                }
+
                 return (
                   <div
                     key={rem.id}
-                    className="p-3 rounded-xl bg-[#0B0D12] border border-white/6 flex items-start justify-between gap-2.5"
+                    className={`p-3 rounded-xl border flex items-start justify-between gap-2.5 transition ${
+                      done
+                        ? 'bg-teal-500/12 border-teal-400/40'
+                        : 'bg-[#0B0D12] border-white/6'
+                    }`}
                   >
                     <div className="flex items-start gap-2.5 min-w-0">
                       <button
                         type="button"
                         onClick={() => handleToggleDone(rem, selectedDate)}
-                        className="mt-0.5 text-slate-400 hover:text-emerald-400 shrink-0"
+                        className="mt-0.5 text-slate-400 hover:text-teal-300 shrink-0"
+                        title={done ? 'Completed — click to mark open' : 'Mark completed'}
                       >
                         {done ? (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                          <CheckCircle2 className="w-4 h-4 text-teal-400" />
                         ) : (
                           <Circle className="w-4 h-4" />
                         )}
                       </button>
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span className={`p-1 rounded-md shrink-0 ${iconMeta.chipCls}`}>
                             {iconMeta.el}
                           </span>
                           <span
                             className={`text-xs font-semibold ${
-                              done ? 'line-through text-slate-500' : 'text-white'
+                              done ? 'line-through text-teal-300' : 'text-white'
                             }`}
                           >
                             {rem.title}
                           </span>
+                          {done && (
+                            <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-teal-500/25 text-teal-200 border border-teal-400/30">
+                              Completed
+                            </span>
+                          )}
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[10px]">
                           {rem.time && (
@@ -781,13 +1104,24 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = ({
                         )}
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteReminder(rem.id)}
-                      className="p-1 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 shrink-0"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => startEditReminder(rem)}
+                        title="Edit reminder or synced event"
+                        className="p-1 rounded-lg text-slate-400 hover:text-emerald-400 hover:bg-white/5"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteReminder(rem.id)}
+                        title="Delete reminder"
+                        className="p-1 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 );
               })}

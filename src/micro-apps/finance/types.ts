@@ -190,13 +190,44 @@ export interface LiabilityItem {
   owner: string;
 }
 
+export interface InsuranceDocument {
+  id: string;
+  name: string;
+  mimeType: string;
+  dataUrl: string;
+  sizeBytes: number;
+  uploadedAt: string;
+}
+
 export interface InsurancePolicy {
   id: string;
   name: string;
-  kind: 'Term Life' | 'Health' | 'Parents Health' | 'Vehicle';
+  kind:
+    | 'Term Life'
+    | 'Personal Health'
+    | 'Health'
+    | 'Parents Health'
+    | 'Vehicle'
+    | 'Financial / ULIP'
+    | 'Home / Property'
+    | 'Critical Illness';
+  categoryGroup?: 'Personal Health' | 'Family Health' | 'Financial Protection' | 'Asset / Vehicle';
+  provider?: string;
+  policyNumber?: string;
+  nominee?: string;
   sumAssured: number;
   annualPremium: number;
+  paymentFrequency?: 'Monthly' | 'Quarterly' | 'Half-Yearly' | 'Annual';
+  monthlyPremium?: number;
   renewalMonth: string;
+  startDate?: string; // YYYY-MM-DD
+  expiryDate?: string; // YYYY-MM-DD
+  nextPaymentDate?: string; // YYYY-MM-DD
+  paymentReminderDays?: number;
+  expiryReminderDays?: number;
+  autoSyncReminders?: boolean;
+  documents?: InsuranceDocument[];
+  notes?: string;
   coveredPerson: string;
 }
 
