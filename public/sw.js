@@ -1,4 +1,4 @@
-const CACHE_NAME = 'orbit-hub-v4';
+const CACHE_NAME = 'orbit-hub-v5';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg', './keep-awake.html', './keep-awake.js'];
 
 self.addEventListener('install', (event) => {
@@ -24,8 +24,8 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  // Never intercept Google APIs or OAuth requests
-  if (url.hostname.includes('google.com') || url.hostname.includes('googleapis.com')) {
+  // Only cache same-origin app shell assets; never intercept cross-origin APIs, fonts, or reCAPTCHA
+  if (url.origin !== self.location.origin) {
     return;
   }
   if (event.request.method !== 'GET') return;
