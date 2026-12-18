@@ -174,7 +174,8 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
   // Per-staff leave entry UI state (default to 'deducted' so salary math reflects immediately; toggleable to 'included' anytime)
   const [expandedAttendanceId, setExpandedAttendanceId] = useState<string | null>(null);
   const [leaveDate, setLeaveDate] = useState(todayIso);
-  const [leaveType, setLeaveType] = useState<StaffLeaveType>('unplanned');
+  const [leaveEndDate, setLeaveEndDate] = useState('');
+  const [leaveType, setLeaveType] = useState<StaffLeaveType>('planned');
   const [leaveImpact, setLeaveImpact] = useState<'included' | 'deducted'>('deducted');
   const [leaveNote, setLeaveNote] = useState('');
 
@@ -346,25 +347,87 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
 
   const handleAddLeaveRecord = (memberId: string) => {
     if (!leaveDate) return;
-    const rec: StaffLeaveRecord = {
-      id: `lv_${Date.now().toString(36)}`,
-      date: leaveDate,
+    // Support both single day and bulk date range (From -> To)
+    const start = new Date(`${leaveDate}T00:00:00`);
+    const end = leaveEndDate && leaveEndDate >= leaveDate ? new Date(`${leaveEndDate}T00:00:00`) : start;
+    const dates: string[] = [];
+    const cursor = new Date(start);
+    let safety = 0;
+    while (cursor <= end && safety < 31) {
+      const y = cursor.getFullYear();
+      const mo = String(cursor.getMonth() + 1).padStart(2, '0');
+      const d = String(cursor.getDate()).padStart(2, '0');
+      dates.push(`${y}-${mo}-${d}`);
+      cursor.setDate(cursor.getDate() + 1);
+      safety++;
+    }
+    const newRecords: StaffLeaveRecord[] = dates.map((dt, idx) => ({
+      id: `lv_${Date.now().toString(36)}_${idx}`,
+      date: dt,
       type: leaveType,
       salaryImpact: leaveImpact,
       note: leaveNote.trim() || undefined,
-    };
+    }));
+    const dateSet = new Set(dates);
     onSaveHomeStaff(
       homeStaff.map((m) =>
         m.id === memberId
           ? {
               ...m,
-              leaveRecords: [rec, ...(m.leaveRecords || []).filter((x) => x.date !== leaveDate)],
+              leaveRecords: [
+                ...newRecords,
+                ...(m.leaveRecords || []).filter((x) => !dateSet.has(x.date)),
+              ].sort((a, b) => b.date.localeCompare(a.date)),
               updatedAt: new Date().toISOString(),
             }
           : m
       )
     );
+    setLeaveEndDate('');
     setLeaveNote('');
+  };
+
+  const handleToggleDayInMonthGrid = (memberId: string, isoDate: string) => {
+    onSaveHomeStaff(
+      homeStaff.map((m) => {
+        if (m.id !== memberId) return m;
+        const existing = (m.leaveRecords || []).find((x) => x.date === isoDate);
+        if (existing) {
+          return {
+            ...m,
+            leaveRecords: (m.leaveRecords || []).filter((x) => x.date !== isoDate),
+            updatedAt: new Date().toISOString(),
+          };
+        }
+        const rec: StaffLeaveRecord = {
+          id: `lv_${Date.now().toString(36)}_${isoDate}`,
+          date: isoDate,
+          type: leaveType,
+          salaryImpact: leaveImpact,
+          note: leaveNote.trim() || undefined,
+        };
+        return {
+          ...m,
+          leaveRecords: [rec, ...(m.leaveRecords || [])].sort((a, b) => b.date.localeCompare(a.date)),
+          updatedAt: new Date().toISOString(),
+        };
+      })
+    );
+  };
+
+  const handleClearMonthLeaves = (memberId: string) => {
+    if (!window.confirm(`Clear all leaves marked in ${selectedMonth}?`)) return;
+    onSaveHomeStaff(
+      homeStaff.map((m) =>
+        m.id === memberId
+          ? {
+              ...m,
+              leaveRecords: (m.leaveRecords || []).filter((x) => !x.date.startsWith(selectedMonth)),
+              updatedAt: new Date().toISOString(),
+            }
+          : m
+      )
+    );
   };
 
   const handleToggleLeaveImpact = (memberId: string, leaveId: string) => {
@@ -824,85 +887,107 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
         <div className="space-y-4">
           <form
             onSubmit={handleSaveStaff}
-            className="p-4 rounded-2xl bg-[#12151E] border border-white/8 grid grid-cols-1 sm:grid-cols-6 gap-2.5"
+            className="p-4 rounded-2xl bg-[#12151E] border border-white/8 grid grid-cols-1 sm:grid-cols-6 gap-3"
           >
-            <input
-              value={staffName}
-              onChange={(e) => setStaffName(e.target.value)}
-              placeholder="Staff Name (e.g. Lakshmi)"
-              className="sm:col-span-2 px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
-              required
-            />
-            <select
-              value={staffRole}
-              onChange={(e) => setStaffRole(e.target.value as HomeStaffMember['role'])}
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
-            >
-              <option>Maid / Housekeeping</option>
-              <option>Cook</option>
-              <option>Driver</option>
-              <option>Gardener</option>
-              <option>Watchman / Security</option>
-              <option>Car Wash</option>
-              <option>Tutor / Care</option>
-              <option>Other</option>
-            </select>
-            <input
-              type="number"
-              min="1"
-              value={staffSalary}
-              onChange={(e) => setStaffSalary(e.target.value)}
-              placeholder="Monthly Salary"
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
-              required
-            />
-            <input
-              type="number"
-              min="1"
-              max="31"
-              value={staffPayDay}
-              onChange={(e) => setStaffPayDay(e.target.value)}
-              placeholder="Pay Day (1-31)"
-              title="Pay Day of Month"
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
-            />
-            <input
-              type="number"
-              min="0"
-              max="15"
-              value={staffAllowedLeaves}
-              onChange={(e) => setStaffAllowedLeaves(e.target.value)}
-              placeholder="Free Paid Leaves/mo"
-              title="Allowed Paid Leaves per Month"
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
-            />
-            <input
-              value={staffPhone}
-              onChange={(e) => setStaffPhone(e.target.value)}
-              placeholder="Phone (optional)"
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
-            />
-            <input
-              value={staffUpi}
-              onChange={(e) => setStaffUpi(e.target.value)}
-              placeholder="UPI ID (optional)"
-              className="sm:col-span-2 px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
-            />
-            <select
-              value={staffAccount}
-              onChange={(e) => setStaffAccount(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
-            >
-              {(accounts.length > 0 ? accounts : [defaultAccount]).map((acc) => (
-                <option key={acc} value={acc}>
-                  {acc}
-                </option>
-              ))}
-            </select>
-            <div className="sm:col-span-2 flex items-center gap-2">
+            <label className="sm:col-span-2 flex flex-col gap-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Staff Name</span>
+              <input
+                value={staffName}
+                onChange={(e) => setStaffName(e.target.value)}
+                placeholder="e.g. Lakshmi"
+                className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                required
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Role</span>
+              <select
+                value={staffRole}
+                onChange={(e) => setStaffRole(e.target.value as HomeStaffMember['role'])}
+                className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+              >
+                <option>Maid / Housekeeping</option>
+                <option>Cook</option>
+                <option>Driver</option>
+                <option>Gardener</option>
+                <option>Watchman / Security</option>
+                <option>Car Wash</option>
+                <option>Tutor / Care</option>
+                <option>Other</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Monthly Salary</span>
+              <input
+                type="number"
+                min="1"
+                value={staffSalary}
+                onChange={(e) => setStaffSalary(e.target.value)}
+                placeholder="e.g. 5000"
+                className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                required
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pay Day (1–31)</span>
+              <input
+                type="number"
+                min="1"
+                max="31"
+                value={staffPayDay}
+                onChange={(e) => setStaffPayDay(e.target.value)}
+                placeholder="1"
+                className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Free Paid Leaves / Mo</span>
+              <input
+                type="number"
+                min="0"
+                max="15"
+                value={staffAllowedLeaves}
+                onChange={(e) => setStaffAllowedLeaves(e.target.value)}
+                placeholder="2"
+                className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Phone (Optional)</span>
+              <input
+                value={staffPhone}
+                onChange={(e) => setStaffPhone(e.target.value)}
+                placeholder="Phone number"
+                className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              />
+            </label>
+            <label className="sm:col-span-2 flex flex-col gap-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">UPI ID (Optional)</span>
+              <input
+                value={staffUpi}
+                onChange={(e) => setStaffUpi(e.target.value)}
+                placeholder="name@upi"
+                className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pay From Account</span>
+              <select
+                value={staffAccount}
+                onChange={(e) => setStaffAccount(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+              >
+                {(accounts.length > 0 ? accounts : [defaultAccount]).map((acc) => (
+                  <option key={acc} value={acc}>
+                    {acc}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="sm:col-span-2 flex items-end gap-2">
               <button
                 type="submit"
-                className="flex-1 px-3 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
+                className="flex-1 px-3 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs flex items-center justify-center gap-1 cursor-pointer h-[34px]"
               >
                 <Plus className="w-3.5 h-3.5" /> {editingStaffId ? 'Update Staff' : 'Add Staff'}
               </button>
@@ -910,7 +995,7 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
                 <button
                   type="button"
                   onClick={resetStaffForm}
-                  className="px-3 py-2 rounded-xl bg-white/8 text-slate-300 text-xs cursor-pointer"
+                  className="px-3 py-2 rounded-xl bg-white/8 text-slate-300 text-xs cursor-pointer h-[34px]"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -1040,54 +1125,136 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
                       </div>
                     </div>
 
-                    {/* Expandable Attendance & Leave Marking Panel */}
+                    {/* Expandable Attendance & Bulk / Planned Leave Marking Panel */}
                     {isExpanded && (
                       <div className="p-3.5 rounded-xl bg-[#0B0D12] border border-indigo-500/25 space-y-3">
-                        <div className="text-xs font-bold text-indigo-300">
-                          Mark Leave / Exception ({m.name} · Per-Day Rate: {formatMoney(calc.perDayRate, currency)}/day)
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="text-xs font-bold text-indigo-300">
+                            Bulk Attendance &amp; Planned Leave ({m.name} · {formatMoney(calc.perDayRate, currency)}/day)
+                          </div>
+                          {calc.monthLeaves.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => handleClearMonthLeaves(m.id)}
+                              className="text-[10px] font-semibold text-rose-400 hover:underline cursor-pointer"
+                            >
+                              Clear All in {selectedMonth}
+                            </button>
+                          )}
                         </div>
+
+                        {/* Bulk Date Range + Leave Type + Salary Impact */}
                         <div className="grid grid-cols-1 sm:grid-cols-6 gap-2">
-                          <input
-                            type="date"
-                            value={leaveDate}
-                            onChange={(e) => setLeaveDate(e.target.value)}
-                            className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white"
-                          />
-                          <select
-                            value={leaveType}
-                            onChange={(e) => {
-                              const nextType = e.target.value as StaffLeaveType;
-                              setLeaveType(nextType);
-                              setLeaveImpact(nextType === 'sick' ? 'included' : 'deducted');
-                            }}
-                            className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-slate-200"
-                          >
-                            <option value="sick">Sick Leave</option>
-                            <option value="planned">Planned Leave</option>
-                            <option value="unplanned">Unplanned Absent</option>
-                            <option value="half_day">Half Day (0.5d)</option>
-                          </select>
-                          <select
-                            value={leaveImpact}
-                            onChange={(e) => setLeaveImpact(e.target.value as 'included' | 'deducted')}
-                            className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-slate-200"
-                          >
-                            <option value="included">Paid / Included in Salary</option>
-                            <option value="deducted">Deducted from Salary</option>
-                          </select>
-                          <input
-                            value={leaveNote}
-                            onChange={(e) => setLeaveNote(e.target.value)}
-                            placeholder="Reason / Note (optional)"
-                            className="sm:col-span-2 px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => handleAddLeaveRecord(m.id)}
-                            className="px-3 py-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs cursor-pointer"
-                          >
-                            + Mark Leave
-                          </button>
+                          <label className="flex flex-col gap-1">
+                            <span className="text-[9px] font-bold uppercase text-slate-400">From Date</span>
+                            <input
+                              type="date"
+                              value={leaveDate}
+                              onChange={(e) => setLeaveDate(e.target.value)}
+                              className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white"
+                            />
+                          </label>
+                          <label className="flex flex-col gap-1">
+                            <span className="text-[9px] font-bold uppercase text-slate-400">To Date (Bulk Range)</span>
+                            <input
+                              type="date"
+                              value={leaveEndDate}
+                              min={leaveDate}
+                              onChange={(e) => setLeaveEndDate(e.target.value)}
+                              className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white"
+                            />
+                          </label>
+                          <label className="flex flex-col gap-1">
+                            <span className="text-[9px] font-bold uppercase text-slate-400">Leave Type</span>
+                            <select
+                              value={leaveType}
+                              onChange={(e) => {
+                                const nextType = e.target.value as StaffLeaveType;
+                                setLeaveType(nextType);
+                                setLeaveImpact(nextType === 'sick' ? 'included' : 'deducted');
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-slate-200"
+                            >
+                              <option value="planned">Planned Leave</option>
+                              <option value="sick">Sick Leave</option>
+                              <option value="unplanned">Unplanned Absent</option>
+                              <option value="half_day">Half Day (0.5d)</option>
+                            </select>
+                          </label>
+                          <label className="flex flex-col gap-1">
+                            <span className="text-[9px] font-bold uppercase text-slate-400">Salary Impact</span>
+                            <select
+                              value={leaveImpact}
+                              onChange={(e) => setLeaveImpact(e.target.value as 'included' | 'deducted')}
+                              className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-slate-200"
+                            >
+                              <option value="included">Paid / Included</option>
+                              <option value="deducted">Deducted</option>
+                            </select>
+                          </label>
+                          <label className="flex flex-col gap-1">
+                            <span className="text-[9px] font-bold uppercase text-slate-400">Reason / Note</span>
+                            <input
+                              value={leaveNote}
+                              onChange={(e) => setLeaveNote(e.target.value)}
+                              placeholder="Optional note"
+                              className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white"
+                            />
+                          </label>
+                          <div className="flex items-end">
+                            <button
+                              type="button"
+                              onClick={() => handleAddLeaveRecord(m.id)}
+                              className="w-full px-3 py-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs cursor-pointer h-[32px]"
+                            >
+                              {leaveEndDate && leaveEndDate > leaveDate ? '+ Mark Range' : '+ Mark Leave'}
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Interactive Bulk Month Attendance Grid (Click any day to toggle leave) */}
+                        <div className="space-y-1.5 pt-1">
+                          <div className="text-[10px] text-slate-400 flex flex-wrap items-center justify-between gap-2">
+                            <span>
+                              Quick Bulk Tap Grid ({selectedMonth}) — tap any day to toggle{' '}
+                              <strong className="text-indigo-300">{LEAVE_LABELS[leaveType]}</strong>
+                            </span>
+                            <span className="flex items-center gap-2 text-[9px]">
+                              <span className="text-emerald-400">● Present</span>
+                              <span className="text-indigo-300">● Planned</span>
+                              <span className="text-amber-300">● Sick</span>
+                              <span className="text-rose-400">● Absent/Half</span>
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-7 sm:grid-cols-11 gap-1">
+                            {Array.from({ length: getCalendarDaysInMonth(selectedMonth) }, (_, idx) => {
+                              const dayNum = idx + 1;
+                              const iso = `${selectedMonth}-${String(dayNum).padStart(2, '0')}`;
+                              const lv = (m.leaveRecords || []).find((x) => x.date === iso);
+                              const tileCls = !lv
+                                ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300 hover:bg-emerald-500/20'
+                                : lv.type === 'planned'
+                                ? 'bg-indigo-500/25 border-indigo-400/50 text-indigo-200'
+                                : lv.type === 'sick'
+                                ? 'bg-amber-500/25 border-amber-400/50 text-amber-200'
+                                : 'bg-rose-500/25 border-rose-400/50 text-rose-200';
+                              return (
+                                <button
+                                  key={iso}
+                                  type="button"
+                                  onClick={() => handleToggleDayInMonthGrid(m.id, iso)}
+                                  title={
+                                    lv
+                                      ? `${iso}: ${LEAVE_LABELS[lv.type]} (${lv.salaryImpact}) — click to mark Present`
+                                      : `${iso}: Present — click to mark ${LEAVE_LABELS[leaveType]}`
+                                  }
+                                  className={`py-1 rounded-lg border text-[10px] font-mono-num font-bold transition cursor-pointer ${tileCls}`}
+                                >
+                                  {dayNum}
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
 
                         {calc.monthLeaves.length === 0 ? (

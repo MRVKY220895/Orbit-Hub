@@ -99,7 +99,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     const saved = localStorage.getItem('orbit_overview_env_view');
     return saved === 'compact' || saved === 'table' ? saved : 'pie';
   });
-  const [envFilter, setEnvFilter] = useState<'all' | 'daily' | 'tight'>('all');
+  const [envFilter, setEnvFilter] = useState<'all' | 'daily' | 'tight' | 'unused'>('all');
 
   const changeEnvViewMode = (mode: 'pie' | 'compact' | 'table') => {
     setEnvViewMode(mode);
@@ -478,6 +478,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         const filteredEnvs = envelopeSummary.allActiveEnvelopes.filter((e) => {
           if (envFilter === 'daily') return e.mode === 'stay';
           if (envFilter === 'tight') return e.pct >= 75;
+          if (envFilter === 'unused') return e.spent === 0;
           return true;
         });
         const displayedEnvs = showAllEnvelopes ? filteredEnvs : filteredEnvs.slice(0, 6);
@@ -497,6 +498,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   {(
                     [
                       { id: 'all', label: 'All' },
+                      { id: 'unused', label: 'Unused (₹0)' },
                       { id: 'daily', label: 'Daily' },
                       { id: 'tight', label: '≥75%' },
                     ] as const
