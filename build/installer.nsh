@@ -1,9 +1,14 @@
 !macro customInit
-  ; Close any running Orbit Hub instance cleanly BEFORE NSIS checks for running processes
   nsExec::ExecToLog 'taskkill /IM "Orbit Hub.exe" /T'
   Pop $0
-  Sleep 1200
+  Sleep 1000
   nsExec::ExecToLog 'taskkill /F /IM "Orbit Hub.exe" /T'
   Pop $0
-  Sleep 400
+  Sleep 500
+!macroend
+
+!macro customUnInit
+  nsExec::ExecToLog 'taskkill /F /IM "Orbit Hub.exe" /T'
+  Pop $0
+  Sleep 500
 !macroend

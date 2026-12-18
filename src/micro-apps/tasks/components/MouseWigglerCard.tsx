@@ -7,7 +7,15 @@ export const MouseWigglerCard: React.FC = () => {
   const [intervalSec, setIntervalSec] = useState(60);
   const [nudgeMouse, setNudgeMouse] = useState(true);
   const [durationMin, setDurationMin] = useState(60);
+  const [webWakeActive, setWebWakeActive] = useState(false);
+  const wakeLockRef = React.useRef<{ release?: () => Promise<void> } | null>(null);
   const isElectron = Boolean(window.orbitDesktop?.wigglerStart);
+
+  useEffect(() => {
+    return () => {
+      wakeLockRef.current?.release?.().catch(() => {});
+    };
+  }, []);
 
   useEffect(() => {
     if (!isElectron) return;
@@ -30,7 +38,25 @@ export const MouseWigglerCard: React.FC = () => {
 
   const handleToggle = async () => {
     if (!isElectron) {
-      setActive((v) => !v);
+      if (active) {
+        await wakeLockRef.current?.release?.().catch(() => {});
+        wakeLockRef.current = null;
+        setWebWakeActive(false);
+        setActive(false);
+      } else {
+        const nav = navigator as Navigator & {
+          wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
+        };
+        try {
+          if (nav.wakeLock) {
+            wakeLockRef.current = await nav.wakeLock.request('screen');
+            setWebWakeActive(true);
+          }
+        } catch {
+          setWebWakeActive(false);
+        }
+        setActive(true);
+      }
       return;
     }
     if (active) {
@@ -73,7 +99,11 @@ export const MouseWigglerCard: React.FC = () => {
               )}
             </h3>
             <p className="text-[10px] text-slate-400">
-              Prevents display sleep + optional 1px micro-nudge to keep status Active.
+              {isElectron
+                ? 'Prevents display sleep + optional 1px micro-nudge to keep status Active.'
+                : webWakeActive
+                ? 'Web Screen Wake Lock active — display stays awake while this tab is open. (OS mouse nudge requires Desktop app.)'
+                : 'On Web: keeps screen awake via Browser Wake Lock API. (OS mouse cursor nudge requires Windows/Mac Desktop app.)'}
             </p>
           </div>
         </div>

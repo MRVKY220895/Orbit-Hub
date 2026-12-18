@@ -74,7 +74,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [dockOrder, setDockOrder] = useState<string[]>(DEFAULT_DOCK_ORDER);
   const [pomo, setPomo] = useState<PomodoroState>(() => getPomodoroState());
   const [isOnline, setIsOnline] = useState<boolean>(() => navigator.onLine);
-  const [appVersion, setAppVersion] = useState<string>('3.14.1');
+  const [appVersion, setAppVersion] = useState<string>('3.14.2');
   const [railPinned, setRailPinned] = useState<boolean>(
     () => localStorage.getItem('orbitSidebarPinned') === '1'
   );

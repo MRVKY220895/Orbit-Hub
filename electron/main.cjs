@@ -214,10 +214,26 @@ function launchInstallerAndExit(installerPath) {
     closeBackupTimer = null;
   }
   if (process.platform === 'win32') {
-    // Wait until THIS exact Electron PID + all helper processes fully exit before launching NSIS Setup!
-    // (Note: `cmd /c timeout` fails under redirected stdio, so PowerShell Wait-Process is 100% reliable.)
+    // 100% Bulletproof hands-free Windows upgrade:
+    // 1. Wait for current Orbit Hub PID + force-close any leftover Chromium helpers
+    // 2. Cleanly uninstall old program files & clear any stale uninstall key (never touches %APPDATA%\orbit-hub user data!)
+    // 3. Run new Setup silently (/S) with zero dialogs
+    // 4. Automatically relaunch the updated Orbit Hub.exe
     const safePath = installerPath.replace(/'/g, "''");
-    const psScript = `Wait-Process -Id ${process.pid} -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 1200; Get-Process -Name 'Orbit Hub' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 400; Start-Process -FilePath '${safePath}'`;
+    const psScript = [
+      `Wait-Process -Id ${process.pid} -ErrorAction SilentlyContinue`,
+      `Start-Sleep -Milliseconds 900`,
+      `Get-Process -Name 'Orbit Hub' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue`,
+      `Start-Sleep -Milliseconds 600`,
+      `$un = "$env:LOCALAPPDATA\\Programs\\orbit-hub\\Uninstall Orbit Hub.exe"`,
+      `if (Test-Path $un) { Start-Process -FilePath $un -ArgumentList '/currentuser /S' -Wait -ErrorAction SilentlyContinue }`,
+      `Start-Sleep -Milliseconds 400`,
+      `if (Test-Path "$env:LOCALAPPDATA\\Programs\\orbit-hub") { Remove-Item "$env:LOCALAPPDATA\\Programs\\orbit-hub" -Recurse -Force -ErrorAction SilentlyContinue }`,
+      `Get-ChildItem 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall' -ErrorAction SilentlyContinue | ForEach-Object { $p = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue; if ($p.DisplayName -like 'Orbit Hub*') { Remove-Item $_.PSPath -Recurse -Force -ErrorAction SilentlyContinue } }`,
+      `Start-Process -FilePath '${safePath}' -ArgumentList '/S' -Wait`,
+      `$exe = "$env:LOCALAPPDATA\\Programs\\orbit-hub\\Orbit Hub.exe"`,
+      `if (Test-Path $exe) { Start-Process -FilePath $exe }`,
+    ].join('; ');
     const child = spawn(
       'powershell.exe',
       ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', psScript],
