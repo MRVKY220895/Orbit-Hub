@@ -201,6 +201,33 @@ ipcMain.handle('updater:check', async (_event, { feedUrl } = {}) => {
   }
 });
 
+function launchInstallerAndExit(installerPath) {
+  isClosingAfterBackup = true;
+  if (closeBackupTimer) {
+    clearTimeout(closeBackupTimer);
+    closeBackupTimer = null;
+  }
+  if (process.platform === 'win32') {
+    // Wait 2 seconds so Orbit Hub exits completely before NSIS checks for running instances
+    const child = spawn(
+      'cmd.exe',
+      ['/c', `timeout /t 2 /nobreak >nul & start "" "${installerPath}"`],
+      { detached: true, stdio: 'ignore', windowsHide: true }
+    );
+    child.unref();
+    setTimeout(() => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.destroy();
+      app.exit(0);
+    }, 250);
+  } else {
+    shell.openPath(installerPath);
+    setTimeout(() => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.destroy();
+      app.exit(0);
+    }, 500);
+  }
+}
+
 ipcMain.handle('updater:installLocal', async () => {
   const isMac = process.platform === 'darwin';
   const result = await dialog.showOpenDialog(mainWindow, {
@@ -213,8 +240,7 @@ ipcMain.handle('updater:installLocal', async () => {
     properties: ['openFile'],
   });
   if (result.canceled || !result.filePaths[0]) return { canceled: true };
-  await shell.openPath(result.filePaths[0]);
-  setTimeout(() => app.quit(), 800);
+  launchInstallerAndExit(result.filePaths[0]);
   return { canceled: false, path: result.filePaths[0] };
 });
 
@@ -551,8 +577,7 @@ ipcMain.handle(
           message: `Installer ready (${path.basename(installerPath)}). Launching reinstall...`,
         };
         sendUpdateStatus(donePayload);
-        await shell.openPath(installerPath);
-        setTimeout(() => app.quit(), 1200);
+        launchInstallerAndExit(installerPath);
         return donePayload;
       }
 
