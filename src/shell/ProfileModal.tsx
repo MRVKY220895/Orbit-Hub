@@ -1,5 +1,11 @@
-import React, { useState } from 'react';
-import { X, Plus, Trash2, Check, Cloud, UserPlus, FolderOpen } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { X, Plus, Trash2, Check, Cloud, UserPlus, FolderOpen, RefreshCw, ShieldCheck, ArrowUpRight } from 'lucide-react';
+import {
+  getCloudSyncStatus,
+  pushEncryptedSnapshotToCloud,
+  subscribeCloudSyncStatus,
+  type CloudSyncStatus,
+} from '../core/firebaseSync';
 import type { UserProfile } from '../core/types';
 
 interface ProfileModalProps {
@@ -29,8 +35,27 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   const [name, setName] = useState('');
   const [currency, setCurrency] = useState('INR');
   const [driveFolder, setDriveFolder] = useState('Orbit Hub');
+  const [cloud, setCloud] = useState<CloudSyncStatus>(() => getCloudSyncStatus());
+  const [syncingNow, setSyncingNow] = useState(false);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    return subscribeCloudSyncStatus(setCloud);
+  }, []);
 
   if (!isOpen && !isOnboarding) return null;
+
+  const handlePushLocalToGlobal = async () => {
+    setSyncingNow(true);
+    setSyncNotice(null);
+    const ok = await pushEncryptedSnapshotToCloud();
+    setSyncingNow(false);
+    setSyncNotice(
+      ok
+        ? 'Local profile & all app data synced globally to Orbit Cloud!'
+        : 'Could not sync — open Cloud Login & Sync to unlock your passphrase.'
+    );
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,6 +96,84 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         </div>
 
         <div className="p-5 space-y-5 max-h-[82vh] overflow-y-auto">
+          {/* Unified Local -> Global Cloud Account Banner */}
+          {!isOnboarding && (
+            <div className="p-3.5 rounded-2xl bg-[#0B0D12] border border-emerald-500/25 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                    {cloud.user && cloud.unlocked ? (
+                      <>
+                        <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <span>Synced Globally to Orbit Cloud</span>
+                      </>
+                    ) : cloud.user ? (
+                      <>
+                        <Cloud className="w-4 h-4 text-amber-400 shrink-0" />
+                        <span>Signed In — Unlock Sync Passphrase</span>
+                      </>
+                    ) : (
+                      <>
+                        <Cloud className="w-4 h-4 text-slate-400 shrink-0" />
+                        <span>Local Workspace Only (Not Synced Globally)</span>
+                      </>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-0.5 truncate">
+                    {cloud.user
+                      ? `${cloud.user.email}${
+                          cloud.lastSyncedAt
+                            ? ` · Last synced ${new Date(cloud.lastSyncedAt).toLocaleTimeString()}`
+                            : ''
+                        }`
+                      : 'Sign in once to sync your local profile & data across Web, Windows, and macOS.'}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {cloud.user && cloud.unlocked ? (
+                    <>
+                      <button
+                        type="button"
+                        disabled={syncingNow || cloud.syncing}
+                        onClick={handlePushLocalToGlobal}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-bold text-[11px] cursor-pointer transition"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${syncingNow || cloud.syncing ? 'animate-spin' : ''}`} />
+                        Sync Local → Cloud
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onOpenSyncForActive();
+                        }}
+                        className="px-2.5 py-1.5 rounded-xl bg-white/8 hover:bg-white/15 text-[11px] font-semibold text-slate-200 cursor-pointer transition"
+                      >
+                        Manage
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenSyncForActive();
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[11px] cursor-pointer transition"
+                    >
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                      {cloud.user ? 'Complete Cloud Sync' : 'Sign In & Sync to Cloud'}
+                    </button>
+                  )}
+                </div>
+              </div>
+              {syncNotice && (
+                <div className="text-[11px] text-emerald-400 font-medium">{syncNotice}</div>
+              )}
+            </div>
+          )}
+
           {/* Existing Profiles List (when not onboarding) */}
           {!isOnboarding && profiles.length > 0 && (
             <div className="space-y-2">
@@ -136,16 +239,16 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
 
                       <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
                         {isActive && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onClose();
-                              onOpenSyncForActive();
-                            }}
-                            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-medium text-slate-200 transition"
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold ${
+                              cloud.user && cloud.unlocked
+                                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                                : 'bg-white/5 text-slate-400 border border-white/10'
+                            }`}
                           >
-                            <Cloud className="w-3.5 h-3.5 text-emerald-400" /> Drive Path
-                          </button>
+                            <Cloud className="w-3 h-3" />
+                            {cloud.user && cloud.unlocked ? 'Global' : 'Local'}
+                          </span>
                         )}
                         {profiles.length > 1 && (
                           <button

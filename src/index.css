@@ -293,6 +293,48 @@ html.light option {
   color: #0F172A !important;
 }
 
+/* Fix dark Tailwind slate surfaces & inputs inside Light Mode (Login / Modals / Forms) */
+html.light .bg-slate-900,
+html.light .bg-slate-900\/80,
+html.light .bg-slate-950 {
+  background-color: #FFFFFF !important;
+  color: #0F172A !important;
+}
+html.light .bg-slate-800,
+html.light .bg-slate-800\/80 {
+  background-color: #F1F5F9 !important;
+  color: #0F172A !important;
+}
+html.light .hover\:bg-slate-800:hover,
+html.light .hover\:bg-slate-700:hover {
+  background-color: #E2E8F0 !important;
+}
+html.light .border-slate-700,
+html.light .border-slate-800 {
+  border-color: #CBD5E1 !important;
+}
+html.light input:not([type='checkbox']):not([type='radio']):not([type='range']),
+html.light textarea,
+html.light select {
+  color: #0F172A !important;
+}
+html.light input::placeholder,
+html.light textarea::placeholder {
+  color: #64748B !important;
+}
+html.light input:-webkit-autofill,
+html.light input:-webkit-autofill:hover,
+html.light input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #FFFFFF inset !important;
+  -webkit-text-fill-color: #0F172A !important;
+}
+html.dark input:-webkit-autofill,
+html.dark input:-webkit-autofill:hover,
+html.dark input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #0F172A inset !important;
+  -webkit-text-fill-color: #F8FAFC !important;
+}
+
 html.light .text-emerald-200,
 html.light .text-emerald-300 {
   color: #047857 !important;

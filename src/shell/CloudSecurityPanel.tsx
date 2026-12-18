@@ -225,7 +225,7 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
     }
     setBusy(true);
     try {
-      const snapshotJson = await exportCompleteOrbitSnapshot('3.17.0');
+      const snapshotJson = await exportCompleteOrbitSnapshot('3.18.0');
       const blob = await encryptVaultPayload({ snapshotJson }, encBackupPass.trim());
       const out = new Blob([JSON.stringify({ orbitEncryptedBackup: true, version: 1, blob }, null, 2)], {
         type: 'application/octet-stream',

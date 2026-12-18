@@ -56,9 +56,8 @@ export const SyncModal: React.FC<SyncModalProps> = ({
   onLockNow,
 }) => {
   const isElectron = Boolean(window.orbitDesktop?.isElectron);
-  const [syncTab, setSyncTab] = useState<'orbit-cloud' | 'local' | 'cloud' | 'security'>(
-    isElectron ? 'local' : 'orbit-cloud'
-  );
+  const [syncTab, setSyncTab] = useState<'orbit-cloud' | 'security' | 'offline'>('orbit-cloud');
+  const [offlineMode, setOfflineMode] = useState<'local' | 'cloud'>(isElectron ? 'local' : 'cloud');
   const [config, setConfig] = useState<DriveSyncConfig>({
     clientId: '',
     autoSync: true,
@@ -187,12 +186,12 @@ export const SyncModal: React.FC<SyncModalProps> = ({
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/8">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
-              {syncTab === 'local' ? <HardDrive className="w-4 h-4" /> : <Cloud className="w-4 h-4" />}
+              {syncTab === 'offline' ? <HardDrive className="w-4 h-4" /> : <Cloud className="w-4 h-4" />}
             </div>
             <div>
               <h2 className="text-sm font-semibold text-white">Sync & Database — {profile.name}</h2>
               <p className="text-[11px] text-slate-400">
-                Offline Folder Sync (Local / Google Drive Desktop) & Cloud API Sync
+                Account Login, Global Real-Time Sync &amp; Local Backups
               </p>
             </div>
           </div>
@@ -205,8 +204,8 @@ export const SyncModal: React.FC<SyncModalProps> = ({
         </div>
 
         <div className="p-5 space-y-4 max-h-[84vh] overflow-y-auto">
-          {/* Mode Switcher */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl bg-[#0B0D12] border border-white/8">
+          {/* Streamlined 3-Tab Switcher (Eliminates Sync Confusion) */}
+          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#0B0D12] border border-white/8">
             <button
               type="button"
               onClick={() => setSyncTab('orbit-cloud')}
@@ -217,33 +216,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
               }`}
             >
               <Wifi className="w-3.5 h-3.5" />
-              Orbit Cloud
-            </button>
-            <button
-              type="button"
-              onClick={() => setSyncTab('local')}
-              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
-                syncTab === 'local'
-                  ? 'bg-emerald-500/20 text-emerald-400'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <HardDrive className="w-3.5 h-3.5" />
-              Offline Folder
-              {connectedLocal && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => setSyncTab('cloud')}
-              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
-                syncTab === 'cloud'
-                  ? 'bg-indigo-500/20 text-indigo-300'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <Cloud className="w-3.5 h-3.5" />
-              Google Drive
-              {connectedCloud && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
+              Cloud Login &amp; Sync
             </button>
             <button
               type="button"
@@ -256,6 +229,21 @@ export const SyncModal: React.FC<SyncModalProps> = ({
             >
               <ShieldCheck className="w-3.5 h-3.5" />
               Security &amp; Lock
+            </button>
+            <button
+              type="button"
+              onClick={() => setSyncTab('offline')}
+              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                syncTab === 'offline'
+                  ? 'bg-indigo-500/20 text-indigo-300'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <HardDrive className="w-3.5 h-3.5" />
+              Offline &amp; Drive
+              {(connectedLocal || connectedCloud) && (
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              )}
             </button>
           </div>
 
@@ -291,10 +279,38 @@ export const SyncModal: React.FC<SyncModalProps> = ({
             </div>
           )}
 
+          {/* Offline & Drive Sub-Selector */}
+          {syncTab === 'offline' && (
+            <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#0B0D12] border border-white/8 w-fit">
+              <button
+                type="button"
+                onClick={() => setOfflineMode('local')}
+                className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition ${
+                  offlineMode === 'local'
+                    ? 'bg-emerald-500/20 text-emerald-300'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Local Folder Sync
+              </button>
+              <button
+                type="button"
+                onClick={() => setOfflineMode('cloud')}
+                className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition ${
+                  offlineMode === 'cloud'
+                    ? 'bg-indigo-500/20 text-indigo-300'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Google Drive API
+              </button>
+            </div>
+          )}
+
           {/* =================================================================
               TAB 1: OFFLINE FOLDER SYNC (Local, Google Drive for Desktop, OneDrive, Syncthing)
              ================================================================= */}
-          {syncTab === 'local' && (
+          {syncTab === 'offline' && offlineMode === 'local' && (
             <div className="space-y-4">
               {!isElectron ? (
                 <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3.5 text-xs text-amber-300">
@@ -441,7 +457,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
           {/* =================================================================
               TAB 2: GOOGLE DRIVE API (Direct Cloud OAuth for Mobile/Web/Desktop)
              ================================================================= */}
-          {syncTab === 'cloud' && (
+          {syncTab === 'offline' && offlineMode === 'cloud' && (
             <div className="space-y-4">
               <div className="rounded-xl bg-[#0B0D12] border border-white/8 p-3.5 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -529,8 +545,8 @@ export const SyncModal: React.FC<SyncModalProps> = ({
             </div>
           )}
 
-          {/* Automatic Full System Backup (App + All Profiles & Data on Close) */}
-          {isElectron && (
+          {/* Automatic Full System Backup (Shown under Offline & Drive so Cloud Login stays clean) */}
+          {isElectron && syncTab === 'offline' && (
             <div className="rounded-xl bg-[#0B0D12] border border-emerald-500/25 p-3.5 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>

@@ -27,6 +27,11 @@ import {
 import { MICRO_APPS } from '../core/registry';
 import { getPomodoroState, subscribePomodoro, type PomodoroState } from '../core/pomodoroEngine';
 import {
+  getCloudSyncStatus,
+  subscribeCloudSyncStatus,
+  type CloudSyncStatus,
+} from '../core/firebaseSync';
+import {
   applyItemOrder,
   DEFAULT_DOCK_ORDER,
   loadTabOrderPreferences,
@@ -73,8 +78,9 @@ export const AppShell: React.FC<AppShellProps> = ({
   const isElectron = Boolean(window.orbitDesktop?.isElectron);
   const [dockOrder, setDockOrder] = useState<string[]>(DEFAULT_DOCK_ORDER);
   const [pomo, setPomo] = useState<PomodoroState>(() => getPomodoroState());
+  const [cloud, setCloud] = useState<CloudSyncStatus>(() => getCloudSyncStatus());
   const [isOnline, setIsOnline] = useState<boolean>(() => navigator.onLine);
-  const [appVersion, setAppVersion] = useState<string>('3.17.0');
+  const [appVersion, setAppVersion] = useState<string>('3.18.0');
   const [railPinned, setRailPinned] = useState<boolean>(
     () => localStorage.getItem('orbitSidebarPinned') === '1'
   );
@@ -102,6 +108,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       window.orbitDesktop.getVersion().then((v) => v && setAppVersion(v)).catch(() => {});
     }
     const unsubPomo = subscribePomodoro(setPomo);
+    const unsubCloud = subscribeCloudSyncStatus(setCloud);
     loadTabOrderPreferences().then((p) => setDockOrder(p.dockApps));
     const onOrderChange = (e: Event) => {
       const detail = (e as CustomEvent<Required<TabOrderPreferences>>).detail;
@@ -112,6 +119,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
       unsubPomo();
+      unsubCloud();
       window.removeEventListener(TAB_ORDER_EVENT, onOrderChange);
     };
   }, []);
@@ -120,38 +128,53 @@ export const AppShell: React.FC<AppShellProps> = ({
   const currentApp = orderedApps.find((a) => a.id === activeAppId);
 
   const syncPill = (() => {
-    switch (syncState) {
-      case 'syncing':
-        return {
-          icon: <RefreshCw className="w-3.5 h-3.5 animate-spin text-emerald-400" />,
-          label: 'Syncing...',
-          cls: 'border-emerald-500/30 text-emerald-300 bg-emerald-500/10',
-        };
-      case 'synced':
-        return {
-          icon: <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />,
-          label: 'Synced',
-          cls: 'border-emerald-500/25 text-emerald-300 bg-emerald-500/10',
-        };
-      case 'error':
-        return {
-          icon: <AlertCircle className="w-3.5 h-3.5 text-rose-400" />,
-          label: 'Sync Issue',
-          cls: 'border-rose-500/30 text-rose-300 bg-rose-500/10',
-        };
-      case 'offline':
-        return {
-          icon: <CloudOff className="w-3.5 h-3.5 text-amber-400" />,
-          label: 'Offline',
-          cls: 'border-amber-500/30 text-amber-300 bg-amber-500/10',
-        };
-      default:
-        return {
-          icon: <Cloud className="w-3.5 h-3.5 text-slate-400" />,
-          label: 'Setup Sync',
-          cls: 'border-white/10 text-slate-300 bg-white/[0.03] hover:border-emerald-500/40',
-        };
+    if (cloud.syncing || syncState === 'syncing') {
+      return {
+        icon: <RefreshCw className="w-3.5 h-3.5 animate-spin text-emerald-400" />,
+        label: 'Syncing...',
+        cls: 'border-emerald-500/30 text-emerald-300 bg-emerald-500/10',
+      };
     }
+    if (cloud.user && cloud.unlocked) {
+      return {
+        icon: <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />,
+        label: 'Cloud Synced',
+        cls: 'border-emerald-500/25 text-emerald-300 bg-emerald-500/10',
+      };
+    }
+    if (cloud.user && !cloud.unlocked) {
+      return {
+        icon: <Cloud className="w-3.5 h-3.5 text-amber-400" />,
+        label: 'Unlock Sync',
+        cls: 'border-amber-500/35 text-amber-300 bg-amber-500/10',
+      };
+    }
+    if (syncState === 'synced') {
+      return {
+        icon: <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />,
+        label: 'Synced',
+        cls: 'border-emerald-500/25 text-emerald-300 bg-emerald-500/10',
+      };
+    }
+    if (syncState === 'error') {
+      return {
+        icon: <AlertCircle className="w-3.5 h-3.5 text-rose-400" />,
+        label: 'Sync Issue',
+        cls: 'border-rose-500/30 text-rose-300 bg-rose-500/10',
+      };
+    }
+    if (syncState === 'offline') {
+      return {
+        icon: <CloudOff className="w-3.5 h-3.5 text-amber-400" />,
+        label: 'Offline',
+        cls: 'border-amber-500/30 text-amber-300 bg-amber-500/10',
+      };
+    }
+    return {
+      icon: <Cloud className="w-3.5 h-3.5 text-emerald-400" />,
+      label: 'Sign In / Sync',
+      cls: 'border-emerald-500/30 text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20',
+    };
   })();
 
   return (
@@ -231,7 +254,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <Settings className="w-3.5 h-3.5" />
           </button>
 
-          {!isElectron && (
+          {!isElectron ? (
             <button
               onClick={onOpenDownloads}
               title="Download Orbit Hub for Windows & macOS"
@@ -240,16 +263,16 @@ export const AppShell: React.FC<AppShellProps> = ({
               <DownloadCloud className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Get Desktop App</span>
             </button>
+          ) : (
+            <button
+              onClick={onOpenUpdates}
+              title="Check for App Updates"
+              className="p-1.5 rounded-lg border border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-indigo-500/40 transition"
+              aria-label="Check for Updates"
+            >
+              <DownloadCloud className="w-3.5 h-3.5" />
+            </button>
           )}
-
-          <button
-            onClick={onOpenUpdates}
-            title={isElectron ? 'Check for App Updates' : 'Download Desktop App (Windows & macOS)'}
-            className="p-1.5 rounded-lg border border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-indigo-500/40 transition"
-            aria-label="Check for Updates"
-          >
-            <DownloadCloud className="w-3.5 h-3.5" />
-          </button>
 
           <button
             onClick={onToggleTheme}
@@ -297,6 +320,12 @@ export const AppShell: React.FC<AppShellProps> = ({
               <span className="text-[11px] font-semibold text-slate-200 max-w-[84px] truncate hidden sm:inline">
                 {activeProfile.name}
               </span>
+              {cloud.user && cloud.unlocked && (
+                <span
+                  className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"
+                  title={`Synced globally as ${cloud.user.email}`}
+                />
+              )}
             </button>
           )}
 
