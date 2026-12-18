@@ -32,6 +32,7 @@ import { HubHome } from './shell/HubHome';
 import { ProfileModal } from './shell/ProfileModal';
 import { SyncModal } from './shell/SyncModal';
 import { UpdateModal } from './shell/UpdateModal';
+import { DownloadAppsModal } from './shell/DownloadAppsModal';
 
 export default function App() {
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
@@ -47,6 +48,7 @@ export default function App() {
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
+  const [downloadsModalOpen, setDownloadsModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [privacyBlur, setPrivacyBlur] = useState(false);
@@ -337,6 +339,7 @@ export default function App() {
         onSelectApp={setActiveAppId}
         onOpenSync={() => setSyncModalOpen(true)}
         onOpenUpdates={() => setUpdateModalOpen(true)}
+        onOpenDownloads={() => setDownloadsModalOpen(true)}
         onOpenProfiles={() => setProfileModalOpen(true)}
       >
         {!activeProfile ? (
@@ -457,6 +460,7 @@ export default function App() {
       />
 
       <UpdateModal isOpen={updateModalOpen} onClose={() => setUpdateModalOpen(false)} />
+      <DownloadAppsModal isOpen={downloadsModalOpen} onClose={() => setDownloadsModalOpen(false)} />
     </>
   );
 }

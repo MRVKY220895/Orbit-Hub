@@ -48,6 +48,7 @@ interface AppShellProps {
   onSelectApp: (appId: string) => void;
   onOpenSync: () => void;
   onOpenUpdates: () => void;
+  onOpenDownloads: () => void;
   onOpenProfiles: () => void;
   children: React.ReactNode;
 }
@@ -65,6 +66,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   onSelectApp,
   onOpenSync,
   onOpenUpdates,
+  onOpenDownloads,
   onOpenProfiles,
   children,
 }) => {
@@ -72,7 +74,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [dockOrder, setDockOrder] = useState<string[]>(DEFAULT_DOCK_ORDER);
   const [pomo, setPomo] = useState<PomodoroState>(() => getPomodoroState());
   const [isOnline, setIsOnline] = useState<boolean>(() => navigator.onLine);
-  const [appVersion, setAppVersion] = useState<string>('3.14.0');
+  const [appVersion, setAppVersion] = useState<string>('3.14.1');
   const [railPinned, setRailPinned] = useState<boolean>(
     () => localStorage.getItem('orbitSidebarPinned') === '1'
   );
@@ -229,9 +231,20 @@ export const AppShell: React.FC<AppShellProps> = ({
             <Settings className="w-3.5 h-3.5" />
           </button>
 
+          {!isElectron && (
+            <button
+              onClick={onOpenDownloads}
+              title="Download Orbit Hub for Windows & macOS"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-indigo-500/35 bg-indigo-500/15 text-indigo-300 hover:bg-indigo-500/25 text-[11px] font-semibold transition cursor-pointer"
+            >
+              <DownloadCloud className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Get Desktop App</span>
+            </button>
+          )}
+
           <button
             onClick={onOpenUpdates}
-            title="Check for App Updates"
+            title={isElectron ? 'Check for App Updates' : 'Download Desktop App (Windows & macOS)'}
             className="p-1.5 rounded-lg border border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-indigo-500/40 transition"
             aria-label="Check for Updates"
           >

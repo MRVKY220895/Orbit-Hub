@@ -1,0 +1,80 @@
+name: Build & Publish Orbit Hub (Windows + macOS)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Build Web + Windows Setup (.exe)
+        env:
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+        run: |
+          npm run build
+          npx electron-builder --win nsis --publish never
+      - name: Prepare stable latest asset name
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem release\*.exe | Where-Object { $_.Name -notlike "*uninstaller*" } | Select-Object -First 1
+          if ($exe) { Copy-Item $exe.FullName "release\Orbit-Hub-Windows-Setup.exe" -Force }
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/Orbit-Hub-Windows-Setup.exe
+            release/Orbit Hub Setup *.exe
+          generate_release_notes: true
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Build Web + macOS (.dmg)
+        env:
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+        run: |
+          npm run build
+          npx electron-builder --mac dmg --publish never
+      - name: Prepare stable latest macOS asset names
+        run: |
+          for f in release/*arm64*.dmg; do [ -f "$f" ] && cp "$f" release/Orbit-Hub-macOS-AppleSilicon.dmg; done
+          for f in release/*.dmg; do
+            case "$f" in
+              *arm64*|*AppleSilicon*|*Intel*) ;;
+              *) cp "$f" release/Orbit-Hub-macOS-Intel.dmg ;;
+            esac
+          done
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/Orbit-Hub-macOS-AppleSilicon.dmg
+            release/Orbit-Hub-macOS-Intel.dmg
+            release/*.dmg
+          generate_release_notes: true
