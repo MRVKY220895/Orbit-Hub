@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   BookHeart,
   Film,
@@ -9,8 +9,29 @@ import {
   Sparkles,
   CheckCircle2,
   Calendar,
+  Search,
+  Loader2,
+  Pencil,
+  X,
 } from 'lucide-react';
 import type { JournalEntry, WatchlistItem } from '../types';
+
+const TMDB_API_KEY = '0311d306a1de012d77436452b3db98c4';
+const TMDB_POSTER_BASE = 'https://image.tmdb.org/t/p/w500';
+const TMDB_BACKDROP_BASE = 'https://image.tmdb.org/t/p/w780';
+
+interface TmdbSearchResult {
+  id: number;
+  media_type: 'movie' | 'tv' | 'person';
+  title?: string;
+  name?: string;
+  overview?: string;
+  poster_path?: string | null;
+  backdrop_path?: string | null;
+  release_date?: string;
+  first_air_date?: string;
+  vote_average?: number;
+}
 
 interface LifestylePanelProps {
   journalEntries: JournalEntry[];
@@ -37,7 +58,7 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
   onCreateTaskFromJournal,
   onNotify,
 }) => {
-  const [subTab, setSubTab] = useState<'journal' | 'watchlist'>('journal');
+  const [subTab, setSubTab] = useState<'journal' | 'watchlist'>('watchlist');
   const todayIso = new Date().toISOString().slice(0, 10);
 
   // ---- Daily Journal state ----
@@ -84,52 +105,170 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
     onNotify(`Saved Daily Journal for ${selectedDate}!`);
   };
 
-  // ---- Movies & Watchlist state ----
+  // ---- Movies & Watchlist + TMDB Live Search ----
+  const [tmdbQuery, setTmdbQuery] = useState('');
+  const [tmdbResults, setTmdbResults] = useState<TmdbSearchResult[]>([]);
+  const [tmdbLoading, setTmdbLoading] = useState(false);
+
+  const [editingWId, setEditingWId] = useState<string | null>(null);
   const [wTitle, setWTitle] = useState('');
   const [wKind, setWKind] = useState<WatchlistItem['kind']>('movie');
   const [wPlatform, setWPlatform] = useState<WatchlistItem['platform']>('Netflix');
   const [wStatus, setWStatus] = useState<WatchlistItem['status']>('want');
   const [wLink, setWLink] = useState('');
   const [wRecBy, setWRecBy] = useState('');
+  const [wPoster, setWPoster] = useState('');
+  const [wBackdrop, setWBackdrop] = useState('');
+  const [wOverview, setWOverview] = useState('');
+  const [wYear, setWYear] = useState('');
+  const [wTmdbRating, setWTmdbRating] = useState<number | undefined>(undefined);
   const [statusFilter, setStatusFilter] = useState<'all' | WatchlistItem['status']>('all');
 
-  const handleAddWatch = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!wTitle.trim()) return;
+  useEffect(() => {
+    const q = tmdbQuery.trim();
+    if (q.length < 2) {
+      setTmdbResults([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      setTmdbLoading(true);
+      try {
+        const res = await fetch(
+          `https://api.themoviedb.org/3/search/multi?api_key=${TMDB_API_KEY}&query=${encodeURIComponent(q)}&include_adult=false`
+        );
+        if (!res.ok) return;
+        const json = (await res.json()) as { results?: TmdbSearchResult[] };
+        if (!cancelled) {
+          setTmdbResults(
+            (json.results || [])
+              .filter((r) => r.media_type === 'movie' || r.media_type === 'tv')
+              .slice(0, 6)
+          );
+        }
+      } catch {
+        if (!cancelled) setTmdbResults([]);
+      } finally {
+        if (!cancelled) setTmdbLoading(false);
+      }
+    }, 350);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [tmdbQuery]);
+
+  const handleQuickAddFromTmdb = (r: TmdbSearchResult) => {
+    const title = r.title || r.name || 'Untitled';
+    const isTv = r.media_type === 'tv';
+    const year = (r.release_date || r.first_air_date || '').slice(0, 4);
     const item: WatchlistItem = {
       id: `watch_${Date.now().toString(36)}`,
-      title: wTitle.trim(),
-      kind: wKind,
+      title,
+      kind: isTv ? 'series' : 'movie',
       platform: wPlatform,
-      status: wStatus,
-      season: wKind === 'series' || wKind === 'anime' ? 1 : undefined,
-      episode: wKind === 'series' || wKind === 'anime' ? 1 : undefined,
+      status: 'want',
+      season: isTv ? 1 : undefined,
+      episode: isTv ? 1 : undefined,
       rating: 0,
-      link: wLink.trim() || undefined,
-      recommendedBy: wRecBy.trim() || undefined,
+      tmdbId: r.id,
+      tmdbRating: r.vote_average ? Math.round(r.vote_average * 10) / 10 : undefined,
+      releaseYear: year || undefined,
+      posterUrl: r.poster_path ? `${TMDB_POSTER_BASE}${r.poster_path}` : undefined,
+      backdropUrl: r.backdrop_path ? `${TMDB_BACKDROP_BASE}${r.backdrop_path}` : undefined,
+      overview: r.overview || undefined,
+      link: `https://www.themoviedb.org/${isTv ? 'tv' : 'movie'}/${r.id}`,
       updatedAt: new Date().toISOString(),
     };
     onSaveWatchlist([item, ...watchlist]);
+    setTmdbQuery('');
+    setTmdbResults([]);
+    onNotify(`Added "${title}" (${year || 'TMDB'}) to Watchlist!`);
+  };
+
+  const resetWatchForm = () => {
+    setEditingWId(null);
     setWTitle('');
+    setWKind('movie');
+    setWPlatform('Netflix');
+    setWStatus('want');
     setWLink('');
     setWRecBy('');
+    setWPoster('');
+    setWBackdrop('');
+    setWOverview('');
+    setWYear('');
+    setWTmdbRating(undefined);
+  };
+
+  const handleSaveWatch = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!wTitle.trim()) return;
+    if (editingWId) {
+      onSaveWatchlist(
+        watchlist.map((w) =>
+          w.id === editingWId
+            ? {
+                ...w,
+                title: wTitle.trim(),
+                kind: wKind,
+                platform: wPlatform,
+                status: wStatus,
+                link: wLink.trim() || undefined,
+                recommendedBy: wRecBy.trim() || undefined,
+                posterUrl: wPoster.trim() || w.posterUrl,
+                backdropUrl: wBackdrop.trim() || w.backdropUrl,
+                overview: wOverview.trim() || w.overview,
+                releaseYear: wYear.trim() || w.releaseYear,
+                tmdbRating: wTmdbRating ?? w.tmdbRating,
+                updatedAt: new Date().toISOString(),
+              }
+            : w
+        )
+      );
+      onNotify('Watchlist item updated');
+    } else {
+      const item: WatchlistItem = {
+        id: `watch_${Date.now().toString(36)}`,
+        title: wTitle.trim(),
+        kind: wKind,
+        platform: wPlatform,
+        status: wStatus,
+        season: wKind === 'series' || wKind === 'anime' ? 1 : undefined,
+        episode: wKind === 'series' || wKind === 'anime' ? 1 : undefined,
+        rating: 0,
+        link: wLink.trim() || undefined,
+        recommendedBy: wRecBy.trim() || undefined,
+        posterUrl: wPoster.trim() || undefined,
+        backdropUrl: wBackdrop.trim() || undefined,
+        overview: wOverview.trim() || undefined,
+        releaseYear: wYear.trim() || undefined,
+        tmdbRating: wTmdbRating,
+        updatedAt: new Date().toISOString(),
+      };
+      onSaveWatchlist([item, ...watchlist]);
+    }
+    resetWatchForm();
+  };
+
+  const startEditWatch = (w: WatchlistItem) => {
+    setEditingWId(w.id);
+    setWTitle(w.title);
+    setWKind(w.kind);
+    setWPlatform(w.platform);
+    setWStatus(w.status);
+    setWLink(w.link || '');
+    setWRecBy(w.recommendedBy || '');
+    setWPoster(w.posterUrl || '');
+    setWBackdrop(w.backdropUrl || '');
+    setWOverview(w.overview || '');
+    setWYear(w.releaseYear || '');
+    setWTmdbRating(w.tmdbRating);
   };
 
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-[#12151E] border border-white/8 w-fit">
-        <button
-          type="button"
-          onClick={() => setSubTab('journal')}
-          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
-            subTab === 'journal'
-              ? 'bg-emerald-500/20 text-emerald-300'
-              : 'text-slate-400 hover:text-white'
-          }`}
-        >
-          <BookHeart className="w-3.5 h-3.5" />
-          Daily Journal ({journalEntries.length})
-        </button>
         <button
           type="button"
           onClick={() => setSubTab('watchlist')}
@@ -141,6 +280,18 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
         >
           <Film className="w-3.5 h-3.5" />
           Movies &amp; Watchlist ({watchlist.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab('journal')}
+          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
+            subTab === 'journal'
+              ? 'bg-emerald-500/20 text-emerald-300'
+              : 'text-slate-400 hover:text-white'
+          }`}
+        >
+          <BookHeart className="w-3.5 h-3.5" />
+          Daily Journal ({journalEntries.length})
         </button>
       </div>
 
@@ -308,17 +459,87 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
         </div>
       )}
 
-      {/* ================= MOVIES & WATCHLIST ================= */}
+      {/* ================= MOVIES & WATCHLIST (TMDB POWERED!) ================= */}
       {subTab === 'watchlist' && (
         <div className="space-y-4">
+          {/* TMDB Live Movie & Series Search Bar */}
+          <div className="p-4 rounded-2xl bg-gradient-to-r from-indigo-500/10 via-[#12151E] to-purple-500/10 border border-indigo-500/30 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-bold text-indigo-300 flex items-center gap-1.5">
+                <Film className="w-4 h-4" />
+                Live TMDB Search — Auto-Fetch Posters, Ratings &amp; Synopsis
+              </div>
+              <span className="text-[10px] text-slate-400">Powered by TMDB v3</span>
+            </div>
+            <div className="relative">
+              <Search className="w-4 h-4 text-indigo-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                value={tmdbQuery}
+                onChange={(e) => setTmdbQuery(e.target.value)}
+                placeholder="Search any Movie, Web Series, or Anime on TMDB (e.g. Interstellar, Vikram, Breaking Bad)..."
+                className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-[#0B0D12] border border-indigo-500/30 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400"
+              />
+              {tmdbLoading && (
+                <Loader2 className="w-4 h-4 text-indigo-400 animate-spin absolute right-3.5 top-1/2 -translate-y-1/2" />
+              )}
+            </div>
+
+            {tmdbResults.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1">
+                {tmdbResults.map((r) => {
+                  const title = r.title || r.name || 'Untitled';
+                  const year = (r.release_date || r.first_air_date || '').slice(0, 4);
+                  return (
+                    <div
+                      key={`${r.media_type}_${r.id}`}
+                      className="p-2.5 rounded-xl bg-[#0B0D12] border border-white/10 flex gap-2.5 hover:border-indigo-400/60 transition"
+                    >
+                      {r.poster_path ? (
+                        <img
+                          src={`${TMDB_POSTER_BASE}${r.poster_path}`}
+                          alt={title}
+                          className="w-12 h-18 rounded-lg object-cover shrink-0"
+                        />
+                      ) : (
+                        <div className="w-12 h-18 rounded-lg bg-white/5 flex items-center justify-center text-slate-500 shrink-0">
+                          <Film className="w-4 h-4" />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1 flex flex-col justify-between">
+                        <div>
+                          <div className="text-xs font-bold text-white truncate">{title}</div>
+                          <div className="text-[10px] text-slate-400">
+                            {r.media_type === 'tv' ? 'SERIES' : 'MOVIE'} {year ? `· ${year}` : ''}
+                            {r.vote_average ? ` · ★ ${r.vote_average.toFixed(1)}` : ''}
+                          </div>
+                          {r.overview && (
+                            <p className="text-[10px] text-slate-500 line-clamp-2 mt-0.5">{r.overview}</p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleQuickAddFromTmdb(r)}
+                          className="mt-1.5 self-start px-2.5 py-1 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white text-[10px] font-bold cursor-pointer"
+                        >
+                          + Add to Watchlist
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Manual Add / Edit Form */}
           <form
-            onSubmit={handleAddWatch}
+            onSubmit={handleSaveWatch}
             className="p-4 rounded-2xl bg-[#12151E] border border-white/8 grid grid-cols-1 sm:grid-cols-6 gap-2"
           >
             <input
               value={wTitle}
               onChange={(e) => setWTitle(e.target.value)}
-              placeholder="Movie / Series Title"
+              placeholder={editingWId ? 'Edit Title' : 'Or add manually: Movie / Series Title'}
               className="sm:col-span-2 px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
               required
             />
@@ -355,12 +576,19 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
               <option value="completed">Completed</option>
               <option value="dropped">Dropped</option>
             </select>
-            <button
-              type="submit"
-              className="px-3 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" /> Add
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="submit"
+                className="flex-1 px-3 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" /> {editingWId ? 'Save' : 'Add'}
+              </button>
+              {editingWId && (
+                <button type="button" onClick={resetWatchForm} className="p-2 rounded-xl bg-white/8 text-slate-300 cursor-pointer">
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
             <input
               value={wLink}
               onChange={(e) => setWLink(e.target.value)}
@@ -402,69 +630,103 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
             {watchlist
               .filter((w) => statusFilter === 'all' || w.status === statusFilter)
               .map((w) => (
-                <div key={w.id} className="p-4 rounded-2xl bg-[#12151E] border border-white/10 space-y-2.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="text-sm font-bold text-white">{w.title}</div>
-                      <div className="text-[11px] text-slate-400 mt-0.5">
-                        {w.kind.toUpperCase()} · {w.platform}
-                        {w.recommendedBy ? ` · Rec: ${w.recommendedBy}` : ''}
+                <div key={w.id} className="rounded-2xl bg-[#12151E] border border-white/10 overflow-hidden flex flex-col justify-between">
+                  <div className="p-3.5 flex gap-3">
+                    {w.posterUrl ? (
+                      <img
+                        src={w.posterUrl}
+                        alt={w.title}
+                        className="w-16 h-24 rounded-xl object-cover border border-white/10 shrink-0"
+                      />
+                    ) : (
+                      <div className="w-16 h-24 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-slate-500 shrink-0">
+                        <Film className="w-6 h-6" />
                       </div>
+                    )}
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-start justify-between gap-1">
+                        <div className="text-sm font-bold text-white leading-tight">{w.title}</div>
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => startEditWatch(w)}
+                            className="p-1 text-slate-400 hover:text-white cursor-pointer"
+                            title="Edit"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onSaveWatchlist(watchlist.filter((x) => x.id !== w.id))}
+                            className="p-1 text-slate-500 hover:text-rose-400 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                      <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-1.5">
+                        <span>{w.kind.toUpperCase()}</span>
+                        {w.releaseYear && <span>· {w.releaseYear}</span>}
+                        <span>· {w.platform}</span>
+                        {w.tmdbRating ? (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 font-bold text-[10px]">
+                            TMDB ★ {w.tmdbRating}
+                          </span>
+                        ) : null}
+                      </div>
+                      {w.overview && (
+                        <p className="text-[11px] text-slate-400 line-clamp-2">{w.overview}</p>
+                      )}
+                      {w.recommendedBy && (
+                        <div className="text-[10px] text-indigo-300">Note: {w.recommendedBy}</div>
+                      )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => onSaveWatchlist(watchlist.filter((x) => x.id !== w.id))}
-                      className="p-1 text-slate-500 hover:text-rose-400 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
                   </div>
 
-                  {/* Episode Tracker for Series/Anime */}
-                  {(w.kind === 'series' || w.kind === 'anime') && (
-                    <div className="flex items-center gap-2 text-xs text-slate-300">
-                      <span className="font-mono bg-[#0B0D12] px-2 py-0.5 rounded-lg border border-white/8">
-                        S{w.season || 1} · E{w.episode || 1}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onSaveWatchlist(
-                            watchlist.map((x) =>
-                              x.id === w.id ? { ...x, episode: (x.episode || 0) + 1, status: 'watching' } : x
-                            )
-                          )
-                        }
-                        className="px-2 py-0.5 rounded-lg bg-indigo-500/20 text-indigo-300 text-[11px] font-bold cursor-pointer"
-                      >
-                        +1 Ep
-                      </button>
-                    </div>
-                  )}
-
-                  {/* Star Rating + Status */}
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/6">
-                    <div className="flex items-center gap-0.5">
-                      {[1, 2, 3, 4, 5].map((star) => (
-                        <button
-                          key={star}
-                          type="button"
-                          onClick={() =>
-                            onSaveWatchlist(
-                              watchlist.map((x) => (x.id === w.id ? { ...x, rating: star } : x))
-                            )
-                          }
-                          className="cursor-pointer"
-                        >
-                          <Star
-                            className={`w-3.5 h-3.5 ${
-                              star <= (w.rating || 0)
-                                ? 'text-amber-400 fill-amber-400'
-                                : 'text-slate-600'
-                            }`}
-                          />
-                        </button>
-                      ))}
+                  <div className="px-3.5 py-2.5 bg-[#0B0D12]/60 border-t border-white/6 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      {(w.kind === 'series' || w.kind === 'anime') && (
+                        <div className="flex items-center gap-1 text-[11px] text-slate-300">
+                          <span className="font-mono bg-[#12151E] px-1.5 py-0.5 rounded border border-white/8">
+                            S{w.season || 1}E{w.episode || 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onSaveWatchlist(
+                                watchlist.map((x) =>
+                                  x.id === w.id ? { ...x, episode: (x.episode || 0) + 1, status: 'watching' } : x
+                                )
+                              )
+                            }
+                            className="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-bold cursor-pointer"
+                          >
+                            +1
+                          </button>
+                        </div>
+                      )}
+                      <div className="flex items-center gap-0.5">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <button
+                            key={star}
+                            type="button"
+                            onClick={() =>
+                              onSaveWatchlist(
+                                watchlist.map((x) => (x.id === w.id ? { ...x, rating: star } : x))
+                              )
+                            }
+                            className="cursor-pointer"
+                          >
+                            <Star
+                              className={`w-3.5 h-3.5 ${
+                                star <= (w.rating || 0)
+                                  ? 'text-amber-400 fill-amber-400'
+                                  : 'text-slate-600'
+                              }`}
+                            />
+                          </button>
+                        ))}
+                      </div>
                     </div>
 
                     <div className="flex items-center gap-1.5">
@@ -477,7 +739,7 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
                             )
                           )
                         }
-                        className="px-2 py-0.5 rounded-lg bg-[#0B0D12] border border-white/10 text-[10px] text-slate-200"
+                        className="px-2 py-0.5 rounded-lg bg-[#12151E] border border-white/10 text-[10px] text-slate-200"
                       >
                         <option value="want">Want</option>
                         <option value="watching">Watching</option>
@@ -498,11 +760,6 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
                   </div>
                 </div>
               ))}
-            {watchlist.length === 0 && (
-              <div className="md:col-span-2 lg:col-span-3 p-8 text-center rounded-2xl border border-dashed border-white/10 text-xs text-slate-500">
-                Your watchlist is empty. Add movies, series, anime, or documentaries to track!
-              </div>
-            )}
           </div>
         </div>
       )}

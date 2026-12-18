@@ -319,6 +319,18 @@ export interface StaffPaymentLog {
   loggedToLedger?: boolean;
 }
 
+export type StaffLeaveType = 'sick' | 'planned' | 'unplanned' | 'half_day';
+
+export interface StaffLeaveRecord {
+  id: string;
+  /** YYYY-MM-DD */
+  date: string;
+  type: StaffLeaveType;
+  /** 'included' = Paid leave (no salary cut); 'deducted' = Cut from monthly salary */
+  salaryImpact: 'included' | 'deducted';
+  note?: string;
+}
+
 export interface HomeStaffMember {
   id: string;
   name: string;
@@ -328,9 +340,14 @@ export interface HomeStaffMember {
   monthlySalary: number;
   /** 1..31 */
   payDay: number;
+  /** Free paid leaves allowed per month before deductions apply (default 2) */
+  allowedPaidLeavesPerMonth?: number;
+  /** Working days divisor for per-day rate (default 30) */
+  workingDaysPerMonth?: number;
   account?: string;
   active: boolean;
   leavesThisMonth?: number;
+  leaveRecords?: StaffLeaveRecord[];
   notes?: string;
   payments: StaffPaymentLog[];
   updatedAt: string;

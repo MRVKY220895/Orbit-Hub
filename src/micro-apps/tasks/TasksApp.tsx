@@ -855,7 +855,7 @@ export const TasksApp: React.FC<MicroAppProps> = ({
             onConvertScratchToTask={handleConvertScratchToTask}
             onSendScratchToNote={handleSendScratchToNote}
           />
-        ) : (
+        ) : tab === 'tasks' ? (
           <>
             {/* Compact KPI Strip + Search / Priority Filter */}
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1296,15 +1296,19 @@ export const TasksApp: React.FC<MicroAppProps> = ({
               </div>
             )}
           </>
-        )}
+        ) : null}
 
         {tab === 'shopping' && (
           <HomeShopPanel
             groceryItems={db.groceryItems || []}
             wishlistItems={db.wishlistItems || []}
+            wishlistMembers={db.wishlistMembers || []}
             recipes={db.recipes || []}
             onSaveGrocery={(groceryItems) => persistPatch((curr) => ({ ...curr, groceryItems }))}
             onSaveWishlist={(wishlistItems) => persistPatch((curr) => ({ ...curr, wishlistItems }))}
+            onSaveWishlistMembers={(wishlistMembers) =>
+              persistPatch((curr) => ({ ...curr, wishlistMembers }))
+            }
             onSaveRecipes={(recipes) => persistPatch((curr) => ({ ...curr, recipes }))}
             onLogExpenseToFinance={async (payload) => {
               await logCrossAppExpenseToFinance(profile.id, payload);

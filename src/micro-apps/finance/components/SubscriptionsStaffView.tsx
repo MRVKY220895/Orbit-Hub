@@ -13,10 +13,16 @@ import {
   PauseCircle,
   PlayCircle,
   Phone,
+  Pencil,
+  X,
+  CalendarCheck2,
+  Calculator,
 } from 'lucide-react';
 import type {
   HomeStaffMember,
   InvoiceRecord,
+  StaffLeaveRecord,
+  StaffLeaveType,
   SubscriptionItem,
 } from '../types';
 
@@ -59,6 +65,58 @@ const monthlyEquivalent = (s: SubscriptionItem): number => {
   }
 };
 
+function computeMonthlyStaffSalary(member: HomeStaffMember, monthKey: string) {
+  const workingDays = Math.max(1, member.workingDaysPerMonth || 30);
+  const perDayRate = (member.monthlySalary || 0) / workingDays;
+  const monthLeaves = (member.leaveRecords || []).filter((l) => l.date.startsWith(monthKey));
+
+  let paidLeaveDays = 0;
+  let deductedLeaveDays = 0;
+  let sickDays = 0;
+  let plannedDays = 0;
+
+  for (const l of monthLeaves) {
+    const weight = l.type === 'half_day' ? 0.5 : 1;
+    if (l.type === 'sick') sickDays += weight;
+    if (l.type === 'planned') plannedDays += weight;
+    if (l.salaryImpact === 'included') {
+      paidLeaveDays += weight;
+    } else {
+      deductedLeaveDays += weight;
+    }
+  }
+
+  const allowedPaid = member.allowedPaidLeavesPerMonth ?? 2;
+  const extraUnpaidFromPaidBucket = Math.max(0, paidLeaveDays - allowedPaid);
+  const totalBillableDeductionDays = deductedLeaveDays + extraUnpaidFromPaidBucket;
+  const deductionAmount = Math.round(totalBillableDeductionDays * perDayRate);
+  const netPayable = Math.max(0, Math.round((member.monthlySalary || 0) - deductionAmount));
+  const totalLeaveDays = paidLeaveDays + deductedLeaveDays;
+  const presentDays = Math.max(0, workingDays - totalLeaveDays);
+
+  return {
+    workingDays,
+    perDayRate,
+    monthLeaves,
+    paidLeaveDays,
+    deductedLeaveDays,
+    sickDays,
+    plannedDays,
+    allowedPaid,
+    totalBillableDeductionDays,
+    deductionAmount,
+    netPayable,
+    presentDays,
+  };
+}
+
+const LEAVE_LABELS: Record<StaffLeaveType, string> = {
+  sick: 'Sick Leave',
+  planned: 'Planned Leave',
+  unplanned: 'Unplanned',
+  half_day: 'Half Day (0.5d)',
+};
+
 export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
   currency,
   accounts,
@@ -72,12 +130,12 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
 }) => {
   const [subTab, setSubTab] = useState<'subscriptions' | 'staff' | 'invoices'>('subscriptions');
   const todayIso = new Date().toISOString().slice(0, 10);
-  const currentMonthKey = todayIso.slice(0, 7);
+  const [selectedMonth, setSelectedMonth] = useState(todayIso.slice(0, 7));
   const defaultAccount = accounts[0] || 'Primary Bank';
 
-  // ---- Subscription Form ----
+  // ---- Subscription Form + Edit ----
+  const [editingSubId, setEditingSubId] = useState<string | null>(null);
   const [subName, setSubName] = useState('');
-  const [subProvider, setSubProvider] = useState('');
   const [subCat, setSubCat] = useState<SubscriptionItem['category']>('OTT / Streaming');
   const [subAmount, setSubAmount] = useState('');
   const [subCycle, setSubCycle] = useState<SubscriptionItem['billingCycle']>('monthly');
@@ -85,16 +143,26 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
   const [subAccount, setSubAccount] = useState(defaultAccount);
   const [subUrl, setSubUrl] = useState('');
 
-  // ---- Home Staff Form ----
+  // ---- Home Staff Form + Edit ----
+  const [editingStaffId, setEditingStaffId] = useState<string | null>(null);
   const [staffName, setStaffName] = useState('');
   const [staffRole, setStaffRole] = useState<HomeStaffMember['role']>('Maid / Housekeeping');
   const [staffPhone, setStaffPhone] = useState('');
   const [staffUpi, setStaffUpi] = useState('');
   const [staffSalary, setStaffSalary] = useState('');
   const [staffPayDay, setStaffPayDay] = useState('1');
+  const [staffAllowedLeaves, setStaffAllowedLeaves] = useState('2');
   const [staffAccount, setStaffAccount] = useState(defaultAccount);
 
-  // ---- Invoice Form ----
+  // Per-staff leave entry UI state
+  const [expandedAttendanceId, setExpandedAttendanceId] = useState<string | null>(null);
+  const [leaveDate, setLeaveDate] = useState(todayIso);
+  const [leaveType, setLeaveType] = useState<StaffLeaveType>('sick');
+  const [leaveImpact, setLeaveImpact] = useState<'included' | 'deducted'>('included');
+  const [leaveNote, setLeaveNote] = useState('');
+
+  // ---- Invoice Form + Edit ----
+  const [editingInvId, setEditingInvId] = useState<string | null>(null);
   const [invNo, setInvNo] = useState('');
   const [invVendor, setInvVendor] = useState('');
   const [invCat, setInvCat] = useState('Bills');
@@ -109,111 +177,308 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
     () => subscriptions.reduce((sum, s) => sum + monthlyEquivalent(s), 0),
     [subscriptions]
   );
-  const monthlyStaffBurn = useMemo(
-    () => homeStaff.filter((s) => s.active).reduce((sum, s) => sum + (s.monthlySalary || 0), 0),
-    [homeStaff]
+  const monthlyStaffNetBurn = useMemo(
+    () =>
+      homeStaff
+        .filter((s) => s.active)
+        .reduce((sum, s) => sum + computeMonthlyStaffSalary(s, selectedMonth).netPayable, 0),
+    [homeStaff, selectedMonth]
   );
   const unpaidInvoicesTotal = useMemo(
     () => invoices.filter((i) => i.status === 'unpaid').reduce((sum, i) => sum + (i.amount || 0), 0),
     [invoices]
   );
 
-  const handleAddSub = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!subName.trim() || !Number(subAmount)) return;
-    const item: SubscriptionItem = {
-      id: `sub_${Date.now().toString(36)}`,
-      name: subName.trim(),
-      provider: subProvider.trim() || undefined,
-      category: subCat,
-      amount: Number(subAmount),
-      billingCycle: subCycle,
-      nextRenewalDate: subRenewal || todayIso,
-      account: subAccount || defaultAccount,
-      status: 'active',
-      url: subUrl.trim() || undefined,
-      autoSyncCalendar: true,
-      updatedAt: new Date().toISOString(),
-    };
-    onSaveSubscriptions([item, ...subscriptions]);
+  // ---- Subscription handlers ----
+  const resetSubForm = () => {
+    setEditingSubId(null);
     setSubName('');
-    setSubProvider('');
+    setSubCat('OTT / Streaming');
     setSubAmount('');
+    setSubCycle('monthly');
+    setSubRenewal(todayIso);
+    setSubAccount(defaultAccount);
     setSubUrl('');
   };
 
-  const handleAddStaff = (e: React.FormEvent) => {
+  const handleSaveSub = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!staffName.trim() || !Number(staffSalary)) return;
-    const member: HomeStaffMember = {
-      id: `staff_${Date.now().toString(36)}`,
-      name: staffName.trim(),
-      role: staffRole,
-      phone: staffPhone.trim() || undefined,
-      upiId: staffUpi.trim() || undefined,
-      monthlySalary: Number(staffSalary),
-      payDay: Math.min(31, Math.max(1, Number(staffPayDay) || 1)),
-      account: staffAccount || defaultAccount,
-      active: true,
-      leavesThisMonth: 0,
-      payments: [],
-      updatedAt: new Date().toISOString(),
-    };
-    onSaveHomeStaff([member, ...homeStaff]);
+    if (!subName.trim() || !Number(subAmount)) return;
+    if (editingSubId) {
+      onSaveSubscriptions(
+        subscriptions.map((s) =>
+          s.id === editingSubId
+            ? {
+                ...s,
+                name: subName.trim(),
+                category: subCat,
+                amount: Number(subAmount),
+                billingCycle: subCycle,
+                nextRenewalDate: subRenewal || todayIso,
+                account: subAccount || defaultAccount,
+                url: subUrl.trim() || undefined,
+                updatedAt: new Date().toISOString(),
+              }
+            : s
+        )
+      );
+    } else {
+      const item: SubscriptionItem = {
+        id: `sub_${Date.now().toString(36)}`,
+        name: subName.trim(),
+        category: subCat,
+        amount: Number(subAmount),
+        billingCycle: subCycle,
+        nextRenewalDate: subRenewal || todayIso,
+        account: subAccount || defaultAccount,
+        status: 'active',
+        url: subUrl.trim() || undefined,
+        autoSyncCalendar: true,
+        updatedAt: new Date().toISOString(),
+      };
+      onSaveSubscriptions([item, ...subscriptions]);
+    }
+    resetSubForm();
+  };
+
+  const startEditSub = (s: SubscriptionItem) => {
+    setEditingSubId(s.id);
+    setSubName(s.name);
+    setSubCat(s.category);
+    setSubAmount(String(s.amount));
+    setSubCycle(s.billingCycle);
+    setSubRenewal(s.nextRenewalDate);
+    setSubAccount(s.account || defaultAccount);
+    setSubUrl(s.url || '');
+  };
+
+  // ---- Home Staff handlers ----
+  const resetStaffForm = () => {
+    setEditingStaffId(null);
     setStaffName('');
+    setStaffRole('Maid / Housekeeping');
     setStaffPhone('');
     setStaffUpi('');
     setStaffSalary('');
+    setStaffPayDay('1');
+    setStaffAllowedLeaves('2');
+    setStaffAccount(defaultAccount);
   };
 
-  const handlePayStaffThisMonth = (member: HomeStaffMember) => {
-    const alreadyPaid = member.payments.some((p) => p.monthKey === currentMonthKey);
+  const handleSaveStaff = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!staffName.trim() || !Number(staffSalary)) return;
+    if (editingStaffId) {
+      onSaveHomeStaff(
+        homeStaff.map((m) =>
+          m.id === editingStaffId
+            ? {
+                ...m,
+                name: staffName.trim(),
+                role: staffRole,
+                phone: staffPhone.trim() || undefined,
+                upiId: staffUpi.trim() || undefined,
+                monthlySalary: Number(staffSalary),
+                payDay: Math.min(31, Math.max(1, Number(staffPayDay) || 1)),
+                allowedPaidLeavesPerMonth: Math.max(0, Number(staffAllowedLeaves) || 0),
+                account: staffAccount || defaultAccount,
+                updatedAt: new Date().toISOString(),
+              }
+            : m
+        )
+      );
+    } else {
+      const member: HomeStaffMember = {
+        id: `staff_${Date.now().toString(36)}`,
+        name: staffName.trim(),
+        role: staffRole,
+        phone: staffPhone.trim() || undefined,
+        upiId: staffUpi.trim() || undefined,
+        monthlySalary: Number(staffSalary),
+        payDay: Math.min(31, Math.max(1, Number(staffPayDay) || 1)),
+        allowedPaidLeavesPerMonth: Math.max(0, Number(staffAllowedLeaves) || 0),
+        workingDaysPerMonth: 30,
+        account: staffAccount || defaultAccount,
+        active: true,
+        leaveRecords: [],
+        payments: [],
+        updatedAt: new Date().toISOString(),
+      };
+      onSaveHomeStaff([member, ...homeStaff]);
+    }
+    resetStaffForm();
+  };
+
+  const startEditStaff = (m: HomeStaffMember) => {
+    setEditingStaffId(m.id);
+    setStaffName(m.name);
+    setStaffRole(m.role);
+    setStaffPhone(m.phone || '');
+    setStaffUpi(m.upiId || '');
+    setStaffSalary(String(m.monthlySalary));
+    setStaffPayDay(String(m.payDay));
+    setStaffAllowedLeaves(String(m.allowedPaidLeavesPerMonth ?? 2));
+    setStaffAccount(m.account || defaultAccount);
+  };
+
+  const handleAddLeaveRecord = (memberId: string) => {
+    if (!leaveDate) return;
+    const rec: StaffLeaveRecord = {
+      id: `lv_${Date.now().toString(36)}`,
+      date: leaveDate,
+      type: leaveType,
+      salaryImpact: leaveImpact,
+      note: leaveNote.trim() || undefined,
+    };
+    onSaveHomeStaff(
+      homeStaff.map((m) =>
+        m.id === memberId
+          ? {
+              ...m,
+              leaveRecords: [rec, ...(m.leaveRecords || []).filter((x) => x.date !== leaveDate)],
+              updatedAt: new Date().toISOString(),
+            }
+          : m
+      )
+    );
+    setLeaveNote('');
+  };
+
+  const handleToggleLeaveImpact = (memberId: string, leaveId: string) => {
+    onSaveHomeStaff(
+      homeStaff.map((m) =>
+        m.id === memberId
+          ? {
+              ...m,
+              leaveRecords: (m.leaveRecords || []).map((l) =>
+                l.id === leaveId
+                  ? { ...l, salaryImpact: l.salaryImpact === 'included' ? 'deducted' : 'included' }
+                  : l
+              ),
+              updatedAt: new Date().toISOString(),
+            }
+          : m
+      )
+    );
+  };
+
+  const handleRemoveLeaveRecord = (memberId: string, leaveId: string) => {
+    onSaveHomeStaff(
+      homeStaff.map((m) =>
+        m.id === memberId
+          ? {
+              ...m,
+              leaveRecords: (m.leaveRecords || []).filter((l) => l.id !== leaveId),
+              updatedAt: new Date().toISOString(),
+            }
+          : m
+      )
+    );
+  };
+
+  const handlePayStaffForMonth = (member: HomeStaffMember) => {
+    const alreadyPaid = member.payments.some((p) => p.monthKey === selectedMonth);
     if (alreadyPaid) return;
+    const calc = computeMonthlyStaffSalary(member, selectedMonth);
     const payment = {
       id: `pay_${Date.now().toString(36)}`,
-      monthKey: currentMonthKey,
-      amount: member.monthlySalary,
+      monthKey: selectedMonth,
+      amount: calc.netPayable,
       paidDate: todayIso,
+      note:
+        calc.deductionAmount > 0
+          ? `Base ${formatMoney(member.monthlySalary, currency)} − Leave Deduction ${formatMoney(calc.deductionAmount, currency)}`
+          : 'Full salary (no deductions)',
       loggedToLedger: true,
     };
-    const next = homeStaff.map((m) =>
-      m.id === member.id
-        ? { ...m, payments: [payment, ...m.payments], updatedAt: new Date().toISOString() }
-        : m
+    onSaveHomeStaff(
+      homeStaff.map((m) =>
+        m.id === member.id
+          ? { ...m, payments: [payment, ...m.payments], updatedAt: new Date().toISOString() }
+          : m
+      )
     );
-    onSaveHomeStaff(next);
     onLogExpenseToLedger({
-      amount: member.monthlySalary,
+      amount: calc.netPayable,
       category: 'Home Staff',
       subCategory: member.role,
       account: member.account || defaultAccount,
-      notes: `${member.name} (${member.role}) — ${currentMonthKey} Salary`,
+      notes: `${member.name} (${member.role}) — ${selectedMonth} Net Salary${
+        calc.deductionAmount > 0 ? ` (after ₹${calc.deductionAmount} leave deduction)` : ''
+      }`,
     });
   };
 
-  const handleAddInvoice = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!invVendor.trim() || !Number(invAmount)) return;
-    const rec: InvoiceRecord = {
-      id: `inv_${Date.now().toString(36)}`,
-      invoiceNo: invNo.trim() || undefined,
-      vendor: invVendor.trim(),
-      category: invCat.trim() || 'Bills',
-      amount: Number(invAmount),
-      issueDate: invIssue || todayIso,
-      dueDate: invDue || undefined,
-      status: invStatus,
-      attachmentName: invFile?.name,
-      attachmentDataUrl: invFile?.dataUrl,
-      loggedToLedger: false,
-      updatedAt: new Date().toISOString(),
-    };
-    onSaveInvoices([rec, ...invoices]);
+  // ---- Invoice handlers ----
+  const resetInvForm = () => {
+    setEditingInvId(null);
     setInvNo('');
     setInvVendor('');
+    setInvCat('Bills');
     setInvAmount('');
+    setInvIssue(todayIso);
     setInvDue('');
+    setInvStatus('unpaid');
     setInvFile(null);
+  };
+
+  const handleSaveInvoice = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!invVendor.trim() || !Number(invAmount)) return;
+    if (editingInvId) {
+      onSaveInvoices(
+        invoices.map((inv) =>
+          inv.id === editingInvId
+            ? {
+                ...inv,
+                invoiceNo: invNo.trim() || undefined,
+                vendor: invVendor.trim(),
+                category: invCat.trim() || 'Bills',
+                amount: Number(invAmount),
+                issueDate: invIssue || todayIso,
+                dueDate: invDue || undefined,
+                status: invStatus,
+                attachmentName: invFile?.name ?? inv.attachmentName,
+                attachmentDataUrl: invFile?.dataUrl ?? inv.attachmentDataUrl,
+                updatedAt: new Date().toISOString(),
+              }
+            : inv
+        )
+      );
+    } else {
+      const rec: InvoiceRecord = {
+        id: `inv_${Date.now().toString(36)}`,
+        invoiceNo: invNo.trim() || undefined,
+        vendor: invVendor.trim(),
+        category: invCat.trim() || 'Bills',
+        amount: Number(invAmount),
+        issueDate: invIssue || todayIso,
+        dueDate: invDue || undefined,
+        status: invStatus,
+        attachmentName: invFile?.name,
+        attachmentDataUrl: invFile?.dataUrl,
+        loggedToLedger: false,
+        updatedAt: new Date().toISOString(),
+      };
+      onSaveInvoices([rec, ...invoices]);
+    }
+    resetInvForm();
+  };
+
+  const startEditInvoice = (inv: InvoiceRecord) => {
+    setEditingInvId(inv.id);
+    setInvNo(inv.invoiceNo || '');
+    setInvVendor(inv.vendor);
+    setInvCat(inv.category);
+    setInvAmount(String(inv.amount));
+    setInvIssue(inv.issueDate);
+    setInvDue(inv.dueDate || '');
+    setInvStatus(inv.status);
+    setInvFile(
+      inv.attachmentDataUrl
+        ? { name: inv.attachmentName || 'Attachment', dataUrl: inv.attachmentDataUrl }
+        : null
+    );
   };
 
   const handleInvoiceFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -251,15 +516,14 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
 
         <div className="p-4 rounded-2xl bg-[#12151E] border border-white/8">
           <div className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
-            Monthly Home Staff Payroll
+            Net Home Staff Payroll ({selectedMonth})
           </div>
           <div className="text-2xl font-extrabold text-indigo-400 mt-1">
-            {formatMoney(monthlyStaffBurn, currency)}
-            <span className="text-xs font-medium text-slate-400"> / mo</span>
+            {formatMoney(monthlyStaffNetBurn, currency)}
           </div>
           <div className="text-[11px] text-slate-500 mt-0.5">
             {homeStaff.filter((s) => s.active).length} active staff ·{' '}
-            {homeStaff.filter((s) => s.active && s.payments.some((p) => p.monthKey === currentMonthKey)).length} paid this month
+            {homeStaff.filter((s) => s.active && s.payments.some((p) => p.monthKey === selectedMonth)).length} paid
           </div>
         </div>
 
@@ -276,51 +540,65 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
         </div>
       </div>
 
-      {/* Sub-Tab Bar */}
-      <div className="flex flex-wrap items-center gap-2 p-1 rounded-2xl bg-[#12151E] border border-white/8 w-fit">
-        <button
-          type="button"
-          onClick={() => setSubTab('subscriptions')}
-          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
-            subTab === 'subscriptions'
-              ? 'bg-emerald-500/20 text-emerald-300'
-              : 'text-slate-400 hover:text-white'
-          }`}
-        >
-          <Repeat className="w-3.5 h-3.5" />
-          Subscriptions ({subscriptions.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setSubTab('staff')}
-          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
-            subTab === 'staff'
-              ? 'bg-indigo-500/20 text-indigo-300'
-              : 'text-slate-400 hover:text-white'
-          }`}
-        >
-          <Users className="w-3.5 h-3.5" />
-          Home Staff ({homeStaff.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setSubTab('invoices')}
-          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
-            subTab === 'invoices'
-              ? 'bg-amber-500/20 text-amber-300'
-              : 'text-slate-400 hover:text-white'
-          }`}
-        >
-          <FileText className="w-3.5 h-3.5" />
-          Invoices &amp; Receipts ({invoices.length})
-        </button>
+      {/* Sub-Tab Bar + Month Picker */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2 p-1 rounded-2xl bg-[#12151E] border border-white/8 w-fit">
+          <button
+            type="button"
+            onClick={() => setSubTab('subscriptions')}
+            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
+              subTab === 'subscriptions'
+                ? 'bg-emerald-500/20 text-emerald-300'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <Repeat className="w-3.5 h-3.5" />
+            Subscriptions ({subscriptions.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('staff')}
+            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
+              subTab === 'staff'
+                ? 'bg-indigo-500/20 text-indigo-300'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5" />
+            Home Staff &amp; Attendance ({homeStaff.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('invoices')}
+            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
+              subTab === 'invoices'
+                ? 'bg-amber-500/20 text-amber-300'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <FileText className="w-3.5 h-3.5" />
+            Invoices &amp; Receipts ({invoices.length})
+          </button>
+        </div>
+
+        {subTab === 'staff' && (
+          <div className="flex items-center gap-2 text-xs text-slate-400">
+            <span>Payroll Month:</span>
+            <input
+              type="month"
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              className="px-3 py-1.5 rounded-xl bg-[#12151E] border border-white/10 text-xs text-white"
+            />
+          </div>
+        )}
       </div>
 
       {/* ================= SUBSCRIPTIONS ================= */}
       {subTab === 'subscriptions' && (
         <div className="space-y-4">
           <form
-            onSubmit={handleAddSub}
+            onSubmit={handleSaveSub}
             className="p-4 rounded-2xl bg-[#12151E] border border-white/8 grid grid-cols-1 sm:grid-cols-6 gap-2.5"
           >
             <input
@@ -382,14 +660,25 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
               value={subUrl}
               onChange={(e) => setSubUrl(e.target.value)}
               placeholder="Manage URL (optional)"
-              className="sm:col-span-3 px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              className="sm:col-span-2 px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
             />
-            <button
-              type="submit"
-              className="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" /> Add Sub
-            </button>
+            <div className="sm:col-span-2 flex items-center gap-2">
+              <button
+                type="submit"
+                className="flex-1 px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" /> {editingSubId ? 'Update Sub' : 'Add Sub'}
+              </button>
+              {editingSubId && (
+                <button
+                  type="button"
+                  onClick={resetSubForm}
+                  className="px-3 py-2 rounded-xl bg-white/8 text-slate-300 text-xs cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           </form>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -441,7 +730,7 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
                       }
                       className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
                     >
-                      <ArrowUpRight className="w-3 h-3" /> Log Payment to Ledger
+                      <ArrowUpRight className="w-3 h-3" /> Log Payment
                     </button>
                     <button
                       type="button"
@@ -469,14 +758,24 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
                         <ExternalLink className="w-3 h-3" /> Manage
                       </a>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => onSaveSubscriptions(subscriptions.filter((x) => x.id !== s.id))}
-                      className="ml-auto p-1.5 rounded-lg text-slate-500 hover:text-rose-400 cursor-pointer"
-                      title="Delete"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="ml-auto flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => startEditSub(s)}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/8 cursor-pointer"
+                        title="Edit Subscription"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onSaveSubscriptions(subscriptions.filter((x) => x.id !== s.id))}
+                        className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 cursor-pointer"
+                        title="Delete"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))
@@ -485,11 +784,11 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
         </div>
       )}
 
-      {/* ================= HOME STAFF ================= */}
+      {/* ================= HOME STAFF + ATTENDANCE & SALARY CALCULATOR ================= */}
       {subTab === 'staff' && (
         <div className="space-y-4">
           <form
-            onSubmit={handleAddStaff}
+            onSubmit={handleSaveStaff}
             className="p-4 rounded-2xl bg-[#12151E] border border-white/8 grid grid-cols-1 sm:grid-cols-6 gap-2.5"
           >
             <input
@@ -529,6 +828,17 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
               value={staffPayDay}
               onChange={(e) => setStaffPayDay(e.target.value)}
               placeholder="Pay Day (1-31)"
+              title="Pay Day of Month"
+              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+            />
+            <input
+              type="number"
+              min="0"
+              max="15"
+              value={staffAllowedLeaves}
+              onChange={(e) => setStaffAllowedLeaves(e.target.value)}
+              placeholder="Free Paid Leaves/mo"
+              title="Allowed Paid Leaves per Month"
               className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
             />
             <input
@@ -546,42 +856,59 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
             <select
               value={staffAccount}
               onChange={(e) => setStaffAccount(e.target.value)}
-              className="sm:col-span-3 px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
             >
               {(accounts.length > 0 ? accounts : [defaultAccount]).map((acc) => (
                 <option key={acc} value={acc}>
-                  Pay from: {acc}
+                  {acc}
                 </option>
               ))}
             </select>
-            <button
-              type="submit"
-              className="px-3 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" /> Add Staff
-            </button>
+            <div className="sm:col-span-2 flex items-center gap-2">
+              <button
+                type="submit"
+                className="flex-1 px-3 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" /> {editingStaffId ? 'Update Staff' : 'Add Staff'}
+              </button>
+              {editingStaffId && (
+                <button
+                  type="button"
+                  onClick={resetStaffForm}
+                  className="px-3 py-2 rounded-xl bg-white/8 text-slate-300 text-xs cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           </form>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="space-y-3">
             {homeStaff.length === 0 ? (
-              <div className="md:col-span-2 p-8 text-center rounded-2xl border border-dashed border-white/10 text-xs text-slate-500">
-                No home staff added yet. Track maid, cook, driver, car wash salaries, leaves &amp; 1-click ledger payouts!
+              <div className="p-8 text-center rounded-2xl border border-dashed border-white/10 text-xs text-slate-500">
+                No home staff added yet. Track attendance, Sick/Planned leaves (Paid vs Deducted), automatic net salary calculation &amp; 1-click ledger payouts!
               </div>
             ) : (
               homeStaff.map((m) => {
-                const paidThisMonth = m.payments.some((p) => p.monthKey === currentMonthKey);
+                const paidThisMonth = m.payments.some((p) => p.monthKey === selectedMonth);
+                const calc = computeMonthlyStaffSalary(m, selectedMonth);
+                const isExpanded = expandedAttendanceId === m.id;
                 return (
-                  <div key={m.id} className="p-4 rounded-2xl bg-[#12151E] border border-white/10 space-y-2.5">
-                    <div className="flex items-start justify-between">
+                  <div key={m.id} className="p-4 rounded-2xl bg-[#12151E] border border-white/10 space-y-3">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="text-sm font-bold text-white">{m.name}</span>
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500/15 text-indigo-300">
                             {m.role}
                           </span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] bg-white/8 text-slate-300">
+                            {calc.presentDays}/{calc.workingDays} days present
+                          </span>
                         </div>
-                        <div className="text-[11px] text-slate-400 mt-1 flex flex-wrap items-center gap-2">
+                        <div className="text-[11px] text-slate-400 mt-1 flex flex-wrap items-center gap-2.5">
                           <span>Pay Day: {m.payDay}th</span>
+                          <span>Free Paid Leaves: {calc.allowedPaid}/mo</span>
                           {m.phone && (
                             <span className="inline-flex items-center gap-1">
                               <Phone className="w-3 h-3" /> {m.phone}
@@ -590,69 +917,170 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
                           {m.upiId && <span className="font-mono text-emerald-300">{m.upiId}</span>}
                         </div>
                       </div>
-                      <div className="text-right">
-                        <div className="text-base font-extrabold text-white">
-                          {formatMoney(m.monthlySalary, currency)}
+
+                      {/* Auto Salary Breakdown Pill */}
+                      <div className="text-right bg-[#0B0D12] px-3.5 py-2 rounded-xl border border-white/8">
+                        <div className="text-[10px] uppercase tracking-wider text-slate-400 flex items-center justify-end gap-1">
+                          <Calculator className="w-3 h-3 text-emerald-400" />
+                          Net Payable ({selectedMonth})
                         </div>
-                        <div className="text-[10px] text-slate-500">per month</div>
+                        <div className="text-lg font-extrabold text-emerald-400">
+                          {formatMoney(calc.netPayable, currency)}
+                        </div>
+                        <div className="text-[10px] text-slate-400">
+                          Base {formatMoney(m.monthlySalary, currency)}
+                          {calc.deductionAmount > 0 ? (
+                            <span className="text-rose-400">
+                              {' '}− {formatMoney(calc.deductionAmount, currency)} ({calc.totalBillableDeductionDays}d cut)
+                            </span>
+                          ) : (
+                            <span className="text-emerald-300"> · No deductions</span>
+                          )}
+                        </div>
                       </div>
                     </div>
 
+                    {/* Action Bar */}
                     <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/6">
                       {paidThisMonth ? (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 text-[11px] font-semibold">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Paid ({currentMonthKey})
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Paid for {selectedMonth}
                         </span>
                       ) : (
                         <button
                           type="button"
-                          onClick={() => handlePayStaffThisMonth(m)}
-                          className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+                          onClick={() => handlePayStaffForMonth(m)}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[11px] flex items-center gap-1 cursor-pointer"
                         >
-                          <ArrowUpRight className="w-3 h-3" /> Pay {currentMonthKey} &amp; Log Expense
+                          <ArrowUpRight className="w-3.5 h-3.5" />
+                          Pay Net {formatMoney(calc.netPayable, currency)} &amp; Log Expense
                         </button>
                       )}
 
-                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 text-[11px] text-slate-300">
-                        <span>Leaves: {m.leavesThisMonth || 0}</span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onSaveHomeStaff(
-                              homeStaff.map((x) =>
-                                x.id === m.id ? { ...x, leavesThisMonth: (x.leavesThisMonth || 0) + 1 } : x
-                              )
-                            )
-                          }
-                          className="px-1.5 rounded bg-white/10 hover:bg-white/20 text-white font-bold cursor-pointer"
-                        >
-                          +
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onSaveHomeStaff(
-                              homeStaff.map((x) =>
-                                x.id === m.id
-                                  ? { ...x, leavesThisMonth: Math.max(0, (x.leavesThisMonth || 0) - 1) }
-                                  : x
-                              )
-                            )
-                          }
-                          className="px-1.5 rounded bg-white/10 hover:bg-white/20 text-white font-bold cursor-pointer"
-                        >
-                          -
-                        </button>
-                      </div>
-
                       <button
                         type="button"
-                        onClick={() => onSaveHomeStaff(homeStaff.filter((x) => x.id !== m.id))}
-                        className="ml-auto p-1.5 rounded-lg text-slate-500 hover:text-rose-400 cursor-pointer"
+                        onClick={() => setExpandedAttendanceId(isExpanded ? null : m.id)}
+                        className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 border cursor-pointer ${
+                          isExpanded
+                            ? 'bg-indigo-500/20 border-indigo-500/40 text-indigo-300'
+                            : 'bg-white/5 border-white/10 text-slate-200 hover:bg-white/10'
+                        }`}
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <CalendarCheck2 className="w-3.5 h-3.5" />
+                        Attendance &amp; Leaves ({calc.monthLeaves.length} in {selectedMonth})
                       </button>
+
+                      <div className="ml-auto flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => startEditStaff(m)}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/8 cursor-pointer"
+                          title="Edit Staff"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onSaveHomeStaff(homeStaff.filter((x) => x.id !== m.id))}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 cursor-pointer"
+                          title="Delete Staff"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
+
+                    {/* Expandable Attendance & Leave Marking Panel */}
+                    {isExpanded && (
+                      <div className="p-3.5 rounded-xl bg-[#0B0D12] border border-indigo-500/25 space-y-3">
+                        <div className="text-xs font-bold text-indigo-300">
+                          Mark Leave / Exception ({m.name} · Per-Day Rate: {formatMoney(calc.perDayRate, currency)}/day)
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-6 gap-2">
+                          <input
+                            type="date"
+                            value={leaveDate}
+                            onChange={(e) => setLeaveDate(e.target.value)}
+                            className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white"
+                          />
+                          <select
+                            value={leaveType}
+                            onChange={(e) => setLeaveType(e.target.value as StaffLeaveType)}
+                            className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-slate-200"
+                          >
+                            <option value="sick">Sick Leave</option>
+                            <option value="planned">Planned Leave</option>
+                            <option value="unplanned">Unplanned Absent</option>
+                            <option value="half_day">Half Day (0.5d)</option>
+                          </select>
+                          <select
+                            value={leaveImpact}
+                            onChange={(e) => setLeaveImpact(e.target.value as 'included' | 'deducted')}
+                            className="px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-slate-200"
+                          >
+                            <option value="included">Paid / Included in Salary</option>
+                            <option value="deducted">Deducted from Salary</option>
+                          </select>
+                          <input
+                            value={leaveNote}
+                            onChange={(e) => setLeaveNote(e.target.value)}
+                            placeholder="Reason / Note (optional)"
+                            className="sm:col-span-2 px-2.5 py-1.5 rounded-lg bg-[#12151E] border border-white/10 text-xs text-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleAddLeaveRecord(m.id)}
+                            className="px-3 py-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs cursor-pointer"
+                          >
+                            + Mark Leave
+                          </button>
+                        </div>
+
+                        {calc.monthLeaves.length === 0 ? (
+                          <div className="text-[11px] text-slate-500">
+                            Full attendance in {selectedMonth} — no leaves marked.
+                          </div>
+                        ) : (
+                          <div className="space-y-1.5">
+                            {calc.monthLeaves.map((lv) => (
+                              <div
+                                key={lv.id}
+                                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#12151E] border border-white/6 text-xs"
+                              >
+                                <div className="flex items-center gap-2">
+                                  <span className="font-mono text-white font-semibold">{lv.date}</span>
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/8 text-slate-200">
+                                    {LEAVE_LABELS[lv.type]}
+                                  </span>
+                                  {lv.note && <span className="text-slate-400 text-[11px]">· {lv.note}</span>}
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleLeaveImpact(m.id, lv.id)}
+                                    className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border cursor-pointer ${
+                                      lv.salaryImpact === 'included'
+                                        ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                                        : 'bg-rose-500/15 border-rose-500/30 text-rose-300'
+                                    }`}
+                                    title="Click to toggle Paid vs Deducted"
+                                  >
+                                    {lv.salaryImpact === 'included' ? '✓ Paid (Included)' : '− Deducted'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveLeaveRecord(m.id, lv.id)}
+                                    className="text-slate-500 hover:text-rose-400 cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })
@@ -665,7 +1093,7 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
       {subTab === 'invoices' && (
         <div className="space-y-4">
           <form
-            onSubmit={handleAddInvoice}
+            onSubmit={handleSaveInvoice}
             className="p-4 rounded-2xl bg-[#12151E] border border-white/8 grid grid-cols-1 sm:grid-cols-6 gap-2.5"
           >
             <input
@@ -715,7 +1143,7 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
             <button
               type="button"
               onClick={() => invFileRef.current?.click()}
-              className="sm:col-span-3 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-slate-300 flex items-center justify-center gap-1.5 cursor-pointer truncate"
+              className="sm:col-span-2 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-slate-300 flex items-center justify-center gap-1.5 cursor-pointer truncate"
             >
               <Paperclip className="w-3.5 h-3.5 shrink-0" />
               {invFile ? `Attached: ${invFile.name}` : 'Attach Invoice PDF / Photo (max 2 MB)'}
@@ -727,12 +1155,23 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
               onChange={handleInvoiceFile}
               className="hidden"
             />
-            <button
-              type="submit"
-              className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" /> Add Invoice
-            </button>
+            <div className="sm:col-span-2 flex items-center gap-2">
+              <button
+                type="submit"
+                className="flex-1 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" /> {editingInvId ? 'Update Invoice' : 'Add Invoice'}
+              </button>
+              {editingInvId && (
+                <button
+                  type="button"
+                  onClick={resetInvForm}
+                  className="px-3 py-2 rounded-xl bg-white/8 text-slate-300 text-xs cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           </form>
 
           <div className="space-y-2">
@@ -803,6 +1242,14 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
                         Mark Paid &amp; Log
                       </button>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => startEditInvoice(inv)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/8 cursor-pointer"
+                      title="Edit Invoice"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
                     <button
                       type="button"
                       onClick={() => onSaveInvoices(invoices.filter((x) => x.id !== inv.id))}

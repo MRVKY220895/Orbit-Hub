@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ShoppingCart,
   Heart,
@@ -12,12 +12,25 @@ import {
   CheckSquare,
   Square,
   Package,
-  AlertTriangle,
   Sparkles,
   ArrowUpRight,
   Search,
   RotateCcw,
+  Pencil,
+  X,
+  List,
+  LayoutGrid,
+  Users,
+  Link2,
+  Flame,
+  Timer,
+  Play,
+  Pause,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
 } from 'lucide-react';
+import { fetchUrlPreview } from '../../../core/urlPreview';
 import type {
   GroceryPantryItem,
   PantryStockStatus,
@@ -28,9 +41,11 @@ import type {
 interface HomeShopPanelProps {
   groceryItems: GroceryPantryItem[];
   wishlistItems: WishlistItem[];
+  wishlistMembers: string[];
   recipes: RecipeItem[];
   onSaveGrocery: (items: GroceryPantryItem[]) => void;
   onSaveWishlist: (items: WishlistItem[]) => void;
+  onSaveWishlistMembers: (members: string[]) => void;
   onSaveRecipes: (items: RecipeItem[]) => void;
   onLogExpenseToFinance: (payload: {
     amount: number;
@@ -62,12 +77,31 @@ const STOCK_META: Record<PantryStockStatus, { label: string; cls: string }> = {
 const formatINR = (n: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n || 0);
 
+function playCookChime() {
+  try {
+    const ctx = new AudioContext();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.setValueAtTime(1174.66, ctx.currentTime + 0.18);
+    gain.gain.setValueAtTime(0.18, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.8);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.82);
+  } catch {}
+}
+
 export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
   groceryItems,
   wishlistItems,
+  wishlistMembers,
   recipes,
   onSaveGrocery,
   onSaveWishlist,
+  onSaveWishlistMembers,
   onSaveRecipes,
   onLogExpenseToFinance,
   onCreateFinanceGoal,
@@ -75,27 +109,43 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
 }) => {
   const [subTab, setSubTab] = useState<'grocery' | 'wishlist' | 'recipes'>('grocery');
 
-  // ---- Grocery Sticker-List state ----
+  // ---- Grocery Sticker-List state (DEFAULT: LIST VIEW!) ----
+  const [gViewMode, setGViewMode] = useState<'list' | 'cards'>('list');
   const [gFilter, setGFilter] = useState<'to_buy' | 'all' | 'running_low' | 'in_pantry' | 'checked'>('to_buy');
   const [gCatFilter, setGCatFilter] = useState<string>('ALL');
   const [gSearch, setGSearch] = useState('');
+  const [editingGId, setEditingGId] = useState<string | null>(null);
   const [gName, setGName] = useState('');
   const [gQty, setGQty] = useState('1');
   const [gCat, setGCat] = useState<GroceryPantryItem['category']>('Produce');
   const [gStock, setGStock] = useState<PantryStockStatus>('out_of_stock');
   const [gPrice, setGPrice] = useState('');
   const [gLink, setGLink] = useState('');
+  const [gImageUrl, setGImageUrl] = useState('');
+  const [gFetchingUrl, setGFetchingUrl] = useState(false);
   const [copiedList, setCopiedList] = useState(false);
 
-  // ---- Wishlist state ----
+  // ---- Wishlist state (Personal or Someone + Member Manager) ----
+  const allMembers = useMemo(
+    () => ['Personal', ...wishlistMembers.filter((m) => m && m !== 'Personal')],
+    [wishlistMembers]
+  );
+  const [wMemberFilter, setWMemberFilter] = useState<string>('ALL');
+  const [newMemberName, setNewMemberName] = useState('');
+  const [showMemberMgr, setShowMemberMgr] = useState(false);
+  const [editingWId, setEditingWId] = useState<string | null>(null);
   const [wName, setWName] = useState('');
   const [wCat, setWCat] = useState<WishlistItem['category']>('Tech & Gadgets');
   const [wPrice, setWPrice] = useState('');
   const [wPriority, setWPriority] = useState<WishlistItem['priority']>('nice');
+  const [wForPerson, setWForPerson] = useState<string>('Personal');
   const [wLink, setWLink] = useState('');
+  const [wImageUrl, setWImageUrl] = useState('');
   const [wNotes, setWNotes] = useState('');
+  const [wFetchingUrl, setWFetchingUrl] = useState(false);
 
-  // ---- Recipes state ----
+  // ---- Recipes & Cook Mode state ----
+  const [editingRId, setEditingRId] = useState<string | null>(null);
   const [rName, setRName] = useState('');
   const [rMeal, setRMeal] = useState<RecipeItem['mealType']>('Dinner');
   const [rDiet, setRDiet] = useState<RecipeItem['diet']>('veg');
@@ -104,7 +154,43 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
   const [rIngredientsRaw, setRIngredientsRaw] = useState('');
   const [rSteps, setRSteps] = useState('');
   const [rLink, setRLink] = useState('');
+  const [rImageUrl, setRImageUrl] = useState('');
+  const [rFetchingUrl, setRFetchingUrl] = useState(false);
   const [rDietFilter, setRDietFilter] = useState<'all' | RecipeItem['diet']>('all');
+
+  // Cook Mode Modal state
+  const [cookRecipe, setCookRecipe] = useState<RecipeItem | null>(null);
+  const [cookStepIdx, setCookStepIdx] = useState(0);
+  const [cookCheckedIngs, setCookCheckedIngs] = useState<Record<number, boolean>>({});
+  const [cookTimerSec, setCookTimerSec] = useState(0);
+  const [cookTimerRunning, setCookTimerRunning] = useState(false);
+
+  // Cook Mode timer + Screen Wake Lock
+  useEffect(() => {
+    if (!cookTimerRunning) return;
+    const id = window.setInterval(() => {
+      setCookTimerSec((prev) => {
+        if (prev <= 1) {
+          setCookTimerRunning(false);
+          playCookChime();
+          onNotify('🍳 Cooking Timer Complete!');
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [cookTimerRunning, onNotify]);
+
+  useEffect(() => {
+    if (!cookRecipe) return;
+    let sentinel: { release?: () => Promise<void> } | null = null;
+    const nav = navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } };
+    nav.wakeLock?.request('screen').then((s) => (sentinel = s)).catch(() => {});
+    return () => {
+      sentinel?.release?.().catch(() => {});
+    };
+  }, [cookRecipe]);
 
   const filteredGrocery = useMemo(() => {
     const q = gSearch.trim().toLowerCase();
@@ -125,25 +211,81 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
     [checkedItems]
   );
 
-  const handleAddGrocery = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!gName.trim()) return;
-    const item: GroceryPantryItem = {
-      id: `groc_${Date.now().toString(36)}`,
-      name: gName.trim(),
-      qty: gQty.trim() || '1',
-      category: gCat,
-      stockStatus: gStock,
-      checked: false,
-      estPrice: Number(gPrice) || undefined,
-      link: gLink.trim() || undefined,
-      updatedAt: new Date().toISOString(),
-    };
-    onSaveGrocery([item, ...groceryItems]);
+  // ---- Grocery Handlers ----
+  const resetGroceryForm = () => {
+    setEditingGId(null);
     setGName('');
     setGQty('1');
+    setGCat('Produce');
+    setGStock('out_of_stock');
     setGPrice('');
     setGLink('');
+    setGImageUrl('');
+  };
+
+  const handleSaveGroceryItem = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!gName.trim()) return;
+    if (editingGId) {
+      onSaveGrocery(
+        groceryItems.map((g) =>
+          g.id === editingGId
+            ? {
+                ...g,
+                name: gName.trim(),
+                qty: gQty.trim() || '1',
+                category: gCat,
+                stockStatus: gStock,
+                estPrice: Number(gPrice) || undefined,
+                link: gLink.trim() || undefined,
+                imageUrl: gImageUrl.trim() || undefined,
+                updatedAt: new Date().toISOString(),
+              }
+            : g
+        )
+      );
+      onNotify('Updated item');
+    } else {
+      const item: GroceryPantryItem = {
+        id: `groc_${Date.now().toString(36)}`,
+        name: gName.trim(),
+        qty: gQty.trim() || '1',
+        category: gCat,
+        stockStatus: gStock,
+        checked: false,
+        estPrice: Number(gPrice) || undefined,
+        link: gLink.trim() || undefined,
+        imageUrl: gImageUrl.trim() || undefined,
+        updatedAt: new Date().toISOString(),
+      };
+      onSaveGrocery([item, ...groceryItems]);
+    }
+    resetGroceryForm();
+  };
+
+  const startEditGrocery = (item: GroceryPantryItem) => {
+    setEditingGId(item.id);
+    setGName(item.name);
+    setGQty(item.qty);
+    setGCat(item.category);
+    setGStock(item.stockStatus);
+    setGPrice(item.estPrice ? String(item.estPrice) : '');
+    setGLink(item.link || '');
+    setGImageUrl(item.imageUrl || '');
+  };
+
+  const handleFetchGroceryUrl = async () => {
+    if (!gLink.trim()) return;
+    setGFetchingUrl(true);
+    const meta = await fetchUrlPreview(gLink);
+    setGFetchingUrl(false);
+    if (!meta) {
+      onNotify('Could not fetch preview for that URL — you can enter details manually.');
+      return;
+    }
+    if (!gName.trim() && meta.title) setGName(meta.title.slice(0, 70));
+    if (meta.image) setGImageUrl(meta.image);
+    onNotify('Fetched title & image from link!');
   };
 
   const handleCopyShoppingText = async () => {
@@ -176,7 +318,6 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
       i.estPrice || '',
       i.link || '',
     ]);
-    // UTF-8 BOM so Excel renders checkboxes (☐/☑) and ₹ cleanly!
     const csv = '\uFEFF' + [header, ...rows].map((r) => r.map(esc).join(',')).join('\r\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -199,7 +340,6 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
         notes: `Shopping Checkout (${checkedItems.map((i) => i.name).slice(0, 5).join(', ')}${checkedItems.length > 5 ? '...' : ''})`,
       });
     }
-    // Move checked items to "In Pantry" & uncheck for next trip!
     onSaveGrocery(
       groceryItems.map((i) =>
         i.checked ? { ...i, stockStatus: 'in_pantry', checked: false, updatedAt: new Date().toISOString() } : i
@@ -208,29 +348,120 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
     onNotify(`Moved ${checkedItems.length} bought item(s) to In Pantry${total > 0 ? ` & logged ${formatINR(total)} to Finances!` : '!'}`);
   };
 
-  const handleAddWishlist = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!wName.trim()) return;
-    const item: WishlistItem = {
-      id: `wish_${Date.now().toString(36)}`,
-      name: wName.trim(),
-      category: wCat,
-      targetPrice: Number(wPrice) || 0,
-      savedAmount: 0,
-      priority: wPriority,
-      status: 'saving',
-      link: wLink.trim() || undefined,
-      notes: wNotes.trim() || undefined,
-      updatedAt: new Date().toISOString(),
-    };
-    onSaveWishlist([item, ...wishlistItems]);
+  // ---- Wishlist Handlers ----
+  const resetWishlistForm = () => {
+    setEditingWId(null);
     setWName('');
+    setWCat('Tech & Gadgets');
     setWPrice('');
+    setWPriority('nice');
+    setWForPerson('Personal');
     setWLink('');
+    setWImageUrl('');
     setWNotes('');
   };
 
-  const handleAddRecipe = (e: React.FormEvent) => {
+  const handleSaveWishlistItem = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!wName.trim()) return;
+    if (editingWId) {
+      onSaveWishlist(
+        wishlistItems.map((w) =>
+          w.id === editingWId
+            ? {
+                ...w,
+                name: wName.trim(),
+                category: wCat,
+                targetPrice: Number(wPrice) || 0,
+                priority: wPriority,
+                forPerson: wForPerson || 'Personal',
+                link: wLink.trim() || undefined,
+                imageUrl: wImageUrl.trim() || undefined,
+                notes: wNotes.trim() || undefined,
+                updatedAt: new Date().toISOString(),
+              }
+            : w
+        )
+      );
+      onNotify('Wishlist item updated');
+    } else {
+      const item: WishlistItem = {
+        id: `wish_${Date.now().toString(36)}`,
+        name: wName.trim(),
+        category: wCat,
+        targetPrice: Number(wPrice) || 0,
+        savedAmount: 0,
+        priority: wPriority,
+        status: 'saving',
+        forPerson: wForPerson || 'Personal',
+        link: wLink.trim() || undefined,
+        imageUrl: wImageUrl.trim() || undefined,
+        notes: wNotes.trim() || undefined,
+        updatedAt: new Date().toISOString(),
+      };
+      onSaveWishlist([item, ...wishlistItems]);
+    }
+    resetWishlistForm();
+  };
+
+  const startEditWishlist = (w: WishlistItem) => {
+    setEditingWId(w.id);
+    setWName(w.name);
+    setWCat(w.category);
+    setWPrice(w.targetPrice ? String(w.targetPrice) : '');
+    setWPriority(w.priority);
+    setWForPerson(w.forPerson || 'Personal');
+    setWLink(w.link || '');
+    setWImageUrl(w.imageUrl || '');
+    setWNotes(w.notes || '');
+  };
+
+  const handleFetchWishlistUrl = async () => {
+    if (!wLink.trim()) return;
+    setWFetchingUrl(true);
+    const meta = await fetchUrlPreview(wLink);
+    setWFetchingUrl(false);
+    if (!meta) {
+      onNotify('Could not auto-fetch link preview — paste an image URL or fill manually.');
+      return;
+    }
+    if (!wName.trim() && meta.title) setWName(meta.title.slice(0, 80));
+    if (meta.image) setWImageUrl(meta.image);
+    if (!wNotes.trim() && meta.publisher) setWNotes(`From ${meta.publisher}`);
+    onNotify('Fetched product image & title from link!');
+  };
+
+  const handleAddMember = () => {
+    const clean = newMemberName.trim();
+    if (!clean || allMembers.includes(clean)) return;
+    onSaveWishlistMembers([...wishlistMembers, clean]);
+    setWForPerson(clean);
+    setNewMemberName('');
+    onNotify(`Added member "${clean}"`);
+  };
+
+  const handleRemoveMember = (member: string) => {
+    if (member === 'Personal') return;
+    onSaveWishlistMembers(wishlistMembers.filter((m) => m !== member));
+    if (wMemberFilter === member) setWMemberFilter('ALL');
+    if (wForPerson === member) setWForPerson('Personal');
+  };
+
+  // ---- Recipe Handlers ----
+  const resetRecipeForm = () => {
+    setEditingRId(null);
+    setRName('');
+    setRMeal('Dinner');
+    setRDiet('veg');
+    setRPrep('30');
+    setRServings('2');
+    setRIngredientsRaw('');
+    setRSteps('');
+    setRLink('');
+    setRImageUrl('');
+  };
+
+  const handleSaveRecipe = (e: React.FormEvent) => {
     e.preventDefault();
     if (!rName.trim()) return;
     const ingredients = rIngredientsRaw
@@ -241,24 +472,77 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
         const [name, qty] = line.split('-').map((s) => s.trim());
         return { name: name || line, qty: qty || '1' };
       });
-    const rec: RecipeItem = {
-      id: `rec_${Date.now().toString(36)}`,
-      name: rName.trim(),
-      mealType: rMeal,
-      diet: rDiet,
-      prepMins: Number(rPrep) || 20,
-      servings: Number(rServings) || 2,
-      ingredients,
-      steps: rSteps.trim(),
-      link: rLink.trim() || undefined,
-      rating: 5,
-      updatedAt: new Date().toISOString(),
-    };
-    onSaveRecipes([rec, ...recipes]);
-    setRName('');
-    setRIngredientsRaw('');
-    setRSteps('');
-    setRLink('');
+    if (editingRId) {
+      onSaveRecipes(
+        recipes.map((r) =>
+          r.id === editingRId
+            ? {
+                ...r,
+                name: rName.trim(),
+                mealType: rMeal,
+                diet: rDiet,
+                prepMins: Number(rPrep) || 20,
+                servings: Number(rServings) || 2,
+                ingredients,
+                steps: rSteps.trim(),
+                link: rLink.trim() || undefined,
+                imageUrl: rImageUrl.trim() || undefined,
+                updatedAt: new Date().toISOString(),
+              }
+            : r
+        )
+      );
+      onNotify('Recipe updated');
+    } else {
+      const rec: RecipeItem = {
+        id: `rec_${Date.now().toString(36)}`,
+        name: rName.trim(),
+        mealType: rMeal,
+        diet: rDiet,
+        prepMins: Number(rPrep) || 20,
+        servings: Number(rServings) || 2,
+        ingredients,
+        steps: rSteps.trim(),
+        link: rLink.trim() || undefined,
+        imageUrl: rImageUrl.trim() || undefined,
+        rating: 5,
+        updatedAt: new Date().toISOString(),
+      };
+      onSaveRecipes([rec, ...recipes]);
+    }
+    resetRecipeForm();
+  };
+
+  const startEditRecipe = (r: RecipeItem) => {
+    setEditingRId(r.id);
+    setRName(r.name);
+    setRMeal(r.mealType);
+    setRDiet(r.diet);
+    setRPrep(String(r.prepMins));
+    setRServings(String(r.servings));
+    setRIngredientsRaw(r.ingredients.map((i) => `${i.name} - ${i.qty}`).join('\n'));
+    setRSteps(r.steps);
+    setRLink(r.link || '');
+    setRImageUrl(r.imageUrl || '');
+  };
+
+  const handleFetchRecipeUrl = async () => {
+    if (!rLink.trim()) return;
+    setRFetchingUrl(true);
+    const meta = await fetchUrlPreview(rLink);
+    setRFetchingUrl(false);
+    if (!meta) return;
+    if (!rName.trim() && meta.title) setRName(meta.title.slice(0, 80));
+    if (meta.image) setRImageUrl(meta.image);
+    onNotify('Fetched recipe photo & title from link!');
+  };
+
+  const openCookMode = (recipe: RecipeItem) => {
+    setCookRecipe(recipe);
+    setCookStepIdx(0);
+    setCookCheckedIngs({});
+    setCookTimerSec(0);
+    setCookTimerRunning(false);
   };
 
   const handleSendMissingIngredientsToGrocery = (recipe: RecipeItem) => {
@@ -292,6 +576,21 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
     onNotify(`Added ${toAdd.length} missing ingredient(s) from "${recipe.name}" to Grocery List!`);
     setSubTab('grocery');
     setGFilter('to_buy');
+  };
+
+  const cookStepsList = useMemo(() => {
+    if (!cookRecipe?.steps) return ['No step-by-step instructions added yet.'];
+    const lines = cookRecipe.steps
+      .split(/\n+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return lines.length > 0 ? lines : [cookRecipe.steps];
+  }, [cookRecipe]);
+
+  const formatTimer = (sec: number) => {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   };
 
   return (
@@ -333,7 +632,7 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
             }`}
           >
             <ChefHat className="w-3.5 h-3.5" />
-            Recipes &amp; Cooking ({recipes.length})
+            Recipes &amp; Cook Mode ({recipes.length})
           </button>
         </div>
       </div>
@@ -341,9 +640,9 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
       {/* ================= GROCERY & PANTRY STICKER-LIST ================= */}
       {subTab === 'grocery' && (
         <div className="space-y-4">
-          {/* Quick Add Bar */}
+          {/* Quick Add / Edit Bar */}
           <form
-            onSubmit={handleAddGrocery}
+            onSubmit={handleSaveGroceryItem}
             className="p-4 rounded-2xl bg-[#12151E] border border-white/8 grid grid-cols-1 sm:grid-cols-7 gap-2"
           >
             <input
@@ -387,21 +686,45 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
               placeholder="Est ₹"
               className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
             />
-            <button
-              type="submit"
-              className="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" /> Add
-            </button>
-            <input
-              value={gLink}
-              onChange={(e) => setGLink(e.target.value)}
-              placeholder="Optional Store / Blinkit / Amazon Link (https://...)"
-              className="sm:col-span-7 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/8 text-[11px] text-slate-200"
-            />
+            <div className="flex items-center gap-1.5">
+              <button
+                type="submit"
+                className="flex-1 px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" /> {editingGId ? 'Save' : 'Add'}
+              </button>
+              {editingGId && (
+                <button
+                  type="button"
+                  onClick={resetGroceryForm}
+                  className="p-2 rounded-xl bg-white/8 text-slate-300 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+            <div className="sm:col-span-7 flex flex-wrap items-center gap-2">
+              <input
+                value={gLink}
+                onChange={(e) => setGLink(e.target.value)}
+                placeholder="Optional Store / Blinkit / Amazon Link (https://...)"
+                className="flex-1 min-w-[200px] px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/8 text-[11px] text-slate-200"
+              />
+              {gLink.trim().startsWith('http') && (
+                <button
+                  type="button"
+                  disabled={gFetchingUrl}
+                  onClick={handleFetchGroceryUrl}
+                  className="px-2.5 py-1.5 rounded-xl bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                >
+                  {gFetchingUrl ? <Loader2 className="w-3 h-3 animate-spin" /> : <Link2 className="w-3 h-3" />}
+                  Fetch Link Info
+                </button>
+              )}
+            </div>
           </form>
 
-          {/* Sticker-List Filter & Export Bar */}
+          {/* Filter, View Switcher (List Default!) & Export Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-[#12151E] border border-white/8">
             <div className="flex flex-wrap items-center gap-1.5">
               {(
@@ -410,7 +733,7 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
                   ['running_low', '⚠️ Running Low'],
                   ['in_pantry', '📦 In Pantry'],
                   ['checked', `☑ In Cart (${checkedItems.length})`],
-                  ['all', 'All Items'],
+                  ['all', 'All'],
                 ] as const
               ).map(([id, label]) => (
                 <button
@@ -444,19 +767,38 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
                   value={gSearch}
                   onChange={(e) => setGSearch(e.target.value)}
                   placeholder="Search..."
-                  className="pl-7 pr-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-[11px] text-white w-32"
+                  className="pl-7 pr-2.5 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-[11px] text-white w-28"
                 />
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
+              {/* List (Default) | Cards Switcher */}
+              <div className="flex items-center p-0.5 rounded-xl bg-[#0B0D12] border border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setGViewMode('list')}
+                  className={`p-1.5 rounded-lg cursor-pointer ${gViewMode === 'list' ? 'bg-emerald-500/20 text-emerald-300' : 'text-slate-400'}`}
+                  title="List View (Default)"
+                >
+                  <List className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGViewMode('cards')}
+                  className={`p-1.5 rounded-lg cursor-pointer ${gViewMode === 'cards' ? 'bg-emerald-500/20 text-emerald-300' : 'text-slate-400'}`}
+                  title="Card View"
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={handleCopyShoppingText}
                 className="px-2.5 py-1.5 rounded-xl bg-white/8 hover:bg-white/15 text-[11px] font-semibold text-slate-200 flex items-center gap-1 cursor-pointer"
               >
                 {copiedList ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                Copy Text List
+                Copy Text
               </button>
               <button
                 type="button"
@@ -479,20 +821,106 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
             </div>
           </div>
 
-          {/* Sticker Cards Grid (Shopping Mode) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-            {filteredGrocery.length === 0 ? (
-              <div className="sm:col-span-2 lg:col-span-3 p-8 text-center rounded-2xl border border-dashed border-white/10 text-xs text-slate-500">
-                No items in this view. Add groceries above or send missing ingredients from Recipes!
-              </div>
-            ) : (
-              filteredGrocery.map((item) => (
+          {/* DEFAULT LIST VIEW */}
+          {filteredGrocery.length === 0 ? (
+            <div className="p-8 text-center rounded-2xl border border-dashed border-white/10 text-xs text-slate-500">
+              No items in this view. Add groceries above or send missing ingredients from Recipes!
+            </div>
+          ) : gViewMode === 'list' ? (
+            <div className="rounded-2xl bg-[#12151E] border border-white/10 divide-y divide-white/6 overflow-hidden">
+              {filteredGrocery.map((item) => (
+                <div
+                  key={item.id}
+                  className={`px-3.5 py-2.5 flex flex-wrap items-center gap-3 transition ${
+                    item.checked ? 'bg-emerald-500/10' : 'hover:bg-white/[0.02]'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onSaveGrocery(
+                        groceryItems.map((g) => (g.id === item.id ? { ...g, checked: !g.checked } : g))
+                      )
+                    }
+                    className="text-emerald-400 cursor-pointer shrink-0"
+                  >
+                    {item.checked ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4 text-slate-500" />}
+                  </button>
+                  {item.imageUrl && (
+                    <img
+                      src={item.imageUrl}
+                      alt={item.name}
+                      className="w-8 h-8 rounded-lg object-cover border border-white/10 shrink-0"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <span className={`text-xs font-bold ${item.checked ? 'line-through text-slate-400' : 'text-white'}`}>
+                      {item.name}
+                    </span>
+                    <span className="ml-2 text-[11px] font-mono text-slate-300">{item.qty}</span>
+                    <span className="ml-2 text-[10px] text-slate-500">· {item.category}</span>
+                    {item.estPrice ? (
+                      <span className="ml-2 text-[11px] text-emerald-300 font-semibold">
+                        {formatINR(item.estPrice)}
+                      </span>
+                    ) : null}
+                  </div>
+                  <select
+                    value={item.stockStatus}
+                    onChange={(e) =>
+                      onSaveGrocery(
+                        groceryItems.map((g) =>
+                          g.id === item.id
+                            ? { ...g, stockStatus: e.target.value as PantryStockStatus, updatedAt: new Date().toISOString() }
+                            : g
+                        )
+                      )
+                    }
+                    className={`px-2 py-0.5 rounded-lg border text-[10px] font-semibold cursor-pointer ${STOCK_META[item.stockStatus].cls}`}
+                  >
+                    <option value="out_of_stock" className="bg-[#0B0D12] text-rose-300">Need to Buy</option>
+                    <option value="running_low" className="bg-[#0B0D12] text-amber-300">Running Low</option>
+                    <option value="in_pantry" className="bg-[#0B0D12] text-emerald-300">In Pantry</option>
+                  </select>
+                  <div className="flex items-center gap-1">
+                    {item.link && (
+                      <a
+                        href={item.link}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="p-1 rounded-lg bg-white/5 hover:bg-white/10 text-indigo-300"
+                        title="Open link"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => startEditGrocery(item)}
+                      className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/8 cursor-pointer"
+                      title="Edit"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onSaveGrocery(groceryItems.filter((g) => g.id !== item.id))}
+                      className="p-1 rounded-lg text-slate-500 hover:text-rose-400 cursor-pointer"
+                      title="Delete"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {filteredGrocery.map((item) => (
                 <div
                   key={item.id}
                   className={`p-3.5 rounded-2xl border transition flex flex-col justify-between gap-2.5 ${
-                    item.checked
-                      ? 'bg-emerald-500/10 border-emerald-500/35'
-                      : 'bg-[#12151E] border-white/10 hover:border-white/20'
+                    item.checked ? 'bg-emerald-500/10 border-emerald-500/35' : 'bg-[#12151E] border-white/10'
                   }`}
                 >
                   <div className="flex items-start gap-2.5">
@@ -500,79 +928,129 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
                       type="button"
                       onClick={() =>
                         onSaveGrocery(
-                          groceryItems.map((g) =>
-                            g.id === item.id ? { ...g, checked: !g.checked } : g
-                          )
+                          groceryItems.map((g) => (g.id === item.id ? { ...g, checked: !g.checked } : g))
                         )
                       }
                       className="mt-0.5 text-emerald-400 cursor-pointer shrink-0"
                     >
                       {item.checked ? <CheckSquare className="w-5 h-5" /> : <Square className="w-5 h-5 text-slate-500" />}
                     </button>
+                    {item.imageUrl && (
+                      <img src={item.imageUrl} alt={item.name} className="w-10 h-10 rounded-xl object-cover border border-white/10 shrink-0" />
+                    )}
                     <div className="min-w-0 flex-1">
                       <div className={`text-sm font-bold ${item.checked ? 'line-through text-slate-400' : 'text-white'}`}>
                         {item.name}
                       </div>
-                      <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-1.5 mt-0.5">
-                        <span className="font-mono text-slate-200">{item.qty}</span>
-                        <span>· {item.category}</span>
-                        {item.estPrice ? <span className="text-emerald-300">· {formatINR(item.estPrice)}</span> : null}
+                      <div className="text-[11px] text-slate-400 mt-0.5">
+                        {item.qty} · {item.category}
+                        {item.estPrice ? ` · ${formatINR(item.estPrice)}` : ''}
                       </div>
-                      {item.notes && <div className="text-[10px] text-slate-500 mt-1">{item.notes}</div>}
                     </div>
                   </div>
-
-                  <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-white/6">
+                  <div className="flex items-center justify-between pt-2 border-t border-white/6">
                     <select
                       value={item.stockStatus}
                       onChange={(e) =>
                         onSaveGrocery(
                           groceryItems.map((g) =>
-                            g.id === item.id
-                              ? { ...g, stockStatus: e.target.value as PantryStockStatus, updatedAt: new Date().toISOString() }
-                              : g
+                            g.id === item.id ? { ...g, stockStatus: e.target.value as PantryStockStatus } : g
                           )
                         )
                       }
-                      className={`px-2 py-0.5 rounded-lg border text-[10px] font-semibold cursor-pointer ${STOCK_META[item.stockStatus].cls}`}
+                      className={`px-2 py-0.5 rounded-lg border text-[10px] font-semibold ${STOCK_META[item.stockStatus].cls}`}
                     >
                       <option value="out_of_stock" className="bg-[#0B0D12] text-rose-300">Need to Buy</option>
                       <option value="running_low" className="bg-[#0B0D12] text-amber-300">Running Low</option>
                       <option value="in_pantry" className="bg-[#0B0D12] text-emerald-300">In Pantry</option>
                     </select>
                     <div className="flex items-center gap-1">
-                      {item.link && (
-                        <a
-                          href={item.link}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-indigo-300"
-                          title="Open purchase link"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => onSaveGrocery(groceryItems.filter((g) => g.id !== item.id))}
-                        className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 cursor-pointer"
-                      >
+                      <button type="button" onClick={() => startEditGrocery(item)} className="p-1 text-slate-400 hover:text-white cursor-pointer">
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button type="button" onClick={() => onSaveGrocery(groceryItems.filter((g) => g.id !== item.id))} className="p-1 text-slate-500 hover:text-rose-400 cursor-pointer">
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </div>
                 </div>
-              ))
-            )}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
-      {/* ================= LONG-TERM WISHLIST ================= */}
+      {/* ================= LONG-TERM WISHLIST (PERSONAL OR FOR SOMEONE + URL PREVIEW) ================= */}
       {subTab === 'wishlist' && (
         <div className="space-y-4">
+          {/* Member Filter & Add/Remove Member Bar */}
+          <div className="p-3 rounded-2xl bg-[#12151E] border border-white/8 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-semibold text-slate-400 flex items-center gap-1 mr-1">
+                <Users className="w-3.5 h-3.5 text-pink-400" /> For:
+              </span>
+              <button
+                type="button"
+                onClick={() => setWMemberFilter('ALL')}
+                className={`px-2.5 py-1 rounded-xl text-[11px] font-semibold cursor-pointer ${
+                  wMemberFilter === 'ALL' ? 'bg-pink-500/20 text-pink-300' : 'bg-white/5 text-slate-400'
+                }`}
+              >
+                All ({wishlistItems.length})
+              </button>
+              {allMembers.map((mem) => (
+                <span
+                  key={mem}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-semibold ${
+                    wMemberFilter === mem ? 'bg-pink-500/20 text-pink-300' : 'bg-white/5 text-slate-300'
+                  }`}
+                >
+                  <button type="button" onClick={() => setWMemberFilter(mem)} className="cursor-pointer">
+                    {mem}
+                  </button>
+                  {mem !== 'Personal' && showMemberMgr && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveMember(mem)}
+                      className="text-rose-400 hover:text-rose-300 ml-0.5 cursor-pointer"
+                      title={`Remove ${mem}`}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </span>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowMemberMgr((s) => !s)}
+              className="px-2.5 py-1 rounded-xl bg-white/8 hover:bg-white/15 text-[11px] font-semibold text-slate-200 cursor-pointer"
+            >
+              {showMemberMgr ? 'Done' : '+ Add / Remove Member'}
+            </button>
+          </div>
+
+          {showMemberMgr && (
+            <div className="p-3 rounded-2xl bg-[#12151E] border border-pink-500/30 flex items-center gap-2">
+              <input
+                value={newMemberName}
+                onChange={(e) => setNewMemberName(e.target.value)}
+                placeholder="Add member (e.g. Partner, Amma, Appa, Friend)"
+                className="flex-1 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+              />
+              <button
+                type="button"
+                onClick={handleAddMember}
+                className="px-3.5 py-1.5 rounded-xl bg-pink-500 hover:bg-pink-400 text-white font-bold text-xs cursor-pointer"
+              >
+                Add Member
+              </button>
+            </div>
+          )}
+
+          {/* Add / Edit Wishlist Form */}
           <form
-            onSubmit={handleAddWishlist}
+            onSubmit={handleSaveWishlistItem}
             className="p-4 rounded-2xl bg-[#12151E] border border-white/8 grid grid-cols-1 sm:grid-cols-6 gap-2.5"
           >
             <input
@@ -582,6 +1060,17 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
               className="sm:col-span-2 px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
               required
             />
+            <select
+              value={wForPerson}
+              onChange={(e) => setWForPerson(e.target.value)}
+              className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-pink-200"
+            >
+              {allMembers.map((m) => (
+                <option key={m} value={m}>
+                  For: {m}
+                </option>
+              ))}
+            </select>
             <select
               value={wCat}
               onChange={(e) => setWCat(e.target.value as WishlistItem['category'])}
@@ -612,33 +1101,51 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
               <option value="nice">Nice to Have</option>
               <option value="dream">Dream</option>
             </select>
-            <button
-              type="submit"
-              className="px-3 py-2 rounded-xl bg-pink-500 hover:bg-pink-400 text-white font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" /> Add Wish
-            </button>
-            <input
-              value={wLink}
-              onChange={(e) => setWLink(e.target.value)}
-              placeholder="Product Link (https://...)"
-              className="sm:col-span-3 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/8 text-[11px] text-slate-200"
-            />
+
+            <div className="sm:col-span-3 flex items-center gap-1.5">
+              <input
+                value={wLink}
+                onChange={(e) => setWLink(e.target.value)}
+                placeholder="Product Link (https://amazon.in/...)"
+                className="flex-1 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/8 text-[11px] text-slate-200"
+              />
+              {wLink.trim().startsWith('http') && (
+                <button
+                  type="button"
+                  disabled={wFetchingUrl}
+                  onClick={handleFetchWishlistUrl}
+                  className="px-2.5 py-1.5 rounded-xl bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-[11px] font-semibold flex items-center gap-1 cursor-pointer shrink-0"
+                >
+                  {wFetchingUrl ? <Loader2 className="w-3 h-3 animate-spin" /> : <Link2 className="w-3 h-3" />}
+                  Fetch Image
+                </button>
+              )}
+            </div>
             <input
               value={wNotes}
               onChange={(e) => setWNotes(e.target.value)}
               placeholder="Notes (e.g. Wait for Diwali sale)"
-              className="sm:col-span-3 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/8 text-[11px] text-slate-200"
+              className="sm:col-span-2 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/8 text-[11px] text-slate-200"
             />
+            <div className="flex items-center gap-1.5">
+              <button
+                type="submit"
+                className="flex-1 px-3 py-1.5 rounded-xl bg-pink-500 hover:bg-pink-400 text-white font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" /> {editingWId ? 'Update' : 'Add Wish'}
+              </button>
+              {editingWId && (
+                <button type="button" onClick={resetWishlistForm} className="p-1.5 rounded-xl bg-white/8 text-slate-300 cursor-pointer">
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           </form>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {wishlistItems.length === 0 ? (
-              <div className="md:col-span-2 p-8 text-center rounded-2xl border border-dashed border-white/10 text-xs text-slate-500">
-                Your long-term wishlist is empty. Add big-ticket purchases and link them directly to Orbit Finance Savings Goals!
-              </div>
-            ) : (
-              wishlistItems.map((w) => (
+            {wishlistItems
+              .filter((w) => wMemberFilter === 'ALL' || (w.forPerson || 'Personal') === wMemberFilter)
+              .map((w) => (
                 <div
                   key={w.id}
                   className={`p-4 rounded-2xl border space-y-2.5 ${
@@ -647,23 +1154,33 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
                       : 'bg-[#12151E] border-white/10'
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className={`text-sm font-bold ${w.status === 'purchased' ? 'line-through text-slate-400' : 'text-white'}`}>
-                          {w.name}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/8 text-slate-300">
-                          {w.category}
-                        </span>
+                  <div className="flex items-start gap-3">
+                    {w.imageUrl && (
+                      <img
+                        src={w.imageUrl}
+                        alt={w.name}
+                        className="w-16 h-16 rounded-xl object-cover border border-white/10 shrink-0 bg-[#0B0D12]"
+                      />
+                    )}
+                    <div className="flex-1 min-w-0 flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className={`text-sm font-bold ${w.status === 'purchased' ? 'line-through text-slate-400' : 'text-white'}`}>
+                            {w.name}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-pink-500/15 text-pink-300">
+                            {w.forPerson || 'Personal'}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/8 text-slate-300">
+                            {w.category}
+                          </span>
+                        </div>
+                        {w.notes && <p className="text-[11px] text-slate-400 mt-1">{w.notes}</p>}
                       </div>
-                      {w.notes && <p className="text-[11px] text-slate-400 mt-1">{w.notes}</p>}
-                    </div>
-                    <div className="text-right">
-                      <div className="text-base font-extrabold text-pink-300">
-                        {formatINR(w.targetPrice)}
+                      <div className="text-right shrink-0">
+                        <div className="text-base font-extrabold text-pink-300">{formatINR(w.targetPrice)}</div>
+                        <span className="text-[10px] uppercase font-bold text-slate-400">{w.priority}</span>
                       </div>
-                      <span className="text-[10px] uppercase font-bold text-slate-400">{w.priority}</span>
                     </div>
                   </div>
 
@@ -692,7 +1209,7 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
                               amount: w.targetPrice,
                               category: 'Shopping',
                               subCategory: w.category,
-                              notes: `Wishlist Purchased: ${w.name}`,
+                              notes: `Wishlist Purchased (${w.forPerson || 'Personal'}): ${w.name}`,
                             });
                           }
                           onSaveWishlist(
@@ -702,7 +1219,7 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
                         }}
                         className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
                       >
-                        <ArrowUpRight className="w-3 h-3" /> Bought → Log Expense
+                        <ArrowUpRight className="w-3 h-3" /> Bought → Log
                       </button>
                     ) : (
                       <button
@@ -727,26 +1244,35 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
                         <ExternalLink className="w-3 h-3" /> Link
                       </a>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => onSaveWishlist(wishlistItems.filter((x) => x.id !== w.id))}
-                      className="ml-auto p-1.5 rounded-lg text-slate-500 hover:text-rose-400 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="ml-auto flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => startEditWishlist(w)}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/8 cursor-pointer"
+                        title="Edit"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onSaveWishlist(wishlistItems.filter((x) => x.id !== w.id))}
+                        className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
-              ))
-            )}
+              ))}
           </div>
         </div>
       )}
 
-      {/* ================= RECIPES & COOKING ================= */}
+      {/* ================= RECIPES & INTERACTIVE COOK MODE ================= */}
       {subTab === 'recipes' && (
         <div className="space-y-4">
           <form
-            onSubmit={handleAddRecipe}
+            onSubmit={handleSaveRecipe}
             className="p-4 rounded-2xl bg-[#12151E] border border-white/8 space-y-2.5"
           >
             <div className="grid grid-cols-1 sm:grid-cols-6 gap-2">
@@ -806,23 +1332,39 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
                 rows={3}
                 value={rSteps}
                 onChange={(e) => setRSteps(e.target.value)}
-                placeholder="Cooking steps / tips..."
+                placeholder={'Steps (one step per line for Cook Mode!)\n1. Sauté onions & tomatoes\n2. Blend into smooth gravy\n3. Simmer with paneer for 8 mins'}
                 className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
               />
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <input
                 value={rLink}
                 onChange={(e) => setRLink(e.target.value)}
                 placeholder="YouTube / Blog Recipe Link (optional)"
-                className="flex-1 px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+                className="flex-1 min-w-[180px] px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
               />
+              {rLink.trim().startsWith('http') && (
+                <button
+                  type="button"
+                  disabled={rFetchingUrl}
+                  onClick={handleFetchRecipeUrl}
+                  className="px-2.5 py-1.5 rounded-xl bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                >
+                  {rFetchingUrl ? <Loader2 className="w-3 h-3 animate-spin" /> : <Link2 className="w-3 h-3" />}
+                  Fetch Photo
+                </button>
+              )}
               <button
                 type="submit"
                 className="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1 cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" /> Save Recipe
+                <Plus className="w-3.5 h-3.5" /> {editingRId ? 'Update Recipe' : 'Save Recipe'}
               </button>
+              {editingRId && (
+                <button type="button" onClick={resetRecipeForm} className="p-1.5 rounded-xl bg-white/8 text-slate-300 cursor-pointer">
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           </form>
 
@@ -846,73 +1388,222 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
               .filter((r) => rDietFilter === 'all' || r.diet === rDietFilter)
               .map((r) => (
                 <div key={r.id} className="p-4 rounded-2xl bg-[#12151E] border border-white/10 space-y-2.5">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-white">{r.name}</span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-500/15 text-amber-300">
-                          {r.diet}
-                        </span>
+                  <div className="flex items-start gap-3">
+                    {r.imageUrl && (
+                      <img src={r.imageUrl} alt={r.name} className="w-16 h-16 rounded-xl object-cover border border-white/10 shrink-0" />
+                    )}
+                    <div className="flex-1 flex items-start justify-between">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-bold text-white">{r.name}</span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-500/15 text-amber-300">
+                            {r.diet}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-400 mt-0.5">
+                          {r.mealType} · ⏱ {r.prepMins} min · 🍽 {r.servings} servings
+                        </div>
                       </div>
-                      <div className="text-[11px] text-slate-400 mt-0.5">
-                        {r.mealType} · ⏱ {r.prepMins} min · 🍽 {r.servings} servings
+                      <div className="flex items-center gap-1">
+                        <button type="button" onClick={() => startEditRecipe(r)} className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/8 cursor-pointer" title="Edit Recipe">
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button type="button" onClick={() => onSaveRecipes(recipes.filter((x) => x.id !== r.id))} className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 cursor-pointer">
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => onSaveRecipes(recipes.filter((x) => x.id !== r.id))}
-                      className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
                   </div>
 
                   {r.ingredients.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
                       {r.ingredients.map((ing, idx) => (
-                        <span
-                          key={idx}
-                          className="px-2 py-0.5 rounded-lg bg-[#0B0D12] border border-white/8 text-[11px] text-slate-300"
-                        >
+                        <span key={idx} className="px-2 py-0.5 rounded-lg bg-[#0B0D12] border border-white/8 text-[11px] text-slate-300">
                           {ing.name} <span className="text-slate-500">({ing.qty})</span>
                         </span>
                       ))}
                     </div>
                   )}
 
-                  {r.steps && (
-                    <p className="text-xs text-slate-300 whitespace-pre-line bg-[#0B0D12]/70 p-2.5 rounded-xl border border-white/5">
-                      {r.steps}
-                    </p>
-                  )}
-
                   <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/6">
                     <button
                       type="button"
-                      onClick={() => handleSendMissingIngredientsToGrocery(r)}
-                      className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                      onClick={() => openCookMode(r)}
+                      className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] flex items-center gap-1 cursor-pointer"
                     >
-                      <Package className="w-3.5 h-3.5" />
-                      Check Pantry &amp; Add Missing to Grocery List
+                      <Flame className="w-3.5 h-3.5" /> Start Cook Mode
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSendMissingIngredientsToGrocery(r)}
+                      className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Package className="w-3.5 h-3.5" /> Missing → Grocery
                     </button>
                     {r.link && (
-                      <a
-                        href={r.link}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-indigo-300 text-[11px] flex items-center gap-1"
-                      >
-                        <ExternalLink className="w-3 h-3" /> Recipe Link
+                      <a href={r.link} target="_blank" rel="noreferrer" className="px-2 py-1 rounded-lg bg-white/5 text-indigo-300 text-[11px] flex items-center gap-1">
+                        <ExternalLink className="w-3 h-3" /> Link
                       </a>
                     )}
                   </div>
                 </div>
               ))}
-            {recipes.length === 0 && (
-              <div className="md:col-span-2 p-8 text-center rounded-2xl border border-dashed border-white/10 text-xs text-slate-500">
-                No recipes saved yet. Add your favorite dishes — Orbit automatically checks your Pantry and adds missing ingredients to your Grocery List!
+          </div>
+        </div>
+      )}
+
+      {/* ================= FULL-SCREEN KITCHEN COOK MODE MODAL ================= */}
+      {cookRecipe && (
+        <div className="fixed inset-0 z-50 bg-[#0B0D12]/96 backdrop-blur-xl flex flex-col p-4 sm:p-8 overflow-y-auto">
+          <div className="max-w-4xl w-full mx-auto flex-1 flex flex-col gap-5">
+            <div className="flex items-center justify-between gap-3 pb-3 border-b border-white/10">
+              <div>
+                <div className="text-[11px] font-bold uppercase tracking-widest text-amber-400 flex items-center gap-1.5">
+                  <Flame className="w-4 h-4" /> Kitchen Cook Mode · Screen Kept Awake
+                </div>
+                <h2 className="text-xl sm:text-2xl font-extrabold text-white mt-0.5">{cookRecipe.name}</h2>
               </div>
-            )}
+              <button
+                type="button"
+                onClick={() => {
+                  setCookRecipe(null);
+                  setCookTimerRunning(false);
+                }}
+                className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <X className="w-4 h-4" /> Exit Cook Mode
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 flex-1">
+              {/* Left: Tap-to-check Ingredients + Kitchen Timer */}
+              <div className="space-y-4">
+                <div className="p-4 rounded-2xl bg-[#12151E] border border-white/10 space-y-2.5">
+                  <div className="text-xs font-bold uppercase tracking-wider text-emerald-300">
+                    Ingredients Checklist ({Object.values(cookCheckedIngs).filter(Boolean).length}/{cookRecipe.ingredients.length})
+                  </div>
+                  <div className="space-y-1.5 max-h-60 overflow-y-auto">
+                    {cookRecipe.ingredients.map((ing, idx) => {
+                      const done = Boolean(cookCheckedIngs[idx]);
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => setCookCheckedIngs((prev) => ({ ...prev, [idx]: !prev[idx] }))}
+                          className={`w-full text-left px-3 py-2 rounded-xl border flex items-center gap-2 text-xs transition cursor-pointer ${
+                            done
+                              ? 'bg-emerald-500/15 border-emerald-500/30 text-slate-400 line-through'
+                              : 'bg-[#0B0D12] border-white/8 text-white'
+                          }`}
+                        >
+                          {done ? <CheckSquare className="w-4 h-4 text-emerald-400 shrink-0" /> : <Square className="w-4 h-4 text-slate-500 shrink-0" />}
+                          <span className="font-semibold">{ing.name}</span>
+                          <span className="ml-auto text-slate-400 font-mono">{ing.qty}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Kitchen Timer */}
+                <div className="p-4 rounded-2xl bg-[#12151E] border border-amber-500/25 space-y-3">
+                  <div className="text-xs font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                    <Timer className="w-4 h-4" /> Kitchen Timer
+                  </div>
+                  <div className="text-3xl font-mono font-extrabold text-white text-center py-2">
+                    {formatTimer(cookTimerSec)}
+                  </div>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {[1, 5, 10, 15].map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => {
+                          setCookTimerSec(m * 60);
+                          setCookTimerRunning(true);
+                        }}
+                        className="py-1.5 rounded-lg bg-[#0B0D12] hover:bg-amber-500/20 border border-white/10 text-xs font-bold text-amber-300 cursor-pointer"
+                      >
+                        {m}m
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setCookTimerRunning((r) => !r)}
+                      disabled={cookTimerSec === 0}
+                      className="flex-1 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-slate-950 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      {cookTimerRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                      {cookTimerRunning ? 'Pause' : 'Start'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCookTimerRunning(false);
+                        setCookTimerSec(0);
+                      }}
+                      className="px-3 py-2 rounded-xl bg-white/8 text-xs text-slate-300 cursor-pointer"
+                    >
+                      Reset
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right: Giant Focused Step-by-Step Card */}
+              <div className="lg:col-span-2 p-6 rounded-3xl bg-[#12151E] border border-white/10 flex flex-col justify-between gap-6">
+                <div>
+                  <div className="flex items-center justify-between text-xs text-slate-400 mb-3">
+                    <span className="font-bold uppercase tracking-wider text-amber-400">
+                      Step {cookStepIdx + 1} of {cookStepsList.length}
+                    </span>
+                    <span>⏱ {cookRecipe.prepMins} mins · 🍽 {cookRecipe.servings} servings</span>
+                  </div>
+                  <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden mb-6">
+                    <div
+                      className="h-full bg-amber-400 transition-all"
+                      style={{ width: `${((cookStepIdx + 1) / cookStepsList.length) * 100}%` }}
+                    />
+                  </div>
+                  <p className="text-xl sm:text-2xl font-semibold text-white leading-relaxed">
+                    {cookStepsList[cookStepIdx]}
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-between gap-3 pt-4 border-t border-white/10">
+                  <button
+                    type="button"
+                    disabled={cookStepIdx === 0}
+                    onClick={() => setCookStepIdx((i) => Math.max(0, i - 1))}
+                    className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-30 text-white text-sm font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" /> Previous Step
+                  </button>
+                  {cookStepIdx < cookStepsList.length - 1 ? (
+                    <button
+                      type="button"
+                      onClick={() => setCookStepIdx((i) => Math.min(cookStepsList.length - 1, i + 1))}
+                      className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      Next Step <ChevronRight className="w-4 h-4" />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCookRecipe(null);
+                        onNotify(`🍽 Finished cooking "${cookRecipe.name}"!`);
+                      }}
+                      className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold cursor-pointer"
+                    >
+                      ✓ Dish Ready! Finish
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}

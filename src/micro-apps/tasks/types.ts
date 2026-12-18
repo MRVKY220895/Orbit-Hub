@@ -185,6 +185,7 @@ export interface GroceryPantryItem {
   checked: boolean;
   estPrice?: number;
   link?: string;
+  imageUrl?: string;
   notes?: string;
   updatedAt: string;
 }
@@ -197,7 +198,10 @@ export interface WishlistItem {
   savedAmount?: number;
   priority: 'must' | 'nice' | 'dream';
   status: 'researching' | 'saving' | 'ready' | 'purchased';
+  /** 'Personal' or a custom member name (e.g., Partner, Amma, Appa) */
+  forPerson?: string;
   link?: string;
+  imageUrl?: string;
   notes?: string;
   syncedToFinanceGoal?: boolean;
   updatedAt: string;
@@ -218,6 +222,7 @@ export interface RecipeItem {
   ingredients: RecipeIngredient[];
   steps: string;
   link?: string;
+  imageUrl?: string;
   rating?: number;
   tags?: string[];
   updatedAt: string;
@@ -232,6 +237,12 @@ export interface WatchlistItem {
   season?: number;
   episode?: number;
   rating?: number;
+  tmdbId?: number;
+  tmdbRating?: number;
+  releaseYear?: string;
+  posterUrl?: string;
+  backdropUrl?: string;
+  overview?: string;
   genre?: string;
   link?: string;
   recommendedBy?: string;
@@ -271,6 +282,8 @@ export interface TasksDatabase {
   groceryItems?: GroceryPantryItem[];
   /** Long-term things to buy wishlist */
   wishlistItems?: WishlistItem[];
+  /** Custom members for Wishlist (in addition to 'Personal') */
+  wishlistMembers?: string[];
   /** Home recipes & cooking */
   recipes?: RecipeItem[];
   /** Movies, series & watchlist */
