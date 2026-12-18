@@ -463,6 +463,7 @@ export default function App() {
           handleDataMutated();
         }}
         onOpenSyncForActive={() => setSyncModalOpen(true)}
+        onOpenSettings={() => setSettingsModalOpen(true)}
       />
 
       <SyncModal

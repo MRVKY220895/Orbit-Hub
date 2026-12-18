@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, Plus, Trash2, Check, Cloud, UserPlus, FolderOpen, RefreshCw, ShieldCheck, ArrowUpRight } from 'lucide-react';
+import { X, Plus, Trash2, Check, Cloud, UserPlus, FolderOpen, RefreshCw, ShieldCheck, ArrowUpRight, Settings } from 'lucide-react';
 import {
   getCloudSyncStatus,
   pushEncryptedSnapshotToCloud,
@@ -26,6 +26,7 @@ interface ProfileModalProps {
   onDeleteProfile: (profileId: string) => Promise<void>;
   onUpdateProfileRole?: (profileId: string, role: 'admin' | 'moderator' | 'member') => Promise<void>;
   onOpenSyncForActive: () => void;
+  onOpenSettings?: () => void;
 }
 
 export const ProfileModal: React.FC<ProfileModalProps> = ({
@@ -39,6 +40,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   onDeleteProfile,
   onUpdateProfileRole,
   onOpenSyncForActive,
+  onOpenSettings,
 }) => {
   const [creating, setCreating] = useState(isOnboarding);
   const [name, setName] = useState('');
@@ -104,12 +106,28 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             </div>
           </div>
           {!isOnboarding && (
-            <button
-              onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1.5">
+              {onOpenSettings && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenSettings();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/8 hover:bg-white/15 border border-white/10 text-xs font-semibold text-slate-200 transition cursor-pointer"
+                  title="App Settings, Appearance, Tab Order & About"
+                >
+                  <Settings className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>App Settings</span>
+                </button>
+              )}
+              <button
+                onClick={onClose}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           )}
         </div>
 

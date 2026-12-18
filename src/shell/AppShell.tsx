@@ -15,7 +15,6 @@ import {
   Search,
   Eye,
   EyeOff,
-  Settings,
   Hourglass,
   Wifi,
   WifiOff,
@@ -82,7 +81,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [cloud, setCloud] = useState<CloudSyncStatus>(() => getCloudSyncStatus());
   const [userRole, setUserRole] = useState<OrbitUserRole>('local');
   const [isOnline, setIsOnline] = useState<boolean>(() => navigator.onLine);
-  const [appVersion, setAppVersion] = useState<string>('3.24.0');
+  const [appVersion, setAppVersion] = useState<string>('3.25.0');
   const [railPinned, setRailPinned] = useState<boolean>(
     () => localStorage.getItem('orbitSidebarPinned') === '1'
   );
@@ -193,7 +192,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         <div className="flex items-center gap-2.5 app-no-drag">
           <button
             onClick={() => onSelectApp('hub')}
-            className="flex items-center gap-2 hover:opacity-90 transition"
+            className="flex items-center gap-2 hover:opacity-90 transition cursor-pointer"
           >
             <img src="./icon.svg" alt="Orbit" className="w-6 h-6 rounded-md" />
             <span className="text-sm font-extrabold tracking-tight text-white">ORBIT</span>
@@ -204,47 +203,46 @@ export const AppShell: React.FC<AppShellProps> = ({
               <span className="text-xs font-semibold text-slate-300">{currentApp.name}</span>
             </>
           )}
+          <button
+            onClick={onOpenCommandPalette}
+            title="Quick Search & Jump (Ctrl+K)"
+            className="hidden sm:inline-flex items-center gap-1.5 ml-1 px-2.5 py-1 rounded-lg border border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-emerald-500/40 text-[11px] transition cursor-pointer"
+          >
+            <Search className="w-3.5 h-3.5" />
+            <span>Search</span>
+            <kbd className="px-1 py-0.2 rounded bg-white/8 text-[9px] font-mono-num">Ctrl K</kbd>
+          </button>
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 app-no-drag relative">
-          {/* Live Internet Connected / Offline Indicator */}
+          {/* Live Internet Connected / Offline Icon Only */}
           <span
-            title={isOnline ? 'Internet Connected (Online)' : 'No Internet Connection (Offline Mode)'}
-            className={`inline-flex items-center gap-1 px-2 py-1 rounded-full border text-[10px] font-semibold ${
+            title={isOnline ? 'Online — Internet Connected' : 'Offline — No Internet Connection'}
+            className={`p-1.5 rounded-lg border inline-flex items-center justify-center ${
               isOnline
                 ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
                 : 'border-amber-500/35 bg-amber-500/15 text-amber-300'
             }`}
           >
-            {isOnline ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
-            <span className="hidden md:inline">{isOnline ? 'Online' : 'Offline'}</span>
+            {isOnline ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
           </span>
 
           {pomo.running && (
             <button
               onClick={() => onSelectApp('tasks')}
               title="Pomodoro running in background — click to return to Life Desk"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-amber-500/40 bg-amber-500/15 text-amber-300 text-[11px] font-mono-num font-bold hover:bg-amber-500/25 transition"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-amber-500/40 bg-amber-500/15 text-amber-300 text-[11px] font-mono-num font-bold hover:bg-amber-500/25 transition cursor-pointer"
             >
               <Hourglass className="w-3 h-3 animate-pulse" />
               {String(Math.floor(pomo.secondsLeft / 60)).padStart(2, '0')}:
               {String(pomo.secondsLeft % 60).padStart(2, '0')}
             </button>
           )}
-          <button
-            onClick={onOpenCommandPalette}
-            title="Quick Search & Jump (Ctrl+K)"
-            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-emerald-500/40 text-[11px] transition"
-          >
-            <Search className="w-3.5 h-3.5" />
-            <span>Search</span>
-            <kbd className="px-1 py-0.2 rounded bg-white/8 text-[9px] font-mono-num">Ctrl K</kbd>
-          </button>
 
           <button
             onClick={onTogglePrivacyBlur}
             title={privacyBlur ? 'Disable Privacy Blur (Ctrl+Shift+L)' : 'Enable Privacy Blur — Hide Numbers (Ctrl+Shift+L)'}
-            className={`p-1.5 rounded-lg border transition ${
+            className={`p-1.5 rounded-lg border transition cursor-pointer ${
               privacyBlur
                 ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
                 : 'border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-amber-500/40'
@@ -255,50 +253,34 @@ export const AppShell: React.FC<AppShellProps> = ({
           </button>
 
           <button
-            onClick={onOpenSettings}
-            title="App Settings & Appearance"
-            className="p-1.5 rounded-lg border border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-emerald-500/40 transition"
-            aria-label="App Settings"
-          >
-            <Settings className="w-3.5 h-3.5" />
-          </button>
-
-          {!isElectron ? (
-            <button
-              onClick={onOpenDownloads}
-              title="Download Orbit Hub for Windows & macOS"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-indigo-500/35 bg-indigo-500/15 text-indigo-300 hover:bg-indigo-500/25 text-[11px] font-semibold transition cursor-pointer"
-            >
-              <DownloadCloud className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Get Desktop App</span>
-            </button>
-          ) : (
-            <button
-              onClick={onOpenUpdates}
-              title="Check for App Updates"
-              className="p-1.5 rounded-lg border border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-indigo-500/40 transition"
-              aria-label="Check for Updates"
-            >
-              <DownloadCloud className="w-3.5 h-3.5" />
-            </button>
-          )}
-
-          <button
             onClick={onToggleTheme}
             title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            className="p-1.5 rounded-lg border border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-amber-500/40 transition"
+            className="p-1.5 rounded-lg border border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-amber-500/40 transition cursor-pointer"
             aria-label="Toggle Theme"
           >
             {theme === 'dark' ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-indigo-500" />}
           </button>
 
+          {/* Cloud Sync — Compact Green Cloud Icon Only */}
           <button
             onClick={onOpenSync}
             title={`Orbit Cloud Sync: ${syncPill.label}`}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold transition cursor-pointer ${syncPill.cls}`}
+            aria-label={`Orbit Cloud Sync: ${syncPill.label}`}
+            className={`p-1.5 rounded-lg border inline-flex items-center justify-center transition cursor-pointer ${syncPill.cls}`}
           >
-            {syncPill.icon}
-            <span className="hidden sm:inline">{syncPill.label}</span>
+            {cloud.syncing || syncState === 'syncing' ? (
+              <RefreshCw className="w-3.5 h-3.5 animate-spin text-emerald-400" />
+            ) : (
+              <Cloud
+                className={`w-3.5 h-3.5 ${
+                  cloud.user && !cloud.unlocked
+                    ? 'text-amber-400'
+                    : syncState === 'error'
+                    ? 'text-rose-400'
+                    : 'text-emerald-400'
+                }`}
+              />
+            )}
           </button>
 
           {/* Global Profile Switcher Avatar Pill */}
@@ -473,18 +455,34 @@ export const AppShell: React.FC<AppShellProps> = ({
             })}
           </div>
 
-          {/* App Version Pinned at Left Bottom */}
-          <button
-            type="button"
-            onClick={onOpenUpdates}
-            title={`Orbit Hub v${appVersion} — Click to check for updates`}
-            className={`mt-auto pt-2.5 border-t border-white/6 flex items-center text-[10px] font-mono text-slate-500 hover:text-emerald-400 transition cursor-pointer ${
-              isSidebarOpen ? 'justify-between px-2 w-full' : 'justify-center w-full'
-            }`}
-          >
-            <span>v{appVersion}</span>
-            {isSidebarOpen && <span className="text-[9px] text-slate-600">{isElectron ? 'Desktop' : 'Web'}</span>}
-          </button>
+          {/* Get Desktop App / Updates + Version Pinned at Left Bottom */}
+          <div className="mt-auto pt-2.5 border-t border-white/6 space-y-1.5 w-full">
+            <button
+              type="button"
+              onClick={isElectron ? onOpenUpdates : onOpenDownloads}
+              title={isElectron ? 'Check for App Updates' : 'Get Desktop App (Windows & macOS)'}
+              className={`rounded-xl flex items-center border border-indigo-500/30 bg-indigo-500/12 text-indigo-300 hover:bg-indigo-500/22 transition cursor-pointer ${
+                isSidebarOpen ? 'w-full px-2.5 py-2 gap-2 justify-start text-[11px] font-semibold' : 'w-10 h-9 justify-center mx-auto'
+              }`}
+            >
+              <DownloadCloud className="w-4 h-4 shrink-0" />
+              {isSidebarOpen && (
+                <span className="truncate">{isElectron ? 'Check Updates' : 'Get Desktop App'}</span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenUpdates}
+              title={`Orbit Hub v${appVersion} — Click to check for updates`}
+              className={`pt-1 flex items-center text-[10px] font-mono text-slate-500 hover:text-emerald-400 transition cursor-pointer ${
+                isSidebarOpen ? 'justify-between px-2 w-full' : 'justify-center w-full'
+              }`}
+            >
+              <span>v{appVersion}</span>
+              {isSidebarOpen && <span className="text-[9px] text-slate-600">{isElectron ? 'Desktop' : 'Web'}</span>}
+            </button>
+          </div>
         </aside>
 
         {/* Active Micro-App Viewport */}
