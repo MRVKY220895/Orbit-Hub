@@ -391,10 +391,13 @@ html.light [class*="text-pink-400"] {
   color: #9D174D !important;
 }
 
-/* Keep dark overlays over game canvases & movie/media backdrops crisp white even in Light Mode */
+/* Keep dark overlays over game canvases & cinema share cards crisp white even in Light Mode */
+html.light .dark-surface {
+  background-color: #0B0D12 !important;
+  color: #FFFFFF !important;
+}
 html.light .game-overlay,
 html.light .game-overlay .text-white,
-html.light .dark-surface,
 html.light .dark-surface .text-white {
   color: #FFFFFF !important;
 }

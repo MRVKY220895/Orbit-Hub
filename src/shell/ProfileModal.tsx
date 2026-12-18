@@ -6,6 +6,7 @@ import {
   subscribeCloudSyncStatus,
   type CloudSyncStatus,
 } from '../core/firebaseSync';
+import { ROLE_META, resolveOrbitUserRole, type OrbitUserRole } from '../core/rbac';
 import type { UserProfile } from '../core/types';
 
 interface ProfileModalProps {
@@ -36,11 +37,15 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   const [currency, setCurrency] = useState('INR');
   const [driveFolder, setDriveFolder] = useState('Orbit Hub');
   const [cloud, setCloud] = useState<CloudSyncStatus>(() => getCloudSyncStatus());
+  const [userRole, setUserRole] = useState<OrbitUserRole>('local');
   const [syncingNow, setSyncingNow] = useState(false);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    return subscribeCloudSyncStatus(setCloud);
+    return subscribeCloudSyncStatus((st) => {
+      setCloud(st);
+      resolveOrbitUserRole(st.user).then(setUserRole).catch(() => setUserRole('local'));
+    });
   }, []);
 
   if (!isOpen && !isOnboarding) return null;
@@ -101,7 +106,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             <div className="p-3.5 rounded-2xl bg-[#0B0D12] border border-emerald-500/25 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                  <div className="text-xs font-bold text-white flex flex-wrap items-center gap-1.5">
                     {cloud.user && cloud.unlocked ? (
                       <>
                         <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -118,6 +123,12 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                         <span>Local Workspace Only (Not Synced Globally)</span>
                       </>
                     )}
+                    <span
+                      className={`px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase ${ROLE_META[userRole].badgeCls}`}
+                      title={ROLE_META[userRole].description}
+                    >
+                      {ROLE_META[userRole].label}
+                    </span>
                   </div>
                   <p className="text-[11px] text-slate-400 mt-0.5 truncate">
                     {cloud.user
@@ -238,16 +249,28 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                        {isActive && (
-                          <span
-                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold ${
-                              cloud.user && cloud.unlocked
-                                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                                : 'bg-white/5 text-slate-400 border border-white/10'
-                            }`}
-                          >
-                            <Cloud className="w-3 h-3" />
-                            {cloud.user && cloud.unlocked ? 'Global' : 'Local'}
+                        {isActive ? (
+                          <>
+                            <span
+                              className={`px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase ${ROLE_META[userRole].badgeCls}`}
+                              title={ROLE_META[userRole].description}
+                            >
+                              {ROLE_META[userRole].label}
+                            </span>
+                            <span
+                              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold ${
+                                cloud.user && cloud.unlocked
+                                  ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                                  : 'bg-white/5 text-slate-400 border border-white/10'
+                              }`}
+                            >
+                              <Cloud className="w-3 h-3" />
+                              {cloud.user && cloud.unlocked ? 'Global' : 'Local'}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full border border-white/10 bg-white/5 text-[10px] font-semibold text-slate-400">
+                            Local Profile
                           </span>
                         )}
                         {profiles.length > 1 && (

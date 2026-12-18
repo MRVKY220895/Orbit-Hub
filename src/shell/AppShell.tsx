@@ -31,6 +31,7 @@ import {
   subscribeCloudSyncStatus,
   type CloudSyncStatus,
 } from '../core/firebaseSync';
+import { ROLE_META, resolveOrbitUserRole, type OrbitUserRole } from '../core/rbac';
 import {
   applyItemOrder,
   DEFAULT_DOCK_ORDER,
@@ -79,8 +80,9 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [dockOrder, setDockOrder] = useState<string[]>(DEFAULT_DOCK_ORDER);
   const [pomo, setPomo] = useState<PomodoroState>(() => getPomodoroState());
   const [cloud, setCloud] = useState<CloudSyncStatus>(() => getCloudSyncStatus());
+  const [userRole, setUserRole] = useState<OrbitUserRole>('local');
   const [isOnline, setIsOnline] = useState<boolean>(() => navigator.onLine);
-  const [appVersion, setAppVersion] = useState<string>('3.21.0');
+  const [appVersion, setAppVersion] = useState<string>('3.22.0');
   const [railPinned, setRailPinned] = useState<boolean>(
     () => localStorage.getItem('orbitSidebarPinned') === '1'
   );
@@ -108,7 +110,10 @@ export const AppShell: React.FC<AppShellProps> = ({
       window.orbitDesktop.getVersion().then((v) => v && setAppVersion(v)).catch(() => {});
     }
     const unsubPomo = subscribePomodoro(setPomo);
-    const unsubCloud = subscribeCloudSyncStatus(setCloud);
+    const unsubCloud = subscribeCloudSyncStatus((st) => {
+      setCloud(st);
+      resolveOrbitUserRole(st.user).then(setUserRole).catch(() => setUserRole('local'));
+    });
     loadTabOrderPreferences().then((p) => setDockOrder(p.dockApps));
     const onOrderChange = (e: Event) => {
       const detail = (e as CustomEvent<Required<TabOrderPreferences>>).detail;
@@ -319,6 +324,12 @@ export const AppShell: React.FC<AppShellProps> = ({
               )}
               <span className="text-[11px] font-semibold text-slate-200 max-w-[84px] truncate hidden sm:inline">
                 {activeProfile.name}
+              </span>
+              <span
+                className={`hidden md:inline-flex px-1.5 py-0.2 rounded-full border text-[9px] font-bold uppercase ${ROLE_META[userRole].badgeCls}`}
+                title={`Role: ${ROLE_META[userRole].label} — ${ROLE_META[userRole].description}`}
+              >
+                {ROLE_META[userRole].shortLabel}
               </span>
               {cloud.user && cloud.unlocked && (
                 <span

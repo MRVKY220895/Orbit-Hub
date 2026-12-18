@@ -823,28 +823,24 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
                   }`}
                 >
                   {/* Subtle Cinema Backdrop Header */}
-                  <div className="relative">
-                    {w.backdropUrl && (
+                  {w.backdropUrl && (
+                    <div className="relative h-24 w-full overflow-hidden">
                       <div
-                        className="h-28 w-full bg-cover bg-center"
+                        className="h-full w-full bg-cover bg-center group-hover:scale-105 transition duration-500"
                         style={{ backgroundImage: `url(${w.backdropUrl})` }}
                       />
-                    )}
-                    <div
-                      className={`${
-                        w.backdropUrl
-                          ? 'absolute inset-0 bg-gradient-to-t from-[#0B0D12] via-[#0B0D12]/65 to-[#0B0D12]/25'
-                          : ''
-                      }`}
-                    />
-                  </div>
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/15 to-transparent" />
+                    </div>
+                  )}
 
-                  <div className={`p-4 flex gap-3.5 ${w.backdropUrl ? '-mt-16 relative z-10' : ''}`}>
+                  <div className="p-4 flex gap-3.5 items-start">
                     {w.posterUrl ? (
                       <img
                         src={w.posterUrl}
                         alt={w.title}
-                        className="w-20 h-28 rounded-xl object-cover border border-white/15 shadow-xl shrink-0"
+                        className={`w-20 h-28 rounded-xl object-cover border border-white/15 shadow-xl shrink-0 ${
+                          w.backdropUrl ? '-mt-12 relative z-10' : ''
+                        }`}
                       />
                     ) : (
                       <div className="w-20 h-28 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-slate-500 shrink-0">
@@ -852,19 +848,15 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
                       </div>
                     )}
                     <div className="min-w-0 flex-1 space-y-1.5">
-                      <div
-                        className={`flex items-start justify-between gap-1 ${
-                          w.backdropUrl ? 'dark-surface rounded-xl px-2 py-1 bg-[#0B0D12]/70 backdrop-blur-sm' : ''
-                        }`}
-                      >
-                        <div>
+                      <div className="flex items-start justify-between gap-1">
+                        <div className="min-w-0">
                           <div className="text-sm font-extrabold text-white leading-tight">{w.title}</div>
-                          <div className="text-[11px] text-slate-300 flex flex-wrap items-center gap-1.5 mt-0.5">
+                          <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-1.5 mt-0.5">
                             <span className="uppercase font-semibold">{w.kind}</span>
                             {w.releaseYear && <span>· {w.releaseYear}</span>}
                             <span>· {w.platform}</span>
                             {w.tmdbRating ? (
-                              <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold text-[10px]">
+                              <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 font-bold text-[10px]">
                                 ★ {w.tmdbRating}
                               </span>
                             ) : null}
@@ -874,7 +866,7 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
                           <button
                             type="button"
                             onClick={() => setShareCardItem(w)}
-                            className="p-1.5 rounded-lg text-slate-300 hover:text-emerald-300 hover:bg-white/10 cursor-pointer"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-300 hover:bg-white/8 cursor-pointer"
                             title="Open Cinema Share Card (PNG + Copy)"
                           >
                             <Share2 className="w-3.5 h-3.5" />
