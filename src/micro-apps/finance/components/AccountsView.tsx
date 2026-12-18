@@ -20,6 +20,8 @@ import {
   Layers,
   ChevronDown,
   ChevronRight,
+  BarChart3,
+  PieChart as PieChartIcon,
 } from 'lucide-react';
 import {
   computeEnvelopeMonthStatus,
@@ -88,6 +90,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   const plan = incomingPlan || createDefaultPaydayPlan();
   const [paydayOpen, setPaydayOpen] = useState(false);
   const [groupFilter, setGroupFilter] = useState<'all' | AccountMeta['group']>('all');
+  const [microChartMode, setMicroChartMode] = useState<'bar' | 'pie'>('bar');
   const [viewMode, setViewMode] = useState<'bento' | 'cards' | 'table'>('bento');
   const [selectedBentoAcc, setSelectedBentoAcc] = useState<string | null>(null);
   const [showAdd, setShowAdd] = useState(false);
@@ -484,6 +487,30 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
+          <div className="flex items-center gap-0.5 p-1 rounded-xl bg-[#12151E] border border-white/8" title="Switch Spent vs Balance Micro-Charts between Bar and Pie">
+            <button
+              type="button"
+              onClick={() => setMicroChartMode('bar')}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold transition ${
+                microChartMode === 'bar'
+                  ? 'bg-emerald-500/20 text-emerald-400'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <BarChart3 className="w-3.5 h-3.5" /> Bar
+            </button>
+            <button
+              type="button"
+              onClick={() => setMicroChartMode('pie')}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold transition ${
+                microChartMode === 'pie'
+                  ? 'bg-indigo-500/20 text-indigo-300'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <PieChartIcon className="w-3.5 h-3.5" /> Pie
+            </button>
+          </div>
           {viewMode === 'cards' && (
             <button
               type="button"
@@ -975,33 +1002,79 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                       const overCount = buckets.filter((b) => b.remaining < 0).length;
                       const spentPct = totalBudgeted > 0 ? Math.min(100, Math.round((totalSpent / totalBudgeted) * 100)) : 0;
                       const remainPct = Math.max(0, 100 - spentPct);
+                      const spentColorHex =
+                        spentPct >= 95 ? '#F43F5E' : spentPct >= 75 ? '#FBBF24' : '#818CF8';
+                      const r = 20;
+                      const c = 2 * Math.PI * r;
+                      const spentDash = (spentPct / 100) * c;
                       return (
                         <div className="space-y-2 pt-2.5 border-t border-white/6">
-                          {/* Dual-color Spent vs Remaining Balance Micro-Bar */}
-                          <div className="flex items-center justify-between text-[10px] font-semibold">
-                            <span className="flex items-center gap-1.5 text-rose-400">
-                              <span className="w-2 h-2 rounded-full bg-rose-400" />
-                              Spent: {formatINR(totalSpent, true)} ({spentPct}%)
-                            </span>
-                            <span className="flex items-center gap-1.5 text-emerald-400">
-                              <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                              Bucket Balance: {formatINR(totalBalLeft, true)}
-                            </span>
-                          </div>
-                          <div className="h-2.5 rounded-full bg-white/8 overflow-hidden flex gap-0.5 p-0.5">
-                            <div
-                              className={`h-full rounded-l-full transition-all duration-500 ${
-                                spentPct >= 95 ? 'bg-rose-500' : spentPct >= 75 ? 'bg-amber-400' : 'bg-indigo-400'
-                              }`}
-                              style={{ width: `${spentPct}%` }}
-                              title={`Spent: ${formatINR(totalSpent)} (${spentPct}%)`}
-                            />
-                            <div
-                              className="h-full rounded-r-full bg-emerald-400/85 transition-all duration-500"
-                              style={{ width: `${remainPct}%` }}
-                              title={`Balance Remaining: ${formatINR(totalBalLeft)} (${remainPct}%)`}
-                            />
-                          </div>
+                          {microChartMode === 'pie' ? (
+                            <div className="flex items-center gap-3.5 py-0.5">
+                              <div className="relative w-14 h-14 shrink-0">
+                                <svg viewBox="0 0 52 52" className="w-14 h-14 -rotate-90">
+                                  <circle cx="26" cy="26" r={r} fill="none" stroke="rgba(16,185,129,0.75)" strokeWidth="7" />
+                                  <circle
+                                    cx="26"
+                                    cy="26"
+                                    r={r}
+                                    fill="none"
+                                    stroke={spentColorHex}
+                                    strokeWidth="7"
+                                    strokeDasharray={`${spentDash} ${c}`}
+                                    className="transition-all duration-500"
+                                  />
+                                </svg>
+                                <div className="absolute inset-0 flex items-center justify-center text-[10px] font-mono-num font-bold text-white">
+                                  {spentPct}%
+                                </div>
+                              </div>
+                              <div className="flex-1 grid grid-cols-2 gap-1.5 text-[11px] font-mono-num">
+                                <div>
+                                  <div className="text-[10px] text-slate-400 flex items-center gap-1 font-sans">
+                                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: spentColorHex }} />
+                                    Spent
+                                  </div>
+                                  <div className="font-bold text-rose-400">{formatINR(totalSpent, true)}</div>
+                                </div>
+                                <div>
+                                  <div className="text-[10px] text-slate-400 flex items-center gap-1 font-sans">
+                                    <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                                    Balance Left
+                                  </div>
+                                  <div className="font-bold text-emerald-400">{formatINR(totalBalLeft, true)}</div>
+                                </div>
+                              </div>
+                            </div>
+                          ) : (
+                            <>
+                              {/* Dual-color Spent vs Remaining Balance Micro-Bar */}
+                              <div className="flex items-center justify-between text-[10px] font-semibold">
+                                <span className="flex items-center gap-1.5 text-rose-400">
+                                  <span className="w-2 h-2 rounded-full bg-rose-400" />
+                                  Spent: {formatINR(totalSpent, true)} ({spentPct}%)
+                                </span>
+                                <span className="flex items-center gap-1.5 text-emerald-400">
+                                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                                  Bucket Balance: {formatINR(totalBalLeft, true)}
+                                </span>
+                              </div>
+                              <div className="h-2.5 rounded-full bg-white/8 overflow-hidden flex gap-0.5 p-0.5">
+                                <div
+                                  className={`h-full rounded-l-full transition-all duration-500 ${
+                                    spentPct >= 95 ? 'bg-rose-500' : spentPct >= 75 ? 'bg-amber-400' : 'bg-indigo-400'
+                                  }`}
+                                  style={{ width: `${spentPct}%` }}
+                                  title={`Spent: ${formatINR(totalSpent)} (${spentPct}%)`}
+                                />
+                                <div
+                                  className="h-full rounded-r-full bg-emerald-400/85 transition-all duration-500"
+                                  style={{ width: `${remainPct}%` }}
+                                  title={`Balance Remaining: ${formatINR(totalBalLeft)} (${remainPct}%)`}
+                                />
+                              </div>
+                            </>
+                          )}
                           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-num">
                             <span className="text-indigo-300">
                               Reserved: <strong>{formatINR(reserved)}</strong>
@@ -1281,7 +1354,41 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                                   </div>
                                 </div>
 
-                                <div className="flex items-center gap-2 shrink-0">
+                                <div className="flex items-center gap-2.5 shrink-0">
+                                  {microChartMode === 'pie' && (() => {
+                                    const br = 11;
+                                    const bc = 2 * Math.PI * br;
+                                    const bDash = (clampedSpentPct / 100) * bc;
+                                    const bColor = over ? '#F43F5E' : rawPct >= 80 ? '#FBBF24' : '#38BDF8';
+                                    return (
+                                      <div
+                                        className="relative w-7 h-7 shrink-0"
+                                        title={`Spent: ${formatINR(item.spent)} (${rawPct}%) · Balance: ${formatINR(item.remaining)}`}
+                                      >
+                                        <svg viewBox="0 0 28 28" className="w-7 h-7 -rotate-90">
+                                          <circle
+                                            cx="14"
+                                            cy="14"
+                                            r={br}
+                                            fill="none"
+                                            stroke={over ? 'rgba(244,63,94,0.2)' : 'rgba(16,185,129,0.75)'}
+                                            strokeWidth="4.5"
+                                          />
+                                          {clampedSpentPct > 0 && (
+                                            <circle
+                                              cx="14"
+                                              cy="14"
+                                              r={br}
+                                              fill="none"
+                                              stroke={bColor}
+                                              strokeWidth="4.5"
+                                              strokeDasharray={`${bDash} ${bc}`}
+                                            />
+                                          )}
+                                        </svg>
+                                      </div>
+                                    );
+                                  })()}
                                   <div className="text-right">
                                     <div
                                       className={`font-mono-num text-xs font-bold leading-none ${
@@ -1305,29 +1412,31 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                                 </div>
                               </div>
 
-                              {/* Per-Bucket Spent vs Balance Micro-Chart Bar */}
-                              <div className="h-1.5 rounded-full bg-white/6 overflow-hidden flex gap-0.5">
-                                {clampedSpentPct > 0 && (
-                                  <div
-                                    className={`h-full rounded-l-full transition-all duration-500 ${
-                                      over
-                                        ? 'bg-rose-500'
-                                        : rawPct >= 80
-                                          ? 'bg-amber-400'
-                                          : 'bg-sky-400'
-                                    }`}
-                                    style={{ width: `${clampedSpentPct}%` }}
-                                    title={`Spent: ${formatINR(item.spent)} (${rawPct}%)`}
-                                  />
-                                )}
-                                {!over && remPct > 0 && (
-                                  <div
-                                    className="h-full rounded-r-full bg-emerald-500/75 transition-all duration-500"
-                                    style={{ width: `${remPct}%` }}
-                                    title={`Balance: ${formatINR(item.remaining)} (${remPct}%)`}
-                                  />
-                                )}
-                              </div>
+                              {/* Per-Bucket Spent vs Balance Micro-Chart Bar (shown in Bar mode) */}
+                              {microChartMode === 'bar' && (
+                                <div className="h-1.5 rounded-full bg-white/6 overflow-hidden flex gap-0.5">
+                                  {clampedSpentPct > 0 && (
+                                    <div
+                                      className={`h-full rounded-l-full transition-all duration-500 ${
+                                        over
+                                          ? 'bg-rose-500'
+                                          : rawPct >= 80
+                                            ? 'bg-amber-400'
+                                            : 'bg-sky-400'
+                                      }`}
+                                      style={{ width: `${clampedSpentPct}%` }}
+                                      title={`Spent: ${formatINR(item.spent)} (${rawPct}%)`}
+                                    />
+                                  )}
+                                  {!over && remPct > 0 && (
+                                    <div
+                                      className="h-full rounded-r-full bg-emerald-500/75 transition-all duration-500"
+                                      style={{ width: `${remPct}%` }}
+                                      title={`Balance: ${formatINR(item.remaining)} (${remPct}%)`}
+                                    />
+                                  )}
+                                </div>
+                              )}
                             </div>
                           );
                         })}

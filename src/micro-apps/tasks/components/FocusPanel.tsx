@@ -16,6 +16,19 @@ import {
   Clock,
 } from 'lucide-react';
 import type { FocusSessionLog, TaskItem } from '../types';
+import {
+  getPomodoroState,
+  POMODORO_PRESETS,
+  registerPomodoroCompleteHandler,
+  resetPomodoro,
+  setPomodoroLinkedTask,
+  setPomodoroMode,
+  setPomodoroVisual,
+  subscribePomodoro,
+  togglePomodoroRunning,
+  type PomodoroMode,
+  type PomodoroState,
+} from '../../../core/pomodoroEngine';
 
 interface FocusPanelProps {
   tasks: TaskItem[];
@@ -30,38 +43,6 @@ interface FocusPanelProps {
   onSendScratchToNote: (content: string) => void;
 }
 
-type TimerMode = 'focus' | 'deep' | 'short' | 'long';
-
-const MODE_PRESETS: Record<TimerMode, { label: string; minutes: number; color: string }> = {
-  focus: { label: 'Focus 25m', minutes: 25, color: '#10B981' },
-  deep: { label: 'Deep Work 50m', minutes: 50, color: '#6366F1' },
-  short: { label: 'Short Break 5m', minutes: 5, color: '#06B6D4' },
-  long: { label: 'Long Break 15m', minutes: 15, color: '#F59E0B' },
-};
-
-function playGentleChime() {
-  try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new AudioCtx();
-    const notes = [523.25, 659.25, 783.99];
-    notes.forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.16);
-      gain.gain.exponentialRampToValueAtTime(0.14, ctx.currentTime + i * 0.16 + 0.04);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.16 + 0.55);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(ctx.currentTime + i * 0.16);
-      osc.stop(ctx.currentTime + i * 0.16 + 0.6);
-    });
-  } catch {
-    /* ignore audio errors */
-  }
-}
-
 export const FocusPanel: React.FC<FocusPanelProps> = ({
   tasks,
   focusSessions,
@@ -74,46 +55,28 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
   onConvertScratchToTask,
   onSendScratchToNote,
 }) => {
-  const [mode, setMode] = useState<TimerMode>('focus');
-  const [totalSeconds, setTotalSeconds] = useState(25 * 60);
-  const [secondsLeft, setSecondsLeft] = useState(25 * 60);
-  const [running, setRunning] = useState(false);
-  const [timerVisual, setTimerVisual] = useState<'ring' | 'sand'>('ring');
+  const [pomo, setPomo] = useState<PomodoroState>(() => getPomodoroState());
   const [isFlipping, setIsFlipping] = useState(false);
-  const [linkedTaskId, setLinkedTaskId] = useState<string>('');
   const [ambientOn, setAmbientOn] = useState(false);
 
   const ambientCtxRef = useRef<AudioContext | null>(null);
   const openTasks = useMemo(() => tasks.filter((t) => !t.deletedAt && t.status !== 'done'), [tasks]);
+
+  const { mode, visual: timerVisual, totalSeconds, secondsLeft, running, linkedTaskId } = pomo;
 
   const linkedTask = useMemo(
     () => openTasks.find((t) => t.id === linkedTaskId) || null,
     [openTasks, linkedTaskId]
   );
 
-  // Countdown tick
+  // Subscribe to persistent global Pomodoro engine (keeps ticking across tabs & micro-apps!)
   useEffect(() => {
-    if (!running) return;
-    const id = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(id);
-          setRunning(false);
-          playGentleChime();
-          if (mode === 'focus' || mode === 'deep') {
-            onCompleteSession(
-              Math.round(totalSeconds / 60),
-              linkedTask?.id,
-              linkedTask?.title
-            );
-          }
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [running, mode, totalSeconds, linkedTask, onCompleteSession]);
+    registerPomodoroCompleteHandler(onCompleteSession);
+    const unsub = subscribePomodoro(setPomo);
+    return () => {
+      unsub();
+    };
+  }, [onCompleteSession]);
 
   // Offline Ambient Brown Noise generator (Web Audio API)
   useEffect(() => {
@@ -164,12 +127,8 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
     };
   }, [ambientOn]);
 
-  const switchMode = (next: TimerMode) => {
-    setRunning(false);
-    setMode(next);
-    const secs = MODE_PRESETS[next].minutes * 60;
-    setTotalSeconds(secs);
-    setSecondsLeft(secs);
+  const switchMode = (next: PomodoroMode) => {
+    setPomodoroMode(next);
   };
 
   const todayKey = new Date().toISOString().slice(0, 10);
@@ -187,7 +146,7 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
   const radius = 84;
   const circ = 2 * Math.PI * radius;
   const offset = circ - (progress / 100) * circ;
-  const strokeColor = MODE_PRESETS[mode].color;
+  const strokeColor = POMODORO_PRESETS[mode].color;
 
   const top3Tasks = useMemo(
     () =>
@@ -213,7 +172,7 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
             <div className="inline-flex rounded-full bg-[#0B0D12] border border-white/8 p-0.5">
               <button
                 type="button"
-                onClick={() => setTimerVisual('ring')}
+                onClick={() => setPomodoroVisual('ring')}
                 title="Ring Clock View"
                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold transition ${
                   timerVisual === 'ring' ? 'bg-white/12 text-white' : 'text-slate-400 hover:text-white'
@@ -223,8 +182,8 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setTimerVisual('sand')}
-                title="Animated Sand Timer (Hourglass) View"
+                onClick={() => setPomodoroVisual('sand')}
+                title="Realistic Sand Clock (Hourglass) View"
                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold transition ${
                   timerVisual === 'sand' ? 'bg-amber-500/20 text-amber-300' : 'text-slate-400 hover:text-white'
                 }`}
@@ -250,7 +209,7 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
 
         {/* Mode Switcher Pills */}
         <div className="flex flex-wrap items-center justify-center gap-1.5 p-1 rounded-xl bg-[#0B0D12] border border-white/6">
-          {(Object.keys(MODE_PRESETS) as TimerMode[]).map((m) => (
+          {(Object.keys(POMODORO_PRESETS) as PomodoroMode[]).map((m) => (
             <button
               key={m}
               type="button"
@@ -259,7 +218,7 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
                 mode === m ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-white'
               }`}
             >
-              {MODE_PRESETS[m].label}
+              {POMODORO_PRESETS[m].label}
             </button>
           ))}
         </div>
@@ -287,7 +246,7 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
                 {mins}:{secs}
               </span>
               <span className="text-[11px] text-slate-400 mt-1">
-                {running ? 'Stay in flow...' : secondsLeft === 0 ? 'Session complete!' : MODE_PRESETS[mode].label}
+                {running ? 'Runs in background across tabs...' : secondsLeft === 0 ? 'Session complete!' : POMODORO_PRESETS[mode].label}
               </span>
             </div>
           </div>
@@ -296,122 +255,159 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
             {(() => {
               const fracRemaining = totalSeconds > 0 ? Math.max(0, Math.min(1, secondsLeft / totalSeconds)) : 0;
               const fracElapsed = 1 - fracRemaining;
-              const topSandHeight = Math.max(0, fracRemaining * 62);
-              const topSandY = 92 - topSandHeight;
-              const botSandHeight = Math.max(0, fracElapsed * 62);
-              const botSandY = 164 - botSandHeight;
-              const funnelDip = running && fracRemaining > 0.04 ? Math.min(8, topSandHeight * 0.25) : 0;
+              // Non-linear realistic bulb volume curve (cone drains faster near neck)
+              const topSandHeight = Math.max(0, Math.pow(fracRemaining, 0.72) * 62);
+              const topSandY = 94 - topSandHeight;
+              const botSandHeight = Math.max(0, Math.pow(fracElapsed, 0.75) * 62);
+              const botSandY = 170 - botSandHeight;
+              const funnelDepth = running && fracRemaining > 0.03 ? Math.min(11, topSandHeight * 0.34) : 0;
+              const peakY = Math.max(106, botSandY - 11);
+
               return (
-                <div className={`relative w-48 h-48 flex items-center justify-center ${isFlipping ? 'orbit-hourglass-flip' : ''}`}>
-                  <svg viewBox="0 0 180 200" className="w-44 h-48 drop-shadow-[0_12px_24px_rgba(0,0,0,0.45)]">
+                <div className={`relative w-52 h-52 flex items-center justify-center ${isFlipping ? 'orbit-hourglass-flip' : ''}`}>
+                  <svg viewBox="0 0 180 206" className="w-48 h-52 drop-shadow-[0_14px_26px_rgba(0,0,0,0.5)]">
                     <defs>
                       <clipPath id="orbit-top-bulb">
-                        <path d="M44 28 L136 28 C136 64 102 86 92 95 L88 95 C78 86 44 64 44 28 Z" />
+                        <path d="M44 28 L136 28 C136 66 102 88 92.5 97 L87.5 97 C78 88 44 66 44 28 Z" />
                       </clipPath>
                       <clipPath id="orbit-bot-bulb">
-                        <path d="M88 103 L92 103 C102 112 136 134 136 170 L44 170 C44 134 78 112 88 103 Z" />
+                        <path d="M87.5 105 L92.5 105 C102 114 136 136 136 174 L44 174 C44 136 78 114 87.5 105 Z" />
                       </clipPath>
+                      {/* Realistic Golden Quartz Sand Texture */}
+                      <pattern id="orbit-sand-grain-tex" width="8" height="8" patternUnits="userSpaceOnUse">
+                        <circle cx="1.5" cy="2" r="0.7" fill="#FEF3C7" opacity="0.55" />
+                        <circle cx="5.5" cy="1.5" r="0.6" fill="#92400E" opacity="0.35" />
+                        <circle cx="3.5" cy="5.5" r="0.8" fill="#FDE68A" opacity="0.45" />
+                        <circle cx="7" cy="6.5" r="0.65" fill="#78350F" opacity="0.3" />
+                      </pattern>
                       <linearGradient id="orbit-sand-top" x1="0" y1="0" x2="1" y2="1">
-                        <stop offset="0%" stopColor="#FDE68A" />
-                        <stop offset="45%" stopColor="#F59E0B" />
-                        <stop offset="100%" stopColor={strokeColor} />
+                        <stop offset="0%" stopColor="#FEF3C7" />
+                        <stop offset="40%" stopColor="#F59E0B" />
+                        <stop offset="100%" stopColor="#B45309" />
                       </linearGradient>
                       <linearGradient id="orbit-sand-bot" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#FCD34D" />
-                        <stop offset="55%" stopColor="#D97706" />
-                        <stop offset="100%" stopColor="#92400E" />
+                        <stop offset="0%" stopColor="#FDE68A" />
+                        <stop offset="45%" stopColor="#D97706" />
+                        <stop offset="100%" stopColor="#78350F" />
                       </linearGradient>
-                      <linearGradient id="orbit-frame-cap" x1="0" y1="0" x2="1" y2="0">
-                        <stop offset="0%" stopColor="#1E293B" />
-                        <stop offset="50%" stopColor="#475569" />
-                        <stop offset="100%" stopColor="#0F172A" />
+                      <linearGradient id="orbit-brass-frame" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stopColor="#78350F" />
+                        <stop offset="28%" stopColor="#F59E0B" />
+                        <stop offset="50%" stopColor="#FDE68A" />
+                        <stop offset="72%" stopColor="#B45309" />
+                        <stop offset="100%" stopColor="#451A03" />
                       </linearGradient>
-                      <linearGradient id="orbit-glass-shine" x1="0" y1="0" x2="1" y2="0">
-                        <stop offset="0%" stopColor="rgba(255,255,255,0.28)" />
-                        <stop offset="40%" stopColor="rgba(255,255,255,0.03)" />
-                        <stop offset="100%" stopColor="rgba(255,255,255,0.14)" />
+                      <linearGradient id="orbit-glass-body" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stopColor="rgba(255,255,255,0.22)" />
+                        <stop offset="32%" stopColor="rgba(255,255,255,0.03)" />
+                        <stop offset="70%" stopColor="rgba(255,255,255,0.02)" />
+                        <stop offset="100%" stopColor="rgba(255,255,255,0.16)" />
                       </linearGradient>
                     </defs>
 
-                    {/* Side Metallic Support Pillars */}
-                    <rect x="34" y="24" width="4" height="150" rx="2" fill="url(#orbit-frame-cap)" opacity="0.85" />
-                    <rect x="142" y="24" width="4" height="150" rx="2" fill="url(#orbit-frame-cap)" opacity="0.85" />
+                    {/* Brass / Walnut Hourglass Pillars */}
+                    <rect x="33" y="24" width="4.5" height="156" rx="2.2" fill="url(#orbit-brass-frame)" opacity="0.92" />
+                    <rect x="142.5" y="24" width="4.5" height="156" rx="2.2" fill="url(#orbit-brass-frame)" opacity="0.92" />
 
-                    {/* Top & Bottom Beveled Caps */}
-                    <rect x="26" y="16" width="128" height="11" rx="5.5" fill="url(#orbit-frame-cap)" stroke="rgba(255,255,255,0.2)" strokeWidth="1" />
-                    <rect x="26" y="171" width="128" height="11" rx="5.5" fill="url(#orbit-frame-cap)" stroke="rgba(255,255,255,0.2)" strokeWidth="1" />
+                    {/* Top & Bottom Beveled End-Caps */}
+                    <rect x="24" y="14" width="132" height="12" rx="6" fill="url(#orbit-brass-frame)" stroke="rgba(254,243,199,0.35)" strokeWidth="1" />
+                    <rect x="24" y="176" width="132" height="12" rx="6" fill="url(#orbit-brass-frame)" stroke="rgba(254,243,199,0.35)" strokeWidth="1" />
 
-                    {/* Glass Body */}
+                    {/* Hand-blown Glass Silhouette */}
                     <path
-                      d="M44 28 L136 28 C136 64 102 86 92 99 C102 112 136 134 136 170 L44 170 C44 134 78 112 88 99 C78 86 44 64 44 28 Z"
-                      fill="url(#orbit-glass-shine)"
-                      stroke="rgba(203,213,225,0.45)"
+                      d="M44 28 L136 28 C136 66 102 88 92.5 101 C102 114 136 136 136 174 L44 174 C44 136 78 114 87.5 101 C78 88 44 66 44 28 Z"
+                      fill="url(#orbit-glass-body)"
+                      stroke="rgba(226,232,240,0.48)"
                       strokeWidth="2.2"
                     />
 
-                    {/* Top Sand with Concave Funnel Vortex */}
-                    {fracRemaining > 0.005 && (
-                      <path
-                        d={`M38 ${topSandY} Q90 ${topSandY + funnelDip * 2} 142 ${topSandY} L142 98 L38 98 Z`}
-                        fill="url(#orbit-sand-top)"
-                        clipPath="url(#orbit-top-bulb)"
-                        className="transition-all duration-700"
-                      />
-                    )}
-
-                    {/* Continuous Flowing Sand Stream + Animated Falling Grains */}
-                    {running && secondsLeft > 0 && (
-                      <g>
-                        <line
-                          x1="90"
-                          y1="95"
-                          x2="90"
-                          y2={Math.max(106, botSandY + 2)}
-                          stroke="#FBBF24"
-                          strokeWidth="2.4"
-                          strokeLinecap="round"
-                          opacity="0.88"
+                    {/* Top Bulb Sand + Concave Funnel Vortex + Quartz Grain Stipple */}
+                    {fracRemaining > 0.004 && (
+                      <g clipPath="url(#orbit-top-bulb)">
+                        <path
+                          d={`M38 ${topSandY} Q90 ${topSandY + funnelDepth * 2.2} 142 ${topSandY} L142 100 L38 100 Z`}
+                          fill="url(#orbit-sand-top)"
+                          className="transition-all duration-500"
                         />
-                        <line
-                          x1="90"
-                          y1="95"
-                          x2="90"
-                          y2={Math.max(106, botSandY + 2)}
+                        <path
+                          d={`M38 ${topSandY} Q90 ${topSandY + funnelDepth * 2.2} 142 ${topSandY} L142 100 L38 100 Z`}
+                          fill="url(#orbit-sand-grain-tex)"
+                          className="transition-all duration-500"
+                        />
+                        {/* Funnel Shadow Rim */}
+                        <path
+                          d={`M42 ${topSandY} Q90 ${topSandY + funnelDepth * 2.2} 138 ${topSandY}`}
+                          fill="none"
                           stroke="#FEF3C7"
                           strokeWidth="1.4"
-                          strokeDasharray="3 5"
-                          className="orbit-sand-stream"
+                          opacity="0.7"
                         />
-                        <circle cx="89.5" cy="99" r="1.4" fill="#FEF3C7" className="orbit-sand-grain-1" />
-                        <circle cx="90.8" cy="99" r="1.2" fill="#F59E0B" className="orbit-sand-grain-2" />
-                        <circle cx="89.8" cy="99" r="1.3" fill="#FDE68A" className="orbit-sand-grain-3" />
-                        <circle cx="90" cy={Math.max(106, botSandY - 2)} r="2.6" fill="#FDE68A" opacity="0.65" className="animate-ping" />
                       </g>
                     )}
 
-                    {/* Rising Conical Bottom Sand Pile */}
-                    {fracElapsed > 0.005 && (
-                      <path
-                        d={`M38 ${Math.min(172, botSandY + 14)} Q90 ${Math.max(102, botSandY - 12)} 142 ${Math.min(172, botSandY + 14)} L142 174 L38 174 Z`}
-                        fill="url(#orbit-sand-bot)"
-                        clipPath="url(#orbit-bot-bulb)"
-                        className="transition-all duration-700"
-                      />
+                    {/* Continuous Falling Quartz Sand Stream + Gravity Grains + Apex Splash */}
+                    {running && secondsLeft > 0 && (
+                      <g>
+                        {/* Fine golden sand core */}
+                        <line
+                          x1="90"
+                          y1="97"
+                          x2="90"
+                          y2={peakY + 4}
+                          stroke="#F59E0B"
+                          strokeWidth="2.1"
+                          strokeLinecap="round"
+                          opacity="0.92"
+                        />
+                        <line
+                          x1="90"
+                          y1="97"
+                          x2="90"
+                          y2={peakY + 4}
+                          stroke="#FEF3C7"
+                          strokeWidth="1.2"
+                          strokeDasharray="2 4"
+                          className="orbit-sand-stream"
+                        />
+                        {/* Individual Falling Quartz Grains */}
+                        <circle cx="89.4" cy="100" r="1.2" fill="#FEF3C7" className="orbit-sand-grain-1" />
+                        <circle cx="90.6" cy="100" r="1.1" fill="#FBBF24" className="orbit-sand-grain-2" />
+                        <circle cx="89.9" cy="100" r="1.2" fill="#FDE68A" className="orbit-sand-grain-3" />
+                        {/* Tiny bouncing quartz particles at cone apex */}
+                        <circle cx="87.5" cy={peakY + 1} r="1.1" fill="#FEF3C7" opacity="0.85" className="animate-ping" />
+                        <circle cx="92.5" cy={peakY + 2} r="1" fill="#FDE68A" opacity="0.75" className="animate-pulse" />
+                      </g>
                     )}
 
-                    {/* Specular Glass Glare Highlights */}
+                    {/* Bottom Bulb Rising Conical Sand Mound + Quartz Grain Texture */}
+                    {fracElapsed > 0.004 && (
+                      <g clipPath="url(#orbit-bot-bulb)">
+                        <path
+                          d={`M36 ${Math.min(176, botSandY + 18)} Q90 ${peakY} 144 ${Math.min(176, botSandY + 18)} L144 178 L36 178 Z`}
+                          fill="url(#orbit-sand-bot)"
+                          className="transition-all duration-500"
+                        />
+                        <path
+                          d={`M36 ${Math.min(176, botSandY + 18)} Q90 ${peakY} 144 ${Math.min(176, botSandY + 18)} L144 178 L36 178 Z`}
+                          fill="url(#orbit-sand-grain-tex)"
+                          className="transition-all duration-500"
+                        />
+                      </g>
+                    )}
+
+                    {/* Glass Specular Reflections */}
                     <path
-                      d="M52 34 C53 56 68 74 82 86"
+                      d="M52 35 C54 58 68 77 83 89"
                       fill="none"
-                      stroke="rgba(255,255,255,0.38)"
-                      strokeWidth="2.2"
+                      stroke="rgba(255,255,255,0.44)"
+                      strokeWidth="2.4"
                       strokeLinecap="round"
                     />
                     <path
-                      d="M52 162 C54 142 68 124 82 112"
+                      d="M52 166 C54 146 68 128 83 115"
                       fill="none"
-                      stroke="rgba(255,255,255,0.22)"
-                      strokeWidth="1.8"
+                      stroke="rgba(255,255,255,0.24)"
+                      strokeWidth="1.9"
                       strokeLinecap="round"
                     />
                   </svg>
@@ -423,7 +419,7 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
                 {mins}:{secs}
               </div>
               <div className="text-[11px] text-slate-400 mt-1">
-                {running ? 'Sand flowing — stay in flow...' : secondsLeft === 0 ? 'Hourglass complete!' : `${Math.round(progress)}% elapsed`}
+                {running ? 'Sand flowing · keeps running across tabs' : secondsLeft === 0 ? 'Hourglass complete!' : `${Math.round(progress)}% elapsed`}
               </div>
             </div>
           </div>
@@ -433,10 +429,7 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => {
-              if (secondsLeft === 0) setSecondsLeft(totalSeconds);
-              setRunning((v) => !v);
-            }}
+            onClick={() => togglePomodoroRunning()}
             className="px-6 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-lg shadow-emerald-500/20 transition"
           >
             {running ? <><Pause className="w-4 h-4" /> Pause</> : <><Play className="w-4 h-4" /> {secondsLeft < totalSeconds ? 'Resume' : 'Start Focus'}</>}
@@ -444,8 +437,7 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
           <button
             type="button"
             onClick={() => {
-              setRunning(false);
-              setSecondsLeft(totalSeconds);
+              resetPomodoro();
               if (timerVisual === 'sand') {
                 setIsFlipping(true);
                 setTimeout(() => setIsFlipping(false), 580);
@@ -466,7 +458,10 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
           <div className="flex items-center gap-2">
             <select
               value={linkedTaskId}
-              onChange={(e) => setLinkedTaskId(e.target.value)}
+              onChange={(e) => {
+                const picked = openTasks.find((t) => t.id === e.target.value);
+                setPomodoroLinkedTask(e.target.value, picked?.title || '');
+              }}
               className="flex-1 px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white focus:outline-none"
             >
               <option value="" className="bg-[#12151E]">Free focus session (no linked task)</option>
@@ -481,7 +476,7 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
                 type="button"
                 onClick={() => {
                   onMarkTaskDone(linkedTask.id);
-                  setLinkedTaskId('');
+                  setPomodoroLinkedTask('', '');
                 }}
                 className="px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 text-xs font-semibold shrink-0"
               >

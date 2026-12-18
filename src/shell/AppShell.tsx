@@ -16,8 +16,10 @@ import {
   Eye,
   EyeOff,
   Settings,
+  Hourglass,
 } from 'lucide-react';
 import { MICRO_APPS } from '../core/registry';
+import { getPomodoroState, subscribePomodoro, type PomodoroState } from '../core/pomodoroEngine';
 import {
   applyItemOrder,
   DEFAULT_DOCK_ORDER,
@@ -62,15 +64,20 @@ export const AppShell: React.FC<AppShellProps> = ({
 }) => {
   const isElectron = Boolean(window.orbitDesktop?.isElectron);
   const [dockOrder, setDockOrder] = useState<string[]>(DEFAULT_DOCK_ORDER);
+  const [pomo, setPomo] = useState<PomodoroState>(() => getPomodoroState());
 
   useEffect(() => {
+    const unsubPomo = subscribePomodoro(setPomo);
     loadTabOrderPreferences().then((p) => setDockOrder(p.dockApps));
     const onOrderChange = (e: Event) => {
       const detail = (e as CustomEvent<Required<TabOrderPreferences>>).detail;
       if (detail?.dockApps) setDockOrder(detail.dockApps);
     };
     window.addEventListener(TAB_ORDER_EVENT, onOrderChange);
-    return () => window.removeEventListener(TAB_ORDER_EVENT, onOrderChange);
+    return () => {
+      unsubPomo();
+      window.removeEventListener(TAB_ORDER_EVENT, onOrderChange);
+    };
   }, []);
 
   const orderedApps = applyItemOrder(MICRO_APPS, dockOrder);
@@ -132,6 +139,17 @@ export const AppShell: React.FC<AppShellProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 app-no-drag relative">
+          {pomo.running && (
+            <button
+              onClick={() => onSelectApp('tasks')}
+              title="Pomodoro running in background — click to return to Life Desk"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-amber-500/40 bg-amber-500/15 text-amber-300 text-[11px] font-mono-num font-bold hover:bg-amber-500/25 transition"
+            >
+              <Hourglass className="w-3 h-3 animate-pulse" />
+              {String(Math.floor(pomo.secondsLeft / 60)).padStart(2, '0')}:
+              {String(pomo.secondsLeft % 60).padStart(2, '0')}
+            </button>
+          )}
           <button
             onClick={onOpenCommandPalette}
             title="Quick Search & Jump (Ctrl+K)"

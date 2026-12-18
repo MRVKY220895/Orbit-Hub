@@ -120,19 +120,58 @@ const QUICK_TEMPLATES: Array<{
   },
 ];
 
+const VAULT_AUTOLOCK_KEY = 'orbitVaultAutoLockMins';
+
+// In-memory session cache (never written plaintext to disk) so Vault stays unlocked across tab switches until manually locked or auto-lock expires
+const vaultSessionCache: {
+  unlocked: boolean;
+  passphrase: string;
+  cards: VaultCard[];
+  expiresAtMs: number | null;
+} = {
+  unlocked: false,
+  passphrase: '',
+  cards: [],
+  expiresAtMs: null,
+};
+
+function readSavedAutoLockMins(): number {
+  try {
+    const raw = localStorage.getItem(VAULT_AUTOLOCK_KEY);
+    if (raw !== null) {
+      const n = Number(raw);
+      if (!Number.isNaN(n) && n >= 0) return n;
+    }
+  } catch {
+    // ignore
+  }
+  return 0; // Default: keep unlocked until manually locked
+}
+
 export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = ({
   encryptedVault,
   onSaveEncryptedVault,
 }) => {
-  const [unlocked, setUnlocked] = useState(false);
-  const [passphrase, setPassphrase] = useState('');
+  const isCacheValid =
+    vaultSessionCache.unlocked &&
+    (vaultSessionCache.expiresAtMs === null || Date.now() < vaultSessionCache.expiresAtMs);
+
+  if (!isCacheValid && vaultSessionCache.unlocked) {
+    vaultSessionCache.unlocked = false;
+    vaultSessionCache.passphrase = '';
+    vaultSessionCache.cards = [];
+    vaultSessionCache.expiresAtMs = null;
+  }
+
+  const [unlocked, setUnlocked] = useState(isCacheValid);
+  const [passphrase, setPassphrase] = useState(isCacheValid ? vaultSessionCache.passphrase : '');
   const [setupPass, setSetupPass] = useState('');
   const [setupConfirm, setSetupConfirm] = useState('');
   const [unlockInput, setUnlockInput] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const [cards, setCards] = useState<VaultCard[]>([]);
+  const [cards, setCards] = useState<VaultCard[]>(isCacheValid ? vaultSessionCache.cards : []);
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState<'all' | VaultCategory>('all');
   const [revealedFields, setRevealedFields] = useState<Record<string, boolean>>({});
@@ -149,12 +188,34 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = ({
   ]);
   const [cAttachments, setCAttachments] = useState<VaultAttachment[]>([]);
   const [previewAttachment, setPreviewAttachment] = useState<VaultAttachment | null>(null);
-  const [autoLockMins, setAutoLockMins] = useState<number>(15);
+  const [autoLockMins, setAutoLockMins] = useState<number>(() => readSavedAutoLockMins());
 
-  // Auto-lock timer when unlocked
+  const updateAutoLockMins = (mins: number) => {
+    setAutoLockMins(mins);
+    try {
+      localStorage.setItem(VAULT_AUTOLOCK_KEY, String(mins));
+    } catch {
+      // ignore
+    }
+    if (vaultSessionCache.unlocked) {
+      vaultSessionCache.expiresAtMs = mins > 0 ? Date.now() + mins * 60 * 1000 : null;
+    }
+  };
+
+  // Auto-lock timer when unlocked (skipped completely when autoLockMins === 0 => Keep unlocked until manually locked)
   React.useEffect(() => {
-    if (!unlocked || autoLockMins <= 0) return;
+    if (!unlocked) return;
+    vaultSessionCache.unlocked = true;
+    vaultSessionCache.passphrase = passphrase;
+    vaultSessionCache.cards = cards;
+    vaultSessionCache.expiresAtMs = autoLockMins > 0 ? Date.now() + autoLockMins * 60 * 1000 : null;
+
+    if (autoLockMins <= 0) return;
     const timer = window.setTimeout(() => {
+      vaultSessionCache.unlocked = false;
+      vaultSessionCache.passphrase = '';
+      vaultSessionCache.cards = [];
+      vaultSessionCache.expiresAtMs = null;
       setUnlocked(false);
       setPassphrase('');
       setCards([]);
@@ -162,7 +223,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = ({
       setPreviewAttachment(null);
     }, autoLockMins * 60 * 1000);
     return () => window.clearTimeout(timer);
-  }, [unlocked, autoLockMins, cards, search, catFilter]);
+  }, [unlocked, autoLockMins, passphrase, cards, search, catFilter]);
 
   // Change passphrase form
   const [showChangePass, setShowChangePass] = useState(false);
@@ -222,6 +283,10 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = ({
   };
 
   const handleLockVault = () => {
+    vaultSessionCache.unlocked = false;
+    vaultSessionCache.passphrase = '';
+    vaultSessionCache.cards = [];
+    vaultSessionCache.expiresAtMs = null;
     setUnlocked(false);
     setPassphrase('');
     setCards([]);
@@ -449,6 +514,15 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = ({
                 />
               </div>
               {authError && <p className="text-xs text-rose-400 font-medium">{authError}</p>}
+              <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={autoLockMins === 0}
+                  onChange={(e) => updateAutoLockMins(e.target.checked ? 0 : 15)}
+                  className="rounded accent-emerald-500"
+                />
+                Keep unlocked until I lock manually (persists across tabs)
+              </label>
               <button
                 type="submit"
                 disabled={busy}
@@ -510,14 +584,14 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = ({
             <Timer className="w-3 h-3 text-indigo-400" />
             <select
               value={autoLockMins}
-              onChange={(e) => setAutoLockMins(Number(e.target.value))}
+              onChange={(e) => updateAutoLockMins(Number(e.target.value))}
               title="Auto-lock vault after inactivity"
               className="bg-transparent text-slate-200 focus:outline-none text-[11px]"
             >
-              <option value={5} className="bg-[#12151E]">Lock 5m</option>
-              <option value={15} className="bg-[#12151E]">Lock 15m</option>
-              <option value={30} className="bg-[#12151E]">Lock 30m</option>
-              <option value={0} className="bg-[#12151E]">No auto-lock</option>
+              <option value={0} className="bg-[#12151E]">Keep unlocked (Manual lock)</option>
+              <option value={5} className="bg-[#12151E]">Auto-lock 5m</option>
+              <option value={15} className="bg-[#12151E]">Auto-lock 15m</option>
+              <option value={30} className="bg-[#12151E]">Auto-lock 30m</option>
             </select>
           </div>
           <button
