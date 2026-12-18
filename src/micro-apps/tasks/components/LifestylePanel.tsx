@@ -16,6 +16,7 @@ import {
   Share2,
   MessageSquareQuote,
 } from 'lucide-react';
+import { MovieShareCardModal } from './MovieShareCardModal';
 
 function formatHalfStarsText(rating: number): string {
   const full = Math.floor(rating);
@@ -170,6 +171,43 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [reviewDraft, setReviewDraft] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | WatchlistItem['status']>('all');
+  const [shareCardItem, setShareCardItem] = useState<WatchlistItem | null>(null);
+
+  // Movies Cinema Dashboard KPI stats + Rating Distribution Histogram (0.5★ -> 5.0★)
+  const movieStats = useMemo(() => {
+    const total = watchlist.length;
+    const watched = watchlist.filter((w) => w.status === 'completed');
+    const watching = watchlist.filter((w) => w.status === 'watching').length;
+    const toWatch = watchlist.filter((w) => w.status === 'want').length;
+    const rated = watchlist.filter((w) => (w.rating || 0) > 0);
+    const avgRating =
+      rated.length > 0
+        ? Math.round((rated.reduce((s, w) => s + (w.rating || 0), 0) / rated.length) * 10) / 10
+        : 0;
+    const buckets = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5].map((star) => ({
+      star,
+      count: rated.filter((w) => Math.round((w.rating || 0) * 2) / 2 === star).length,
+    }));
+    const maxBucket = Math.max(1, ...buckets.map((b) => b.count));
+    const platformCounts = watchlist.reduce<Record<string, number>>((acc, w) => {
+      acc[w.platform] = (acc[w.platform] || 0) + 1;
+      return acc;
+    }, {});
+    const topPlatforms = Object.entries(platformCounts)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3);
+    return {
+      total,
+      watchedCount: watched.length,
+      watching,
+      toWatch,
+      ratedCount: rated.length,
+      avgRating,
+      buckets,
+      maxBucket,
+      topPlatforms,
+    };
+  }, [watchlist]);
 
   useEffect(() => {
     const q = tmdbQuery.trim();
@@ -536,6 +574,79 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
       {/* ================= MOVIES & WATCHLIST (TMDB POWERED!) ================= */}
       {subTab === 'watchlist' && (
         <div className="space-y-4">
+          {/* Movies Cinema Dashboard (KPI Bento + Rating Distribution Histogram) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+            <div className="lg:col-span-5 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2.5">
+              <div className="p-3.5 rounded-2xl bg-[#12151E] border border-white/10">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Watched</div>
+                <div className="text-2xl font-extrabold font-mono-num text-emerald-400 mt-1">
+                  {movieStats.watchedCount}
+                </div>
+                <div className="text-[10px] text-slate-500">of {movieStats.total} logged</div>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-[#12151E] border border-white/10">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Avg Rating</div>
+                <div className="text-2xl font-extrabold font-mono-num text-amber-400 mt-1">
+                  {movieStats.avgRating > 0 ? `★ ${movieStats.avgRating.toFixed(1)}` : '—'}
+                </div>
+                <div className="text-[10px] text-slate-500">{movieStats.ratedCount} rated</div>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-[#12151E] border border-white/10">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">To Watch</div>
+                <div className="text-2xl font-extrabold font-mono-num text-indigo-400 mt-1">
+                  {movieStats.toWatch}
+                </div>
+                <div className="text-[10px] text-slate-500">{movieStats.watching} in progress</div>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-[#12151E] border border-white/10">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Top Platform</div>
+                <div className="text-sm font-extrabold text-white mt-2 truncate">
+                  {movieStats.topPlatforms[0]?.[0] || '—'}
+                </div>
+                <div className="text-[10px] text-slate-500">
+                  {movieStats.topPlatforms[0] ? `${movieStats.topPlatforms[0][1]} titles` : 'Add titles below'}
+                </div>
+              </div>
+            </div>
+
+            {/* Cinema Star Rating Distribution Histogram (0.5★ -> 5.0★) */}
+            <div className="lg:col-span-7 p-4 rounded-2xl bg-[#12151E] border border-white/10 flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                  <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
+                  Rating Distribution (0.5★ – 5.0★)
+                </div>
+                <span className="text-[10px] text-slate-500">Tap Share on any title for PNG Poster Card</span>
+              </div>
+              <div className="h-24 flex items-end gap-1.5 pt-3">
+                {movieStats.buckets.map((b) => {
+                  const pct = b.count > 0 ? Math.max(16, Math.round((b.count / movieStats.maxBucket) * 100)) : 6;
+                  return (
+                    <div key={b.star} className="flex-1 flex flex-col items-center gap-1 group">
+                      <div className="text-[9px] font-mono-num text-slate-400 opacity-0 group-hover:opacity-100 transition">
+                        {b.count}
+                      </div>
+                      <div className="w-full flex items-end h-14">
+                        <div
+                          title={`${b.star.toFixed(1)}★ — ${b.count} title(s)`}
+                          className={`w-full rounded-t-md transition-all ${
+                            b.count > 0
+                              ? 'bg-gradient-to-t from-emerald-500 to-amber-400'
+                              : 'bg-white/8'
+                          }`}
+                          style={{ height: `${pct}%` }}
+                        />
+                      </div>
+                      <span className="text-[9px] font-mono-num text-slate-500">
+                        {b.star % 1 === 0 ? `${b.star}★` : '½'}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
           {/* TMDB Live Movie & Series Search Bar */}
           <div className="p-4 rounded-2xl bg-gradient-to-r from-indigo-500/10 via-[#12151E] to-purple-500/10 border border-indigo-500/30 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -715,14 +826,20 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
                   <div className="relative">
                     {w.backdropUrl && (
                       <div
-                        className="h-24 w-full bg-cover bg-center opacity-45 group-hover:opacity-60 transition"
+                        className="h-28 w-full bg-cover bg-center"
                         style={{ backgroundImage: `url(${w.backdropUrl})` }}
                       />
                     )}
-                    <div className={`${w.backdropUrl ? 'absolute inset-0 bg-gradient-to-t from-[#12151E] via-[#12151E]/60 to-transparent' : ''}`} />
+                    <div
+                      className={`${
+                        w.backdropUrl
+                          ? 'absolute inset-0 bg-gradient-to-t from-[#0B0D12] via-[#0B0D12]/65 to-[#0B0D12]/25'
+                          : ''
+                      }`}
+                    />
                   </div>
 
-                  <div className={`p-4 flex gap-3.5 ${w.backdropUrl ? '-mt-14 relative z-10' : ''}`}>
+                  <div className={`p-4 flex gap-3.5 ${w.backdropUrl ? '-mt-16 relative z-10' : ''}`}>
                     {w.posterUrl ? (
                       <img
                         src={w.posterUrl}
@@ -735,15 +852,19 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
                       </div>
                     )}
                     <div className="min-w-0 flex-1 space-y-1.5">
-                      <div className="flex items-start justify-between gap-1">
+                      <div
+                        className={`flex items-start justify-between gap-1 ${
+                          w.backdropUrl ? 'dark-surface rounded-xl px-2 py-1 bg-[#0B0D12]/70 backdrop-blur-sm' : ''
+                        }`}
+                      >
                         <div>
                           <div className="text-sm font-extrabold text-white leading-tight">{w.title}</div>
-                          <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-1.5 mt-0.5">
+                          <div className="text-[11px] text-slate-300 flex flex-wrap items-center gap-1.5 mt-0.5">
                             <span className="uppercase font-semibold">{w.kind}</span>
                             {w.releaseYear && <span>· {w.releaseYear}</span>}
                             <span>· {w.platform}</span>
                             {w.tmdbRating ? (
-                              <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 font-bold text-[10px]">
+                              <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold text-[10px]">
                                 ★ {w.tmdbRating}
                               </span>
                             ) : null}
@@ -752,9 +873,9 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
                         <div className="flex items-center gap-0.5 shrink-0">
                           <button
                             type="button"
-                            onClick={() => handleShareWatchItem(w)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-300 hover:bg-white/8 cursor-pointer"
-                            title="Share review card"
+                            onClick={() => setShareCardItem(w)}
+                            className="p-1.5 rounded-lg text-slate-300 hover:text-emerald-300 hover:bg-white/10 cursor-pointer"
+                            title="Open Cinema Share Card (PNG + Copy)"
                           >
                             <Share2 className="w-3.5 h-3.5" />
                           </button>
@@ -897,6 +1018,11 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
           </div>
         </div>
       )}
+      <MovieShareCardModal
+        item={shareCardItem}
+        onClose={() => setShareCardItem(null)}
+        onNotify={onNotify}
+      />
     </div>
   );
 };

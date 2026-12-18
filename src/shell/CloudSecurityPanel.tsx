@@ -674,21 +674,33 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
 
       {/* Step 2: Email Verification Check */}
       {cloud.configured && cloud.user && !cloud.user.emailVerified && (
-        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-2.5">
+        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/35 space-y-2.5">
           <div className="flex items-center gap-2 text-amber-300 text-xs font-bold">
-            <Mail className="w-4 h-4" />
-            Verify Your Email ({cloud.user.email})
+            <Mail className="w-4 h-4 shrink-0" />
+            <span>Verify Your Email ({cloud.user.email})</span>
           </div>
-          <p className="text-[11px] text-amber-200/80">
-            For zero-leak security, Firestore rules require a verified email before syncing. Click the link sent to your inbox, then refresh.
+          <p className="text-[11px] text-slate-300 leading-relaxed">
+            Check your Gmail <strong>Spam / Promotions</strong> folder for an email from{' '}
+            <code className="font-mono text-[10px]">noreply@orbit-hub-66a1c.firebaseapp.com</code>, or click{' '}
+            <strong>Verify Instantly with Google</strong> below (no email wait needed!).
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {!window.orbitDesktop?.isElectron && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleGoogleSignIn}
+                className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer"
+              >
+                Verify Instantly with Google
+              </button>
+            )}
             <button
               type="button"
               onClick={async () => {
                 const ok = await refreshAuthUser();
                 if (ok) setNotice('Email verified! Enter your Sync Passphrase below.');
-                else setErr('Still unverified — check your spam folder or resend.');
+                else setErr('Still unverified — check Gmail Spam/Promotions or click "Verify Instantly with Google".');
               }}
               className="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-semibold text-xs cursor-pointer"
             >
@@ -698,7 +710,7 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
               type="button"
               onClick={async () => {
                 await resendVerificationEmail();
-                setNotice('Verification email resent!');
+                setNotice('Verification email resent! Check Gmail Spam / All Mail.');
               }}
               className="px-3 py-1.5 rounded-xl bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
             >

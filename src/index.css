@@ -226,12 +226,19 @@ html.light [class*="bg-[#10131B]"] {
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
-html.light .from-\[\#151B28\] {
-  --tw-gradient-from: #ECFDF5 !important;
+html.light .from-\[\#151B28\],
+html.light .from-\[\#12151E\],
+html.light .from-\[\#0B0D12\] {
+  --tw-gradient-from: #F8FAFC !important;
   --tw-gradient-to: #FFFFFF !important;
 }
+html.light .via-\[\#12151E\],
+html.light .via-\[\#0B0D12\] {
+  --tw-gradient-via: #FFFFFF !important;
+}
 html.light .to-\[\#11141D\],
-html.light .to-\[\#12151E\] {
+html.light .to-\[\#12151E\],
+html.light .to-\[\#0B0D12\] {
   --tw-gradient-to: #FFFFFF !important;
 }
 
@@ -335,53 +342,74 @@ html.dark input:-webkit-autofill:focus {
   -webkit-text-fill-color: #F8FAFC !important;
 }
 
-html.light .text-emerald-200,
-html.light .text-emerald-300 {
+html.light [class*="text-emerald-100"],
+html.light [class*="text-emerald-200"],
+html.light [class*="text-emerald-300"] {
   color: #047857 !important;
 }
-html.light .text-emerald-400 {
+html.light [class*="text-emerald-400"] {
   color: #059669 !important;
 }
-html.light .text-rose-400,
-html.light .text-rose-300 {
-  color: #E11D48 !important;
+html.light [class*="text-rose-100"],
+html.light [class*="text-rose-200"],
+html.light [class*="text-rose-300"],
+html.light [class*="text-rose-400"] {
+  color: #BE123C !important;
 }
-html.light .text-indigo-200,
-html.light .text-indigo-300,
-html.light .text-indigo-400 {
-  color: #4338CA !important;
+html.light [class*="text-indigo-100"],
+html.light [class*="text-indigo-200"],
+html.light [class*="text-indigo-300"],
+html.light [class*="text-indigo-400"] {
+  color: #3730A3 !important;
 }
-html.light .text-amber-200,
-html.light .text-amber-300,
-html.light .text-amber-400 {
-  color: #B45309 !important;
+html.light [class*="text-amber-100"],
+html.light [class*="text-amber-200"],
+html.light [class*="text-amber-300"],
+html.light [class*="text-amber-400"] {
+  color: #92400E !important;
 }
-html.light .text-sky-300,
-html.light .text-sky-400,
-html.light .text-cyan-200,
-html.light .text-cyan-300,
-html.light .text-cyan-400 {
+html.light [class*="text-sky-100"],
+html.light [class*="text-sky-200"],
+html.light [class*="text-sky-300"],
+html.light [class*="text-sky-400"],
+html.light [class*="text-cyan-100"],
+html.light [class*="text-cyan-200"],
+html.light [class*="text-cyan-300"],
+html.light [class*="text-cyan-400"] {
   color: #0E7490 !important;
 }
-html.light .text-purple-200,
-html.light .text-purple-300,
-html.light .text-purple-400 {
-  color: #7E22CE !important;
+html.light [class*="text-purple-100"],
+html.light [class*="text-purple-200"],
+html.light [class*="text-purple-300"],
+html.light [class*="text-purple-400"] {
+  color: #6B21A8 !important;
 }
-html.light .text-pink-200,
-html.light .text-pink-300,
-html.light .text-pink-400 {
-  color: #BE185D !important;
+html.light [class*="text-pink-100"],
+html.light [class*="text-pink-200"],
+html.light [class*="text-pink-300"],
+html.light [class*="text-pink-400"] {
+  color: #9D174D !important;
 }
 
-/* Keep dark overlays over game canvases crisp white even in Light Mode */
+/* Keep dark overlays over game canvases & movie/media backdrops crisp white even in Light Mode */
 html.light .game-overlay,
-html.light .game-overlay .text-white {
+html.light .game-overlay .text-white,
+html.light .dark-surface,
+html.light .dark-surface .text-white {
   color: #FFFFFF !important;
 }
 html.light .game-overlay .text-slate-300,
-html.light .game-overlay .text-slate-400 {
+html.light .game-overlay .text-slate-400,
+html.light .dark-surface .text-slate-200,
+html.light .dark-surface .text-slate-300,
+html.light .dark-surface .text-slate-400 {
   color: #E2E8F0 !important;
+}
+html.light .dark-surface [class*="text-amber-300"] {
+  color: #FCD34D !important;
+}
+html.light .dark-surface [class*="text-emerald-300"] {
+  color: #6EE7B7 !important;
 }
 
 /* Recharts light mode readability (Pie labels, Axis ticks, Tooltips, Legends) */
