@@ -225,7 +225,7 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
     }
     setBusy(true);
     try {
-      const snapshotJson = await exportCompleteOrbitSnapshot('3.18.0');
+      const snapshotJson = await exportCompleteOrbitSnapshot('3.21.0');
       const blob = await encryptVaultPayload({ snapshotJson }, encBackupPass.trim());
       const out = new Blob([JSON.stringify({ orbitEncryptedBackup: true, version: 1, blob }, null, 2)], {
         type: 'application/octet-stream',
@@ -835,19 +835,34 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
                   : 'Real-time listener active'}
               </p>
             </div>
-            <button
-              type="button"
-              disabled={cloud.syncing}
-              onClick={async () => {
-                await pushEncryptedSnapshotToCloud();
-                await pullEncryptedSnapshotFromCloud();
-                setNotice('Encrypted snapshot synced with Orbit Cloud!');
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${cloud.syncing ? 'animate-spin' : ''}`} />
-              Sync Now
-            </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                disabled={cloud.syncing}
+                onClick={async () => {
+                  const ok = await pushEncryptedSnapshotToCloud();
+                  setNotice(ok ? 'Pushed this device’s local data to Orbit Cloud!' : 'Push failed — check connection.');
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs cursor-pointer"
+                title="Upload this device's data to Orbit Cloud"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                Push to Cloud
+              </button>
+              <button
+                type="button"
+                disabled={cloud.syncing}
+                onClick={async () => {
+                  const ok = await pullEncryptedSnapshotFromCloud(true);
+                  setNotice(ok ? 'Pulled latest Orbit Cloud data onto this device!' : 'No newer cloud snapshot found.');
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-semibold text-xs cursor-pointer"
+                title="Download latest encrypted data from Orbit Cloud to this device"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Pull from Cloud
+              </button>
+            </div>
           </div>
           <div className="flex items-center gap-2 pt-1 border-t border-emerald-500/20">
             <button

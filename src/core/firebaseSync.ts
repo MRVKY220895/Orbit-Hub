@@ -94,6 +94,7 @@ let authUnsub: Unsubscribe | null = null;
 let lastKnownRemoteUpdatedAt = '';
 let pushDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 let remoteUpdateCallback: (() => void) | null = null;
+let isApplyingRemoteSnapshot = false;
 
 let statusState: CloudSyncStatus = {
   configured: isFirebaseConfigured(),
@@ -411,7 +412,7 @@ async function decodeCloudDoc(uid: string, cloudDoc: EncryptedCloudDoc, passphra
   return decrypted.snapshotJson;
 }
 
-export async function pullEncryptedSnapshotFromCloud(): Promise<boolean> {
+export async function pullEncryptedSnapshotFromCloud(force = false): Promise<boolean> {
   if (!inMemorySyncPassphrase) return false;
   const { auth, db } = getFirebaseInstances();
   const user = auth.currentUser;
@@ -426,13 +427,18 @@ export async function pullEncryptedSnapshotFromCloud(): Promise<boolean> {
       return false;
     }
     const cloudDoc = snap.data() as EncryptedCloudDoc;
-    if (cloudDoc.updatedAt === lastKnownRemoteUpdatedAt) {
+    if (!force && cloudDoc.updatedAt === lastKnownRemoteUpdatedAt) {
       emitStatus({ syncing: false, lastSyncedAt: new Date().toISOString() });
       return false;
     }
 
     const snapshotJson = await decodeCloudDoc(user.uid, cloudDoc, inMemorySyncPassphrase);
-    await restoreCompleteOrbitSnapshot(snapshotJson);
+    isApplyingRemoteSnapshot = true;
+    try {
+      await restoreCompleteOrbitSnapshot(snapshotJson);
+    } finally {
+      isApplyingRemoteSnapshot = false;
+    }
     lastKnownRemoteUpdatedAt = cloudDoc.updatedAt;
     emitStatus({ syncing: false, lastSyncedAt: new Date().toISOString(), lastError: null });
     remoteUpdateCallback?.();
@@ -454,7 +460,7 @@ export async function pushEncryptedSnapshotToCloud(): Promise<boolean> {
 
   emitStatus({ syncing: true, lastError: null });
   try {
-    const snapshotJson = await exportCompleteOrbitSnapshot('3.18.0');
+    const snapshotJson = await exportCompleteOrbitSnapshot('3.21.0');
     const encryptedBlob = await encryptVaultPayload({ snapshotJson }, inMemorySyncPassphrase);
     const serializedBlob = JSON.stringify(encryptedBlob);
     const byteLength = new TextEncoder().encode(serializedBlob).byteLength;
@@ -546,6 +552,7 @@ export async function resetCloudVault(): Promise<void> {
  * Schedules a debounced encrypted push whenever local data changes while Cloud Sync is unlocked.
  */
 export function scheduleCloudPush(delayMs = 2000): void {
+  if (isApplyingRemoteSnapshot) return;
   if (!inMemorySyncPassphrase || !statusState.user || !statusState.unlocked) return;
   if (pushDebounceTimer) clearTimeout(pushDebounceTimer);
   pushDebounceTimer = setTimeout(() => {
@@ -576,7 +583,12 @@ function startRealtimeListener(uid: string): void {
         try {
           emitStatus({ syncing: true });
           const snapshotJson = await decodeCloudDoc(uid, cloudDoc, inMemorySyncPassphrase);
-          await restoreCompleteOrbitSnapshot(snapshotJson);
+          isApplyingRemoteSnapshot = true;
+          try {
+            await restoreCompleteOrbitSnapshot(snapshotJson);
+          } finally {
+            isApplyingRemoteSnapshot = false;
+          }
           lastKnownRemoteUpdatedAt = cloudDoc.updatedAt;
           emitStatus({ syncing: false, lastSyncedAt: new Date().toISOString(), lastError: null });
           remoteUpdateCallback?.();

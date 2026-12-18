@@ -97,8 +97,19 @@ export default function App() {
   useEffect(() => {
     initCloudAuthListener();
     registerRemoteCloudUpdateHandler(() => {
-      loadProfiles().then(setProfiles).catch(() => {});
-      setSyncVersion((v) => v + 1);
+      Promise.all([loadProfiles(), getActiveProfileId()])
+        .then(([profs, restoredActiveId]) => {
+          setProfiles(profs);
+          if (restoredActiveId && profs.some((p) => p.id === restoredActiveId)) {
+            setActiveId(restoredActiveId);
+          } else if (profs.length > 0) {
+            setActiveId(profs[0].id);
+          }
+          setSyncVersion((v) => v + 1);
+        })
+        .catch(() => {
+          setSyncVersion((v) => v + 1);
+        });
     });
     const unsubMutations = subscribeLocalDataMutations(() => {
       scheduleCloudPush(2000);
