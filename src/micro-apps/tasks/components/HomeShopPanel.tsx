@@ -29,12 +29,15 @@ import {
   ChevronLeft,
   ChevronRight,
   Loader2,
+  Upload,
+  ListChecks,
 } from 'lucide-react';
 import { fetchUrlPreview } from '../../../core/urlPreview';
 import type {
   GroceryPantryItem,
   PantryStockStatus,
   RecipeItem,
+  ReusableChecklist,
   WishlistItem,
 } from '../types';
 
@@ -43,10 +46,12 @@ interface HomeShopPanelProps {
   wishlistItems: WishlistItem[];
   wishlistMembers: string[];
   recipes: RecipeItem[];
+  reusableChecklists: ReusableChecklist[];
   onSaveGrocery: (items: GroceryPantryItem[]) => void;
   onSaveWishlist: (items: WishlistItem[]) => void;
   onSaveWishlistMembers: (members: string[]) => void;
   onSaveRecipes: (items: RecipeItem[]) => void;
+  onSaveChecklists: (items: ReusableChecklist[]) => void;
   onLogExpenseToFinance: (payload: {
     amount: number;
     category: string;
@@ -99,15 +104,25 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
   wishlistItems,
   wishlistMembers,
   recipes,
+  reusableChecklists,
   onSaveGrocery,
   onSaveWishlist,
   onSaveWishlistMembers,
   onSaveRecipes,
+  onSaveChecklists,
   onLogExpenseToFinance,
   onCreateFinanceGoal,
   onNotify,
 }) => {
-  const [subTab, setSubTab] = useState<'grocery' | 'wishlist' | 'recipes'>('grocery');
+  const [subTab, setSubTab] = useState<'grocery' | 'wishlist' | 'recipes' | 'checklists'>('grocery');
+  const groceryImportRef = React.useRef<HTMLInputElement>(null);
+
+  // Reusable Checklists state
+  const [clTitle, setClTitle] = useState('');
+  const [clCat, setClCat] = useState<ReusableChecklist['category']>('Home');
+  const [clItemsRaw, setClItemsRaw] = useState('');
+  const [editingClId, setEditingClId] = useState<string | null>(null);
+  const [clQuickAdd, setClQuickAdd] = useState<Record<string, string>>({});
 
   // ---- Grocery Sticker-List state (DEFAULT: LIST VIEW!) ----
   const [gViewMode, setGViewMode] = useState<'list' | 'cards'>('list');
@@ -327,6 +342,143 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
     a.click();
     URL.revokeObjectURL(url);
     onNotify('Exported Excel-ready shopping checklist (.csv) with checkboxes!');
+  };
+
+  const handleDownloadGroceryTemplate = () => {
+    const header = ['Item', 'Quantity', 'Category', 'Pantry Status', 'Est. Price (INR)', 'Purchase Link', 'Notes'];
+    const samples = [
+      ['Organic Milk', '2L', 'Dairy & Eggs', 'Need to Buy', '140', '', 'A2 cow milk'],
+      ['Basmati Rice', '5kg', 'Grains & Staples', 'In Pantry', '650', '', 'Half bag remaining'],
+      ['Dishwash Liquid', '1L', 'Cleaning & Home', 'Running Low', '220', 'https://www.amazon.in', ''],
+    ];
+    const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const csv = '\uFEFF' + [header, ...samples].map((r) => r.map(esc).join(',')).join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'orbit-grocery-pantry-template.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+    onNotify('Downloaded Grocery & Pantry CSV template!');
+  };
+
+  const handleImportGroceryCsv = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const raw = (await file.text()).replace(/^\uFEFF/, '');
+      const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      if (lines.length < 2) {
+        onNotify('CSV file has no data rows.');
+        return;
+      }
+      const parseRow = (line: string) => {
+        const out: string[] = [];
+        let cur = '';
+        let inQ = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"' && line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else if (ch === '"') {
+            inQ = !inQ;
+          } else if (ch === ',' && !inQ) {
+            out.push(cur.trim());
+            cur = '';
+          } else {
+            cur += ch;
+          }
+        }
+        out.push(cur.trim());
+        return out;
+      };
+      const hdr = parseRow(lines[0]).map((h) => h.toLowerCase());
+      const hasDoneCol = hdr[0] === 'done';
+      const offset = hasDoneCol ? 1 : 0;
+      const existingNames = new Set(groceryItems.map((g) => g.name.toLowerCase()));
+      const imported: GroceryPantryItem[] = [];
+
+      for (let i = 1; i < lines.length; i++) {
+        const cols = parseRow(lines[i]);
+        const name = cols[offset] || '';
+        if (!name || existingNames.has(name.toLowerCase())) continue;
+        const qty = cols[offset + 1] || '1';
+        const rawCat = cols[offset + 2] || 'Other';
+        const cat = (GROCERY_CATS.find((c) => c.toLowerCase() === rawCat.toLowerCase()) || 'Other') as GroceryPantryItem['category'];
+        const rawStatus = (cols[offset + 3] || '').toLowerCase();
+        const stockStatus: PantryStockStatus = rawStatus.includes('pantry') || rawStatus.includes('in stock')
+          ? 'in_pantry'
+          : rawStatus.includes('low')
+          ? 'running_low'
+          : 'out_of_stock';
+        const estPrice = Number(String(cols[offset + 4] || '').replace(/[^0-9.]/g, '')) || undefined;
+        const link = cols[offset + 5] || undefined;
+        const notes = cols[offset + 6] || undefined;
+        imported.push({
+          id: `groc_${Date.now().toString(36)}_${i}`,
+          name,
+          qty,
+          category: cat,
+          stockStatus,
+          checked: hasDoneCol ? cols[0].includes('☑') : false,
+          estPrice,
+          link,
+          notes,
+          updatedAt: new Date().toISOString(),
+        });
+        existingNames.add(name.toLowerCase());
+      }
+      if (imported.length === 0) {
+        onNotify('No new items found to import (all rows already exist or empty).');
+      } else {
+        onSaveGrocery([...imported, ...groceryItems]);
+        onNotify(`Imported ${imported.length} Grocery & Pantry item(s)!`);
+      }
+    } catch {
+      onNotify('Could not parse CSV file — please use the Orbit template.');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleSaveChecklist = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!clTitle.trim()) return;
+    const parsedItems = clItemsRaw
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((text, idx) => ({ id: `ci_${Date.now().toString(36)}_${idx}`, text, done: false }));
+    if (editingClId) {
+      onSaveChecklists(
+        reusableChecklists.map((c) =>
+          c.id === editingClId
+            ? {
+                ...c,
+                title: clTitle.trim(),
+                category: clCat,
+                items: parsedItems.length > 0 ? parsedItems : c.items,
+                updatedAt: new Date().toISOString(),
+              }
+            : c
+        )
+      );
+      onNotify('Checklist updated');
+    } else {
+      const cl: ReusableChecklist = {
+        id: `cl_${Date.now().toString(36)}`,
+        title: clTitle.trim(),
+        category: clCat,
+        items: parsedItems,
+        updatedAt: new Date().toISOString(),
+      };
+      onSaveChecklists([cl, ...reusableChecklists]);
+    }
+    setEditingClId(null);
+    setClTitle('');
+    setClItemsRaw('');
   };
 
   const handleCheckoutCheckedToFinance = async () => {
@@ -634,6 +786,18 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
             <ChefHat className="w-3.5 h-3.5" />
             Recipes &amp; Cook Mode ({recipes.length})
           </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('checklists')}
+            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
+              subTab === 'checklists'
+                ? 'bg-cyan-500/20 text-cyan-300'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <ListChecks className="w-3.5 h-3.5" />
+            Reusable Checklists ({reusableChecklists.length})
+          </button>
         </div>
       </div>
 
@@ -806,8 +970,32 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
                 className="px-2.5 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-[11px] font-semibold text-indigo-300 flex items-center gap-1 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
-                Excel (.csv)
+                Export Excel
               </button>
+              <button
+                type="button"
+                onClick={handleDownloadGroceryTemplate}
+                className="px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-slate-300 flex items-center gap-1 cursor-pointer"
+                title="Download blank CSV template for bulk upload"
+              >
+                <Download className="w-3 h-3" />
+                Template
+              </button>
+              <button
+                type="button"
+                onClick={() => groceryImportRef.current?.click()}
+                className="px-2.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-[11px] font-semibold text-emerald-300 flex items-center gap-1 cursor-pointer"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                Import CSV
+              </button>
+              <input
+                ref={groceryImportRef}
+                type="file"
+                accept=".csv,text/csv"
+                onChange={handleImportGroceryCsv}
+                className="hidden"
+              />
               {checkedItems.length > 0 && (
                 <button
                   type="button"
@@ -1448,6 +1636,198 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = ({
                   </div>
                 </div>
               ))}
+          </div>
+        </div>
+      )}
+
+      {/* ================= REUSABLE CHECKLISTS ================= */}
+      {subTab === 'checklists' && (
+        <div className="space-y-4">
+          <form
+            onSubmit={handleSaveChecklist}
+            className="p-4 rounded-2xl bg-[#12151E] border border-white/8 space-y-2.5"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+              <input
+                value={clTitle}
+                onChange={(e) => setClTitle(e.target.value)}
+                placeholder="Checklist Name (e.g. Leaving Home, Weekend Packing, Car Check)"
+                className="sm:col-span-2 px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+                required
+              />
+              <select
+                value={clCat}
+                onChange={(e) => setClCat(e.target.value as ReusableChecklist['category'])}
+                className="px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-slate-200"
+              >
+                <option>Home</option>
+                <option>Travel</option>
+                <option>Work</option>
+                <option>Vehicle</option>
+                <option>Routine</option>
+                <option>Other</option>
+              </select>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="submit"
+                  className="flex-1 px-3 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> {editingClId ? 'Update' : 'Create'}
+                </button>
+                {editingClId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingClId(null);
+                      setClTitle('');
+                      setClItemsRaw('');
+                    }}
+                    className="p-2 rounded-xl bg-white/8 text-slate-300 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+            <textarea
+              rows={3}
+              value={clItemsRaw}
+              onChange={(e) => setClItemsRaw(e.target.value)}
+              placeholder={'Checklist items (one per line)\nTurn off gas cylinder\nLock balcony door\nPack phone charger'}
+              className="w-full px-3 py-2 rounded-xl bg-[#0B0D12] border border-white/10 text-xs text-white"
+            />
+          </form>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {reusableChecklists.length === 0 ? (
+              <div className="md:col-span-2 p-8 text-center rounded-2xl border border-dashed border-white/10 text-xs text-slate-500">
+                No reusable checklists yet. Create templates like Leaving Home, Packing, Car Service, or Weekly Cleaning — reset checks in 1 click anytime!
+              </div>
+            ) : (
+              reusableChecklists.map((cl) => {
+                const doneCount = cl.items.filter((i) => i.done).length;
+                const pct = cl.items.length > 0 ? Math.round((doneCount / cl.items.length) * 100) : 0;
+                return (
+                  <div key={cl.id} className="p-4 rounded-2xl bg-[#12151E] border border-white/10 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-bold text-white">{cl.title}</span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-cyan-500/15 text-cyan-300">
+                            {cl.category}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-400 mt-0.5">
+                          {doneCount}/{cl.items.length} completed ({pct}%)
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onSaveChecklists(
+                              reusableChecklists.map((x) =>
+                                x.id === cl.id
+                                  ? { ...x, items: x.items.map((it) => ({ ...it, done: false })) }
+                                  : x
+                              )
+                            )
+                          }
+                          className="px-2 py-1 rounded-lg bg-white/8 hover:bg-white/15 text-[10px] font-semibold text-cyan-300 flex items-center gap-1 cursor-pointer"
+                          title="Reset all checks to reuse"
+                        >
+                          <RotateCcw className="w-3 h-3" /> Reset
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingClId(cl.id);
+                            setClTitle(cl.title);
+                            setClCat(cl.category);
+                            setClItemsRaw(cl.items.map((i) => i.text).join('\n'));
+                          }}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onSaveChecklists(reusableChecklists.filter((x) => x.id !== cl.id))}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="w-full h-1.5 rounded-full bg-white/8 overflow-hidden">
+                      <div className="h-full bg-cyan-400 transition-all" style={{ width: `${pct}%` }} />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      {cl.items.map((it) => (
+                        <button
+                          key={it.id}
+                          type="button"
+                          onClick={() =>
+                            onSaveChecklists(
+                              reusableChecklists.map((x) =>
+                                x.id === cl.id
+                                  ? {
+                                      ...x,
+                                      items: x.items.map((y) =>
+                                        y.id === it.id ? { ...y, done: !y.done } : y
+                                      ),
+                                    }
+                                  : x
+                              )
+                            )
+                          }
+                          className={`w-full text-left px-2.5 py-1.5 rounded-xl border flex items-center gap-2 text-xs transition cursor-pointer ${
+                            it.done
+                              ? 'bg-emerald-500/10 border-emerald-500/25 text-slate-400 line-through'
+                              : 'bg-[#0B0D12] border-white/6 text-slate-200 hover:border-white/15'
+                          }`}
+                        >
+                          {it.done ? (
+                            <CheckSquare className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                          ) : (
+                            <Square className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                          )}
+                          <span className="flex-1">{it.text}</span>
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center gap-1.5 pt-1">
+                      <input
+                        value={clQuickAdd[cl.id] || ''}
+                        onChange={(e) => setClQuickAdd((p) => ({ ...p, [cl.id]: e.target.value }))}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && (clQuickAdd[cl.id] || '').trim()) {
+                            e.preventDefault();
+                            const text = clQuickAdd[cl.id].trim();
+                            onSaveChecklists(
+                              reusableChecklists.map((x) =>
+                                x.id === cl.id
+                                  ? {
+                                      ...x,
+                                      items: [...x.items, { id: `ci_${Date.now().toString(36)}`, text, done: false }],
+                                    }
+                                  : x
+                              )
+                            );
+                            setClQuickAdd((p) => ({ ...p, [cl.id]: '' }));
+                          }
+                        }}
+                        placeholder="+ Add step & press Enter..."
+                        className="flex-1 px-2.5 py-1 rounded-lg bg-[#0B0D12] border border-white/8 text-[11px] text-white"
+                      />
+                    </div>
+                  </div>
+                );
+              })
+            )}
           </div>
         </div>
       )}

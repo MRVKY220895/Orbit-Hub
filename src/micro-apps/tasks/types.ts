@@ -246,7 +246,23 @@ export interface WatchlistItem {
   genre?: string;
   link?: string;
   recommendedBy?: string;
+  review?: string;
+  watchedDate?: string;
   notes?: string;
+  updatedAt: string;
+}
+
+export interface ReusableChecklistItem {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+export interface ReusableChecklist {
+  id: string;
+  title: string;
+  category: 'Home' | 'Travel' | 'Work' | 'Vehicle' | 'Routine' | 'Other';
+  items: ReusableChecklistItem[];
   updatedAt: string;
 }
 
@@ -286,6 +302,8 @@ export interface TasksDatabase {
   wishlistMembers?: string[];
   /** Home recipes & cooking */
   recipes?: RecipeItem[];
+  /** Reusable checklists (Travel Packing, Leaving Home, Routine, etc.) */
+  reusableChecklists?: ReusableChecklist[];
   /** Movies, series & watchlist */
   watchlist?: WatchlistItem[];
   /** Daily journal entries */

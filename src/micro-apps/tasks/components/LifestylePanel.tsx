@@ -13,7 +13,50 @@ import {
   Loader2,
   Pencil,
   X,
+  Share2,
+  MessageSquareQuote,
 } from 'lucide-react';
+
+function formatHalfStarsText(rating: number): string {
+  const full = Math.floor(rating);
+  const half = rating - full >= 0.5 ? 1 : 0;
+  return '★'.repeat(full) + (half ? '½' : '') + '☆'.repeat(Math.max(0, 5 - full - half));
+}
+
+const HalfStarRating: React.FC<{ value: number; onChange: (v: number) => void }> = ({ value, onChange }) => {
+  return (
+    <div className="inline-flex items-center gap-0.5" title={`Rating: ${value ? `${value}/5` : 'Unrated'} (click left half for .5)`}>
+      {[1, 2, 3, 4, 5].map((star) => {
+        const isFull = value >= star;
+        const isHalf = !isFull && value >= star - 0.5;
+        return (
+          <div key={star} className="relative w-4 h-4">
+            <Star className="w-4 h-4 text-slate-600" />
+            {isFull && <Star className="w-4 h-4 text-amber-400 fill-amber-400 absolute inset-0 pointer-events-none" />}
+            {isHalf && (
+              <div className="absolute inset-0 overflow-hidden w-1/2 pointer-events-none">
+                <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => onChange(value === star - 0.5 ? 0 : star - 0.5)}
+              className="absolute inset-y-0 left-0 w-1/2 cursor-pointer"
+              aria-label={`Rate ${star - 0.5} stars`}
+            />
+            <button
+              type="button"
+              onClick={() => onChange(value === star ? 0 : star)}
+              className="absolute inset-y-0 right-0 w-1/2 cursor-pointer"
+              aria-label={`Rate ${star} stars`}
+            />
+          </div>
+        );
+      })}
+      {value > 0 && <span className="ml-1 text-[10px] font-mono font-bold text-amber-300">{value.toFixed(1)}</span>}
+    </div>
+  );
+};
 import type { JournalEntry, WatchlistItem } from '../types';
 
 const TMDB_API_KEY = '0311d306a1de012d77436452b3db98c4';
@@ -122,6 +165,10 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
   const [wOverview, setWOverview] = useState('');
   const [wYear, setWYear] = useState('');
   const [wTmdbRating, setWTmdbRating] = useState<number | undefined>(undefined);
+  const [wReview, setWReview] = useState('');
+  const [wPersonalRating, setWPersonalRating] = useState<number>(0);
+  const [reviewingId, setReviewingId] = useState<string | null>(null);
+  const [reviewDraft, setReviewDraft] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | WatchlistItem['status']>('all');
 
   useEffect(() => {
@@ -199,6 +246,8 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
     setWOverview('');
     setWYear('');
     setWTmdbRating(undefined);
+    setWReview('');
+    setWPersonalRating(0);
   };
 
   const handleSaveWatch = (e: React.FormEvent) => {
@@ -221,6 +270,8 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
                 overview: wOverview.trim() || w.overview,
                 releaseYear: wYear.trim() || w.releaseYear,
                 tmdbRating: wTmdbRating ?? w.tmdbRating,
+                review: wReview.trim() || undefined,
+                rating: wPersonalRating || w.rating || 0,
                 updatedAt: new Date().toISOString(),
               }
             : w
@@ -236,9 +287,11 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
         status: wStatus,
         season: wKind === 'series' || wKind === 'anime' ? 1 : undefined,
         episode: wKind === 'series' || wKind === 'anime' ? 1 : undefined,
-        rating: 0,
+        rating: wPersonalRating || 0,
         link: wLink.trim() || undefined,
         recommendedBy: wRecBy.trim() || undefined,
+        review: wReview.trim() || undefined,
+        watchedDate: wStatus === 'completed' ? todayIso : undefined,
         posterUrl: wPoster.trim() || undefined,
         backdropUrl: wBackdrop.trim() || undefined,
         overview: wOverview.trim() || undefined,
@@ -264,6 +317,27 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
     setWOverview(w.overview || '');
     setWYear(w.releaseYear || '');
     setWTmdbRating(w.tmdbRating);
+    setWReview(w.review || '');
+    setWPersonalRating(w.rating || 0);
+  };
+
+  const handleShareWatchItem = async (w: WatchlistItem) => {
+    const lines = [
+      `🎬 ${w.title}${w.releaseYear ? ` (${w.releaseYear})` : ''}`,
+      w.rating ? `My Rating: ${formatHalfStarsText(w.rating)} (${w.rating.toFixed(1)}/5)` : `Status: ${w.status.toUpperCase()}`,
+      `Platform: ${w.platform}${w.tmdbRating ? ` · TMDB ★ ${w.tmdbRating}` : ''}`,
+      w.review ? `“${w.review}”` : '',
+      w.link || '',
+    ].filter(Boolean);
+    const text = lines.join('\n');
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: w.title, text });
+        return;
+      } catch {}
+    }
+    await navigator.clipboard.writeText(text);
+    onNotify(`Copied shareable review card for "${w.title}"!`);
   };
 
   return (
@@ -626,31 +700,68 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
             ))}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          {/* Cinema Bento Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {watchlist
               .filter((w) => statusFilter === 'all' || w.status === statusFilter)
-              .map((w) => (
-                <div key={w.id} className="rounded-2xl bg-[#12151E] border border-white/10 overflow-hidden flex flex-col justify-between">
-                  <div className="p-3.5 flex gap-3">
+              .map((w, idx) => (
+                <div
+                  key={w.id}
+                  className={`group rounded-3xl bg-[#12151E] border border-white/10 overflow-hidden flex flex-col justify-between shadow-lg hover:border-indigo-400/40 transition ${
+                    idx === 0 && watchlist.length >= 3 && w.backdropUrl ? 'md:col-span-2' : ''
+                  }`}
+                >
+                  {/* Subtle Cinema Backdrop Header */}
+                  <div className="relative">
+                    {w.backdropUrl && (
+                      <div
+                        className="h-24 w-full bg-cover bg-center opacity-45 group-hover:opacity-60 transition"
+                        style={{ backgroundImage: `url(${w.backdropUrl})` }}
+                      />
+                    )}
+                    <div className={`${w.backdropUrl ? 'absolute inset-0 bg-gradient-to-t from-[#12151E] via-[#12151E]/60 to-transparent' : ''}`} />
+                  </div>
+
+                  <div className={`p-4 flex gap-3.5 ${w.backdropUrl ? '-mt-14 relative z-10' : ''}`}>
                     {w.posterUrl ? (
                       <img
                         src={w.posterUrl}
                         alt={w.title}
-                        className="w-16 h-24 rounded-xl object-cover border border-white/10 shrink-0"
+                        className="w-20 h-28 rounded-xl object-cover border border-white/15 shadow-xl shrink-0"
                       />
                     ) : (
-                      <div className="w-16 h-24 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-slate-500 shrink-0">
+                      <div className="w-20 h-28 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-slate-500 shrink-0">
                         <Film className="w-6 h-6" />
                       </div>
                     )}
-                    <div className="min-w-0 flex-1 space-y-1">
+                    <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex items-start justify-between gap-1">
-                        <div className="text-sm font-bold text-white leading-tight">{w.title}</div>
+                        <div>
+                          <div className="text-sm font-extrabold text-white leading-tight">{w.title}</div>
+                          <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-1.5 mt-0.5">
+                            <span className="uppercase font-semibold">{w.kind}</span>
+                            {w.releaseYear && <span>· {w.releaseYear}</span>}
+                            <span>· {w.platform}</span>
+                            {w.tmdbRating ? (
+                              <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 font-bold text-[10px]">
+                                ★ {w.tmdbRating}
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
                         <div className="flex items-center gap-0.5 shrink-0">
                           <button
                             type="button"
+                            onClick={() => handleShareWatchItem(w)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-300 hover:bg-white/8 cursor-pointer"
+                            title="Share review card"
+                          >
+                            <Share2 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => startEditWatch(w)}
-                            className="p-1 text-slate-400 hover:text-white cursor-pointer"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/8 cursor-pointer"
                             title="Edit"
                           >
                             <Pencil className="w-3.5 h-3.5" />
@@ -658,33 +769,64 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
                           <button
                             type="button"
                             onClick={() => onSaveWatchlist(watchlist.filter((x) => x.id !== w.id))}
-                            className="p-1 text-slate-500 hover:text-rose-400 cursor-pointer"
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </div>
-                      <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-1.5">
-                        <span>{w.kind.toUpperCase()}</span>
-                        {w.releaseYear && <span>· {w.releaseYear}</span>}
-                        <span>· {w.platform}</span>
-                        {w.tmdbRating ? (
-                          <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 font-bold text-[10px]">
-                            TMDB ★ {w.tmdbRating}
-                          </span>
-                        ) : null}
-                      </div>
-                      {w.overview && (
+
+                      {w.review ? (
+                        <p className="text-xs italic text-emerald-200/90 bg-emerald-500/8 border border-emerald-500/20 rounded-xl px-2.5 py-1.5">
+                          “{w.review}”
+                        </p>
+                      ) : w.overview ? (
                         <p className="text-[11px] text-slate-400 line-clamp-2">{w.overview}</p>
-                      )}
-                      {w.recommendedBy && (
-                        <div className="text-[10px] text-indigo-300">Note: {w.recommendedBy}</div>
+                      ) : null}
+
+                      {reviewingId === w.id ? (
+                        <div className="flex items-center gap-1.5 pt-1">
+                          <input
+                            value={reviewDraft}
+                            onChange={(e) => setReviewDraft(e.target.value)}
+                            placeholder="Write your short review..."
+                            className="flex-1 px-2.5 py-1 rounded-lg bg-[#0B0D12] border border-white/15 text-xs text-white"
+                            autoFocus
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onSaveWatchlist(
+                                watchlist.map((x) =>
+                                  x.id === w.id ? { ...x, review: reviewDraft.trim() || undefined } : x
+                                )
+                              );
+                              setReviewingId(null);
+                              onNotify('Review saved!');
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 font-bold text-[10px] cursor-pointer"
+                          >
+                            Save
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReviewingId(w.id);
+                            setReviewDraft(w.review || '');
+                          }}
+                          className="inline-flex items-center gap-1 text-[10px] text-indigo-300 hover:underline cursor-pointer"
+                        >
+                          <MessageSquareQuote className="w-3 h-3" />
+                          {w.review ? 'Edit Review' : '+ Write Review'}
+                        </button>
                       )}
                     </div>
                   </div>
 
-                  <div className="px-3.5 py-2.5 bg-[#0B0D12]/60 border-t border-white/6 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                  <div className="px-4 py-2.5 bg-[#0B0D12]/70 border-t border-white/6 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
                       {(w.kind === 'series' || w.kind === 'anime') && (
                         <div className="flex items-center gap-1 text-[11px] text-slate-300">
                           <span className="font-mono bg-[#12151E] px-1.5 py-0.5 rounded border border-white/8">
@@ -705,28 +847,14 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
                           </button>
                         </div>
                       )}
-                      <div className="flex items-center gap-0.5">
-                        {[1, 2, 3, 4, 5].map((star) => (
-                          <button
-                            key={star}
-                            type="button"
-                            onClick={() =>
-                              onSaveWatchlist(
-                                watchlist.map((x) => (x.id === w.id ? { ...x, rating: star } : x))
-                              )
-                            }
-                            className="cursor-pointer"
-                          >
-                            <Star
-                              className={`w-3.5 h-3.5 ${
-                                star <= (w.rating || 0)
-                                  ? 'text-amber-400 fill-amber-400'
-                                  : 'text-slate-600'
-                              }`}
-                            />
-                          </button>
-                        ))}
-                      </div>
+                      <HalfStarRating
+                        value={w.rating || 0}
+                        onChange={(val) =>
+                          onSaveWatchlist(
+                            watchlist.map((x) => (x.id === w.id ? { ...x, rating: val } : x))
+                          )
+                        }
+                      />
                     </div>
 
                     <div className="flex items-center gap-1.5">
@@ -735,7 +863,13 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
                         onChange={(e) =>
                           onSaveWatchlist(
                             watchlist.map((x) =>
-                              x.id === w.id ? { ...x, status: e.target.value as WatchlistItem['status'] } : x
+                              x.id === w.id
+                                ? {
+                                    ...x,
+                                    status: e.target.value as WatchlistItem['status'],
+                                    watchedDate: e.target.value === 'completed' ? todayIso : x.watchedDate,
+                                  }
+                                : x
                             )
                           )
                         }

@@ -17,7 +17,9 @@ import {
   X,
   CalendarCheck2,
   Calculator,
+  FilePlus2,
 } from 'lucide-react';
+import { InvoiceCreatorModal } from './InvoiceCreatorModal';
 import type {
   HomeStaffMember,
   InvoiceRecord,
@@ -172,6 +174,12 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
   const [invStatus, setInvStatus] = useState<InvoiceRecord['status']>('unpaid');
   const [invFile, setInvFile] = useState<{ name: string; dataUrl: string } | null>(null);
   const invFileRef = useRef<HTMLInputElement>(null);
+  const [creatorOpen, setCreatorOpen] = useState(false);
+  const [creatorStaff, setCreatorStaff] = useState<{
+    member: HomeStaffMember;
+    netSalary: number;
+    deduction: number;
+  } | null>(null);
 
   const monthlySubBurn = useMemo(
     () => subscriptions.reduce((sum, s) => sum + monthlyEquivalent(s), 0),
@@ -581,17 +589,29 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
           </button>
         </div>
 
-        {subTab === 'staff' && (
-          <div className="flex items-center gap-2 text-xs text-slate-400">
-            <span>Payroll Month:</span>
-            <input
-              type="month"
-              value={selectedMonth}
-              onChange={(e) => setSelectedMonth(e.target.value)}
-              className="px-3 py-1.5 rounded-xl bg-[#12151E] border border-white/10 text-xs text-white"
-            />
-          </div>
-        )}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setCreatorStaff(null);
+              setCreatorOpen(true);
+            }}
+            className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/35 text-amber-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+          >
+            <FilePlus2 className="w-3.5 h-3.5" /> Create Invoice / Salary Slip
+          </button>
+          {subTab === 'staff' && (
+            <div className="flex items-center gap-2 text-xs text-slate-400">
+              <span>Month:</span>
+              <input
+                type="month"
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(e.target.value)}
+                className="px-3 py-1.5 rounded-xl bg-[#12151E] border border-white/10 text-xs text-white"
+              />
+            </div>
+          )}
+        </div>
       </div>
 
       {/* ================= SUBSCRIPTIONS ================= */}
@@ -970,6 +990,21 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
                         Attendance &amp; Leaves ({calc.monthLeaves.length} in {selectedMonth})
                       </button>
 
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCreatorStaff({
+                            member: m,
+                            netSalary: calc.netPayable,
+                            deduction: calc.deductionAmount,
+                          });
+                          setCreatorOpen(true);
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                      >
+                        <FilePlus2 className="w-3.5 h-3.5" /> Salary Slip
+                      </button>
+
                       <div className="ml-auto flex items-center gap-1">
                         <button
                           type="button"
@@ -1264,6 +1299,20 @@ export const SubscriptionsStaffView: React.FC<SubscriptionsStaffViewProps> = ({
           </div>
         </div>
       )}
+      <InvoiceCreatorModal
+        isOpen={creatorOpen}
+        currency={currency}
+        homeStaff={homeStaff}
+        initialStaff={creatorStaff?.member || null}
+        initialNetSalary={creatorStaff?.netSalary}
+        initialDeduction={creatorStaff?.deduction}
+        initialMonth={selectedMonth}
+        onClose={() => setCreatorOpen(false)}
+        onSaveToTracker={(rec) => {
+          onSaveInvoices([rec, ...invoices]);
+          setSubTab('invoices');
+        }}
+      />
     </div>
   );
 };

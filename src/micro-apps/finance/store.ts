@@ -488,6 +488,18 @@ export function mergeFinanceDatabases(local: FinanceDatabase, remote: FinanceDat
     ? local.splitContacts ?? remote.splitContacts ?? []
     : remote.splitContacts ?? local.splitContacts ?? [];
 
+  const mergedSubscriptions = preferLocal
+    ? local.subscriptions ?? remote.subscriptions ?? []
+    : remote.subscriptions ?? local.subscriptions ?? [];
+
+  const mergedHomeStaff = preferLocal
+    ? local.homeStaff ?? remote.homeStaff ?? []
+    : remote.homeStaff ?? local.homeStaff ?? [];
+
+  const mergedInvoices = preferLocal
+    ? local.invoices ?? remote.invoices ?? []
+    : remote.invoices ?? local.invoices ?? [];
+
   return {
     version: Math.max(local.version || 1, remote.version || 1),
     currency: local.currency || remote.currency || 'INR',
@@ -516,6 +528,9 @@ export function mergeFinanceDatabases(local: FinanceDatabase, remote: FinanceDat
         : local.wealthProfile || remote.wealthProfile,
     splitGroups: mergedSplitGroups,
     splitContacts: mergedSplitContacts,
+    subscriptions: mergedSubscriptions,
+    homeStaff: mergedHomeStaff,
+    invoices: mergedInvoices,
     updatedAt: new Date().toISOString(),
   };
 }

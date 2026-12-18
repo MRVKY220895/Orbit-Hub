@@ -722,25 +722,54 @@ export const TasksApp: React.FC<MicroAppProps> = ({
                   <p className="text-xs text-slate-400 py-4">No upcoming reminders yet.</p>
                 ) : (
                   <div className="space-y-2">
-                    {(db.reminders || [])
-                      .filter((r) => !r.done)
-                      .slice()
-                      .sort((a, b) => a.date.localeCompare(b.date))
-                      .slice(0, 6)
-                      .map((r) => (
-                        <div
-                          key={r.id}
-                          className="p-2.5 rounded-xl bg-[#0B0D12] border border-white/6 flex items-center justify-between gap-2"
-                        >
-                          <div className="min-w-0">
-                            <div className="text-xs font-semibold text-white truncate">{r.title}</div>
-                            {r.notes && <div className="text-[10px] text-slate-400 truncate">{r.notes}</div>}
+                    {(() => {
+                      const imgs = db.calendarImages || {};
+                      const activeRems = (db.reminders || [])
+                        .filter((r) => !r.done)
+                        .slice()
+                        .sort((a, b) => a.date.localeCompare(b.date));
+                      // Put the newest reminder that has a photo FIRST; rest follow in chronological order
+                      const withPhoto = activeRems
+                        .filter((r) => Boolean(imgs[r.date]))
+                        .sort((a, b) => (b.createdAt || b.date).localeCompare(a.createdAt || a.date));
+                      const featured = withPhoto[0] || null;
+                      const ordered = featured
+                        ? [featured, ...activeRems.filter((r) => r.id !== featured.id)]
+                        : activeRems;
+                      return ordered.slice(0, 6).map((r) => {
+                        const photo = imgs[r.date];
+                        const isFeatured = featured && r.id === featured.id;
+                        return (
+                          <div
+                            key={r.id}
+                            className={`p-2.5 rounded-xl border flex items-center justify-between gap-2.5 ${
+                              isFeatured
+                                ? 'bg-gradient-to-r from-cyan-500/12 to-[#0B0D12] border-cyan-500/35'
+                                : 'bg-[#0B0D12] border-white/6'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              {photo && (
+                                <img
+                                  src={photo}
+                                  alt={r.title}
+                                  className={`${
+                                    isFeatured ? 'w-11 h-11' : 'w-8 h-8'
+                                  } rounded-lg object-cover border border-white/15 shrink-0`}
+                                />
+                              )}
+                              <div className="min-w-0">
+                                <div className="text-xs font-semibold text-white truncate">{r.title}</div>
+                                {r.notes && <div className="text-[10px] text-slate-400 truncate">{r.notes}</div>}
+                              </div>
+                            </div>
+                            <span className="text-[10px] font-mono-num text-cyan-300 shrink-0">
+                              {r.date} {r.time ? `· ${r.time}` : ''}
+                            </span>
                           </div>
-                          <span className="text-[10px] font-mono-num text-cyan-300 shrink-0">
-                            {r.date} {r.time ? `· ${r.time}` : ''}
-                          </span>
-                        </div>
-                      ))}
+                        );
+                      });
+                    })()}
                   </div>
                 )}
               </div>
@@ -1304,12 +1333,16 @@ export const TasksApp: React.FC<MicroAppProps> = ({
             wishlistItems={db.wishlistItems || []}
             wishlistMembers={db.wishlistMembers || []}
             recipes={db.recipes || []}
+            reusableChecklists={db.reusableChecklists || []}
             onSaveGrocery={(groceryItems) => persistPatch((curr) => ({ ...curr, groceryItems }))}
             onSaveWishlist={(wishlistItems) => persistPatch((curr) => ({ ...curr, wishlistItems }))}
             onSaveWishlistMembers={(wishlistMembers) =>
               persistPatch((curr) => ({ ...curr, wishlistMembers }))
             }
             onSaveRecipes={(recipes) => persistPatch((curr) => ({ ...curr, recipes }))}
+            onSaveChecklists={(reusableChecklists) =>
+              persistPatch((curr) => ({ ...curr, reusableChecklists }))
+            }
             onLogExpenseToFinance={async (payload) => {
               await logCrossAppExpenseToFinance(profile.id, payload);
               onDataMutated();

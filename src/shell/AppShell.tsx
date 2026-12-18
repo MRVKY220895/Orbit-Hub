@@ -17,6 +17,12 @@ import {
   EyeOff,
   Settings,
   Hourglass,
+  Wifi,
+  WifiOff,
+  Pin,
+  PinOff,
+  PanelLeftOpen,
+  PanelLeftClose,
 } from 'lucide-react';
 import { MICRO_APPS } from '../core/registry';
 import { getPomodoroState, subscribePomodoro, type PomodoroState } from '../core/pomodoroEngine';
@@ -65,8 +71,34 @@ export const AppShell: React.FC<AppShellProps> = ({
   const isElectron = Boolean(window.orbitDesktop?.isElectron);
   const [dockOrder, setDockOrder] = useState<string[]>(DEFAULT_DOCK_ORDER);
   const [pomo, setPomo] = useState<PomodoroState>(() => getPomodoroState());
+  const [isOnline, setIsOnline] = useState<boolean>(() => navigator.onLine);
+  const [appVersion, setAppVersion] = useState<string>('3.14.0');
+  const [railPinned, setRailPinned] = useState<boolean>(
+    () => localStorage.getItem('orbitSidebarPinned') === '1'
+  );
+  const [railExpanded, setRailExpanded] = useState<boolean>(
+    () => localStorage.getItem('orbitSidebarPinned') === '1'
+  );
+
+  const isSidebarOpen = railPinned || railExpanded;
+
+  const togglePinRail = () => {
+    setRailPinned((prev) => {
+      const next = !prev;
+      localStorage.setItem('orbitSidebarPinned', next ? '1' : '0');
+      setRailExpanded(next);
+      return next;
+    });
+  };
 
   useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    if (window.orbitDesktop?.getVersion) {
+      window.orbitDesktop.getVersion().then((v) => v && setAppVersion(v)).catch(() => {});
+    }
     const unsubPomo = subscribePomodoro(setPomo);
     loadTabOrderPreferences().then((p) => setDockOrder(p.dockApps));
     const onOrderChange = (e: Event) => {
@@ -75,6 +107,8 @@ export const AppShell: React.FC<AppShellProps> = ({
     };
     window.addEventListener(TAB_ORDER_EVENT, onOrderChange);
     return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
       unsubPomo();
       window.removeEventListener(TAB_ORDER_EVENT, onOrderChange);
     };
@@ -139,6 +173,19 @@ export const AppShell: React.FC<AppShellProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 app-no-drag relative">
+          {/* Live Internet Connected / Offline Indicator */}
+          <span
+            title={isOnline ? 'Internet Connected (Online)' : 'No Internet Connection (Offline Mode)'}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-full border text-[10px] font-semibold ${
+              isOnline
+                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+                : 'border-amber-500/35 bg-amber-500/15 text-amber-300'
+            }`}
+          >
+            {isOnline ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
+            <span className="hidden md:inline">{isOnline ? 'Online' : 'Offline'}</span>
+          </span>
+
           {pomo.running && (
             <button
               onClick={() => onSelectApp('tasks')}
@@ -270,46 +317,116 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       {/* Main Workspace Area */}
       <div className="flex-1 flex min-h-0 overflow-hidden">
-        {/* Desktop Micro-App Dock Rail */}
-        <aside className="hidden sm:flex w-16 shrink-0 flex-col items-center py-3 gap-2 bg-[#0E1118] border-r border-white/6">
+        {/* Desktop Expandable & Pinnable Micro-App Dock Rail */}
+        <aside
+          onMouseEnter={() => {
+            if (!railPinned) setRailExpanded(true);
+          }}
+          onMouseLeave={() => {
+            if (!railPinned) setRailExpanded(false);
+          }}
+          className={`hidden sm:flex shrink-0 flex-col py-3 bg-[#0E1118] border-r border-white/6 transition-all duration-200 ${
+            isSidebarOpen ? 'w-52 px-2.5' : 'w-16 items-center'
+          }`}
+        >
+          {/* Expand / Pin Controls */}
+          <div className={`flex items-center mb-2 ${isSidebarOpen ? 'justify-between px-1' : 'justify-center'}`}>
+            {isSidebarOpen && (
+              <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                Navigation
+              </span>
+            )}
+            <div className="flex items-center gap-1">
+              {isSidebarOpen && (
+                <button
+                  type="button"
+                  onClick={togglePinRail}
+                  title={railPinned ? 'Unpin sidebar' : 'Pin sidebar open'}
+                  className={`p-1.5 rounded-lg transition cursor-pointer ${
+                    railPinned
+                      ? 'bg-emerald-500/20 text-emerald-400'
+                      : 'text-slate-500 hover:text-white hover:bg-white/8'
+                  }`}
+                >
+                  {railPinned ? <Pin className="w-3.5 h-3.5" /> : <PinOff className="w-3.5 h-3.5" />}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  if (railPinned) {
+                    togglePinRail();
+                  } else {
+                    setRailExpanded((e) => !e);
+                  }
+                }}
+                title={isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/8 transition cursor-pointer"
+              >
+                {isSidebarOpen ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeftOpen className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5 flex-1">
+            <button
+              onClick={() => onSelectApp('hub')}
+              title="Orbit Hub (All Micro-Apps)"
+              className={`rounded-xl flex items-center transition cursor-pointer ${
+                isSidebarOpen ? 'w-full px-3 py-2.5 gap-2.5 justify-start' : 'w-10 h-10 justify-center mx-auto'
+              } ${
+                activeAppId === 'hub'
+                  ? 'bg-white/12 text-white shadow-inner'
+                  : 'text-slate-400 hover:text-white hover:bg-white/6'
+              }`}
+            >
+              <Grid2X2 className="w-5 h-5 shrink-0" />
+              {isSidebarOpen && <span className="text-xs font-semibold truncate">Orbit Hub</span>}
+            </button>
+
+            <div className={`h-px bg-white/8 my-1 ${isSidebarOpen ? 'w-full' : 'w-7 mx-auto'}`} />
+
+            {orderedApps.map((app) => {
+              const active = activeAppId === app.id;
+              const disabled = app.status !== 'active';
+              return (
+                <button
+                  key={app.id}
+                  disabled={disabled}
+                  onClick={() => !disabled && onSelectApp(app.id)}
+                  title={`${app.name}${disabled ? ' (Coming Soon)' : ''}`}
+                  className={`relative rounded-xl flex items-center transition cursor-pointer ${
+                    isSidebarOpen ? 'w-full px-3 py-2.5 gap-2.5 justify-start' : 'w-10 h-10 justify-center mx-auto'
+                  } ${
+                    active
+                      ? 'bg-emerald-500/18 text-emerald-400 border border-emerald-500/35'
+                      : disabled
+                      ? 'text-slate-600 opacity-50 cursor-default'
+                      : 'text-slate-400 hover:text-white hover:bg-white/6'
+                  }`}
+                >
+                  {renderMicroAppIcon(app.iconName, 'w-5 h-5 shrink-0')}
+                  {isSidebarOpen && <span className="text-xs font-semibold truncate">{app.name}</span>}
+                  {active && !isSidebarOpen && (
+                    <span className="absolute -left-3 w-1 h-5 rounded-r-full bg-emerald-400" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* App Version Pinned at Left Bottom */}
           <button
-            onClick={() => onSelectApp('hub')}
-            title="Orbit Hub (All Micro-Apps)"
-            className={`w-10 h-10 rounded-xl flex items-center justify-center transition ${
-              activeAppId === 'hub'
-                ? 'bg-white/12 text-white shadow-inner'
-                : 'text-slate-400 hover:text-white hover:bg-white/6'
+            type="button"
+            onClick={onOpenUpdates}
+            title={`Orbit Hub v${appVersion} — Click to check for updates`}
+            className={`mt-auto pt-2.5 border-t border-white/6 flex items-center text-[10px] font-mono text-slate-500 hover:text-emerald-400 transition cursor-pointer ${
+              isSidebarOpen ? 'justify-between px-2 w-full' : 'justify-center w-full'
             }`}
           >
-            <Grid2X2 className="w-5 h-5" />
+            <span>v{appVersion}</span>
+            {isSidebarOpen && <span className="text-[9px] text-slate-600">{isElectron ? 'Desktop' : 'Web'}</span>}
           </button>
-
-          <div className="w-7 h-px bg-white/8 my-1" />
-
-          {orderedApps.map((app) => {
-            const active = activeAppId === app.id;
-            const disabled = app.status !== 'active';
-            return (
-              <button
-                key={app.id}
-                disabled={disabled}
-                onClick={() => !disabled && onSelectApp(app.id)}
-                title={`${app.name}${disabled ? ' (Coming Soon)' : ''}`}
-                className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition ${
-                  active
-                    ? 'bg-emerald-500/18 text-emerald-400 border border-emerald-500/35'
-                    : disabled
-                    ? 'text-slate-600 opacity-50 cursor-default'
-                    : 'text-slate-400 hover:text-white hover:bg-white/6'
-                }`}
-              >
-                {renderMicroAppIcon(app.iconName, 'w-5 h-5')}
-                {active && (
-                  <span className="absolute -left-3 w-1 h-5 rounded-r-full bg-emerald-400" />
-                )}
-              </button>
-            );
-          })}
         </aside>
 
         {/* Active Micro-App Viewport */}
