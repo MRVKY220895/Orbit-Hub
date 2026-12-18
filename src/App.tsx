@@ -34,6 +34,7 @@ import { ProfileModal } from './shell/ProfileModal';
 import { SyncModal } from './shell/SyncModal';
 import { UpdateModal } from './shell/UpdateModal';
 import { DownloadAppsModal } from './shell/DownloadAppsModal';
+import { OnboardingWalkthrough } from './shell/OnboardingWalkthrough';
 
 export default function App() {
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
@@ -52,6 +53,8 @@ export default function App() {
   const [downloadsModalOpen, setDownloadsModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [walkthroughOpen, setWalkthroughOpen] = useState(false);
+  const [walkthroughChecked, setWalkthroughChecked] = useState(false);
   const [privacyBlur, setPrivacyBlur] = useState(false);
   const [appLocked, setAppLocked] = useState<boolean>(() => isAppLockEnabled());
   const [liveReminderBanner, setLiveReminderBanner] = useState<LiveAlertPayload | null>(null);
@@ -59,6 +62,23 @@ export default function App() {
   const autoSyncTimer = useRef<number | null>(null);
 
   const activeProfile = profiles.find((p) => p.id === activeProfileId) || null;
+  const needsOnboarding = profilesLoaded && profiles.length === 0;
+
+  // Auto-open interactive walkthrough once on first login / first workspace entry
+  useEffect(() => {
+    if (!profilesLoaded || !activeProfile || needsOnboarding || appLocked || walkthroughChecked) return;
+    setWalkthroughChecked(true);
+    loadSetting<boolean>('walkthroughCompleted_v1', false)
+      .then((seen) => {
+        if (!seen) setWalkthroughOpen(true);
+      })
+      .catch(() => {});
+  }, [profilesLoaded, activeProfile, needsOnboarding, appLocked, walkthroughChecked]);
+
+  const handleCompleteWalkthrough = useCallback(() => {
+    setWalkthroughOpen(false);
+    saveSetting('walkthroughCompleted_v1', true).catch(() => {});
+  }, []);
 
   // Load profiles + UI preferences
   useEffect(() => {
@@ -333,7 +353,7 @@ export default function App() {
 
   const activeApp = MICRO_APPS.find((a) => a.id === activeAppId);
   const ActiveComponent = activeApp?.component;
-  const needsOnboarding = profilesLoaded && profiles.length === 0;
+  const isElectronApp = Boolean(window.orbitDesktop?.isElectron);
 
   return (
     <>
@@ -444,6 +464,7 @@ export default function App() {
           setProfiles(updated);
           handleDataMutated();
         }}
+        onStartWalkthrough={() => setWalkthroughOpen(true)}
       />
 
       <ProfileModal
@@ -464,6 +485,7 @@ export default function App() {
         }}
         onOpenSyncForActive={() => setSyncModalOpen(true)}
         onOpenSettings={() => setSettingsModalOpen(true)}
+        onStartWalkthrough={() => setWalkthroughOpen(true)}
       />
 
       <SyncModal
@@ -493,6 +515,20 @@ export default function App() {
 
       <UpdateModal isOpen={updateModalOpen} onClose={() => setUpdateModalOpen(false)} />
       <DownloadAppsModal isOpen={downloadsModalOpen} onClose={() => setDownloadsModalOpen(false)} />
+      <OnboardingWalkthrough
+        isOpen={walkthroughOpen}
+        profileName={activeProfile?.name}
+        onComplete={handleCompleteWalkthrough}
+        onJumpAction={(kind) => {
+          if (kind === 'sync') setSyncModalOpen(true);
+          else if (kind === 'downloads') {
+            if (isElectronApp) setUpdateModalOpen(true);
+            else setDownloadsModalOpen(true);
+          } else {
+            setActiveAppId(kind);
+          }
+        }}
+      />
     </>
   );
 }

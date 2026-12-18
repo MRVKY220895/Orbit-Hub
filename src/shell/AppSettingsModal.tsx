@@ -32,6 +32,7 @@ interface AppSettingsModalProps {
   onChangeFontStyle: (mode: FontStyleMode) => void;
   onChangeTextSize: (size: TextSizeMode) => void;
   onUpdateProfilePhoto: (dataUrl: string | undefined) => Promise<void>;
+  onStartWalkthrough?: () => void;
 }
 
 function resizeAvatar(file: File, maxDim = 220): Promise<string> {
@@ -70,6 +71,7 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
   onChangeFontStyle,
   onChangeTextSize,
   onUpdateProfilePhoto,
+  onStartWalkthrough,
 }) => {
   const [defaultTone, setDefaultTone] = useState<ReminderToneId>('chime');
   const [customToneName, setCustomToneName] = useState('');
@@ -435,7 +437,7 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
                 About Orbit Hub
               </div>
               <span className="px-2 py-0.5 rounded-full bg-white/8 text-[10px] font-mono text-slate-300">
-                v3.25.0
+                v3.26.0
               </span>
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">
@@ -467,6 +469,18 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
               <a href="https://github.com/MRVKY220895/Orbit-Hub/releases/latest" target="_blank" rel="noreferrer" className="hover:underline flex items-center gap-1">
                 Latest Desktop Releases <ExternalLink className="w-3 h-3" />
               </a>
+              {onStartWalkthrough && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onStartWalkthrough();
+                  }}
+                  className="ml-auto px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold text-[11px] cursor-pointer"
+                >
+                  Replay Walkthrough
+                </button>
+              )}
             </div>
           </div>
         </div>

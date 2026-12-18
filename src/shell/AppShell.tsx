@@ -81,7 +81,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [cloud, setCloud] = useState<CloudSyncStatus>(() => getCloudSyncStatus());
   const [userRole, setUserRole] = useState<OrbitUserRole>('local');
   const [isOnline, setIsOnline] = useState<boolean>(() => navigator.onLine);
-  const [appVersion, setAppVersion] = useState<string>('3.25.0');
+  const [appVersion, setAppVersion] = useState<string>('3.26.0');
   const [railPinned, setRailPinned] = useState<boolean>(
     () => localStorage.getItem('orbitSidebarPinned') === '1'
   );
@@ -204,6 +204,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             </>
           )}
           <button
+            data-tour="search"
             onClick={onOpenCommandPalette}
             title="Quick Search & Jump (Ctrl+K)"
             className="hidden sm:inline-flex items-center gap-1.5 ml-1 px-2.5 py-1 rounded-lg border border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-emerald-500/40 text-[11px] transition cursor-pointer"
@@ -263,6 +264,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
           {/* Cloud Sync — Compact Green Cloud Icon Only */}
           <button
+            data-tour="sync"
             onClick={onOpenSync}
             title={`Orbit Cloud Sync: ${syncPill.label}`}
             aria-label={`Orbit Cloud Sync: ${syncPill.label}`}
@@ -286,6 +288,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           {/* Global Profile Switcher Avatar Pill */}
           {activeProfile && (
             <button
+              data-tour="profile"
               onClick={onOpenProfiles}
               title={`Active Profile: ${activeProfile.name} (Click to switch or create profile)`}
               className="flex items-center gap-1.5 pl-1 pr-2.5 py-0.5 rounded-full border border-white/10 bg-white/[0.04] hover:border-emerald-500/40 transition"
@@ -432,6 +435,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               return (
                 <button
                   key={app.id}
+                  data-tour={`dock-${app.id}`}
                   disabled={disabled}
                   onClick={() => !disabled && onSelectApp(app.id)}
                   title={`${app.name}${disabled ? ' (Coming Soon)' : ''}`}
@@ -459,6 +463,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           <div className="mt-auto pt-2.5 border-t border-white/6 space-y-1.5 w-full">
             <button
               type="button"
+              data-tour="downloads"
               onClick={isElectron ? onOpenUpdates : onOpenDownloads}
               title={isElectron ? 'Check for App Updates' : 'Get Desktop App (Windows & macOS)'}
               className={`rounded-xl flex items-center border border-indigo-500/30 bg-indigo-500/12 text-indigo-300 hover:bg-indigo-500/22 transition cursor-pointer ${

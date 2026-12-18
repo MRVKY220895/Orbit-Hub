@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, Plus, Trash2, Check, Cloud, UserPlus, FolderOpen, RefreshCw, ShieldCheck, ArrowUpRight, Settings } from 'lucide-react';
+import { X, Plus, Trash2, Check, Cloud, UserPlus, FolderOpen, RefreshCw, ShieldCheck, ArrowUpRight, Settings, Compass } from 'lucide-react';
 import {
   getCloudSyncStatus,
   pushEncryptedSnapshotToCloud,
@@ -27,6 +27,7 @@ interface ProfileModalProps {
   onUpdateProfileRole?: (profileId: string, role: 'admin' | 'moderator' | 'member') => Promise<void>;
   onOpenSyncForActive: () => void;
   onOpenSettings?: () => void;
+  onStartWalkthrough?: () => void;
 }
 
 export const ProfileModal: React.FC<ProfileModalProps> = ({
@@ -41,6 +42,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   onUpdateProfileRole,
   onOpenSyncForActive,
   onOpenSettings,
+  onStartWalkthrough,
 }) => {
   const [creating, setCreating] = useState(isOnboarding);
   const [name, setName] = useState('');
@@ -107,6 +109,20 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
           </div>
           {!isOnboarding && (
             <div className="flex items-center gap-1.5">
+              {onStartWalkthrough && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onStartWalkthrough();
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/8 hover:bg-white/15 border border-white/10 text-xs font-semibold text-slate-200 transition cursor-pointer"
+                  title="Replay App Walkthrough"
+                >
+                  <Compass className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>Tour</span>
+                </button>
+              )}
               {onOpenSettings && (
                 <button
                   type="button"
