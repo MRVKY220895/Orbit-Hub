@@ -48,6 +48,36 @@ const CHUNK_CHAR_SIZE = 550_000; // ~550 KB ASCII base64/JSON per Firestore chun
 const DEVICE_ID_KEY = 'orbit_cloud_device_id';
 const SESSION_PASSPHRASE_KEY = 'orbit_cloud_session_passphrase';
 
+/**
+ * Counts real user records in a complete Orbit Hub snapshot so an empty device
+ * can NEVER overwrite a populated device or cloud snapshot!
+ */
+function countSnapshotRecords(snapshotJson: string): number {
+  try {
+    const parsed = JSON.parse(snapshotJson) as {
+      microApps?: Array<{ appId?: string; payload?: Record<string, unknown> }>;
+    };
+    if (!Array.isArray(parsed?.microApps)) return 0;
+    let score = 0;
+    for (const row of parsed.microApps) {
+      const p = row?.payload;
+      if (!p || typeof p !== 'object') continue;
+      if (Array.isArray(p.transactions)) score += p.transactions.length * 5;
+      if (Array.isArray(p.accounts)) score += p.accounts.length * 3;
+      if (Array.isArray(p.tasks)) score += p.tasks.length;
+      if (Array.isArray(p.habits)) score += p.habits.length;
+      if (Array.isArray(p.events)) score += p.events.length;
+      if (Array.isArray(p.reminders)) score += p.reminders.length;
+      if (Array.isArray(p.trips)) score += p.trips.length;
+      if (Array.isArray(p.homeStaff)) score += p.homeStaff.length * 2;
+      if (Array.isArray(p.subscriptions)) score += p.subscriptions.length * 2;
+    }
+    return score;
+  } catch {
+    return 0;
+  }
+}
+
 function getDeviceId(): string {
   let id = localStorage.getItem(DEVICE_ID_KEY);
   if (!id) {
@@ -453,6 +483,17 @@ export async function pullEncryptedSnapshotFromCloud(force = false): Promise<boo
     }
 
     const snapshotJson = await decodeCloudDoc(user.uid, cloudDoc, inMemorySyncPassphrase);
+    const localJson = await exportCompleteOrbitSnapshot('3.23.1');
+    const localScore = countSnapshotRecords(localJson);
+    const remoteScore = countSnapshotRecords(snapshotJson);
+
+    // Zero Data-Loss Guard: NEVER overwrite a populated local device with an empty cloud snapshot!
+    if (localScore > 0 && remoteScore === 0) {
+      emitStatus({ syncing: false, lastError: null });
+      await pushEncryptedSnapshotToCloud();
+      return false;
+    }
+
     isApplyingRemoteSnapshot = true;
     try {
       await restoreCompleteOrbitSnapshot(snapshotJson);
@@ -483,7 +524,7 @@ export async function pushEncryptedSnapshotToCloud(): Promise<boolean> {
 
   emitStatus({ syncing: true, lastError: null });
   try {
-    const snapshotJson = await exportCompleteOrbitSnapshot('3.23.0');
+    const snapshotJson = await exportCompleteOrbitSnapshot('3.23.1');
     const encryptedBlob = await encryptVaultPayload({ snapshotJson }, inMemorySyncPassphrase);
     const serializedBlob = JSON.stringify(encryptedBlob);
     const byteLength = new TextEncoder().encode(serializedBlob).byteLength;
@@ -606,6 +647,12 @@ function startRealtimeListener(uid: string): void {
         try {
           emitStatus({ syncing: true });
           const snapshotJson = await decodeCloudDoc(uid, cloudDoc, inMemorySyncPassphrase);
+          const localJson = await exportCompleteOrbitSnapshot('3.23.1');
+          if (countSnapshotRecords(localJson) > 0 && countSnapshotRecords(snapshotJson) === 0) {
+            // Never let an empty remote snapshot wipe populated local data
+            emitStatus({ syncing: false, lastError: null });
+            continue;
+          }
           isApplyingRemoteSnapshot = true;
           try {
             await restoreCompleteOrbitSnapshot(snapshotJson);

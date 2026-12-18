@@ -467,8 +467,18 @@ export default function App() {
         onTriggerSync={runSync}
         onTriggerLocalSync={runLocalFolderSync}
         onBackupImported={() => {
-          loadProfiles().then(setProfiles);
-          setSyncVersion((v) => v + 1);
+          Promise.all([loadProfiles(), getActiveProfileId()])
+            .then(([profs, restoredActiveId]) => {
+              setProfiles(profs);
+              if (restoredActiveId && profs.some((p) => p.id === restoredActiveId)) {
+                setActiveId(restoredActiveId);
+              } else if (profs.length > 0) {
+                setActiveId(profs[0].id);
+              }
+              setSyncVersion((v) => v + 1);
+              scheduleCloudPush(500);
+            })
+            .catch(() => setSyncVersion((v) => v + 1));
         }}
         onLockNow={() => setAppLocked(true)}
       />

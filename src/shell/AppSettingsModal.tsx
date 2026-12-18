@@ -435,7 +435,7 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
                 About Orbit Hub
               </div>
               <span className="px-2 py-0.5 rounded-full bg-white/8 text-[10px] font-mono text-slate-300">
-                v3.23.0
+                v3.23.1
               </span>
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">
