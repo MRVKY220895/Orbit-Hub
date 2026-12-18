@@ -196,6 +196,8 @@ export const SyncModal: React.FC<SyncModalProps> = ({
             </div>
           </div>
           <button
+            type="button"
+            aria-label="Close Sync Modal"
             onClick={onClose}
             className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition"
           >

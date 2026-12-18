@@ -450,9 +450,10 @@ export async function unlockAndStartRealtimeSync(passphrase: string): Promise<{ 
 
     if (isNewCloudVault) {
       await pushEncryptedSnapshotToCloud();
-    } else {
-      await pullEncryptedSnapshotFromCloud(true);
     }
+    // For existing cloud vaults, startRealtimeListener immediately delivers
+    // workspace_snapshot first followed by all mod_* deltas sorted by updatedAt,
+    // avoiding a duplicate concurrent pull race condition.
 
     return { isNewCloudVault };
   } catch (err) {
@@ -581,7 +582,7 @@ export async function pullEncryptedSnapshotFromCloud(force = false): Promise<boo
 
     isApplyingRemoteSnapshot = true;
     try {
-      await restoreCompleteOrbitSnapshot(snapshotJson);
+      await restoreCompleteOrbitSnapshot(snapshotJson, { preserveNewerRows: true });
     } finally {
       isApplyingRemoteSnapshot = false;
     }
@@ -737,9 +738,22 @@ function startRealtimeListener(uid: string): void {
       emitStatus({ liveConnected: true });
       if (!inMemorySyncPassphrase) return;
 
-      for (const change of snapshot.docChanges()) {
+      // Always apply workspace_snapshot FIRST, then mod_* deltas sorted oldest -> newest,
+      // so a base snapshot can never overwrite newer per-module delta updates.
+      const orderedChanges = snapshot
+        .docChanges()
+        .filter((c) => c.type === 'added' || c.type === 'modified')
+        .sort((a, b) => {
+          const aIsBase = a.doc.id === 'workspace_snapshot' ? 0 : 1;
+          const bIsBase = b.doc.id === 'workspace_snapshot' ? 0 : 1;
+          if (aIsBase !== bIsBase) return aIsBase - bIsBase;
+          const aTs = new Date((a.doc.data() as EncryptedCloudDoc)?.updatedAt || 0).getTime();
+          const bTs = new Date((b.doc.data() as EncryptedCloudDoc)?.updatedAt || 0).getTime();
+          return aTs - bTs;
+        });
+
+      for (const change of orderedChanges) {
         const docId = change.doc.id;
-        if (change.type !== 'added' && change.type !== 'modified') continue;
         const cloudDoc = change.doc.data() as EncryptedCloudDoc;
 
         if (docId === 'workspace_snapshot') {
@@ -761,7 +775,7 @@ function startRealtimeListener(uid: string): void {
             }
             isApplyingRemoteSnapshot = true;
             try {
-              await restoreCompleteOrbitSnapshot(dec.snapshotJson);
+              await restoreCompleteOrbitSnapshot(dec.snapshotJson, { preserveNewerRows: true });
             } finally {
               isApplyingRemoteSnapshot = false;
             }

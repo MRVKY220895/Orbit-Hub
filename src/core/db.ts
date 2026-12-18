@@ -290,7 +290,10 @@ export async function exportCompleteOrbitSnapshot(appVersion: string): Promise<s
  * Restore a complete Orbit Hub backup snapshot (profiles + all micro-app data + settings)
  * onto this machine.
  */
-export async function restoreCompleteOrbitSnapshot(jsonText: string): Promise<{
+export async function restoreCompleteOrbitSnapshot(
+  jsonText: string,
+  options?: { preserveNewerRows?: boolean }
+): Promise<{
   profileCount: number;
   microAppCount: number;
 }> {
@@ -301,6 +304,14 @@ export async function restoreCompleteOrbitSnapshot(jsonText: string): Promise<{
   const db = await getDB();
   for (const row of parsed.microApps) {
     if (row && typeof row.appId === 'string') {
+      if (options?.preserveNewerRows) {
+        const existing = await db.get('microApps', row.appId);
+        if (existing) {
+          const existingTs = new Date(existing.updatedAt || 0).getTime();
+          const incomingTs = new Date(row.updatedAt || 0).getTime();
+          if (existingTs > incomingTs) continue;
+        }
+      }
       await db.put('microApps', row);
     }
   }

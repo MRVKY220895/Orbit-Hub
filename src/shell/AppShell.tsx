@@ -144,6 +144,13 @@ export const AppShell: React.FC<AppShellProps> = ({
         cls: 'border-emerald-500/30 text-emerald-300 bg-emerald-500/10',
       };
     }
+    if (cloud.user && cloud.unlocked && cloud.lastError) {
+      return {
+        icon: <AlertCircle className="w-3.5 h-3.5 text-rose-400" />,
+        label: `Sync Issue (${cloud.lastError})`,
+        cls: 'border-rose-500/35 text-rose-300 bg-rose-500/10',
+      };
+    }
     if (cloud.user && cloud.unlocked) {
       return {
         icon: <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />,
@@ -278,7 +285,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 className={`w-3.5 h-3.5 ${
                   cloud.user && !cloud.unlocked
                     ? 'text-amber-400'
-                    : syncState === 'error'
+                    : syncState === 'error' || Boolean(cloud.user && cloud.unlocked && cloud.lastError)
                     ? 'text-rose-400'
                     : 'text-emerald-400'
                 }`}

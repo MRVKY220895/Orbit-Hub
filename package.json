@@ -1,6 +1,6 @@
 {
   "name": "orbit-hub",
-  "version": "3.28.0",
+  "version": "3.29.0",
   "description": "Orbit — Modular Windows Desktop & Android PWA Micro-App Hub with Google Drive Sync",
   "author": "Orbit",
   "main": "electron/main.cjs",
@@ -8,6 +8,7 @@
     "dev": "vite --host",
     "test": "vitest run src",
     "test:e2e": "playwright test",
+    "test:e2e:emulator": "playwright test -c playwright.emulator.config.ts",
     "build": "tsc -b && vite build",
     "preview": "vite preview --host",
     "electron:dev": "concurrently -k \"vite --port 5173\" \"wait-on http://localhost:5173 && electron .\"",

@@ -47,7 +47,7 @@ async function createFirstWorkspace(page: Page, name = 'Tester One') {
 async function dismissWalkthroughIfOpen(page: Page) {
   const dialog = page.getByRole('dialog', { name: 'Orbit Hub App Walkthrough' });
   await expect(dialog).toBeVisible({ timeout: 8000 });
-  await page.keyboard.press('Escape');
+  await dialog.getByRole('button', { name: 'Skip walkthrough' }).click();
   await expect(dialog).toBeHidden();
 }
 
@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile
-    await expect(page.getByText('v3.28.0')).toBeVisible();
+    await expect(page.getByText('v3.29.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
 
     expect(cspViolations).toEqual([]);

@@ -68,8 +68,9 @@ service cloud.firestore {
     }
 
     match /users/{userId}/orbitDocs/{docId} {
-      allow read: if isVerifiedOwner(userId)
+      allow get: if isVerifiedOwner(userId)
         && (docId == 'workspace_snapshot' || docId.matches('^mod_[a-zA-Z0-9_-]{1,64}$'));
+      allow list: if isVerifiedOwner(userId);
       allow create, update: if isVerifiedOwner(userId)
         && (docId == 'workspace_snapshot' || docId.matches('^mod_[a-zA-Z0-9_-]{1,64}$'))
         && request.resource.data.keys().hasOnly(['version', 'deviceId', 'updatedAt', 'mode', 'blob', 'chunkCount', 'byteLength'])

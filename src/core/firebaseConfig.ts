@@ -1,10 +1,11 @@
 import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
-import { getAuth, type Auth } from 'firebase/auth';
+import { getAuth, connectAuthEmulator, type Auth } from 'firebase/auth';
 import {
   initializeFirestore,
   persistentLocalCache,
   persistentMultipleTabManager,
   getFirestore,
+  connectFirestoreEmulator,
   type Firestore,
 } from 'firebase/firestore';
 
@@ -18,6 +19,22 @@ export interface FirebaseClientConfig {
 }
 
 const CUSTOM_CONFIG_KEY = 'orbit_firebase_custom_config_v1';
+
+export function isFirebaseEmulatorMode(): boolean {
+  if (import.meta.env.VITE_USE_FIREBASE_EMULATOR !== 'true') return false;
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname;
+  return host === '127.0.0.1' || host === 'localhost';
+}
+
+const EMULATOR_DEMO_CONFIG: FirebaseClientConfig = {
+  apiKey: 'demo-emulator-api-key',
+  authDomain: 'orbit-hub-66a1c.firebaseapp.com',
+  projectId: 'orbit-hub-66a1c',
+  storageBucket: 'orbit-hub-66a1c.firebasestorage.app',
+  messagingSenderId: '000000000000',
+  appId: '1:000000000000:web:emulator',
+};
 
 export function getEnvFirebaseConfig(): FirebaseClientConfig | null {
   const apiKey = import.meta.env.VITE_FIREBASE_API_KEY?.trim() || '';
@@ -68,7 +85,7 @@ export function clearCustomFirebaseConfig(): void {
 }
 
 export function getActiveFirebaseConfig(): FirebaseClientConfig | null {
-  return getEnvFirebaseConfig() || getCustomFirebaseConfig();
+  return getEnvFirebaseConfig() || getCustomFirebaseConfig() || (isFirebaseEmulatorMode() ? EMULATOR_DEMO_CONFIG : null);
 }
 
 export function isFirebaseConfigured(): boolean {
@@ -82,6 +99,7 @@ interface FirebaseInstances {
 }
 
 let cachedInstances: FirebaseInstances | null = null;
+let emulatorsConnected = false;
 
 /**
  * Lazily initializes Firebase ONLY when configured and explicitly invoked.
@@ -94,19 +112,30 @@ export function getFirebaseInstances(): FirebaseInstances {
     throw new Error('Orbit Cloud (Firebase) is not configured yet.');
   }
 
+  const useEmulator = isFirebaseEmulatorMode();
   const existing = getApps();
   const app = existing.length > 0 ? existing[0] : initializeApp(cfg);
   const auth = getAuth(app);
 
   let db: Firestore;
-  try {
-    db = initializeFirestore(app, {
-      localCache: persistentLocalCache({
-        tabManager: persistentMultipleTabManager(),
-      }),
-    });
-  } catch {
+  if (useEmulator) {
     db = getFirestore(app);
+  } else {
+    try {
+      db = initializeFirestore(app, {
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager(),
+        }),
+      });
+    } catch {
+      db = getFirestore(app);
+    }
+  }
+
+  if (useEmulator && !emulatorsConnected) {
+    emulatorsConnected = true;
+    connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+    connectFirestoreEmulator(db, '127.0.0.1', 8080);
   }
 
   cachedInstances = { app, auth, db };
