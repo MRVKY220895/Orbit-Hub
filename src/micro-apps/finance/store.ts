@@ -467,10 +467,13 @@ export function mergeFinanceDatabases(local: FinanceDatabase, remote: FinanceDat
   const archivedCategories = Array.from(new Set([...(local.archivedCategories || []), ...(remote.archivedCategories || [])]));
 
   // Timestamp-authoritative selection for deletable lists (splitGroups, splitContacts, recurringBills, subCategories)
-  // so deleting a Split Group, Friend/UPI contact, or Recurring Bill is NEVER resurrected from the older sync copy!
+  // Timestamp-authoritative selection for deletable lists, EXCEPT when local is a freshly initialized
+  // empty workspace (0 transactions) — an empty device must NEVER wipe populated remote bills/envelopes/wealth!
   const localTs = new Date(local.updatedAt || 0).getTime();
   const remoteTs = new Date(remote.updatedAt || 0).getTime();
-  const preferLocal = localTs >= remoteTs;
+  const localIsEmptyFresh =
+    (local.transactions?.length || 0) === 0 && (remote.transactions?.length || 0) > 0;
+  const preferLocal = !localIsEmptyFresh && localTs >= remoteTs;
 
   const mergedSubCategories = preferLocal
     ? local.subCategories ?? remote.subCategories
@@ -500,6 +503,39 @@ export function mergeFinanceDatabases(local: FinanceDatabase, remote: FinanceDat
     ? local.invoices ?? remote.invoices ?? []
     : remote.invoices ?? local.invoices ?? [];
 
+  // Never let an empty default paydayPlan overwrite a populated one with envelopes
+  const localEnvCount = local.paydayPlan?.envelopes?.length || 0;
+  const remoteEnvCount = remote.paydayPlan?.envelopes?.length || 0;
+  const mergedPaydayPlan =
+    local.paydayPlan && remote.paydayPlan
+      ? localEnvCount === 0 && remoteEnvCount > 0
+        ? remote.paydayPlan
+        : remoteEnvCount === 0 && localEnvCount > 0
+        ? local.paydayPlan
+        : new Date(remote.paydayPlan.updatedAt).getTime() > new Date(local.paydayPlan.updatedAt).getTime()
+        ? remote.paydayPlan
+        : local.paydayPlan
+      : local.paydayPlan || remote.paydayPlan;
+
+  // Never let an empty default wealthProfile overwrite a populated one (SIPs/Assets/Insurances/Liabilities)
+  const wealthScore = (wp?: WealthProfile) =>
+    (wp?.sips?.length || 0) +
+    (wp?.assets?.length || 0) +
+    (wp?.liabilities?.length || 0) +
+    (wp?.insurances?.length || 0);
+  const localWealthScore = wealthScore(local.wealthProfile);
+  const remoteWealthScore = wealthScore(remote.wealthProfile);
+  const mergedWealthProfile =
+    local.wealthProfile && remote.wealthProfile
+      ? localWealthScore === 0 && remoteWealthScore > 0
+        ? remote.wealthProfile
+        : remoteWealthScore === 0 && localWealthScore > 0
+        ? local.wealthProfile
+        : new Date(remote.wealthProfile.updatedAt).getTime() > new Date(local.wealthProfile.updatedAt).getTime()
+        ? remote.wealthProfile
+        : local.wealthProfile
+      : local.wealthProfile || remote.wealthProfile;
+
   return {
     version: Math.max(local.version || 1, remote.version || 1),
     currency: local.currency || remote.currency || 'INR',
@@ -512,20 +548,10 @@ export function mergeFinanceDatabases(local: FinanceDatabase, remote: FinanceDat
     categoryKinds: { ...(remote.categoryKinds || {}), ...(local.categoryKinds || {}) },
     customCategoryIcons: { ...(remote.customCategoryIcons || {}), ...(local.customCategoryIcons || {}) },
     customAccountIcons: { ...(remote.customAccountIcons || {}), ...(local.customAccountIcons || {}) },
-    paydayPlan:
-      local.paydayPlan && remote.paydayPlan
-        ? new Date(remote.paydayPlan.updatedAt).getTime() > new Date(local.paydayPlan.updatedAt).getTime()
-          ? remote.paydayPlan
-          : local.paydayPlan
-        : local.paydayPlan || remote.paydayPlan,
+    paydayPlan: mergedPaydayPlan,
     goals: local.goals?.length ? local.goals : remote.goals || [],
     recurringBills: mergedRecurringBills,
-    wealthProfile:
-      local.wealthProfile && remote.wealthProfile
-        ? new Date(remote.wealthProfile.updatedAt).getTime() > new Date(local.wealthProfile.updatedAt).getTime()
-          ? remote.wealthProfile
-          : local.wealthProfile
-        : local.wealthProfile || remote.wealthProfile,
+    wealthProfile: mergedWealthProfile,
     splitGroups: mergedSplitGroups,
     splitContacts: mergedSplitContacts,
     subscriptions: mergedSubscriptions,
