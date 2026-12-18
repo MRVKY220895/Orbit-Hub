@@ -6,8 +6,9 @@
  * 2. Strict per-UID isolation — all docs live under /users/{uid}/orbitDocs/{docId}.
  * 3. Full Client-Side E2EE — every payload is encrypted with AES-256-GCM + PBKDF2-SHA256
  *    (310,000 iterations) in browser/Electron RAM before leaving the device.
- * 4. Firestore 1 MiB safe — encrypted blobs > 650 KB are automatically stored as encrypted
- *    .enc files in Firebase Cloud Storage (/users/{uid}/orbitBlobs/{docId}.enc).
+ * 4. 100% Free Firebase Spark Plan (NO Cloud Storage / NO credit card needed!) —
+ *    encrypted payloads > 600 KB are automatically split into 550 KB Firestore chunks
+ *    under /users/{uid}/orbitChunks/{chunkId} so Firestore's 1 MiB limit is never hit.
  * 5. Real-time sync across Web, Windows, and macOS via Firestore onSnapshot.
  */
 
@@ -30,7 +31,6 @@ import {
   setDoc,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { getBytes, ref, uploadBytes } from 'firebase/storage';
 import { getFirebaseInstances, isFirebaseConfigured } from './firebaseConfig';
 import {
   decryptVaultPayload,
@@ -42,7 +42,8 @@ import {
   restoreCompleteOrbitSnapshot,
 } from './db';
 
-const INLINE_LIMIT_BYTES = 650_000; // Safe margin well below Firestore's 1 MiB document limit
+const INLINE_LIMIT_BYTES = 600_000; // Safe margin well below Firestore's 1 MiB document limit
+const CHUNK_CHAR_SIZE = 550_000; // ~550 KB ASCII base64/JSON per Firestore chunk doc
 const DEVICE_ID_KEY = 'orbit_cloud_device_id';
 
 function getDeviceId(): string {
@@ -74,9 +75,9 @@ interface EncryptedCloudDoc {
   version: number;
   deviceId: string;
   updatedAt: string;
-  mode: 'inline' | 'storage';
+  mode: 'inline' | 'chunked';
   blob?: EncryptedVaultBlob;
-  storagePath?: string;
+  chunkCount?: number;
   byteLength?: number;
 }
 
@@ -352,15 +353,20 @@ export async function unlockAndStartRealtimeSync(passphrase: string): Promise<{ 
   }
 }
 
-async function decodeCloudDoc(cloudDoc: EncryptedCloudDoc, passphrase: string): Promise<string> {
-  const { storage } = getFirebaseInstances();
+async function decodeCloudDoc(uid: string, cloudDoc: EncryptedCloudDoc, passphrase: string): Promise<string> {
+  const { db } = getFirebaseInstances();
   let blob: EncryptedVaultBlob;
 
-  if (cloudDoc.mode === 'storage' && cloudDoc.storagePath) {
-    const storageRef = ref(storage, cloudDoc.storagePath);
-    const bytes = await getBytes(storageRef);
-    const jsonStr = new TextDecoder().decode(bytes);
-    blob = JSON.parse(jsonStr) as EncryptedVaultBlob;
+  if (cloudDoc.mode === 'chunked' && cloudDoc.chunkCount && cloudDoc.chunkCount > 0) {
+    const chunkPromises = Array.from({ length: cloudDoc.chunkCount }, (_, idx) =>
+      getDoc(doc(db, 'users', uid, 'orbitChunks', `workspace_snapshot_${idx}`))
+    );
+    const chunkSnaps = await Promise.all(chunkPromises);
+    const parts = chunkSnaps.map((s, idx) => {
+      if (!s.exists()) throw new Error(`Missing encrypted cloud chunk #${idx}`);
+      return String((s.data() as { data?: string }).data || '');
+    });
+    blob = JSON.parse(parts.join('')) as EncryptedVaultBlob;
   } else if (cloudDoc.blob) {
     blob = cloudDoc.blob;
   } else {
@@ -391,7 +397,7 @@ export async function pullEncryptedSnapshotFromCloud(): Promise<boolean> {
       return false;
     }
 
-    const snapshotJson = await decodeCloudDoc(cloudDoc, inMemorySyncPassphrase);
+    const snapshotJson = await decodeCloudDoc(user.uid, cloudDoc, inMemorySyncPassphrase);
     await restoreCompleteOrbitSnapshot(snapshotJson);
     lastKnownRemoteUpdatedAt = cloudDoc.updatedAt;
     emitStatus({ syncing: false, lastSyncedAt: new Date().toISOString(), lastError: null });
@@ -408,7 +414,7 @@ export async function pullEncryptedSnapshotFromCloud(): Promise<boolean> {
 
 export async function pushEncryptedSnapshotToCloud(): Promise<boolean> {
   if (!inMemorySyncPassphrase) return false;
-  const { auth, db, storage } = getFirebaseInstances();
+  const { auth, db } = getFirebaseInstances();
   const user = auth.currentUser;
   if (!user || !user.emailVerified) return false;
 
@@ -425,18 +431,26 @@ export async function pushEncryptedSnapshotToCloud(): Promise<boolean> {
     lastKnownRemoteUpdatedAt = nowIso;
 
     if (byteLength > INLINE_LIMIT_BYTES) {
-      // Automatically offload large encrypted payloads (e.g. PDFs/ID scans) to Firebase Cloud Storage
-      const storagePath = `users/${user.uid}/orbitBlobs/workspace_snapshot.enc`;
-      const storageRef = ref(storage, storagePath);
-      await uploadBytes(storageRef, new TextEncoder().encode(serializedBlob), {
-        contentType: 'application/octet-stream',
-      });
+      // 100% Free Spark-plan friendly: split encrypted ciphertext into 550 KB Firestore chunks
+      const chunks: string[] = [];
+      for (let i = 0; i < serializedBlob.length; i += CHUNK_CHAR_SIZE) {
+        chunks.push(serializedBlob.slice(i, i + CHUNK_CHAR_SIZE));
+      }
+      await Promise.all(
+        chunks.map((chunkData, idx) =>
+          setDoc(doc(db, 'users', user.uid, 'orbitChunks', `workspace_snapshot_${idx}`), {
+            index: idx,
+            updatedAt: nowIso,
+            data: chunkData,
+          })
+        )
+      );
       const payload: EncryptedCloudDoc = {
         version: 1,
         deviceId,
         updatedAt: nowIso,
-        mode: 'storage',
-        storagePath,
+        mode: 'chunked',
+        chunkCount: chunks.length,
         byteLength,
       };
       await setDoc(snapRef, payload);
@@ -496,7 +510,7 @@ function startRealtimeListener(uid: string): void {
         }
         try {
           emitStatus({ syncing: true });
-          const snapshotJson = await decodeCloudDoc(cloudDoc, inMemorySyncPassphrase);
+          const snapshotJson = await decodeCloudDoc(uid, cloudDoc, inMemorySyncPassphrase);
           await restoreCompleteOrbitSnapshot(snapshotJson);
           lastKnownRemoteUpdatedAt = cloudDoc.updatedAt;
           emitStatus({ syncing: false, lastSyncedAt: new Date().toISOString(), lastError: null });

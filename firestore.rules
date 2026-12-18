@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Orbit Hub — Strict Zero-Leak Firestore Security Rules
+// Orbit Hub — Strict Zero-Leak Firestore Security Rules (100% Free Spark Plan — No Cloud Storage needed!)
 // Deny everything by default; strictly isolate every user under /users/{uid}/...
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -16,8 +16,15 @@ service cloud.firestore {
                          && request.auth.token.email_verified == true;
     }
 
-    // Per-user encrypted workspace snapshots
+    // Per-user encrypted workspace snapshot headers / inline docs
     match /users/{userId}/orbitDocs/{docId} {
+      allow read, write: if request.auth != null
+                         && request.auth.uid == userId
+                         && request.auth.token.email_verified == true;
+    }
+
+    // Per-user encrypted 550 KB chunks (replaces paid Cloud Storage on Spark free tier)
+    match /users/{userId}/orbitChunks/{chunkId} {
       allow read, write: if request.auth != null
                          && request.auth.uid == userId
                          && request.auth.token.email_verified == true;

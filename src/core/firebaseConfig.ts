@@ -7,7 +7,6 @@ import {
   getFirestore,
   type Firestore,
 } from 'firebase/firestore';
-import { getStorage, type FirebaseStorage } from 'firebase/storage';
 
 export interface FirebaseClientConfig {
   apiKey: string;
@@ -80,7 +79,6 @@ interface FirebaseInstances {
   app: FirebaseApp;
   auth: Auth;
   db: Firestore;
-  storage: FirebaseStorage;
 }
 
 let cachedInstances: FirebaseInstances | null = null;
@@ -111,7 +109,6 @@ export function getFirebaseInstances(): FirebaseInstances {
     db = getFirestore(app);
   }
 
-  const storage = getStorage(app);
-  cachedInstances = { app, auth, db, storage };
+  cachedInstances = { app, auth, db };
   return cachedInstances;
 }

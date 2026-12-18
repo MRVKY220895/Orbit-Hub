@@ -1,38 +1,32 @@
-# Orbit Hub — Web App + Firebase Zero-Knowledge Deployment Guide
+# Orbit Hub — 100% FREE Firebase Spark Plan Deployment Guide (No Credit Card Needed)
 
 Orbit Hub works in **two modes** from the exact same codebase:
 1. **100% Local / Offline Mode** (Windows, macOS, or Web PWA) — zero account required, data stays strictly in local IndexedDB.
-2. **Real-Time Zero-Knowledge Cloud Sync Mode (Firebase)** — optional sign-in that encrypts **every** micro-app (Finance, Insurance, Personal Vault, Tasks, Notes, Travel, Calendar) with **AES-256-GCM + PBKDF2-SHA256 (310,000 iterations)** in RAM before uploading to Firebase Firestore / Cloud Storage.
+2. **Real-Time Zero-Knowledge Cloud Sync Mode (Firebase Spark FREE Plan)** — uses **Firebase Auth + Cloud Firestore + Firebase Hosting** ONLY (**no Cloud Storage / no billing card required**). Large encrypted workspaces (including PDFs/scans) are automatically split into 550 KB AES-256-GCM encrypted Firestore chunks!
 
 ---
 
-## 5-Minute Firebase Setup (Zero Data Leaks)
+## 5-Minute Free Setup (No Credit Card, Zero Data Leaks)
 
-1. **Create a Firebase Project** at [console.firebase.google.com](https://console.firebase.google.com).
-2. **Enable Authentication:**
+1. **Create a Firebase Project** at [console.firebase.google.com](https://console.firebase.google.com) on the **Spark (Free)** plan.
+2. **Enable Authentication (FREE):**
    - Go to **Build → Authentication → Sign-in method**.
    - Enable **Email/Password** (works on Web, Windows & macOS) and **Google** (for Web App).
-3. **Create Cloud Firestore & Cloud Storage:**
-   - Go to **Build → Firestore Database → Create database** (Start in **Production mode**).
-   - Go to **Build → Storage → Get started** (Start in **Production mode**).
-4. **Deploy the Strict Security Rules & Web App:**
+3. **Create Cloud Firestore (FREE — 1 GiB storage, 50k reads/day, 20k writes/day):**
+   - Go to **Build → Firestore Database → Create database** → Start in **Production mode**.
+   - *(Skip "Storage" completely — Orbit Hub does NOT need paid Firebase Cloud Storage!)*
+4. **Paste our Strict Security Rules** from [firestore.rules](file:///c:/Users/HP/Downloads/Desktop%20App/firestore.rules) into **Firestore Database → Rules → Publish** (or deploy via CLI below).
+5. **Register a Web App** in Project Settings → Your Apps → `</>` Web → copy the config into `.env` (copy `.env.example` → `.env`).
+6. **Build & Deploy Free Web App + Rules:**
    ```bash
    npm install -g firebase-tools
    firebase login
-   firebase init   # select existing project, keep our firebase.json, firestore.rules, storage.rules
-   ```
-5. **Add your Web App config to `.env`** (copy `.env.example` → `.env` and fill `VITE_FIREBASE_*` from Project Settings → Your Apps → Web App).
-6. **Build & Deploy Web App + Rules:**
-   ```bash
+   firebase use --add   # pick your Firebase project
    npm run build
-   firebase deploy
+   firebase deploy --only firestore:rules,hosting
    ```
-7. **Lock Down Security in Google Cloud Console (Recommended before sharing with testers):**
-   - **Enable Firebase App Check** (reCAPTCHA Enterprise) for Firestore & Storage.
-   - **Restrict your Firebase Web API Key** to your deployed domain (`https://<project-id>.web.app/*`).
-   - **Set a Billing Alert** (e.g. \$5/month) even if staying on the free Spark tier.
-8. **Build Desktop Installers for Testers (Windows & macOS):**
+7. **Build Desktop Installers for Testers (Windows & macOS):**
    - With `.env` present, run:
      - Windows: `npx electron-builder --win nsis --publish never`
      - macOS: `npm run electron:build:mac`
-   - Testers can choose **100% Local Mode** OR sign in to **Orbit Cloud (Real-Time E2EE)** to sync seamlessly between their Web App and Windows/macOS Desktop app.
+   - Testers can use **100% Local Mode** OR sign in to **Orbit Cloud (Real-Time E2EE)** to sync seamlessly between Web, Windows, and macOS — completely free!
