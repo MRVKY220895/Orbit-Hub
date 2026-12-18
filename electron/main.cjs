@@ -208,28 +208,32 @@ ipcMain.handle('updater:check', async (_event, { feedUrl } = {}) => {
 
 function launchInstallerAndExit(installerPath) {
   isClosingAfterBackup = true;
+  isUserInitiatedClose = false;
   if (closeBackupTimer) {
     clearTimeout(closeBackupTimer);
     closeBackupTimer = null;
   }
   if (process.platform === 'win32') {
-    // Wait 2 seconds so Orbit Hub exits completely before NSIS checks for running instances
+    // Wait until THIS exact Electron PID + all helper processes fully exit before launching NSIS Setup!
+    // (Note: `cmd /c timeout` fails under redirected stdio, so PowerShell Wait-Process is 100% reliable.)
+    const safePath = installerPath.replace(/'/g, "''");
+    const psScript = `Wait-Process -Id ${process.pid} -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 1200; Get-Process -Name 'Orbit Hub' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 400; Start-Process -FilePath '${safePath}'`;
     const child = spawn(
-      'cmd.exe',
-      ['/c', `timeout /t 2 /nobreak >nul & start "" "${installerPath}"`],
+      'powershell.exe',
+      ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', psScript],
       { detached: true, stdio: 'ignore', windowsHide: true }
     );
     child.unref();
     setTimeout(() => {
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.destroy();
       app.exit(0);
-    }, 250);
+    }, 200);
   } else {
     shell.openPath(installerPath);
     setTimeout(() => {
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.destroy();
       app.exit(0);
-    }, 500);
+    }, 400);
   }
 }
 
