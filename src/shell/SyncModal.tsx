@@ -12,7 +12,10 @@ import {
   HardDrive,
   ExternalLink,
   Sparkles,
+  ShieldCheck,
+  Wifi,
 } from 'lucide-react';
+import { CloudSecurityPanel } from './CloudSecurityPanel';
 import {
   exportCompleteOrbitSnapshot,
   loadSetting,
@@ -38,6 +41,7 @@ interface SyncModalProps {
   onTriggerSync: (interactive: boolean) => Promise<void>;
   onTriggerLocalSync: (overrideFolderPath?: string) => Promise<void>;
   onBackupImported: () => void;
+  onLockNow?: () => void;
 }
 
 export const SyncModal: React.FC<SyncModalProps> = ({
@@ -49,9 +53,12 @@ export const SyncModal: React.FC<SyncModalProps> = ({
   onTriggerSync,
   onTriggerLocalSync,
   onBackupImported,
+  onLockNow,
 }) => {
   const isElectron = Boolean(window.orbitDesktop?.isElectron);
-  const [syncTab, setSyncTab] = useState<'local' | 'cloud'>(isElectron ? 'local' : 'cloud');
+  const [syncTab, setSyncTab] = useState<'orbit-cloud' | 'local' | 'cloud' | 'security'>(
+    isElectron ? 'local' : 'orbit-cloud'
+  );
   const [config, setConfig] = useState<DriveSyncConfig>({
     clientId: '',
     autoSync: true,
@@ -199,34 +206,76 @@ export const SyncModal: React.FC<SyncModalProps> = ({
 
         <div className="p-5 space-y-4 max-h-[84vh] overflow-y-auto">
           {/* Mode Switcher */}
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#0B0D12] border border-white/8">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl bg-[#0B0D12] border border-white/8">
+            <button
+              type="button"
+              onClick={() => setSyncTab('orbit-cloud')}
+              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                syncTab === 'orbit-cloud'
+                  ? 'bg-emerald-500/20 text-emerald-300'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Wifi className="w-3.5 h-3.5" />
+              Orbit Cloud
+            </button>
             <button
               type="button"
               onClick={() => setSyncTab('local')}
-              className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition ${
+              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
                 syncTab === 'local'
                   ? 'bg-emerald-500/20 text-emerald-400'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
               <HardDrive className="w-3.5 h-3.5" />
-              Offline Folder Sync
-              {connectedLocal && <span className="w-2 h-2 rounded-full bg-emerald-400" />}
+              Offline Folder
+              {connectedLocal && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
             </button>
             <button
               type="button"
               onClick={() => setSyncTab('cloud')}
-              className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition ${
+              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
                 syncTab === 'cloud'
                   ? 'bg-indigo-500/20 text-indigo-300'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
               <Cloud className="w-3.5 h-3.5" />
-              Google Drive API
-              {connectedCloud && <span className="w-2 h-2 rounded-full bg-emerald-400" />}
+              Google Drive
+              {connectedCloud && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSyncTab('security')}
+              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                syncTab === 'security'
+                  ? 'bg-amber-500/20 text-amber-300'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              Security &amp; Lock
             </button>
           </div>
+
+          {syncTab === 'orbit-cloud' && (
+            <CloudSecurityPanel
+              mode="orbit-cloud"
+              onBackupImported={onBackupImported}
+            />
+          )}
+
+          {syncTab === 'security' && (
+            <CloudSecurityPanel
+              mode="security"
+              onLockNow={() => {
+                onClose();
+                onLockNow?.();
+              }}
+              onBackupImported={onBackupImported}
+            />
+          )}
 
           {syncError && (
             <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 px-3.5 py-2.5 text-xs text-rose-300 flex items-center gap-2">

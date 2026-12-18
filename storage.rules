@@ -1,0 +1,21 @@
+rules_version = '2';
+
+// Orbit Hub — Strict Zero-Leak Firebase Cloud Storage Rules
+// Only the authenticated, verified owner can access their encrypted .enc blobs (max 15 MB per file)
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    match /users/{userId}/orbitBlobs/{fileName} {
+      allow read: if request.auth != null
+                  && request.auth.uid == userId
+                  && request.auth.token.email_verified == true;
+      allow write: if request.auth != null
+                   && request.auth.uid == userId
+                   && request.auth.token.email_verified == true
+                   && request.resource.size < 15 * 1024 * 1024;
+    }
+  }
+}

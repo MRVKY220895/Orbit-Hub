@@ -156,6 +156,21 @@ export async function loadMicroAppData<T>(profileId: string, appId: string): Pro
   return row ? (row.payload as T) : null;
 }
 
+const localMutationListeners = new Set<() => void>();
+
+export function subscribeLocalDataMutations(listener: () => void): () => void {
+  localMutationListeners.add(listener);
+  return () => localMutationListeners.delete(listener);
+}
+
+function notifyLocalDataMutated() {
+  localMutationListeners.forEach((fn) => {
+    try {
+      fn();
+    } catch {}
+  });
+}
+
 export async function saveMicroAppData<T>(profileId: string, appId: string, payload: T): Promise<void> {
   const db = await getDB();
   await db.put('microApps', {
@@ -163,6 +178,7 @@ export async function saveMicroAppData<T>(profileId: string, appId: string, payl
     payload,
     updatedAt: new Date().toISOString(),
   });
+  notifyLocalDataMutated();
 }
 
 export async function getAllMicroAppPayloads(profileId: string): Promise<Record<string, unknown>> {

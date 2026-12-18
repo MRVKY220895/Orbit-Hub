@@ -10,14 +10,22 @@ import {
   saveSetting,
   saveSyncConfig,
   setActiveProfileId,
+  subscribeLocalDataMutations,
   updateProfileMeta,
 } from './core/db';
+import { getAppLockConfig, isAppLockEnabled } from './core/appLock';
+import {
+  initCloudAuthListener,
+  registerRemoteCloudUpdateHandler,
+  scheduleCloudPush,
+} from './core/firebaseSync';
 import { syncAllAppsToCalendar } from './core/crossAppSync';
 import { hasValidDriveToken, syncWithGoogleDrive, syncWithLocalFolder } from './core/driveSync';
 import { MICRO_APPS } from './core/registry';
 import { startReminderWatcher, type LiveAlertPayload } from './core/reminderNotifier';
 import type { FontStyleMode, SyncState, TextSizeMode, ThemeMode, UserProfile } from './core/types';
 import { AppShell } from './shell/AppShell';
+import { AppLockOverlay } from './shell/AppLockOverlay';
 import { AppSettingsModal } from './shell/AppSettingsModal';
 import { CommandPalette } from './shell/CommandPalette';
 import { HubHome } from './shell/HubHome';
@@ -42,6 +50,7 @@ export default function App() {
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [privacyBlur, setPrivacyBlur] = useState(false);
+  const [appLocked, setAppLocked] = useState<boolean>(() => isAppLockEnabled());
   const [liveReminderBanner, setLiveReminderBanner] = useState<LiveAlertPayload | null>(null);
   const [syncVersion, setSyncVersion] = useState(0);
   const autoSyncTimer = useRef<number | null>(null);
@@ -80,6 +89,42 @@ export default function App() {
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', theme === 'dark' ? '#0B0D12' : '#F4F6FA');
   }, [theme, fontStyle, textSize, privacyBlur]);
+
+  // Initialize optional Orbit Cloud (Firebase) real-time E2EE listener + local mutation auto-push
+  useEffect(() => {
+    initCloudAuthListener();
+    registerRemoteCloudUpdateHandler(() => {
+      loadProfiles().then(setProfiles).catch(() => {});
+      setSyncVersion((v) => v + 1);
+    });
+    const unsubMutations = subscribeLocalDataMutations(() => {
+      scheduleCloudPush(2000);
+    });
+    return () => {
+      unsubMutations();
+    };
+  }, []);
+
+  // Optional App Lock idle auto-lock timer
+  useEffect(() => {
+    if (appLocked) return;
+    let idleTimer: number | null = null;
+    const resetIdle = () => {
+      if (idleTimer) window.clearTimeout(idleTimer);
+      const cfg = getAppLockConfig();
+      if (!cfg?.enabled || !cfg.idleMinutes || cfg.idleMinutes <= 0) return;
+      idleTimer = window.setTimeout(() => {
+        setAppLocked(true);
+      }, cfg.idleMinutes * 60_000);
+    };
+    resetIdle();
+    const events = ['pointerdown', 'keydown', 'scroll'];
+    events.forEach((ev) => window.addEventListener(ev, resetIdle, { passive: true }));
+    return () => {
+      if (idleTimer) window.clearTimeout(idleTimer);
+      events.forEach((ev) => window.removeEventListener(ev, resetIdle));
+    };
+  }, [appLocked]);
 
   // Global keyboard shortcuts: Ctrl+K (Command Palette) & Ctrl+Shift+L (Privacy Blur)
   useEffect(() => {
@@ -278,6 +323,7 @@ export default function App() {
 
   return (
     <>
+      {appLocked && <AppLockOverlay onUnlocked={() => setAppLocked(false)} />}
       <AppShell
         activeAppId={activeAppId}
         activeProfile={activeProfile}
@@ -403,7 +449,11 @@ export default function App() {
         onClose={() => setSyncModalOpen(false)}
         onTriggerSync={runSync}
         onTriggerLocalSync={runLocalFolderSync}
-        onBackupImported={() => setSyncVersion((v) => v + 1)}
+        onBackupImported={() => {
+          loadProfiles().then(setProfiles);
+          setSyncVersion((v) => v + 1);
+        }}
+        onLockNow={() => setAppLocked(true)}
       />
 
       <UpdateModal isOpen={updateModalOpen} onClose={() => setUpdateModalOpen(false)} />

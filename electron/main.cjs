@@ -80,6 +80,7 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
+      sandbox: true,
     },
   });
 
@@ -750,7 +751,11 @@ ipcMain.handle('sync:detectCloudFolders', async () => {
 ipcMain.handle('sync:readFile', async (_event, { folderPath, fileName }) => {
   try {
     if (!folderPath || !fileName) return { exists: false };
-    const fullPath = path.join(folderPath, fileName);
+    const safeName = path.basename(String(fileName));
+    if (!safeName || safeName === '.' || safeName === '..') {
+      return { exists: false, error: 'Invalid sync file name' };
+    }
+    const fullPath = path.join(folderPath, safeName);
     if (!fs.existsSync(fullPath)) return { exists: false, fullPath };
     const content = fs.readFileSync(fullPath, 'utf-8');
     const stat = fs.statSync(fullPath);
@@ -763,10 +768,14 @@ ipcMain.handle('sync:readFile', async (_event, { folderPath, fileName }) => {
 ipcMain.handle('sync:writeFile', async (_event, { folderPath, fileName, content }) => {
   try {
     if (!folderPath || !fileName) throw new Error('Sync folder or file name missing');
+    const safeName = path.basename(String(fileName));
+    if (!safeName || safeName === '.' || safeName === '..') {
+      throw new Error('Invalid sync file name');
+    }
     if (!fs.existsSync(folderPath)) {
       fs.mkdirSync(folderPath, { recursive: true });
     }
-    const fullPath = path.join(folderPath, fileName);
+    const fullPath = path.join(folderPath, safeName);
     const tmpPath = `${fullPath}.tmp`;
     fs.writeFileSync(tmpPath, content, 'utf-8');
     fs.renameSync(tmpPath, fullPath);

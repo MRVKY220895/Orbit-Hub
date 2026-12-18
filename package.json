@@ -1,6 +1,6 @@
 {
   "name": "orbit-hub",
-  "version": "3.10.3",
+  "version": "3.11.0",
   "description": "Orbit — Modular Windows Desktop & Android PWA Micro-App Hub with Google Drive Sync",
   "author": "Orbit",
   "main": "electron/main.cjs",
@@ -35,11 +35,17 @@
       "target": [
         {
           "target": "dmg",
-          "arch": ["arm64", "x64"]
+          "arch": [
+            "arm64",
+            "x64"
+          ]
         },
         {
           "target": "zip",
-          "arch": ["arm64", "x64"]
+          "arch": [
+            "arm64",
+            "x64"
+          ]
         }
       ]
     }
@@ -53,7 +59,9 @@
     "@capacitor/filesystem": "^9.0.0",
     "@capacitor/share": "^9.0.2",
     "@capacitor/status-bar": "^9.0.2",
+    "dompurify": "^3.5.1",
     "electron-updater": "^6.8.11",
+    "firebase": "^13.5.1",
     "idb": "^8.0.2",
     "lucide-react": "^0.511.0",
     "pdfjs-dist": "^6.5.438",
@@ -63,6 +71,7 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.8",
+    "@types/dompurify": "^3.0.5",
     "@types/node": "^22.15.29",
     "@types/react": "^19.1.6",
     "@types/react-dom": "^19.1.5",

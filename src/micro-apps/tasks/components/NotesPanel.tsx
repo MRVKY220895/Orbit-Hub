@@ -26,6 +26,7 @@ import {
   FolderPlus,
 } from 'lucide-react';
 import type { NotePage, NoteSection } from '../types';
+import { sanitizeRichHtml, stripHtmlSafely } from '../../../core/sanitize';
 
 interface NotesPanelProps {
   sections: NoteSection[];
@@ -42,9 +43,7 @@ const DEFAULT_SECTIONS: NoteSection[] = [
 ];
 
 function stripHtml(html: string): string {
-  const div = document.createElement('div');
-  div.innerHTML = html;
-  return (div.textContent || div.innerText || '').trim();
+  return stripHtmlSafely(html);
 }
 
 export const NotesPanel: React.FC<NotesPanelProps> = ({
@@ -93,7 +92,7 @@ export const NotesPanel: React.FC<NotesPanelProps> = ({
   // Sync contentEditable DOM whenever switching to a different page
   useEffect(() => {
     if (editorRef.current) {
-      editorRef.current.innerHTML = activePage?.contentHtml || '';
+      editorRef.current.innerHTML = sanitizeRichHtml(activePage?.contentHtml || '');
     }
   }, [activePage?.id]);
 
@@ -160,14 +159,14 @@ export const NotesPanel: React.FC<NotesPanelProps> = ({
     if (!editorRef.current) return;
     editorRef.current.focus();
     document.execCommand(cmd, false, value);
-    updateActivePage({ contentHtml: editorRef.current.innerHTML });
+    updateActivePage({ contentHtml: sanitizeRichHtml(editorRef.current.innerHTML) });
   };
 
   const insertHtmlSnippet = (html: string) => {
     if (!editorRef.current) return;
     editorRef.current.focus();
-    document.execCommand('insertHTML', false, html);
-    updateActivePage({ contentHtml: editorRef.current.innerHTML });
+    document.execCommand('insertHTML', false, sanitizeRichHtml(html));
+    updateActivePage({ contentHtml: sanitizeRichHtml(editorRef.current.innerHTML) });
   };
 
   const handleInsertCheckbox = () => {
@@ -542,7 +541,7 @@ export const NotesPanel: React.FC<NotesPanelProps> = ({
               suppressContentEditableWarning
               onInput={() => {
                 if (editorRef.current) {
-                  updateActivePage({ contentHtml: editorRef.current.innerHTML });
+                  updateActivePage({ contentHtml: sanitizeRichHtml(editorRef.current.innerHTML) });
                 }
               }}
               onClick={(e) => {
@@ -553,7 +552,7 @@ export const NotesPanel: React.FC<NotesPanelProps> = ({
                   if (cb.checked) cb.setAttribute('checked', 'checked');
                   else cb.removeAttribute('checked');
                   if (editorRef.current) {
-                    updateActivePage({ contentHtml: editorRef.current.innerHTML });
+                    updateActivePage({ contentHtml: sanitizeRichHtml(editorRef.current.innerHTML) });
                   }
                 }
               }}

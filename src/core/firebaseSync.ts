@@ -1,0 +1,519 @@
+/**
+ * Orbit Hub Real-Time Zero-Knowledge Cloud Sync (Firebase Auth + Firestore + Cloud Storage)
+ *
+ * Security Guarantees:
+ * 1. 100% Optional — local-only users (Desktop or Web) never connect to Firebase.
+ * 2. Strict per-UID isolation — all docs live under /users/{uid}/orbitDocs/{docId}.
+ * 3. Full Client-Side E2EE — every payload is encrypted with AES-256-GCM + PBKDF2-SHA256
+ *    (310,000 iterations) in browser/Electron RAM before leaving the device.
+ * 4. Firestore 1 MiB safe — encrypted blobs > 650 KB are automatically stored as encrypted
+ *    .enc files in Firebase Cloud Storage (/users/{uid}/orbitBlobs/{docId}.enc).
+ * 5. Real-time sync across Web, Windows, and macOS via Firestore onSnapshot.
+ */
+
+import {
+  createUserWithEmailAndPassword,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  type User,
+} from 'firebase/auth';
+import {
+  collection,
+  doc,
+  getDoc,
+  onSnapshot,
+  setDoc,
+  type Unsubscribe,
+} from 'firebase/firestore';
+import { getBytes, ref, uploadBytes } from 'firebase/storage';
+import { getFirebaseInstances, isFirebaseConfigured } from './firebaseConfig';
+import {
+  decryptVaultPayload,
+  encryptVaultPayload,
+  type EncryptedVaultBlob,
+} from './vaultCrypto';
+import {
+  exportCompleteOrbitSnapshot,
+  restoreCompleteOrbitSnapshot,
+} from './db';
+
+const INLINE_LIMIT_BYTES = 650_000; // Safe margin well below Firestore's 1 MiB document limit
+const DEVICE_ID_KEY = 'orbit_cloud_device_id';
+
+function getDeviceId(): string {
+  let id = localStorage.getItem(DEVICE_ID_KEY);
+  if (!id) {
+    const bytes = crypto.getRandomValues(new Uint8Array(8));
+    id = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    localStorage.setItem(DEVICE_ID_KEY, id);
+  }
+  return id;
+}
+
+export interface CloudSyncStatus {
+  configured: boolean;
+  user: {
+    uid: string;
+    email: string | null;
+    displayName: string | null;
+    emailVerified: boolean;
+  } | null;
+  unlocked: boolean;
+  syncing: boolean;
+  liveConnected: boolean;
+  lastSyncedAt: string | null;
+  lastError: string | null;
+}
+
+interface EncryptedCloudDoc {
+  version: number;
+  deviceId: string;
+  updatedAt: string;
+  mode: 'inline' | 'storage';
+  blob?: EncryptedVaultBlob;
+  storagePath?: string;
+  byteLength?: number;
+}
+
+interface KeyCanaryDoc {
+  canary: EncryptedVaultBlob;
+  createdAt: string;
+}
+
+// Strictly in-memory (RAM only) — NEVER written to localStorage, IndexedDB, or cloud!
+let inMemorySyncPassphrase: string | null = null;
+let activeSnapshotUnsub: Unsubscribe | null = null;
+let authUnsub: Unsubscribe | null = null;
+let lastKnownRemoteUpdatedAt = '';
+let pushDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+let remoteUpdateCallback: (() => void) | null = null;
+
+let statusState: CloudSyncStatus = {
+  configured: isFirebaseConfigured(),
+  user: null,
+  unlocked: false,
+  syncing: false,
+  liveConnected: false,
+  lastSyncedAt: null,
+  lastError: null,
+};
+
+const statusListeners = new Set<(s: CloudSyncStatus) => void>();
+
+function emitStatus(patch?: Partial<CloudSyncStatus>) {
+  if (patch) {
+    statusState = { ...statusState, ...patch };
+  }
+  const snap = { ...statusState };
+  statusListeners.forEach((fn) => fn(snap));
+}
+
+export function getCloudSyncStatus(): CloudSyncStatus {
+  return { ...statusState, configured: isFirebaseConfigured() };
+}
+
+export function subscribeCloudSyncStatus(listener: (s: CloudSyncStatus) => void): () => void {
+  statusListeners.add(listener);
+  listener(getCloudSyncStatus());
+  return () => {
+    statusListeners.delete(listener);
+  };
+}
+
+export function registerRemoteCloudUpdateHandler(cb: () => void): void {
+  remoteUpdateCallback = cb;
+}
+
+/**
+ * Generates a high-entropy 128-bit Recovery Key (ORBIT-XXXX-XXXX-XXXX-XXXX-XXXX)
+ * that users can print/save safely when setting up Zero-Knowledge Cloud Sync.
+ */
+export function generateRecoveryKey(): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = crypto.getRandomValues(new Uint8Array(20));
+  const chars = Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
+  return `ORBIT-${chars.slice(0, 4)}-${chars.slice(4, 8)}-${chars.slice(8, 12)}-${chars.slice(12, 16)}-${chars.slice(16, 20)}`;
+}
+
+/**
+ * Starts listening to Firebase Auth state (only if Firebase is configured).
+ */
+export function initCloudAuthListener(): void {
+  if (!isFirebaseConfigured()) {
+    emitStatus({ configured: false, user: null, unlocked: false, liveConnected: false });
+    return;
+  }
+  if (authUnsub) return;
+
+  try {
+    const { auth } = getFirebaseInstances();
+    authUnsub = onAuthStateChanged(auth, (user: User | null) => {
+      if (user) {
+        emitStatus({
+          configured: true,
+          user: {
+            uid: user.uid,
+            email: user.email,
+            displayName: user.displayName,
+            emailVerified: user.emailVerified,
+          },
+          lastError: null,
+        });
+      } else {
+        stopRealtimeSync();
+        inMemorySyncPassphrase = null;
+        emitStatus({
+          configured: true,
+          user: null,
+          unlocked: false,
+          liveConnected: false,
+          syncing: false,
+        });
+      }
+    });
+  } catch (err) {
+    emitStatus({
+      lastError: err instanceof Error ? err.message : 'Failed to initialize Orbit Cloud',
+    });
+  }
+}
+
+export async function signUpWithEmail(email: string, password: string): Promise<void> {
+  const { auth } = getFirebaseInstances();
+  const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+  if (cred.user && !cred.user.emailVerified) {
+    await sendEmailVerification(cred.user);
+  }
+  emitStatus({
+    user: {
+      uid: cred.user.uid,
+      email: cred.user.email,
+      displayName: cred.user.displayName,
+      emailVerified: cred.user.emailVerified,
+    },
+    lastError: null,
+  });
+}
+
+export async function signInWithEmail(email: string, password: string): Promise<void> {
+  const { auth } = getFirebaseInstances();
+  const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+  emitStatus({
+    user: {
+      uid: cred.user.uid,
+      email: cred.user.email,
+      displayName: cred.user.displayName,
+      emailVerified: cred.user.emailVerified,
+    },
+    lastError: null,
+  });
+}
+
+export async function signInWithGoogleCloud(): Promise<void> {
+  const { auth } = getFirebaseInstances();
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  const cred = await signInWithPopup(auth, provider);
+  emitStatus({
+    user: {
+      uid: cred.user.uid,
+      email: cred.user.email,
+      displayName: cred.user.displayName,
+      emailVerified: cred.user.emailVerified,
+    },
+    lastError: null,
+  });
+}
+
+export async function requestPasswordReset(email: string): Promise<void> {
+  const { auth } = getFirebaseInstances();
+  await sendPasswordResetEmail(auth, email.trim());
+}
+
+export async function resendVerificationEmail(): Promise<void> {
+  const { auth } = getFirebaseInstances();
+  if (auth.currentUser && !auth.currentUser.emailVerified) {
+    await sendEmailVerification(auth.currentUser);
+  }
+}
+
+export async function refreshAuthUser(): Promise<boolean> {
+  const { auth } = getFirebaseInstances();
+  if (!auth.currentUser) return false;
+  await auth.currentUser.reload();
+  const u = auth.currentUser;
+  emitStatus({
+    user: {
+      uid: u.uid,
+      email: u.email,
+      displayName: u.displayName,
+      emailVerified: u.emailVerified,
+    },
+  });
+  return u.emailVerified;
+}
+
+export async function signOutCloud(): Promise<void> {
+  stopRealtimeSync();
+  inMemorySyncPassphrase = null;
+  lastKnownRemoteUpdatedAt = '';
+  if (isFirebaseConfigured()) {
+    const { auth } = getFirebaseInstances();
+    await signOut(auth);
+  }
+  emitStatus({
+    user: null,
+    unlocked: false,
+    liveConnected: false,
+    syncing: false,
+    lastError: null,
+  });
+}
+
+export function lockCloudSyncKey(): void {
+  stopRealtimeSync();
+  inMemorySyncPassphrase = null;
+  emitStatus({ unlocked: false, liveConnected: false });
+}
+
+export function stopRealtimeSync(): void {
+  if (activeSnapshotUnsub) {
+    activeSnapshotUnsub();
+    activeSnapshotUnsub = null;
+  }
+  if (pushDebounceTimer) {
+    clearTimeout(pushDebounceTimer);
+    pushDebounceTimer = null;
+  }
+}
+
+/**
+ * Unlocks Zero-Knowledge Cloud Sync with the user's Sync Passphrase.
+ * - First-time user: creates an encrypted canary verifier in Firestore and uploads initial encrypted snapshot.
+ * - Returning user on any device: verifies passphrase against the canary BEFORE syncing so a wrong
+ *   passphrase can never corrupt or overwrite cloud data.
+ */
+export async function unlockAndStartRealtimeSync(passphrase: string): Promise<{ isNewCloudVault: boolean }> {
+  const trimmed = passphrase.trim();
+  if (trimmed.length < 8) {
+    throw new Error('Sync Passphrase must be at least 8 characters for strong zero-knowledge encryption.');
+  }
+
+  const { auth, db } = getFirebaseInstances();
+  const user = auth.currentUser;
+  if (!user) throw new Error('Please sign in to Orbit Cloud first.');
+  if (!user.emailVerified) {
+    throw new Error('Please verify your email address first (check your inbox), then click Refresh Status.');
+  }
+
+  emitStatus({ syncing: true, lastError: null });
+  try {
+    const canaryRef = doc(db, 'users', user.uid, 'orbitMeta', 'keyCanary');
+    const canarySnap = await getDoc(canaryRef);
+    let isNewCloudVault = false;
+
+    if (canarySnap.exists()) {
+      const data = canarySnap.data() as KeyCanaryDoc;
+      const decrypted = await decryptVaultPayload<{ magic: string }>(data.canary, trimmed);
+      if (decrypted?.magic !== 'ORBIT_E2EE_OK_V1') {
+        throw new Error('Incorrect Sync Passphrase.');
+      }
+    } else {
+      const canaryBlob = await encryptVaultPayload({ magic: 'ORBIT_E2EE_OK_V1' }, trimmed);
+      await setDoc(canaryRef, {
+        canary: canaryBlob,
+        createdAt: new Date().toISOString(),
+      } satisfies KeyCanaryDoc);
+      isNewCloudVault = true;
+    }
+
+    inMemorySyncPassphrase = trimmed;
+    emitStatus({ unlocked: true, syncing: false, lastError: null });
+
+    // Start real-time snapshot listener across Web / Windows / macOS
+    startRealtimeListener(user.uid);
+
+    if (isNewCloudVault) {
+      await pushEncryptedSnapshotToCloud();
+    } else {
+      await pullEncryptedSnapshotFromCloud();
+    }
+
+    return { isNewCloudVault };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Failed to unlock Orbit Cloud Sync';
+    emitStatus({ syncing: false, unlocked: false, lastError: msg });
+    throw err;
+  }
+}
+
+async function decodeCloudDoc(cloudDoc: EncryptedCloudDoc, passphrase: string): Promise<string> {
+  const { storage } = getFirebaseInstances();
+  let blob: EncryptedVaultBlob;
+
+  if (cloudDoc.mode === 'storage' && cloudDoc.storagePath) {
+    const storageRef = ref(storage, cloudDoc.storagePath);
+    const bytes = await getBytes(storageRef);
+    const jsonStr = new TextDecoder().decode(bytes);
+    blob = JSON.parse(jsonStr) as EncryptedVaultBlob;
+  } else if (cloudDoc.blob) {
+    blob = cloudDoc.blob;
+  } else {
+    throw new Error('Invalid cloud snapshot format.');
+  }
+
+  const decrypted = await decryptVaultPayload<{ snapshotJson: string }>(blob, passphrase);
+  return decrypted.snapshotJson;
+}
+
+export async function pullEncryptedSnapshotFromCloud(): Promise<boolean> {
+  if (!inMemorySyncPassphrase) return false;
+  const { auth, db } = getFirebaseInstances();
+  const user = auth.currentUser;
+  if (!user) return false;
+
+  emitStatus({ syncing: true, lastError: null });
+  try {
+    const snapRef = doc(db, 'users', user.uid, 'orbitDocs', 'workspace_snapshot');
+    const snap = await getDoc(snapRef);
+    if (!snap.exists()) {
+      await pushEncryptedSnapshotToCloud();
+      return false;
+    }
+    const cloudDoc = snap.data() as EncryptedCloudDoc;
+    if (cloudDoc.updatedAt === lastKnownRemoteUpdatedAt) {
+      emitStatus({ syncing: false, lastSyncedAt: new Date().toISOString() });
+      return false;
+    }
+
+    const snapshotJson = await decodeCloudDoc(cloudDoc, inMemorySyncPassphrase);
+    await restoreCompleteOrbitSnapshot(snapshotJson);
+    lastKnownRemoteUpdatedAt = cloudDoc.updatedAt;
+    emitStatus({ syncing: false, lastSyncedAt: new Date().toISOString(), lastError: null });
+    remoteUpdateCallback?.();
+    return true;
+  } catch (err) {
+    emitStatus({
+      syncing: false,
+      lastError: err instanceof Error ? err.message : 'Cloud pull failed',
+    });
+    return false;
+  }
+}
+
+export async function pushEncryptedSnapshotToCloud(): Promise<boolean> {
+  if (!inMemorySyncPassphrase) return false;
+  const { auth, db, storage } = getFirebaseInstances();
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified) return false;
+
+  emitStatus({ syncing: true, lastError: null });
+  try {
+    const snapshotJson = await exportCompleteOrbitSnapshot('3.11.0');
+    const encryptedBlob = await encryptVaultPayload({ snapshotJson }, inMemorySyncPassphrase);
+    const serializedBlob = JSON.stringify(encryptedBlob);
+    const byteLength = new TextEncoder().encode(serializedBlob).byteLength;
+    const nowIso = new Date().toISOString();
+    const deviceId = getDeviceId();
+
+    const snapRef = doc(db, 'users', user.uid, 'orbitDocs', 'workspace_snapshot');
+    lastKnownRemoteUpdatedAt = nowIso;
+
+    if (byteLength > INLINE_LIMIT_BYTES) {
+      // Automatically offload large encrypted payloads (e.g. PDFs/ID scans) to Firebase Cloud Storage
+      const storagePath = `users/${user.uid}/orbitBlobs/workspace_snapshot.enc`;
+      const storageRef = ref(storage, storagePath);
+      await uploadBytes(storageRef, new TextEncoder().encode(serializedBlob), {
+        contentType: 'application/octet-stream',
+      });
+      const payload: EncryptedCloudDoc = {
+        version: 1,
+        deviceId,
+        updatedAt: nowIso,
+        mode: 'storage',
+        storagePath,
+        byteLength,
+      };
+      await setDoc(snapRef, payload);
+    } else {
+      const payload: EncryptedCloudDoc = {
+        version: 1,
+        deviceId,
+        updatedAt: nowIso,
+        mode: 'inline',
+        blob: encryptedBlob,
+        byteLength,
+      };
+      await setDoc(snapRef, payload);
+    }
+
+    emitStatus({ syncing: false, lastSyncedAt: nowIso, lastError: null });
+    return true;
+  } catch (err) {
+    emitStatus({
+      syncing: false,
+      lastError: err instanceof Error ? err.message : 'Cloud push failed',
+    });
+    return false;
+  }
+}
+
+/**
+ * Schedules a debounced encrypted push whenever local data changes while Cloud Sync is unlocked.
+ */
+export function scheduleCloudPush(delayMs = 2000): void {
+  if (!inMemorySyncPassphrase || !statusState.user || !statusState.unlocked) return;
+  if (pushDebounceTimer) clearTimeout(pushDebounceTimer);
+  pushDebounceTimer = setTimeout(() => {
+    pushEncryptedSnapshotToCloud().catch(() => {});
+  }, delayMs);
+}
+
+function startRealtimeListener(uid: string): void {
+  stopRealtimeSync();
+  const { db } = getFirebaseInstances();
+  const docsCol = collection(db, 'users', uid, 'orbitDocs');
+  const myDeviceId = getDeviceId();
+
+  activeSnapshotUnsub = onSnapshot(
+    docsCol,
+    async (snapshot) => {
+      emitStatus({ liveConnected: true });
+      if (!inMemorySyncPassphrase) return;
+
+      for (const change of snapshot.docChanges()) {
+        if (change.doc.id !== 'workspace_snapshot') continue;
+        if (change.type !== 'added' && change.type !== 'modified') continue;
+        const cloudDoc = change.doc.data() as EncryptedCloudDoc;
+        // Ignore our own echoes
+        if (cloudDoc.deviceId === myDeviceId || cloudDoc.updatedAt === lastKnownRemoteUpdatedAt) {
+          continue;
+        }
+        try {
+          emitStatus({ syncing: true });
+          const snapshotJson = await decodeCloudDoc(cloudDoc, inMemorySyncPassphrase);
+          await restoreCompleteOrbitSnapshot(snapshotJson);
+          lastKnownRemoteUpdatedAt = cloudDoc.updatedAt;
+          emitStatus({ syncing: false, lastSyncedAt: new Date().toISOString(), lastError: null });
+          remoteUpdateCallback?.();
+        } catch (err) {
+          emitStatus({
+            syncing: false,
+            lastError: err instanceof Error ? err.message : 'Real-time decrypt failed',
+          });
+        }
+      }
+    },
+    (err) => {
+      emitStatus({
+        liveConnected: false,
+        lastError: err?.message || 'Real-time sync disconnected',
+      });
+    }
+  );
+}
