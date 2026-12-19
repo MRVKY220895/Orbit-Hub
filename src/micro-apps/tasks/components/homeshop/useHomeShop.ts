@@ -1,18 +1,30 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { getCurrencySymbol } from '../../../../core/currency';
-import { orbitPrompt } from '../../../../shell/ConfirmDialog';
+import { orbitConfirm, orbitPrompt } from '../../../../shell/ConfirmDialog';
 import { fetchUrlPreview } from '../../../../core/urlPreview';
 import type { GroceryPantryItem, PantryStockStatus, RecipeItem, ReusableChecklist, WishlistItem } from '../../types';
 import { GROCERY_CATS, STOCK_META, formatINR, playCookChime } from './homeShopMeta';
+import {
+  buildMasterSheetCsv,
+  normalizeGroceryKey,
+  parseGroceryMasterSheetText,
+  resetItemsQuantities,
+  seedToGroceryItems,
+  todayIsoDate,
+  upsertItemsByName,
+} from './groceryMaster';
+import type { GroceryImportMode } from './GroceryMasterImportModal';
 
 export interface HomeShopPanelProps {
   groceryItems: GroceryPantryItem[];
+  groceryMasterItems?: GroceryPantryItem[];
   wishlistItems: WishlistItem[];
   wishlistMembers: string[];
   recipes: RecipeItem[];
   reusableChecklists: ReusableChecklist[];
   initialSubTab?: 'grocery' | 'wishlist' | 'recipes' | 'checklists';
   onSaveGrocery: (items: GroceryPantryItem[]) => void;
+  onSaveGroceryMaster?: (items: GroceryPantryItem[]) => void;
   onSaveWishlist: (items: WishlistItem[]) => void;
   onSaveWishlistMembers: (members: string[]) => void;
   onSaveRecipes: (items: RecipeItem[]) => void;
@@ -27,7 +39,7 @@ export interface HomeShopPanelProps {
   onNotify: (msg: string) => void;
 }
 
-export function useHomeShop({ groceryItems, wishlistItems, wishlistMembers, recipes, reusableChecklists, initialSubTab, onSaveGrocery, onSaveWishlist, onSaveWishlistMembers, onSaveRecipes, onSaveChecklists, onLogExpenseToFinance, onCreateFinanceGoal, onNotify }: HomeShopPanelProps) {
+export function useHomeShop({ groceryItems, groceryMasterItems = [], wishlistItems, wishlistMembers, recipes, reusableChecklists, initialSubTab, onSaveGrocery, onSaveGroceryMaster, onSaveWishlist, onSaveWishlistMembers, onSaveRecipes, onSaveChecklists, onLogExpenseToFinance, onCreateFinanceGoal, onNotify }: HomeShopPanelProps) {
   const [subTab, setSubTab] = useState<'grocery' | 'wishlist' | 'recipes' | 'checklists'>(
     initialSubTab || 'grocery'
   );
@@ -45,14 +57,17 @@ export function useHomeShop({ groceryItems, wishlistItems, wishlistMembers, reci
 
   // ---- Grocery Sticker-List state (DEFAULT: LIST VIEW!) ----
   const [gViewMode, setGViewMode] = useState<'list' | 'cards'>('list');
-  const [gFilter, setGFilter] = useState<'to_buy' | 'all' | 'running_low' | 'in_pantry' | 'checked'>('to_buy');
+  const [gFilter, setGFilter] = useState<'to_buy' | 'need_to_check' | 'running_low' | 'in_pantry' | 'not_required' | 'checked' | 'all'>('all');
   const [gCatFilter, setGCatFilter] = useState<string>('ALL');
   const [gSearch, setGSearch] = useState('');
+  const [gBulkMode, setGBulkMode] = useState(false);
+  const [gImportModalOpen, setGImportModalOpen] = useState(false);
   const [editingGId, setEditingGId] = useState<string | null>(null);
   const [gName, setGName] = useState('');
-  const [gQty, setGQty] = useState('1');
-  const [gCat, setGCat] = useState<GroceryPantryItem['category']>('Produce');
-  const [gStock, setGStock] = useState<PantryStockStatus>('out_of_stock');
+  const [gQty, setGQty] = useState('');
+  const [gCat, setGCat] = useState<GroceryPantryItem['category']>('Food');
+  const [gStock, setGStock] = useState<PantryStockStatus>('need_to_check');
+  const [gLastChecked, setGLastChecked] = useState('');
   const [gPrice, setGPrice] = useState('');
   const [gLink, setGLink] = useState('');
   const [gImageUrl, setGImageUrl] = useState('');
@@ -126,15 +141,22 @@ export function useHomeShop({ groceryItems, wishlistItems, wishlistMembers, reci
     };
   }, [cookRecipe]);
 
+  const masterKeySet = useMemo(
+    () => new Set(groceryMasterItems.map((m) => normalizeGroceryKey(m.name))),
+    [groceryMasterItems]
+  );
+
   const filteredGrocery = useMemo(() => {
     const q = gSearch.trim().toLowerCase();
     return groceryItems.filter((item) => {
-      if (gFilter === 'to_buy' && item.stockStatus === 'in_pantry') return false;
+      if (gFilter === 'to_buy' && item.stockStatus !== 'out_of_stock' && item.stockStatus !== 'running_low') return false;
+      if (gFilter === 'need_to_check' && item.stockStatus !== 'need_to_check') return false;
       if (gFilter === 'running_low' && item.stockStatus !== 'running_low') return false;
       if (gFilter === 'in_pantry' && item.stockStatus !== 'in_pantry') return false;
+      if (gFilter === 'not_required' && item.stockStatus !== 'not_required') return false;
       if (gFilter === 'checked' && !item.checked) return false;
       if (gCatFilter !== 'ALL' && item.category !== gCatFilter) return false;
-      if (q && !`${item.name} ${item.category} ${item.notes || ''}`.toLowerCase().includes(q)) return false;
+      if (q && !`${item.name} ${item.qty} ${item.category} ${item.notes || ''} ${item.lastCheckedOn || ''}`.toLowerCase().includes(q)) return false;
       return true;
     });
   }, [groceryItems, gFilter, gCatFilter, gSearch]);
@@ -149,9 +171,10 @@ export function useHomeShop({ groceryItems, wishlistItems, wishlistMembers, reci
   const resetGroceryForm = () => {
     setEditingGId(null);
     setGName('');
-    setGQty('1');
-    setGCat('Produce');
-    setGStock('out_of_stock');
+    setGQty('');
+    setGCat('Food');
+    setGStock('need_to_check');
+    setGLastChecked('');
     setGPrice('');
     setGLink('');
     setGImageUrl('');
@@ -167,9 +190,10 @@ export function useHomeShop({ groceryItems, wishlistItems, wishlistMembers, reci
             ? {
                 ...g,
                 name: gName.trim(),
-                qty: gQty.trim() || '1',
+                qty: gQty.trim(),
                 category: gCat,
                 stockStatus: gStock,
+                lastCheckedOn: gLastChecked || (g.stockStatus !== gStock ? todayIsoDate() : g.lastCheckedOn),
                 estPrice: Number(gPrice) || undefined,
                 link: gLink.trim() || undefined,
                 imageUrl: gImageUrl.trim() || undefined,
@@ -183,9 +207,10 @@ export function useHomeShop({ groceryItems, wishlistItems, wishlistMembers, reci
       const item: GroceryPantryItem = {
         id: `groc_${Date.now().toString(36)}`,
         name: gName.trim(),
-        qty: gQty.trim() || '1',
+        qty: gQty.trim(),
         category: gCat,
         stockStatus: gStock,
+        lastCheckedOn: gLastChecked || undefined,
         checked: false,
         estPrice: Number(gPrice) || undefined,
         link: gLink.trim() || undefined,
@@ -203,6 +228,7 @@ export function useHomeShop({ groceryItems, wishlistItems, wishlistMembers, reci
     setGQty(item.qty);
     setGCat(item.category);
     setGStock(item.stockStatus);
+    setGLastChecked(item.lastCheckedOn || '');
     setGPrice(item.estPrice ? String(item.estPrice) : '');
     setGLink(item.link || '');
     setGImageUrl(item.imageUrl || '');
@@ -239,127 +265,182 @@ export function useHomeShop({ groceryItems, wishlistItems, wishlistMembers, reci
     onNotify('Copied shopping checklist with checkboxes to clipboard!');
   };
 
+  const downloadCsvFile = (csv: string, fileName: string) => {
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const handleExportShoppingExcelCsv = () => {
     const list = filteredGrocery.length > 0 ? filteredGrocery : groceryItems;
     const esc = (v: string | number | undefined) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const header = ['Done', 'Item', 'Quantity', 'Category', 'Pantry Status', 'Est. Price (INR)', 'Purchase Link'];
+    const header = ['Done', 'Item', 'Quantity', 'Category', 'Pantry Status', 'Last checked on', 'Est. Price', 'Purchase Link'];
     const rows = list.map((i) => [
       i.checked ? '☑' : '☐',
       i.name,
       i.qty,
       i.category,
       STOCK_META[i.stockStatus].label,
+      i.lastCheckedOn || '',
       i.estPrice || '',
       i.link || '',
     ]);
     const csv = '\uFEFF' + [header, ...rows].map((r) => r.map(esc).join(',')).join('\r\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `orbit-shopping-list-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    onNotify('Exported Excel-ready shopping checklist (.csv) with checkboxes!');
+    downloadCsvFile(csv, `orbit-shopping-list-${todayIsoDate()}.csv`);
+    onNotify('Exported Excel-ready shopping checklist (.csv)!');
+  };
+
+  const handleExportMasterCsv = () => {
+    const source = groceryMasterItems.length > 0 ? groceryMasterItems : groceryItems;
+    if (source.length === 0) {
+      onNotify('No items to export yet — download Template instead.');
+      return;
+    }
+    downloadCsvFile(buildMasterSheetCsv(source), `orbit-grocery-master-sheet-${todayIsoDate()}.csv`);
+    onNotify(`Exported Master Sheet (${source.length} items) in 5-column format!`);
   };
 
   const handleDownloadGroceryTemplate = () => {
-    const header = ['Item', 'Quantity', 'Category', 'Pantry Status', 'Est. Price (INR)', 'Purchase Link', 'Notes'];
-    const samples = [
-      ['Organic Milk', '2L', 'Dairy & Eggs', 'Need to Buy', '140', '', 'A2 cow milk'],
-      ['Basmati Rice', '5kg', 'Grains & Staples', 'In Pantry', '650', '', 'Half bag remaining'],
-      ['Dishwash Liquid', '1L', 'Cleaning & Home', 'Running Low', '220', 'https://www.amazon.in', ''],
-    ];
-    const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
-    const csv = '\uFEFF' + [header, ...samples].map((r) => r.map(esc).join(',')).join('\r\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'orbit-grocery-pantry-template.csv';
-    a.click();
-    URL.revokeObjectURL(url);
-    onNotify('Downloaded Grocery & Pantry CSV template!');
+    downloadCsvFile(buildMasterSheetCsv(seedToGroceryItems()), 'orbit-grocery-master-template.csv');
+    onNotify('Downloaded 63-item Master Sheet CSV template!');
   };
 
   const handleImportGroceryCsv = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const raw = (await file.text()).replace(/^\uFEFF/, '');
-      const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-      if (lines.length < 2) {
-        onNotify('CSV file has no data rows.');
+      const parsed = parseGroceryMasterSheetText(await file.text());
+      if (parsed.length === 0) {
+        onNotify('No data rows found in CSV.');
         return;
       }
-      const parseRow = (line: string) => {
-        const out: string[] = [];
-        let cur = '';
-        let inQ = false;
-        for (let i = 0; i < line.length; i++) {
-          const ch = line[i];
-          if (ch === '"' && line[i + 1] === '"') {
-            cur += '"';
-            i++;
-          } else if (ch === '"') {
-            inQ = !inQ;
-          } else if (ch === ',' && !inQ) {
-            out.push(cur.trim());
-            cur = '';
-          } else {
-            cur += ch;
-          }
-        }
-        out.push(cur.trim());
-        return out;
-      };
-      const hdr = parseRow(lines[0]).map((h) => h.toLowerCase());
-      const hasDoneCol = hdr[0] === 'done';
-      const offset = hasDoneCol ? 1 : 0;
-      const existingNames = new Set(groceryItems.map((g) => g.name.toLowerCase()));
-      const imported: GroceryPantryItem[] = [];
-
-      for (let i = 1; i < lines.length; i++) {
-        const cols = parseRow(lines[i]);
-        const name = cols[offset] || '';
-        if (!name || existingNames.has(name.toLowerCase())) continue;
-        const qty = cols[offset + 1] || '1';
-        const rawCat = cols[offset + 2] || 'Other';
-        const cat = (GROCERY_CATS.find((c) => c.toLowerCase() === rawCat.toLowerCase()) || 'Other') as GroceryPantryItem['category'];
-        const rawStatus = (cols[offset + 3] || '').toLowerCase();
-        const stockStatus: PantryStockStatus = rawStatus.includes('pantry') || rawStatus.includes('in stock')
-          ? 'in_pantry'
-          : rawStatus.includes('low')
-          ? 'running_low'
-          : 'out_of_stock';
-        const estPrice = Number(String(cols[offset + 4] || '').replace(/[^0-9.]/g, '')) || undefined;
-        const link = cols[offset + 5] || undefined;
-        const notes = cols[offset + 6] || undefined;
-        imported.push({
-          id: `groc_${Date.now().toString(36)}_${i}`,
-          name,
-          qty,
-          category: cat,
-          stockStatus,
-          checked: hasDoneCol ? cols[0].includes('☑') : false,
-          estPrice,
-          link,
-          notes,
-          updatedAt: new Date().toISOString(),
-        });
-        existingNames.add(name.toLowerCase());
-      }
-      if (imported.length === 0) {
-        onNotify('No new items found to import (all rows already exist or empty).');
+      const next = upsertItemsByName(groceryItems, parsed, { overwriteFields: false });
+      const addedCount = next.length - groceryItems.length;
+      if (addedCount === 0) {
+        onNotify('No new items found (all rows already exist).');
       } else {
-        onSaveGrocery([...imported, ...groceryItems]);
-        onNotify(`Imported ${imported.length} Grocery & Pantry item(s)!`);
+        onSaveGrocery(next);
+        onNotify(`Imported ${addedCount} Grocery & Pantry item(s)!`);
       }
     } catch {
-      onNotify('Could not parse CSV file — please use the Orbit template.');
+      onNotify('Could not parse CSV file — please use the Orbit Master template.');
     } finally {
       e.target.value = '';
     }
+  };
+
+  const handleConfirmMasterImport = (
+    items: GroceryPantryItem[],
+    mode: GroceryImportMode,
+    options: { replacePantryWithMaster: boolean; resetStatusesOnApply: boolean }
+  ) => {
+    const prepared = options.resetStatusesOnApply
+      ? items.map((i) => ({ ...i, stockStatus: 'need_to_check' as PantryStockStatus, checked: false }))
+      : items;
+    if (mode === 'merge_pantry') {
+      const next = upsertItemsByName(groceryItems, prepared, { overwriteFields: false });
+      onSaveGrocery(next);
+      onNotify(`Merged ${next.length - groceryItems.length} new item(s) into Pantry!`);
+    } else if (mode === 'add_to_master_and_pantry') {
+      const nextMaster = upsertItemsByName(groceryMasterItems, prepared, { overwriteFields: true });
+      const nextPantry = upsertItemsByName(groceryItems, prepared, { overwriteFields: true });
+      onSaveGroceryMaster?.(nextMaster);
+      onSaveGrocery(nextPantry);
+      onNotify(`Added/updated ${prepared.length} item(s) in Master Sheet & Pantry!`);
+    } else {
+      onSaveGroceryMaster?.(prepared);
+      if (options.replacePantryWithMaster) {
+        onSaveGrocery(prepared);
+      }
+      setGFilter('all');
+      onNotify(
+        `Set ${prepared.length} item(s) as your Master Sheet${
+          options.replacePantryWithMaster ? ' and updated Pantry list!' : '!'
+        }`
+      );
+    }
+  };
+
+  const handleSaveCurrentAsMaster = async () => {
+    if (groceryItems.length === 0) {
+      onNotify('Add items first before saving as Master Sheet.');
+      return;
+    }
+    const ok = await orbitConfirm({
+      title: 'Set Current List as Master Sheet',
+      message: `Save all ${groceryItems.length} current items (names, quantities, categories) as your reusable Master Sheet baseline?`,
+      confirmLabel: 'Save as Master',
+      tone: 'primary',
+    });
+    if (!ok) return;
+    onSaveGroceryMaster?.(groceryItems.map((i) => ({ ...i, checked: false })));
+    onNotify(`Saved ${groceryItems.length} items as Master Sheet!`);
+  };
+
+  const handleLoadMasterToPantry = async (resetStatuses: boolean) => {
+    if (groceryMasterItems.length === 0) {
+      onNotify('No Master Sheet saved yet — import a sheet or click Save as Master.');
+      return;
+    }
+    const ok = await orbitConfirm({
+      title: resetStatuses ? 'Start Fresh Monthly Check' : 'Restore Master Sheet',
+      message: resetStatuses
+        ? `Load ${groceryMasterItems.length} items from Master Sheet with default quantities and reset all statuses to "Need to check"?`
+        : `Replace active Pantry list with your ${groceryMasterItems.length}-item Master Sheet?`,
+      confirmLabel: resetStatuses ? 'Start Monthly Check' : 'Load Master',
+      tone: 'primary',
+    });
+    if (!ok) return;
+    const loaded = groceryMasterItems.map((i) => ({
+      ...i,
+      stockStatus: resetStatuses ? ('need_to_check' as PantryStockStatus) : i.stockStatus,
+      checked: false,
+      updatedAt: new Date().toISOString(),
+    }));
+    onSaveGrocery(loaded);
+    setGFilter(resetStatuses ? 'need_to_check' : 'all');
+    onNotify(
+      resetStatuses
+        ? `Loaded ${loaded.length} items as "Need to check" for your new monthly check!`
+        : `Restored ${loaded.length} items from Master Sheet!`
+    );
+  };
+
+  const handleResetAllQuantities = async (mode: 'blank' | 'master') => {
+    if (groceryItems.length === 0) return;
+    if (mode === 'master' && groceryMasterItems.length === 0) {
+      onNotify('No Master Sheet saved yet — cannot restore default quantities.');
+      return;
+    }
+    const ok = await orbitConfirm({
+      title: mode === 'blank' ? 'Clear All Quantities' : 'Reset Quantities to Master',
+      message:
+        mode === 'blank'
+          ? `Blank out the Quantity field on all ${groceryItems.length} Pantry items?`
+          : `Reset quantities of matching Pantry items back to your saved Master Sheet defaults?`,
+      confirmLabel: mode === 'blank' ? 'Clear Qty' : 'Restore Qty',
+      tone: 'primary',
+    });
+    if (!ok) return;
+    onSaveGrocery(resetItemsQuantities(groceryItems, mode, groceryMasterItems));
+    onNotify(mode === 'blank' ? 'Cleared all quantities.' : 'Restored quantities from Master Sheet!');
+  };
+
+  const handleAddItemsToMaster = (selected: GroceryPantryItem[]) => {
+    if (selected.length === 0) return;
+    const nextMaster = upsertItemsByName(groceryMasterItems, selected, { overwriteFields: true });
+    onSaveGroceryMaster?.(nextMaster);
+    onNotify(`Updated Master Sheet with ${selected.length} item(s) (${nextMaster.length} total in Master)!`);
+  };
+
+  const handleSaveBulkEdit = (nextItems: GroceryPantryItem[]) => {
+    onSaveGrocery(nextItems);
+    setGBulkMode(false);
+    onNotify(`Saved ${nextItems.length} Grocery & Pantry item(s)!`);
   };
 
   const handleSaveChecklist = (e: React.FormEvent) => {
@@ -425,7 +506,15 @@ export function useHomeShop({ groceryItems, wishlistItems, wishlistMembers, reci
     }
     onSaveGrocery(
       groceryItems.map((i) =>
-        i.checked ? { ...i, stockStatus: 'in_pantry', checked: false, updatedAt: new Date().toISOString() } : i
+        i.checked
+          ? {
+              ...i,
+              stockStatus: 'in_pantry',
+              lastCheckedOn: todayIsoDate(),
+              checked: false,
+              updatedAt: new Date().toISOString(),
+            }
+          : i
       )
     );
     onNotify(`Moved ${checkedItems.length} bought item(s) to In Pantry${total > 0 ? ` & logged ${formatINR(total)} to Finances!` : '!'}`);
@@ -695,10 +784,13 @@ export function useHomeShop({ groceryItems, wishlistItems, wishlistMembers, reci
     editingWId,
     filteredGrocery,
     formatTimer,
+    gBulkMode,
     gCat,
     gCatFilter,
     gFetchingUrl,
     gFilter,
+    gImportModalOpen,
+    gLastChecked,
     gLink,
     gName,
     gPrice,
@@ -708,21 +800,30 @@ export function useHomeShop({ groceryItems, wishlistItems, wishlistMembers, reci
     gViewMode,
     groceryImportRef,
     groceryItems,
+    groceryMasterItems,
+    handleAddItemsToMaster,
     handleAddMember,
     handleCheckoutCheckedToFinance,
+    handleConfirmMasterImport,
     handleCopyShoppingText,
     handleDownloadGroceryTemplate,
+    handleExportMasterCsv,
     handleExportShoppingExcelCsv,
     handleFetchGroceryUrl,
     handleFetchRecipeUrl,
     handleFetchWishlistUrl,
     handleImportGroceryCsv,
+    handleLoadMasterToPantry,
     handleRemoveMember,
+    handleResetAllQuantities,
+    handleSaveBulkEdit,
     handleSaveChecklist,
+    handleSaveCurrentAsMaster,
     handleSaveGroceryItem,
     handleSaveRecipe,
     handleSaveWishlistItem,
     handleSendMissingIngredientsToGrocery,
+    masterKeySet,
     newMemberName,
     onCreateFinanceGoal,
     onLogExpenseToFinance,
@@ -758,9 +859,12 @@ export function useHomeShop({ groceryItems, wishlistItems, wishlistMembers, reci
     setCookTimerRunning,
     setCookTimerSec,
     setEditingClId,
+    setGBulkMode,
     setGCat,
     setGCatFilter,
     setGFilter,
+    setGImportModalOpen,
+    setGLastChecked,
     setGLink,
     setGName,
     setGPrice,

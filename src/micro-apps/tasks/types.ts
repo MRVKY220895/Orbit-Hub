@@ -173,14 +173,33 @@ export interface LifeGoal {
   updatedAt: string;
 }
 
-export type PantryStockStatus = 'out_of_stock' | 'running_low' | 'in_pantry';
+export type PantryStockStatus =
+  | 'need_to_check'
+  | 'in_pantry'
+  | 'out_of_stock'
+  | 'running_low'
+  | 'not_required';
+
+export type GroceryCategory =
+  | 'Food'
+  | 'Non Food'
+  | 'Produce'
+  | 'Dairy & Eggs'
+  | 'Grains & Staples'
+  | 'Spices & Oils'
+  | 'Snacks & Drinks'
+  | 'Cleaning & Home'
+  | 'Personal Care'
+  | 'Other';
 
 export interface GroceryPantryItem {
   id: string;
   name: string;
   qty: string;
-  category: 'Produce' | 'Dairy & Eggs' | 'Grains & Staples' | 'Spices & Oils' | 'Snacks & Drinks' | 'Cleaning & Home' | 'Personal Care' | 'Other';
+  category: GroceryCategory;
   stockStatus: PantryStockStatus;
+  /** YYYY-MM-DD date when pantry status was last checked */
+  lastCheckedOn?: string;
   /** Checked off in cart while shopping */
   checked: boolean;
   estPrice?: number;
@@ -296,6 +315,8 @@ export interface TasksDatabase {
   scratchpad?: string;
   /** Short-term home grocery & pantry stock sticker-list */
   groceryItems?: GroceryPantryItem[];
+  /** Saved reusable household Master Sheet baseline (default items & quantities) */
+  groceryMasterItems?: GroceryPantryItem[];
   /** Long-term things to buy wishlist */
   wishlistItems?: WishlistItem[];
   /** Custom members for Wishlist (in addition to 'Personal') */

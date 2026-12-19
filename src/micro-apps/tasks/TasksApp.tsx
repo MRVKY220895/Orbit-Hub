@@ -868,11 +868,15 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
           <HomeShopPanel
             initialSubTab={tab === 'checklists' ? 'checklists' : 'grocery'}
             groceryItems={db.groceryItems || []}
+            groceryMasterItems={db.groceryMasterItems || []}
             wishlistItems={db.wishlistItems || []}
             wishlistMembers={db.wishlistMembers || []}
             recipes={db.recipes || []}
             reusableChecklists={db.reusableChecklists || []}
             onSaveGrocery={(groceryItems) => persistPatch((curr) => ({ ...curr, groceryItems }))}
+            onSaveGroceryMaster={(groceryMasterItems) =>
+              persistPatch((curr) => ({ ...curr, groceryMasterItems }))
+            }
             onSaveWishlist={(wishlistItems) => persistPatch((curr) => ({ ...curr, wishlistItems }))}
             onSaveWishlistMembers={(wishlistMembers) =>
               persistPatch((curr) => ({ ...curr, wishlistMembers }))

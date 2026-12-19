@@ -25,7 +25,7 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = (props) => {
             }`}
           >
             <ShoppingCart className="w-3.5 h-3.5" />
-            Grocery &amp; Pantry ({groceryItems.filter((i) => i.stockStatus !== 'in_pantry').length})
+            Grocery &amp; Pantry ({groceryItems.filter((i) => i.stockStatus === 'out_of_stock' || i.stockStatus === 'running_low').length})
           </button>
           <button
             type="button"
