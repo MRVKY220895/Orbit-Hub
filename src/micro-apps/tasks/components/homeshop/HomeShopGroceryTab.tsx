@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { getCurrencySymbol } from '../../../../core/currency';
 import {
   Plus,
@@ -17,13 +17,14 @@ import {
   LayoutGrid,
   Link2,
   Loader2,
-  Upload,
   Star,
   RotateCcw,
   Eraser,
   Table2,
   FileSpreadsheet,
   RefreshCw,
+  ChevronDown,
+  MoreHorizontal,
 } from 'lucide-react';
 import type { GroceryPantryItem, PantryStockStatus } from '../../types';
 import { GROCERY_CATS, STOCK_META, STOCK_ORDER, formatINR } from './homeShopMeta';
@@ -52,7 +53,6 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
     gSearch,
     gStock,
     gViewMode,
-    groceryImportRef,
     groceryItems,
     groceryMasterItems,
     handleAddItemsToMaster,
@@ -63,7 +63,6 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
     handleExportMasterCsv,
     handleExportShoppingExcelCsv,
     handleFetchGroceryUrl,
-    handleImportGroceryCsv,
     handleLoadMasterToPantry,
     handleResetAllQuantities,
     handleSaveBulkEdit,
@@ -89,259 +88,305 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
     subTab,
   } = ctx;
 
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [sheetMenuOpen, setSheetMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  // Auto-open inline form when editing an item
+  useEffect(() => {
+    if (editingGId) setShowAddForm(true);
+  }, [editingGId]);
+
+  // Close Sheet dropdown on outside click or Escape
+  useEffect(() => {
+    if (!sheetMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setSheetMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSheetMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [sheetMenuOpen]);
+
   const statusCounts = {
-    to_buy: groceryItems.filter((i) => i.stockStatus === 'out_of_stock' || i.stockStatus === 'running_low').length,
+    all: groceryItems.length,
     need_to_check: groceryItems.filter((i) => i.stockStatus === 'need_to_check').length,
-    running_low: groceryItems.filter((i) => i.stockStatus === 'running_low').length,
+    to_buy: groceryItems.filter((i) => i.stockStatus === 'out_of_stock' || i.stockStatus === 'running_low').length,
     in_pantry: groceryItems.filter((i) => i.stockStatus === 'in_pantry').length,
     not_required: groceryItems.filter((i) => i.stockStatus === 'not_required').length,
     checked: checkedItems.length,
-    all: groceryItems.length,
+  };
+
+  const runMenuAction = (fn: () => void) => {
+    setSheetMenuOpen(false);
+    fn();
   };
 
   return (
     <>
       {subTab === 'grocery' && (
-        <div className="space-y-4">
-          {/* Master Sheet Control Strip */}
-          <div className="p-3 rounded-2xl bg-orbit-card border border-emerald-500/25 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 font-bold text-[11px]">
-                <Star className="w-3.5 h-3.5 fill-amber-400/35" />
-                Master Sheet: {groceryMasterItems.length} items
-              </span>
-              <span className="text-[11px] text-slate-400 hidden sm:inline">
-                5-column format: Item · Quantity · Category · Pantry Status · Last checked on
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setGImportModalOpen(true)}
-                className="px-2.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/35 text-[11px] font-bold text-emerald-300 flex items-center gap-1 cursor-pointer"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5" />
-                Import / Set Master
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveCurrentAsMaster}
-                className="px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-[11px] font-semibold text-amber-300 flex items-center gap-1 cursor-pointer"
-                title="Save current Pantry list as reusable Master Sheet"
-              >
-                <Star className="w-3 h-3" />
-                Save as Master
-              </button>
-              {groceryMasterItems.length > 0 && (
+        <div className="space-y-3">
+          {/* SINGLE CONSOLIDATED TOOLBAR */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-orbit-card border border-white/8">
+            {/* Left: Status Filter + Category + Search */}
+            <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-[240px]">
+              {!gBulkMode && (
                 <>
-                  <button
-                    type="button"
-                    onClick={() => handleLoadMasterToPantry(false)}
-                    className="px-2.5 py-1.5 rounded-xl bg-white/8 hover:bg-white/15 border border-white/10 text-[11px] font-semibold text-slate-200 flex items-center gap-1 cursor-pointer"
-                    title="Load saved Master Sheet into Pantry"
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      value={gSearch}
+                      onChange={(e) => setGSearch(e.target.value)}
+                      placeholder="Search items..."
+                      className="pl-8 pr-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white w-36 sm:w-44 focus:outline-none focus:border-emerald-500/50"
+                    />
+                  </div>
+                  <select
+                    value={gFilter}
+                    onChange={(e) => setGFilter(e.target.value as typeof gFilter)}
+                    aria-label="Filter by pantry status"
+                    className="px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200 cursor-pointer"
                   >
-                    <RotateCcw className="w-3 h-3" />
-                    Load Master
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleLoadMasterToPantry(true)}
-                    className="px-2.5 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-[11px] font-semibold text-sky-300 flex items-center gap-1 cursor-pointer"
-                    title="Start fresh monthly check: restore Master quantities & mark all Need to check"
+                    <option value="all">All Status ({statusCounts.all})</option>
+                    <option value="need_to_check">Need to check ({statusCounts.need_to_check})</option>
+                    <option value="to_buy">To Buy ({statusCounts.to_buy})</option>
+                    <option value="running_low">Running Low</option>
+                    <option value="in_pantry">In stock ({statusCounts.in_pantry})</option>
+                    <option value="not_required">Not required ({statusCounts.not_required})</option>
+                    <option value="checked">In Cart ({statusCounts.checked})</option>
+                  </select>
+                  <select
+                    value={gCatFilter}
+                    onChange={(e) => setGCatFilter(e.target.value)}
+                    aria-label="Filter by category"
+                    className="px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200 cursor-pointer"
                   >
-                    <RefreshCw className="w-3 h-3" />
-                    Start Monthly Check
-                  </button>
+                    <option value="ALL">All Categories</option>
+                    {GROCERY_CATS.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                  {groceryMasterItems.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSheetMenuOpen((v) => !v)}
+                      title="Open Master Sheet options"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500/12 border border-amber-500/25 text-amber-300 text-[11px] font-semibold cursor-pointer hover:bg-amber-500/20"
+                    >
+                      <Star className="w-3 h-3 fill-amber-400/35" />
+                      {groceryMasterItems.length} Master
+                    </button>
+                  )}
                 </>
               )}
-              <button
-                type="button"
-                onClick={() => handleResetAllQuantities('blank')}
-                className="px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-slate-300 flex items-center gap-1 cursor-pointer"
-                title="Clear Quantity field across all items"
-              >
-                <Eraser className="w-3 h-3" />
-                Reset Qty
-              </button>
-              {groceryMasterItems.length > 0 && (
+              {gBulkMode && (
+                <span className="text-xs font-bold text-emerald-300 px-1">
+                  Editing spreadsheet view — click Save All Changes when done
+                </span>
+              )}
+            </div>
+
+            {/* Right: Only 4 Clean Consolidated Controls */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              {checkedItems.length > 0 && !gBulkMode && (
                 <button
                   type="button"
-                  onClick={() => handleResetAllQuantities('master')}
-                  className="px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-slate-300 flex items-center gap-1 cursor-pointer"
-                  title="Restore default quantities from saved Master Sheet"
+                  onClick={handleCheckoutCheckedToFinance}
+                  className="px-2.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold flex items-center gap-1 cursor-pointer"
                 >
-                  <RotateCcw className="w-3 h-3" />
-                  Master Qty
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                  Checkout ({checkedItems.length})
                 </button>
               )}
+
+              {!gBulkMode && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (showAddForm && !editingGId) {
+                      setShowAddForm(false);
+                    } else {
+                      resetGroceryForm();
+                      setShowAddForm(true);
+                    }
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 cursor-pointer transition ${
+                    showAddForm && !editingGId
+                      ? 'bg-white/10 text-white border border-white/15'
+                      : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+                  }`}
+                >
+                  {showAddForm && !editingGId ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                  {showAddForm && !editingGId ? 'Close' : 'Add'}
+                </button>
+              )}
+
               <button
                 type="button"
-                onClick={() => setGBulkMode((v) => !v)}
-                className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1 cursor-pointer ${
+                onClick={() => {
+                  setShowAddForm(false);
+                  setGBulkMode((v) => !v);
+                }}
+                className={`px-2.5 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1 cursor-pointer transition ${
                   gBulkMode
                     ? 'bg-emerald-500 text-slate-950 border-emerald-400'
-                    : 'bg-indigo-500/15 hover:bg-indigo-500/25 border-indigo-500/35 text-indigo-300'
+                    : 'bg-white/6 hover:bg-white/12 border-white/10 text-slate-200'
                 }`}
               >
                 <Table2 className="w-3.5 h-3.5" />
-                {gBulkMode ? 'Exit Bulk Edit' : 'Bulk Edit'}
+                {gBulkMode ? 'Done' : 'Bulk Edit'}
               </button>
-            </div>
-          </div>
 
-          {/* Quick Add / Edit Bar */}
-          {!gBulkMode && (
-            <form
-              onSubmit={handleSaveGroceryItem}
-              className="p-4 rounded-2xl bg-orbit-card border border-white/8 grid grid-cols-1 sm:grid-cols-8 gap-2"
-            >
-              <input
-                value={gName}
-                onChange={(e) => setGName(e.target.value)}
-                placeholder="Item (e.g. Ulutham parupu, Pril)"
-                className="sm:col-span-2 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
-                required
-              />
-              <input
-                value={gQty}
-                onChange={(e) => setGQty(e.target.value)}
-                placeholder="Qty (e.g. 5KG, blank OK)"
-                className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
-              />
-              <select
-                value={gCat}
-                onChange={(e) => setGCat(e.target.value as GroceryPantryItem['category'])}
-                className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
-              >
-                {GROCERY_CATS.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={gStock}
-                onChange={(e) => setGStock(e.target.value as PantryStockStatus)}
-                className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
-              >
-                {STOCK_ORDER.map((st) => (
-                  <option key={st} value={st}>
-                    {STOCK_META[st].label}
-                  </option>
-                ))}
-              </select>
-              <input
-                type="date"
-                value={gLastChecked}
-                onChange={(e) => setGLastChecked(e.target.value)}
-                title="Last checked on"
-                className="px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-[11px] font-mono text-slate-200"
-              />
-              <input
-                type="number"
-                min="0"
-                value={gPrice}
-                onChange={(e) => setGPrice(e.target.value)}
-                placeholder={`Est ${getCurrencySymbol()}`}
-                className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
-              />
-              <div className="flex items-center gap-1.5">
+              {/* Consolidated Master / Import / Export / Reset Dropdown */}
+              <div className="relative" ref={menuRef}>
                 <button
-                  type="submit"
-                  className="flex-1 px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
+                  type="button"
+                  onClick={() => setSheetMenuOpen((v) => !v)}
+                  className="px-2.5 py-1.5 rounded-xl bg-white/6 hover:bg-white/12 border border-white/10 text-xs font-semibold text-slate-200 flex items-center gap-1 cursor-pointer"
+                  aria-haspopup="menu"
+                  aria-expanded={sheetMenuOpen}
                 >
-                  <Plus className="w-3.5 h-3.5" /> {editingGId ? 'Save' : 'Add'}
+                  <MoreHorizontal className="w-3.5 h-3.5" />
+                  <span>Sheet</span>
+                  <ChevronDown className="w-3 h-3 text-slate-400" />
                 </button>
-                {editingGId && (
-                  <button
-                    type="button"
-                    onClick={resetGroceryForm}
-                    className="p-2 rounded-xl bg-white/8 text-slate-300 cursor-pointer"
+
+                {sheetMenuOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 mt-1.5 w-60 rounded-2xl bg-orbit-card border border-white/12 shadow-2xl p-1.5 z-30 text-xs space-y-0.5"
                   >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
+                    <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Import &amp; Export
+                    </div>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => runMenuAction(() => setGImportModalOpen(true))}
+                      className="w-full px-2.5 py-2 rounded-xl hover:bg-emerald-500/15 text-emerald-300 font-semibold flex items-center gap-2 text-left cursor-pointer"
+                    >
+                      <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
+                      Import / Set Master Sheet…
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => runMenuAction(handleCopyShoppingText)}
+                      className="w-full px-2.5 py-1.5 rounded-xl hover:bg-white/8 text-slate-200 flex items-center gap-2 text-left cursor-pointer"
+                    >
+                      {copiedList ? <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> : <Copy className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
+                      Copy List as Text
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => runMenuAction(handleExportMasterCsv)}
+                      className="w-full px-2.5 py-1.5 rounded-xl hover:bg-white/8 text-slate-200 flex items-center gap-2 text-left cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                      Export Master CSV (5-col)
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => runMenuAction(handleExportShoppingExcelCsv)}
+                      className="w-full px-2.5 py-1.5 rounded-xl hover:bg-white/8 text-slate-200 flex items-center gap-2 text-left cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
+                      Export Excel Shopping List
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => runMenuAction(handleDownloadGroceryTemplate)}
+                      className="w-full px-2.5 py-1.5 rounded-xl hover:bg-white/8 text-slate-300 flex items-center gap-2 text-left cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      Download 63-Item Template
+                    </button>
+
+                    <div className="my-1 border-t border-white/8" />
+                    <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Master Sheet ({groceryMasterItems.length})
+                    </div>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => runMenuAction(handleSaveCurrentAsMaster)}
+                      className="w-full px-2.5 py-1.5 rounded-xl hover:bg-white/8 text-slate-200 flex items-center gap-2 text-left cursor-pointer"
+                    >
+                      <Star className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                      Save Current List as Master
+                    </button>
+                    {groceryMasterItems.length > 0 && (
+                      <>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => runMenuAction(() => handleLoadMasterToPantry(false))}
+                          className="w-full px-2.5 py-1.5 rounded-xl hover:bg-white/8 text-slate-200 flex items-center gap-2 text-left cursor-pointer"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+                          Restore Saved Master Sheet
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => runMenuAction(() => handleLoadMasterToPantry(true))}
+                          className="w-full px-2.5 py-1.5 rounded-xl hover:bg-sky-500/15 text-sky-300 flex items-center gap-2 text-left cursor-pointer"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+                          Start Fresh Monthly Check
+                        </button>
+                      </>
+                    )}
+
+                    <div className="my-1 border-t border-white/8" />
+                    <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Quantity Reset
+                    </div>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => runMenuAction(() => handleResetAllQuantities('blank'))}
+                      className="w-full px-2.5 py-1.5 rounded-xl hover:bg-amber-500/15 text-amber-300 flex items-center gap-2 text-left cursor-pointer"
+                    >
+                      <Eraser className="w-3.5 h-3.5 shrink-0" />
+                      Reset All Qty to Blank
+                    </button>
+                    {groceryMasterItems.length > 0 && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => runMenuAction(() => handleResetAllQuantities('master'))}
+                        className="w-full px-2.5 py-1.5 rounded-xl hover:bg-white/8 text-slate-200 flex items-center gap-2 text-left cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        Reset Qty to Master Defaults
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
-              <div className="sm:col-span-8 flex flex-wrap items-center gap-2">
-                <input
-                  value={gLink}
-                  onChange={(e) => setGLink(e.target.value)}
-                  placeholder="Optional Store / Blinkit / Amazon Link (https://...)"
-                  className="flex-1 min-w-[200px] px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/8 text-[11px] text-slate-200"
-                />
-                {gLink.trim().startsWith('http') && (
-                  <button
-                    type="button"
-                    disabled={gFetchingUrl}
-                    onClick={handleFetchGroceryUrl}
-                    className="px-2.5 py-1.5 rounded-xl bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
-                  >
-                    {gFetchingUrl ? <Loader2 className="w-3 h-3 animate-spin" /> : <Link2 className="w-3 h-3" />}
-                    Fetch Link Info
-                  </button>
-                )}
-              </div>
-            </form>
-          )}
 
-          {/* Filter, View Switcher (List Default!) & Export Bar */}
-          {!gBulkMode && (
-            <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-orbit-card border border-white/8">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {(
-                  [
-                    ['all', `All (${statusCounts.all})`],
-                    ['need_to_check', `Need to check (${statusCounts.need_to_check})`],
-                    ['to_buy', `To Buy (${statusCounts.to_buy})`],
-                    ['in_pantry', `In stock (${statusCounts.in_pantry})`],
-                    ['not_required', `Not required (${statusCounts.not_required})`],
-                    ['checked', `In Cart (${statusCounts.checked})`],
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setGFilter(id)}
-                    className={`px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition cursor-pointer ${
-                      gFilter === id
-                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                        : 'bg-white/5 text-slate-400 hover:text-white border border-transparent'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-                <select
-                  value={gCatFilter}
-                  onChange={(e) => setGCatFilter(e.target.value)}
-                  className="px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-[11px] text-slate-300"
-                >
-                  <option value="ALL">All Categories</option>
-                  {GROCERY_CATS.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-                <div className="relative">
-                  <Search className="w-3 h-3 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    value={gSearch}
-                    onChange={(e) => setGSearch(e.target.value)}
-                    placeholder="Search..."
-                    className="pl-7 pr-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-[11px] text-white w-28"
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
+              {!gBulkMode && (
                 <div className="flex items-center p-0.5 rounded-xl bg-orbit-bg border border-white/10">
                   <button
                     type="button"
                     onClick={() => setGViewMode('list')}
                     className={`p-1.5 rounded-lg cursor-pointer ${gViewMode === 'list' ? 'bg-emerald-500/20 text-emerald-300' : 'text-slate-400'}`}
-                    title="Master Table View (Default)"
+                    title="Table View"
+                    aria-label="Table View"
                   >
                     <List className="w-3.5 h-3.5" />
                   </button>
@@ -350,72 +395,118 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                     onClick={() => setGViewMode('cards')}
                     className={`p-1.5 rounded-lg cursor-pointer ${gViewMode === 'cards' ? 'bg-emerald-500/20 text-emerald-300' : 'text-slate-400'}`}
                     title="Card View"
+                    aria-label="Card View"
                   >
                     <LayoutGrid className="w-3.5 h-3.5" />
                   </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleCopyShoppingText}
-                  className="px-2.5 py-1.5 rounded-xl bg-white/8 hover:bg-white/15 text-[11px] font-semibold text-slate-200 flex items-center gap-1 cursor-pointer"
-                >
-                  {copiedList ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                  Copy
-                </button>
-                <button
-                  type="button"
-                  onClick={handleExportMasterCsv}
-                  className="px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-[11px] font-semibold text-amber-300 flex items-center gap-1 cursor-pointer"
-                  title="Export 5-column Master Sheet CSV"
-                >
-                  <Download className="w-3 h-3" />
-                  Export Master
-                </button>
-                <button
-                  type="button"
-                  onClick={handleExportShoppingExcelCsv}
-                  className="px-2.5 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-[11px] font-semibold text-indigo-300 flex items-center gap-1 cursor-pointer"
-                >
-                  <Download className="w-3 h-3" />
-                  Excel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDownloadGroceryTemplate}
-                  className="px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-slate-300 flex items-center gap-1 cursor-pointer"
-                  title="Download 63-item 5-column Master Sheet CSV template"
-                >
-                  <Download className="w-3 h-3" />
-                  Template
-                </button>
-                <button
-                  type="button"
-                  onClick={() => groceryImportRef.current?.click()}
-                  className="px-2.5 py-1.5 rounded-xl bg-white/8 hover:bg-white/15 border border-white/10 text-[11px] font-semibold text-slate-200 flex items-center gap-1 cursor-pointer"
-                  title="Quick-merge a CSV file into Pantry"
-                >
-                  <Upload className="w-3 h-3" />
-                  Quick CSV
-                </button>
+              )}
+            </div>
+          </div>
+
+          {/* COLLAPSIBLE ADD / EDIT ITEM PANEL */}
+          {showAddForm && !gBulkMode && (
+            <form
+              onSubmit={(e) => {
+                handleSaveGroceryItem(e);
+                setShowAddForm(false);
+              }}
+              className="p-3.5 rounded-2xl bg-orbit-card border border-emerald-500/30 space-y-2.5"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                 <input
-                  ref={groceryImportRef}
-                  type="file"
-                  accept=".csv,.tsv,text/csv"
-                  onChange={handleImportGroceryCsv}
-                  className="hidden"
+                  value={gName}
+                  onChange={(e) => setGName(e.target.value)}
+                  placeholder="Item name (e.g. Ulutham parupu, Pril)"
+                  className="sm:col-span-4 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none focus:border-emerald-500/50"
+                  autoFocus
+                  required
                 />
-                {checkedItems.length > 0 && (
+                <input
+                  value={gQty}
+                  onChange={(e) => setGQty(e.target.value)}
+                  placeholder="Quantity (optional)"
+                  className="sm:col-span-2 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none focus:border-emerald-500/50"
+                />
+                <select
+                  value={gCat}
+                  onChange={(e) => setGCat(e.target.value as GroceryPantryItem['category'])}
+                  className="sm:col-span-2 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
+                >
+                  {GROCERY_CATS.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={gStock}
+                  onChange={(e) => setGStock(e.target.value as PantryStockStatus)}
+                  className="sm:col-span-2 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
+                >
+                  {STOCK_ORDER.map((st) => (
+                    <option key={st} value={st}>
+                      {STOCK_META[st].label}
+                    </option>
+                  ))}
+                </select>
+                <div className="sm:col-span-2 flex items-center gap-1.5">
+                  <button
+                    type="submit"
+                    className="flex-1 px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer"
+                  >
+                    {editingGId ? 'Save' : 'Add'}
+                  </button>
                   <button
                     type="button"
-                    onClick={handleCheckoutCheckedToFinance}
-                    className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                    onClick={() => {
+                      resetGroceryForm();
+                      setShowAddForm(false);
+                    }}
+                    className="p-2 rounded-xl bg-white/8 hover:bg-white/12 text-slate-300 cursor-pointer"
+                    aria-label="Cancel"
                   >
-                    <ArrowUpRight className="w-3.5 h-3.5" />
-                    Checkout ({checkedItems.length}) → Stock &amp; Finances
+                    <X className="w-3.5 h-3.5" />
                   </button>
-                )}
+                </div>
               </div>
-            </div>
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                <input
+                  type="date"
+                  value={gLastChecked}
+                  onChange={(e) => setGLastChecked(e.target.value)}
+                  title="Last checked on"
+                  className="sm:col-span-3 px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/8 text-[11px] font-mono text-slate-200"
+                />
+                <input
+                  type="number"
+                  min="0"
+                  value={gPrice}
+                  onChange={(e) => setGPrice(e.target.value)}
+                  placeholder={`Est. price (${getCurrencySymbol()})`}
+                  className="sm:col-span-2 px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/8 text-[11px] text-white"
+                />
+                <div className="sm:col-span-7 flex items-center gap-2">
+                  <input
+                    value={gLink}
+                    onChange={(e) => setGLink(e.target.value)}
+                    placeholder="Optional store link (https://...)"
+                    className="flex-1 px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/8 text-[11px] text-slate-200"
+                  />
+                  {gLink.trim().startsWith('http') && (
+                    <button
+                      type="button"
+                      disabled={gFetchingUrl}
+                      onClick={handleFetchGroceryUrl}
+                      className="px-2.5 py-1.5 rounded-xl bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-[11px] font-semibold flex items-center gap-1 cursor-pointer shrink-0"
+                    >
+                      {gFetchingUrl ? <Loader2 className="w-3 h-3 animate-spin" /> : <Link2 className="w-3 h-3" />}
+                      Fetch
+                    </button>
+                  )}
+                </div>
+              </div>
+            </form>
           )}
 
           {/* BULK EDIT SPREADSHEET MODE */}
@@ -428,15 +519,33 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
               onCancel={() => setGBulkMode(false)}
             />
           ) : filteredGrocery.length === 0 ? (
-            <div className="p-8 text-center rounded-2xl border border-dashed border-white/10 text-xs text-slate-400 space-y-3">
-              <p>No items in this view. Add groceries above, click <strong>Import / Set Master</strong> to upload/paste your sheet, or load the 63-item starter template.</p>
-              <button
-                type="button"
-                onClick={() => setGImportModalOpen(true)}
-                className="px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/35 text-emerald-300 font-bold text-xs cursor-pointer"
-              >
-                Import / Load Master Sheet
-              </button>
+            <div className="p-10 text-center rounded-2xl border border-dashed border-white/10 text-xs text-slate-400 space-y-3">
+              <p>
+                {groceryItems.length === 0
+                  ? 'Your pantry is empty. Import your Master Sheet or load the 63-item starter template.'
+                  : 'No items match the current filter.'}
+              </p>
+              {groceryItems.length === 0 && (
+                <div className="flex items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setGImportModalOpen(true)}
+                    className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer"
+                  >
+                    Import / Load Master Sheet
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetGroceryForm();
+                      setShowAddForm(true);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-white/8 hover:bg-white/12 text-slate-200 font-semibold text-xs cursor-pointer"
+                  >
+                    + Add One Item
+                  </button>
+                </div>
+              )}
             </div>
           ) : gViewMode === 'list' ? (
             /* DEFAULT 5-COLUMN MASTER TABLE VIEW */
