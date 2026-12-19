@@ -156,5 +156,25 @@ service cloud.firestore {
         allow delete: if isModerator() || (isVerifiedUser() && resource.data.authorUid == request.auth.uid);
       }
     }
+
+    // 5. Short-link Shareable Shopping Checklists (/sharedShopLists/{shortId})
+    // Unguessable random ID (capability link — no list enumeration, no financial/PII secrets).
+    match /sharedShopLists/{shortId} {
+      allow get: if shortId.matches('^[a-zA-Z0-9_-]{8,16}$');
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && shortId.matches('^[a-zA-Z0-9_-]{8,16}$')
+        && request.resource.data.keys().hasOnly(['ownerUid', 'title', 'currency', 'createdAt', 'updatedAt', 'items'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.title is string && request.resource.data.title.size() <= 100
+        && request.resource.data.currency is string && request.resource.data.currency.size() <= 8
+        && request.resource.data.items is list && request.resource.data.items.size() <= 250;
+      allow update: if shortId.matches('^[a-zA-Z0-9_-]{8,16}$')
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'updatedAt'])
+        && request.resource.data.items is list && request.resource.data.items.size() <= 250
+        && request.resource.data.updatedAt is string && request.resource.data.updatedAt.size() <= 64;
+      allow delete: if isVerifiedUser() && resource.data.ownerUid == request.auth.uid;
+    }
   }
 }

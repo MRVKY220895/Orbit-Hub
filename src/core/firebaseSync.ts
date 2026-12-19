@@ -825,8 +825,11 @@ function startRealtimeListener(uid: string): void {
               emitStatus({ syncing: false, lastError: null });
               continue;
             }
+            const localCount = existingRow ? countModulePayloadRecords(existingRow.payload) : 0;
+            const remoteCount = countModulePayloadRecords(row.payload);
             if (
               existingRow &&
+              !(localCount === 0 && remoteCount > 0) &&
               new Date(existingRow.updatedAt || 0).getTime() > new Date(row.updatedAt || 0).getTime()
             ) {
               lastKnownModuleUpdatedAt.set(docId, cloudDoc.updatedAt);

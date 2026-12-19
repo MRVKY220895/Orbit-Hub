@@ -31,6 +31,12 @@ import {
   upsertItemsByName,
 } from '../../micro-apps/tasks/components/homeshop/groceryMaster';
 import {
+  buildShortShopUrl,
+  generateShortShopId,
+  mergeSharedItemsIntoPantry,
+  toSharedShopItems,
+} from '../sharedShopSync';
+import {
   countModulePayloadRecords,
   countSnapshotRecords,
   toCloudModuleDocId,
@@ -492,5 +498,47 @@ describe('Grocery Master Sheet Parser, Quantified Qty & Shareable Checklist', ()
     const shopHtml = readFileSync(resolve(process.cwd(), 'public/shop.html'), 'utf8');
     expect(shopHtml).toContain('<script src="./shop.js" defer></script>');
     expect(countModulePayloadRecords({ groceryItems: active, groceryMasterItems: master })).toBe(4);
+  });
+
+  it('creates unguessable short shopping IDs and merges phone edits, prices, and new items cleanly', () => {
+    const id = generateShortShopId(8);
+    expect(id).toMatch(/^[A-Za-z0-9]{8}$/);
+    expect(buildShortShopUrl(id)).toMatch(/\/shop\.html#s=[A-Za-z0-9]{8}$/);
+
+    const seeded = seedToGroceryItems().slice(0, 2);
+    const shared = toSharedShopItems(seeded);
+    expect(shared.length).toBe(2);
+
+    // Simulate phone user: changes qty/unit + price + checks item 0, clears price later, adds brand-new item
+    const phoneEdited = [
+      { ...shared[0], qv: 7, qu: 'kg' as const, q: '7 kg', p: 420, d: true },
+      { ...shared[1], p: undefined, d: false },
+      { id: 'new_1', n: 'Fresh Coriander', q: '1 pkt', qv: 1, qu: 'pkt' as const, c: 'Produce', p: 20, d: true },
+    ];
+    const { next, changed } = mergeSharedItemsIntoPantry(seeded, phoneEdited);
+    expect(changed).toBe(true);
+    expect(next.length).toBe(3);
+    expect(next[0].name).toBe('Fresh Coriander');
+    expect(next[0].estPrice).toBe(20);
+    expect(next[0].stockStatus).toBe('in_pantry');
+
+    const updatedFirst = next.find((x) => x.id === seeded[0].id)!;
+    expect(updatedFirst.qty).toBe('7 kg');
+    expect(updatedFirst.qtyValue).toBe(7);
+    expect(updatedFirst.estPrice).toBe(420);
+    expect(updatedFirst.checked).toBe(true);
+    expect(updatedFirst.stockStatus).toBe('in_pantry');
+
+    // Re-applying identical remote payload causes zero churn (prevents snapshot echo loops)
+    const noop = mergeSharedItemsIntoPantry(next, phoneEdited);
+    expect(noop.changed).toBe(false);
+
+    // Clearing price on phone clears it cleanly in Orbit Hub
+    const cleared = phoneEdited.map((it) => (it.id === seeded[0].id ? { ...it, p: undefined, d: false } : it));
+    const afterClear = mergeSharedItemsIntoPantry(next, cleared);
+    expect(afterClear.changed).toBe(true);
+    const clearedFirst = afterClear.next.find((x) => x.id === seeded[0].id)!;
+    expect(clearedFirst.estPrice).toBeUndefined();
+    expect(clearedFirst.stockStatus).toBe('out_of_stock');
   });
 });

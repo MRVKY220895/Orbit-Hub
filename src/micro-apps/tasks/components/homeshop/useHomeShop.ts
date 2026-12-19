@@ -7,7 +7,6 @@ import { GROCERY_CATS, STOCK_META, formatINR, playCookChime } from './homeShopMe
 import {
   buildChecklistCsv,
   buildMasterSheetCsv,
-  buildShareableChecklistUrl,
   formatQuantifiedQty,
   normalizeGroceryKey,
   parseGroceryMasterSheetText,
@@ -17,11 +16,13 @@ import {
   todayIsoDate,
   upsertItemsByName,
 } from './groceryMaster';
+import { useSharedShopLink } from './useSharedShopLink';
 import type { GroceryImportMode } from './GroceryMasterImportModal';
 
 export interface HomeShopPanelProps {
   groceryItems: GroceryPantryItem[];
   groceryMasterItems?: GroceryPantryItem[];
+  activeShareShopId?: string;
   wishlistItems: WishlistItem[];
   wishlistMembers: string[];
   recipes: RecipeItem[];
@@ -29,6 +30,7 @@ export interface HomeShopPanelProps {
   initialSubTab?: 'grocery' | 'wishlist' | 'recipes' | 'checklists';
   onSaveGrocery: (items: GroceryPantryItem[]) => void;
   onSaveGroceryMaster?: (items: GroceryPantryItem[]) => void;
+  onSaveActiveShareShopId?: (shortId: string | undefined) => void;
   onSaveWishlist: (items: WishlistItem[]) => void;
   onSaveWishlistMembers: (members: string[]) => void;
   onSaveRecipes: (items: RecipeItem[]) => void;
@@ -43,7 +45,7 @@ export interface HomeShopPanelProps {
   onNotify: (msg: string) => void;
 }
 
-export function useHomeShop({ groceryItems, groceryMasterItems = [], wishlistItems, wishlistMembers, recipes, reusableChecklists, initialSubTab, onSaveGrocery, onSaveGroceryMaster, onSaveWishlist, onSaveWishlistMembers, onSaveRecipes, onSaveChecklists, onLogExpenseToFinance, onCreateFinanceGoal, onNotify }: HomeShopPanelProps) {
+export function useHomeShop({ groceryItems, groceryMasterItems = [], activeShareShopId, wishlistItems, wishlistMembers, recipes, reusableChecklists, initialSubTab, onSaveGrocery, onSaveGroceryMaster, onSaveActiveShareShopId, onSaveWishlist, onSaveWishlistMembers, onSaveRecipes, onSaveChecklists, onLogExpenseToFinance, onCreateFinanceGoal, onNotify }: HomeShopPanelProps) {
   const [subTab, setSubTab] = useState<'grocery' | 'wishlist' | 'recipes' | 'checklists'>(
     initialSubTab || 'grocery'
   );
@@ -78,7 +80,6 @@ export function useHomeShop({ groceryItems, groceryMasterItems = [], wishlistIte
   const [gImageUrl, setGImageUrl] = useState('');
   const [gFetchingUrl, setGFetchingUrl] = useState(false);
   const [copiedList, setCopiedList] = useState(false);
-  const [shareLinkUrl, setShareLinkUrl] = useState<string | null>(null);
 
   // ---- Wishlist state (Personal or Someone + Member Manager) ----
   const allMembers = useMemo(
@@ -304,25 +305,22 @@ export function useHomeShop({ groceryItems, groceryMasterItems = [], wishlistIte
     URL.revokeObjectURL(url);
   };
 
-  const handleShareChecklistLink = async () => {
-    const actionable =
-      gFilter === 'all'
-        ? groceryItems.filter((i) => i.stockStatus === 'out_of_stock' || i.stockStatus === 'running_low')
-        : filteredGrocery;
-    const list = actionable.length > 0 ? actionable : filteredGrocery.length > 0 ? filteredGrocery : groceryItems;
-    if (list.length === 0) {
-      onNotify('Add items before creating a shopping checklist link.');
-      return;
-    }
-    const url = buildShareableChecklistUrl(list, `Shopping Checklist (${todayIsoDate()})`);
-    setShareLinkUrl(url);
-    try {
-      await navigator.clipboard.writeText(url);
-      onNotify(`Created & copied checklist link for ${list.length} item(s)!`);
-    } catch {
-      onNotify(`Checklist link ready for ${list.length} item(s) — copy or open below.`);
-    }
-  };
+  const {
+    effectiveShareUrl,
+    effectiveShareMode,
+    shareBusy,
+    handleShareChecklistLink,
+    handleStopSharingShopLink,
+    dismissShareBanner,
+  } = useSharedShopLink({
+    groceryItems,
+    filteredGrocery,
+    gFilter,
+    activeShareShopId,
+    onSaveActiveShareShopId,
+    onSaveGrocery,
+    onNotify,
+  });
 
   const handleExportShoppingExcelCsv = () => {
     const list = filteredGrocery.length > 0 ? filteredGrocery : groceryItems;
@@ -522,11 +520,11 @@ export function useHomeShop({ groceryItems, groceryMasterItems = [], wishlistIte
     let total = checkedTotal;
     if (total <= 0) {
       const entered = await orbitPrompt({
-        title: 'Log Grocery Checkout',
-        message: 'Enter total grocery bill amount to record in Finances (or leave blank to skip):',
-        defaultValue: '500',
-        placeholder: 'e.g. 500',
-        confirmLabel: 'Continue',
+        title: 'Record Shopping Spend',
+        message: 'Enter total amount spent on this trip to record in Finances (or Skip to just mark items In stock):',
+        defaultValue: '',
+        placeholder: 'e.g. 1250',
+        confirmLabel: 'Save Spend',
         cancelLabel: 'Skip',
         inputType: 'number',
       });
@@ -537,7 +535,7 @@ export function useHomeShop({ groceryItems, groceryMasterItems = [], wishlistIte
         amount: total,
         category: 'Food',
         subCategory: 'Grocery',
-        notes: `Shopping Checkout (${checkedItems.map((i) => i.name).slice(0, 5).join(', ')}${checkedItems.length > 5 ? '...' : ''})`,
+        notes: `Shopping Trip (${checkedItems.map((i) => i.name).slice(0, 5).join(', ')}${checkedItems.length > 5 ? '...' : ''})`,
       });
     }
     onSaveGrocery(
@@ -553,7 +551,7 @@ export function useHomeShop({ groceryItems, groceryMasterItems = [], wishlistIte
           : i
       )
     );
-    onNotify(`Moved ${checkedItems.length} bought item(s) to In Pantry${total > 0 ? ` & logged ${formatINR(total)} to Finances!` : '!'}`);
+    onNotify(`Moved ${checkedItems.length} purchased item(s) to In stock${total > 0 ? ` & recorded ${formatINR(total)} in Finances!` : '!'}`);
   };
 
   // ---- Wishlist Handlers ----
@@ -801,8 +799,10 @@ export function useHomeShop({ groceryItems, groceryMasterItems = [], wishlistIte
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   };
   return {
+    activeShareShopId,
     allMembers,
     checkedItems,
+    checkedTotal,
     clCat,
     clQuickAdd,
     clRows,
@@ -862,6 +862,11 @@ export function useHomeShop({ groceryItems, groceryMasterItems = [], wishlistIte
     handleSaveWishlistItem,
     handleSendMissingIngredientsToGrocery,
     handleShareChecklistLink,
+    handleStopSharingShopLink,
+    dismissShareBanner,
+    effectiveShareMode,
+    effectiveShareUrl,
+    shareBusy,
     masterKeySet,
     newMemberName,
     onCreateFinanceGoal,
@@ -922,7 +927,6 @@ export function useHomeShop({ groceryItems, groceryMasterItems = [], wishlistIte
     setRPrep,
     setRServings,
     setRSteps,
-    setShareLinkUrl,
     setShowMemberMgr,
     setSubTab,
     setWCat,
@@ -933,7 +937,6 @@ export function useHomeShop({ groceryItems, groceryMasterItems = [], wishlistIte
     setWNotes,
     setWPrice,
     setWPriority,
-    shareLinkUrl,
     showMemberMgr,
     startEditGrocery,
     startEditRecipe,

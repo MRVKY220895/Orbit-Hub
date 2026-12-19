@@ -312,7 +312,19 @@ export async function restoreCompleteOrbitSnapshot(
         if (existing) {
           const existingTs = new Date(existing.updatedAt || 0).getTime();
           const incomingTs = new Date(row.updatedAt || 0).getTime();
-          if (existingTs > incomingTs) continue;
+          const existingHasData =
+            existing.payload &&
+            typeof existing.payload === 'object' &&
+            Object.values(existing.payload as Record<string, unknown>).some(
+              (v) => Array.isArray(v) && v.length > 0
+            );
+          const incomingHasData =
+            row.payload &&
+            typeof row.payload === 'object' &&
+            Object.values(row.payload as Record<string, unknown>).some(
+              (v) => Array.isArray(v) && v.length > 0
+            );
+          if (existingTs > incomingTs && !(incomingHasData && !existingHasData)) continue;
         }
       }
       await db.put('microApps', row);

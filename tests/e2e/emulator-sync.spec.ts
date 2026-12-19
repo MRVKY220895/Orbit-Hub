@@ -184,5 +184,90 @@ test.describe('Authenticated CRUD + Firebase Emulator E2E Sync', () => {
       { headers: { Authorization: `Bearer ${userB.idToken}` } }
     );
     expect(unauthorizedListRes.status).toBe(403);
+
+    // ===== SECURITY: /sharedShopLists/{shortId} CAPABILITY-LINK RULES =====
+    const shortId = `Ab3kL9mQ`;
+    const shopDocUrl = `${FIRESTORE_EMULATOR}/v1/projects/${PROJECT_ID}/databases/(default)/documents/sharedShopLists/${shortId}`;
+    const shopColUrl = `${FIRESTORE_EMULATOR}/v1/projects/${PROJECT_ID}/databases/(default)/documents/sharedShopLists`;
+
+    // Owner creates short shopping list
+    const shopCreateRes = await fetch(shopDocUrl, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userA.idToken}` },
+      body: JSON.stringify({
+        fields: {
+          ownerUid: { stringValue: userA.uid },
+          title: { stringValue: 'Weekend Shop' },
+          currency: { stringValue: 'INR' },
+          createdAt: { stringValue: '2026-12-19' },
+          updatedAt: { stringValue: new Date().toISOString() },
+          items: { arrayValue: { values: [] } },
+        },
+      }),
+    });
+    expect(shopCreateRes.status).toBe(200);
+
+    // Unauthenticated list enumeration must be denied (403)
+    const shopListRes = await fetch(shopColUrl);
+    expect(shopListRes.status).toBe(403);
+
+    // Unauthenticated capability-link GET allowed (200)
+    const shopGetRes = await fetch(shopDocUrl);
+    expect(shopGetRes.status).toBe(200);
+
+    // Unauthenticated bounded PATCH of items + updatedAt allowed (200)
+    const shopPatchRes = await fetch(
+      `${shopDocUrl}?updateMask.fieldPaths=items&updateMask.fieldPaths=updatedAt`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fields: {
+            updatedAt: { stringValue: new Date().toISOString() },
+            items: {
+              arrayValue: {
+                values: [
+                  {
+                    mapValue: {
+                      fields: {
+                        id: { stringValue: 'it1' },
+                        n: { stringValue: 'Rice' },
+                        q: { stringValue: '5 kg' },
+                        c: { stringValue: 'Food' },
+                        p: { doubleValue: 320 },
+                        d: { booleanValue: true },
+                      },
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        }),
+      }
+    );
+    expect(shopPatchRes.status).toBe(200);
+
+    // Tampering with ownerUid must be denied (403)
+    const tamperOwnerRes = await fetch(`${shopDocUrl}?updateMask.fieldPaths=ownerUid`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields: { ownerUid: { stringValue: userB.uid } } }),
+    });
+    expect(tamperOwnerRes.status).toBe(403);
+
+    // Other user / unauthenticated cannot delete (403)
+    const unauthDelRes = await fetch(shopDocUrl, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${userB.idToken}` },
+    });
+    expect(unauthDelRes.status).toBe(403);
+
+    // Owner delete succeeds (200)
+    const ownerDelRes = await fetch(shopDocUrl, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${userA.idToken}` },
+    });
+    expect(ownerDelRes.status).toBe(200);
   });
 });

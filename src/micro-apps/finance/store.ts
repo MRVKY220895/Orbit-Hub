@@ -416,10 +416,9 @@ export async function loadFinanceDB(
     return existing;
   }
 
-  // Brand-new profile: start 100% blank and clean!
-  const clean = createEmptyFinanceDB(profileName, currency);
-  await saveMicroAppData(profileId, FINANCE_APP_ID, clean);
-  return clean;
+  // Brand-new profile: return a blank in-memory shell without stamping/persisting
+  // a newer timestamp that could block incoming cloud deltas during initial sync.
+  return createEmptyFinanceDB(profileName, currency);
 }
 
 export async function saveFinanceDB(profileId: string, db: FinanceDatabase): Promise<FinanceDatabase> {

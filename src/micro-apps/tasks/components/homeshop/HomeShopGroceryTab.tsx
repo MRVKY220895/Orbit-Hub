@@ -32,13 +32,19 @@ import { GROCERY_CATS, STOCK_META, STOCK_ORDER, formatINR } from './homeShopMeta
 import { GROCERY_QTY_UNITS, formatQuantifiedQty, parseQuantifiedQty, todayIsoDate } from './groceryMaster';
 import { GroceryBulkEditTable } from './GroceryBulkEditTable';
 import { GroceryMasterImportModal } from './GroceryMasterImportModal';
+import { GroceryShareBanner } from './GroceryShareBanner';
 import type { HomeShopController } from './useHomeShop';
 
 export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx }) => {
   const {
+    activeShareShopId,
     checkedItems,
+    checkedTotal,
     copiedList,
+    dismissShareBanner,
     editingGId,
+    effectiveShareMode,
+    effectiveShareUrl,
     filteredGrocery,
     gBulkMode,
     gCat,
@@ -71,7 +77,9 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
     handleSaveBulkEdit,
     handleSaveGroceryItem,
     handleShareChecklistLink,
+    handleStopSharingShopLink,
     masterKeySet,
+    onNotify,
     onSaveGrocery,
     resetGroceryForm,
     setGBulkMode,
@@ -88,8 +96,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
     setGSearch,
     setGStock,
     setGViewMode,
-    setShareLinkUrl,
-    shareLinkUrl,
+    shareBusy,
     startEditGrocery,
     subTab,
   } = ctx;
@@ -217,10 +224,11 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                 <button
                   type="button"
                   onClick={handleCheckoutCheckedToFinance}
+                  title="Optionally record total spent in Finances and move purchased items to In stock"
                   className="px-2.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold flex items-center gap-1 cursor-pointer"
                 >
                   <ArrowUpRight className="w-3.5 h-3.5" />
-                  Checkout ({checkedItems.length})
+                  {checkedTotal > 0 ? `Record Spend (${formatINR(checkedTotal)})` : `Record Spend (${checkedItems.length})`}
                 </button>
               )}
 
@@ -333,11 +341,12 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                     <button
                       type="button"
                       role="menuitem"
-                      onClick={() => runMenuAction(handleShareChecklistLink)}
-                      className="w-full px-2.5 py-1.5 rounded-xl hover:bg-cyan-500/15 text-cyan-300 font-semibold flex items-center gap-2 text-left cursor-pointer"
+                      disabled={shareBusy}
+                      onClick={() => runMenuAction(() => { void handleShareChecklistLink(); })}
+                      className="w-full px-2.5 py-1.5 rounded-xl hover:bg-cyan-500/15 text-cyan-300 font-semibold flex items-center gap-2 text-left cursor-pointer disabled:opacity-50"
                     >
                       <Share2 className="w-3.5 h-3.5 shrink-0" />
-                      Create Checklist Page Link
+                      {activeShareShopId ? 'Update Live Checklist Link' : 'Create Live Checklist Link'}
                     </button>
                     <button
                       type="button"
@@ -414,42 +423,17 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
           </div>
 
           {/* Shareable Live Checklist Link Banner */}
-          {shareLinkUrl && (
-            <div className="px-3.5 py-2.5 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex flex-wrap items-center gap-2 text-xs">
-              <Share2 className="w-4 h-4 text-cyan-300 shrink-0" />
-              <span className="font-semibold text-cyan-200">Shopping Checklist Page Link ready:</span>
-              <input
-                readOnly
-                value={shareLinkUrl}
-                onFocus={(e) => e.currentTarget.select()}
-                className="flex-1 min-w-[200px] px-2.5 py-1 rounded-lg bg-orbit-bg border border-white/10 text-[11px] font-mono text-slate-200"
-              />
-              <a
-                href={shareLinkUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="px-3 py-1 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-[11px] inline-flex items-center gap-1"
-              >
-                <ExternalLink className="w-3 h-3" /> Open Page
-              </a>
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard?.writeText(shareLinkUrl).catch(() => {});
-                }}
-                className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-slate-100 font-semibold text-[11px] cursor-pointer"
-              >
-                Copy
-              </button>
-              <button
-                type="button"
-                onClick={() => setShareLinkUrl(null)}
-                className="p-1 text-slate-400 hover:text-white cursor-pointer"
-                aria-label="Dismiss link"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
+          {effectiveShareUrl && (
+            <GroceryShareBanner
+              url={effectiveShareUrl}
+              mode={effectiveShareMode}
+              isLiveActive={Boolean(activeShareShopId)}
+              onCopy={() => {
+                navigator.clipboard?.writeText(effectiveShareUrl).then(() => onNotify('Copied link!')).catch(() => {});
+              }}
+              onStop={() => { void handleStopSharingShopLink(); }}
+              onDismiss={dismissShareBanner}
+            />
           )}
 
           {/* COLLAPSIBLE ADD / EDIT ITEM PANEL */}
@@ -623,8 +607,9 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                 <thead className="bg-orbit-sidebar border-b border-white/10 text-[10px] uppercase tracking-wide text-slate-300">
                   <tr>
                     <th className="py-2.5 px-3 w-8" />
-                    <th className="py-2.5 px-2 min-w-[180px]">Item</th>
+                    <th className="py-2.5 px-2 min-w-[160px]">Item</th>
                     <th className="py-2.5 px-2 w-40">Quantity</th>
+                    <th className="py-2.5 px-2 w-24">Price</th>
                     <th className="py-2.5 px-2 w-32">Category</th>
                     <th className="py-2.5 px-2 w-36">Pantry Status</th>
                     <th className="py-2.5 px-2 w-36">Last checked on</th>
@@ -699,11 +684,6 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                                 <Star className="w-3 h-3 fill-amber-400/40" />
                               </span>
                             )}
-                            {item.estPrice ? (
-                              <span className="text-[10px] text-emerald-300 font-mono shrink-0">
-                                {formatINR(item.estPrice)}
-                              </span>
-                            ) : null}
                           </div>
                         </td>
 
@@ -747,6 +727,29 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                                 </option>
                               ))}
                             </select>
+                          </div>
+                        </td>
+
+                        {/* Inline Price (synced live with /shop.html) */}
+                        <td className="py-1.5 px-2">
+                          <div className="flex items-center gap-0.5">
+                            <span className="text-[10px] text-slate-500">{getCurrencySymbol()}</span>
+                            <input
+                              type="number"
+                              min="0"
+                              step="any"
+                              value={item.estPrice ?? ''}
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                const nextPrice = raw === '' ? undefined : Number(raw);
+                                handleInlinePatchGrocery(item.id, {
+                                  estPrice: nextPrice && nextPrice > 0 ? nextPrice : undefined,
+                                });
+                              }}
+                              placeholder="—"
+                              aria-label={`Price for ${item.name}`}
+                              className="w-16 px-1.5 py-1 rounded-lg bg-transparent hover:bg-orbit-bg focus:bg-orbit-bg border border-transparent hover:border-white/10 focus:border-emerald-500/50 text-xs font-mono text-emerald-300 focus:outline-none"
+                            />
                           </div>
                         </td>
 

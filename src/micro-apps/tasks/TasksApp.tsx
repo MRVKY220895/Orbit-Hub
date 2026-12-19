@@ -869,6 +869,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
             initialSubTab={tab === 'checklists' ? 'checklists' : 'grocery'}
             groceryItems={db.groceryItems || []}
             groceryMasterItems={db.groceryMasterItems || []}
+            activeShareShopId={db.activeShareShopId}
             wishlistItems={db.wishlistItems || []}
             wishlistMembers={db.wishlistMembers || []}
             recipes={db.recipes || []}
@@ -876,6 +877,9 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
             onSaveGrocery={(groceryItems) => persistPatch((curr) => ({ ...curr, groceryItems }))}
             onSaveGroceryMaster={(groceryMasterItems) =>
               persistPatch((curr) => ({ ...curr, groceryMasterItems }))
+            }
+            onSaveActiveShareShopId={(activeShareShopId) =>
+              persistPatch((curr) => ({ ...curr, activeShareShopId }))
             }
             onSaveWishlist={(wishlistItems) => persistPatch((curr) => ({ ...curr, wishlistItems }))}
             onSaveWishlistMembers={(wishlistMembers) =>

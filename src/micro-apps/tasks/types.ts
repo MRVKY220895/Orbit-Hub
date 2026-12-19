@@ -335,6 +335,8 @@ export interface TasksDatabase {
   groceryItems?: GroceryPantryItem[];
   /** Saved reusable household Master Sheet baseline (default items & quantities) */
   groceryMasterItems?: GroceryPantryItem[];
+  /** Active short-link ID synced with /shop.html#s=<id> */
+  activeShareShopId?: string;
   /** Long-term things to buy wishlist */
   wishlistItems?: WishlistItem[];
   /** Custom members for Wishlist (in addition to 'Personal') */
