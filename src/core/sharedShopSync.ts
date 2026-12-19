@@ -59,7 +59,7 @@ function getWebOrigin(): string {
 }
 
 export function buildShortShopUrl(shortId: string): string {
-  return `${getWebOrigin()}/shop.html#s=${shortId}`;
+  return `${getWebOrigin()}/shop.html?v=2#s=${shortId}`;
 }
 
 export function toSharedShopItems(items: GroceryPantryItem[]): SharedShopItem[] {
@@ -148,7 +148,7 @@ export async function buildCompressedOfflineUrl(
       let bin = '';
       for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
       const b64url = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-      return `${getWebOrigin()}/shop.html#z=${b64url}`;
+      return `${getWebOrigin()}/shop.html?v=2#z=${b64url}`;
     }
   } catch (err) {
     logDiagnostic('sharedShop.compress', err);
@@ -156,7 +156,7 @@ export async function buildCompressedOfflineUrl(
   let bin = '';
   for (let i = 0; i < encoded.length; i++) bin += String.fromCharCode(encoded[i]);
   const b64url = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  return `${getWebOrigin()}/shop.html#list=${b64url}`;
+  return `${getWebOrigin()}/shop.html?v=2#list=${b64url}`;
 }
 
 export function mergeSharedItemsIntoPantry(

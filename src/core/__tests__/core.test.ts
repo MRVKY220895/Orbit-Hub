@@ -494,16 +494,16 @@ describe('Grocery Master Sheet Parser, Quantified Qty & Shareable Checklist', ()
     expect(added[2].name).toBe('Ghee');
 
     const url = buildShareableChecklistUrl(added, 'Weekend Shop');
-    expect(url).toContain('/shop.html#list=');
+    expect(url).toMatch(/\/shop\.html(\?v=\d+)?#list=/);
     const shopHtml = readFileSync(resolve(process.cwd(), 'public/shop.html'), 'utf8');
-    expect(shopHtml).toContain('<script src="./shop.js" defer></script>');
+    expect(shopHtml).toMatch(/<script src="\.\/shop\.js(\?v=[\d.]+)?" defer><\/script>/);
     expect(countModulePayloadRecords({ groceryItems: active, groceryMasterItems: master })).toBe(4);
   });
 
   it('creates unguessable short shopping IDs and merges phone edits, prices, and new items cleanly', () => {
     const id = generateShortShopId(8);
     expect(id).toMatch(/^[A-Za-z0-9]{8}$/);
-    expect(buildShortShopUrl(id)).toMatch(/\/shop\.html#s=[A-Za-z0-9]{8}$/);
+    expect(buildShortShopUrl(id)).toMatch(/\/shop\.html\?v=\d+#s=[A-Za-z0-9]{8}$/);
 
     const seeded = seedToGroceryItems().slice(0, 2);
     const shared = toSharedShopItems(seeded);

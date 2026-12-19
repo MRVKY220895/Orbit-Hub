@@ -285,8 +285,9 @@
           rebuildCategories();
           render();
         })
-        .catch(function () {
-          setSyncUi('err', state.items.length > 0 ? 'Offline — showing saved list' : 'List not found or deleted');
+        .catch(function (err) {
+          var reason = err && err.message ? ' (' + err.message + ')' : '';
+          setSyncUi('err', state.items.length > 0 ? 'Offline — showing saved list' : 'List unavailable' + reason);
           rebuildCategories();
           render();
         });
@@ -322,7 +323,8 @@
             rebuildCategories();
             render();
           })
-          .catch(function () {
+          .catch(function (err) {
+            setSyncUi('err', 'Could not decode compact link (' + (err && err.message ? err.message : 'invalid') + ')');
             render();
           });
         return;

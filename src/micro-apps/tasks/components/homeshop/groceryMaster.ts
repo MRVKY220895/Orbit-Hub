@@ -435,5 +435,5 @@ export function buildShareableChecklistUrl(items: GroceryPantryItem[], title = '
     typeof window !== 'undefined' && window.location.protocol.startsWith('http')
       ? window.location.origin
       : 'https://orbit-hub-66a1c.web.app';
-  return `${origin}/shop.html#list=${b64url}`;
+  return `${origin}/shop.html?v=2#list=${b64url}`;
 }
