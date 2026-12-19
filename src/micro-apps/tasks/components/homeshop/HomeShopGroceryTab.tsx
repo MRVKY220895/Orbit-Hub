@@ -346,7 +346,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                       className="w-full px-2.5 py-1.5 rounded-xl hover:bg-cyan-500/15 text-cyan-300 font-semibold flex items-center gap-2 text-left cursor-pointer disabled:opacity-50"
                     >
                       <Share2 className="w-3.5 h-3.5 shrink-0" />
-                      {activeShareShopId ? 'Update Live Checklist Link' : 'Create Live Checklist Link'}
+                      {activeShareShopId ? 'Update Live Link (Need to Buy)' : 'Create Live Link (Need to Buy)'}
                     </button>
                     <button
                       type="button"

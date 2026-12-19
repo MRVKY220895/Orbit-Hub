@@ -62,6 +62,10 @@ export function buildShortShopUrl(shortId: string): string {
   return `${getWebOrigin()}/shop.html?v=2#s=${shortId}`;
 }
 
+export function selectNeedToBuyForLink(items: GroceryPantryItem[]): GroceryPantryItem[] {
+  return items.filter((i) => i.stockStatus === 'out_of_stock');
+}
+
 export function toSharedShopItems(items: GroceryPantryItem[]): SharedShopItem[] {
   return items.slice(0, 250).map((it) => {
     const pq =

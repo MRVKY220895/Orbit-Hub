@@ -314,8 +314,6 @@ export function useHomeShop({ groceryItems, groceryMasterItems = [], activeShare
     dismissShareBanner,
   } = useSharedShopLink({
     groceryItems,
-    filteredGrocery,
-    gFilter,
     activeShareShopId,
     onSaveActiveShareShopId,
     onSaveGrocery,

@@ -4,6 +4,7 @@ import {
   deleteSharedShopList,
   mergeSharedItemsIntoPantry,
   publishSharedShopList,
+  selectNeedToBuyForLink,
   subscribeSharedShopList,
 } from '../../../../core/sharedShopSync';
 import type { GroceryPantryItem } from '../../types';
@@ -11,8 +12,6 @@ import { todayIsoDate } from './groceryMaster';
 
 interface UseSharedShopLinkArgs {
   groceryItems: GroceryPantryItem[];
-  filteredGrocery: GroceryPantryItem[];
-  gFilter: string;
   activeShareShopId?: string;
   onSaveActiveShareShopId?: (shortId: string | undefined) => void;
   onSaveGrocery: (items: GroceryPantryItem[]) => void;
@@ -21,8 +20,6 @@ interface UseSharedShopLinkArgs {
 
 export function useSharedShopLink({
   groceryItems,
-  filteredGrocery,
-  gFilter,
   activeShareShopId,
   onSaveActiveShareShopId,
   onSaveGrocery,
@@ -57,27 +54,16 @@ export function useSharedShopLink({
     shareLinkMode || (activeShareShopId ? 'cloud' : null);
 
   const handleShareChecklistLink = async () => {
-    const actionable =
-      gFilter === 'all'
-        ? groceryItems.filter(
-            (i) => i.stockStatus === 'out_of_stock' || i.stockStatus === 'running_low'
-          )
-        : filteredGrocery;
-    const list =
-      actionable.length > 0
-        ? actionable
-        : filteredGrocery.length > 0
-        ? filteredGrocery
-        : groceryItems;
+    const list = selectNeedToBuyForLink(groceryItems);
     if (list.length === 0) {
-      onNotify('Add items before creating a shopping checklist link.');
+      onNotify('No items are marked "Need to Buy". Change an item status to Need to Buy first.');
       return;
     }
     setShareBusy(true);
     try {
       const res = await publishSharedShopList(
         list,
-        `Shopping (${todayIsoDate()})`,
+        `Need to Buy (${todayIsoDate()})`,
         activeShareShopId
       );
       setShareLinkUrl(res.url);
@@ -89,11 +75,11 @@ export function useSharedShopLink({
         await navigator.clipboard.writeText(res.url);
         onNotify(
           res.mode === 'cloud'
-            ? `Live short link copied for ${list.length} item(s) — phone edits sync back here!`
-            : `Compact offline link copied for ${list.length} item(s) (sign in for live sync).`
+            ? `Live link copied with ${list.length} "Need to Buy" item(s) — phone edits sync back here!`
+            : `Compact offline link copied with ${list.length} "Need to Buy" item(s).`
         );
       } catch {
-        onNotify(`Checklist link ready for ${list.length} item(s) — copy or open below.`);
+        onNotify(`Link ready with ${list.length} "Need to Buy" item(s) — copy or open below.`);
       }
     } finally {
       setShareBusy(false);

@@ -34,6 +34,7 @@ import {
   buildShortShopUrl,
   generateShortShopId,
   mergeSharedItemsIntoPantry,
+  selectNeedToBuyForLink,
   toSharedShopItems,
 } from '../sharedShopSync';
 import {
@@ -540,5 +541,15 @@ describe('Grocery Master Sheet Parser, Quantified Qty & Shareable Checklist', ()
     const clearedFirst = afterClear.next.find((x) => x.id === seeded[0].id)!;
     expect(clearedFirst.estPrice).toBeUndefined();
     expect(clearedFirst.stockStatus).toBe('out_of_stock');
+
+    // Only items with stockStatus === 'out_of_stock' ("Need to Buy") are included in the shared link
+    const mixed = [
+      { ...seeded[0], id: 'm1', name: 'Buy Me', stockStatus: 'out_of_stock' as const },
+      { ...seeded[0], id: 'm2', name: 'Check Me', stockStatus: 'need_to_check' as const },
+      { ...seeded[0], id: 'm3', name: 'Have It', stockStatus: 'in_pantry' as const },
+      { ...seeded[0], id: 'm4', name: 'Running Low', stockStatus: 'running_low' as const },
+      { ...seeded[0], id: 'm5', name: 'Skip Me', stockStatus: 'not_required' as const },
+    ];
+    expect(selectNeedToBuyForLink(mixed).map((i) => i.name)).toEqual(['Buy Me']);
   });
 });
