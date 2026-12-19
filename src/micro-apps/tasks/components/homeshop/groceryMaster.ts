@@ -1,4 +1,9 @@
-import type { GroceryCategory, GroceryPantryItem, PantryStockStatus } from '../../types';
+import type {
+  GroceryCategory,
+  GroceryPantryItem,
+  GroceryQtyUnit,
+  PantryStockStatus,
+} from '../../types';
 
 export const GROCERY_CATS: GroceryCategory[] = [
   'Food',
@@ -13,11 +18,25 @@ export const GROCERY_CATS: GroceryCategory[] = [
   'Other',
 ];
 
+export const GROCERY_QTY_UNITS: Array<{ value: GroceryQtyUnit; label: string }> = [
+  { value: '', label: 'Unit' },
+  { value: 'kg', label: 'kg' },
+  { value: 'g', label: 'g' },
+  { value: 'L', label: 'L' },
+  { value: 'ml', label: 'ml' },
+  { value: 'nos', label: 'nos' },
+  { value: 'pkt', label: 'pkt' },
+  { value: 'doz', label: 'doz' },
+  { value: 'btl', label: 'btl' },
+  { value: 'box', label: 'box' },
+  { value: 'bag', label: 'bag' },
+];
+
 export const STOCK_ORDER: PantryStockStatus[] = [
   'need_to_check',
+  'in_pantry',
   'out_of_stock',
   'running_low',
-  'in_pantry',
   'not_required',
 ];
 
@@ -52,71 +71,17 @@ export interface MasterSeedRow {
   lastCheckedOn?: string;
 }
 
-/** Exact 63-item household Master Sheet template (Food + Non Food). */
-export const DEFAULT_MASTER_GROCERY_SEED: MasterSeedRow[] = [
-  { name: 'Ulutham parupu', qty: '5KG', category: 'Food', stockStatus: 'need_to_check' },
-  { name: 'Kadala parupu', qty: '2Kg', category: 'Food', stockStatus: 'in_pantry' },
-  { name: 'Thoram parupu', qty: '2Kg', category: 'Food', stockStatus: 'in_pantry' },
-  { name: 'Siru parupu', qty: '2Kg', category: 'Food', stockStatus: 'in_pantry' },
-  { name: 'Oil', qty: '13LTR', category: 'Food', stockStatus: 'in_pantry' },
-  { name: 'Uppu', qty: '3 Packet', category: 'Food', stockStatus: 'in_pantry' },
-  { name: 'Manjal tool', qty: '400 gm', category: 'Food', stockStatus: 'in_pantry' },
-  { name: 'Thani milagai thool', qty: '1/2 kg', category: 'Food', stockStatus: 'in_pantry' },
-  { name: 'Chiken masala', qty: '100 grm', category: 'Food', stockStatus: 'in_pantry' },
-  { name: 'Mutton masala', qty: '100 gm', category: 'Food', stockStatus: 'in_pantry' },
-  { name: 'Kari masal', qty: '100 grm', category: 'Food', stockStatus: 'in_pantry' },
-  { name: 'Briyani masala', qty: '100 grm', category: 'Food', stockStatus: 'out_of_stock' },
-  { name: 'kadugu', qty: '1/4 kg', category: 'Food', stockStatus: 'out_of_stock' },
-  { name: 'Seeragam', qty: '1/2 kg', category: 'Food', stockStatus: 'out_of_stock' },
-  { name: 'Soombu', qty: '100 gm', category: 'Food', stockStatus: 'out_of_stock' },
-  { name: 'venthayam', qty: '100 gm', category: 'Food', stockStatus: 'out_of_stock' },
-  { name: 'kasakasaka', qty: '100 gm', category: 'Food', stockStatus: 'out_of_stock' },
-  { name: 'Elakai', qty: '100 gm', category: 'Food', stockStatus: 'out_of_stock' },
-  { name: 'milagu', qty: '1/2 kg', category: 'Food', stockStatus: 'out_of_stock' },
-  { name: 'Puli', qty: '2KG', category: 'Food', stockStatus: 'out_of_stock' },
-  { name: 'Perungayam', qty: '1/4 kg', category: 'Food', stockStatus: 'out_of_stock' },
-  { name: 'Kondakadalai', qty: '2Kg', category: 'Food', stockStatus: 'not_required' },
-  { name: 'Mocha kottai', qty: '1KG', category: 'Food', stockStatus: 'not_required' },
-  { name: 'Pattani', qty: '1kg', category: 'Food', stockStatus: 'not_required' },
-  { name: 'Kaaramani', qty: '1KG', category: 'Food', stockStatus: 'not_required' },
-  { name: 'Udachakadalai', qty: '1 Kg', category: 'Food', stockStatus: 'not_required' },
-  { name: 'Verkadalai', qty: '1 kg', category: 'Food', stockStatus: 'not_required' },
-  { name: 'Kaanja milagai', qty: '1Kg', category: 'Food', stockStatus: 'not_required' },
-  { name: 'Poondu', qty: '2Kg', category: 'Food', stockStatus: 'not_required' },
-  { name: 'Tea thool', qty: '1 Kg', category: 'Food', stockStatus: 'not_required' },
-  { name: 'Sugar', qty: '3Kg', category: 'Food', stockStatus: 'need_to_check' },
-  { name: 'Idili milaga podi', qty: '400 gm', category: 'Food', stockStatus: 'need_to_check' },
-  { name: 'Saambar podi', qty: '200 gm', category: 'Food', stockStatus: 'need_to_check' },
-  { name: 'idili arisi', qty: '5Kg', category: 'Food', stockStatus: 'need_to_check' },
-  { name: 'Biriyani arisi', qty: '10 KG', category: 'Food', stockStatus: 'need_to_check' },
-  { name: 'saapadu arisi', qty: '25 Kg', category: 'Food', stockStatus: 'need_to_check' },
-  { name: 'pachcha arisi', qty: '2Kg', category: 'Food', stockStatus: 'need_to_check' },
-  { name: 'Rava', qty: '2Kg', category: 'Food', stockStatus: 'need_to_check' },
-  { name: 'Kothuma ,maavu', qty: '2Kg', category: 'Food', stockStatus: 'need_to_check' },
-  { name: 'Magi', qty: '1 packet', category: 'Food', stockStatus: 'need_to_check' },
-  { name: 'semiya', qty: '2 pck', category: 'Food', stockStatus: 'need_to_check' },
-  { name: 'arisi maavu', qty: '1kg', category: 'Food', stockStatus: 'need_to_check' },
-  { name: 'Nala Ennai (Mantra)', qty: '0.5 kg', category: 'Food', stockStatus: 'need_to_check' },
-  { name: 'Pril', qty: '3Ltr', category: 'Non Food', stockStatus: 'need_to_check' },
-  { name: 'Sabeena', qty: '1 KG', category: 'Non Food', stockStatus: 'need_to_check' },
-  { name: 'Stainless scrub', qty: '6 number', category: 'Non Food', stockStatus: 'need_to_check' },
-  { name: 'plastic scrub', qty: '6 number', category: 'Non Food', stockStatus: 'need_to_check' },
-  { name: 'Lizol', qty: '2Ltr', category: 'Non Food', stockStatus: 'need_to_check' },
-  { name: 'Ariel', qty: '6Ltr', category: 'Non Food', stockStatus: 'need_to_check' },
-  { name: 'paste', qty: '4 (100 grm)', category: 'Non Food', stockStatus: 'need_to_check' },
-  { name: 'medimix', qty: '6', category: 'Non Food', stockStatus: 'need_to_check' },
-  { name: 'liril', qty: '3', category: 'Non Food', stockStatus: 'need_to_check' },
-  { name: 'brush', qty: '6', category: 'Non Food', stockStatus: 'need_to_check' },
-  { name: 'handwash', qty: '4', category: 'Non Food', stockStatus: 'need_to_check' },
-  { name: 'detol', qty: '2', category: 'Non Food', stockStatus: 'need_to_check' },
-  { name: 'harpic', qty: '1', category: 'Non Food', stockStatus: 'need_to_check' },
-  { name: 'shampooi', qty: '3 dozen', category: 'Non Food', stockStatus: 'need_to_check' },
-  { name: 'thuni soap', qty: '3', category: 'Non Food', stockStatus: 'need_to_check' },
-  { name: 'Garbage bag', qty: '', category: 'Non Food', stockStatus: 'need_to_check' },
-  { name: 'Othubatththi', qty: '', category: 'Non Food', stockStatus: 'need_to_check' },
-  { name: 'Tissue', qty: '', category: 'Non Food', stockStatus: 'need_to_check' },
-  { name: 'karpuram', qty: '', category: 'Non Food', stockStatus: 'need_to_check' },
-  { name: 'thiri', qty: '', category: 'Non Food', stockStatus: 'need_to_check' },
+/**
+ * Neutral, universal 6-row starter template for any new Orbit Hub user.
+ * No personal household lists are hardcoded into the app bundle.
+ */
+export const GENERIC_MASTER_TEMPLATE_ROWS: MasterSeedRow[] = [
+  { name: 'Rice', qty: '5 kg', category: 'Food', stockStatus: 'need_to_check' },
+  { name: 'Lentils / Dal', qty: '1 kg', category: 'Food', stockStatus: 'in_pantry' },
+  { name: 'Cooking Oil', qty: '2 L', category: 'Food', stockStatus: 'need_to_check' },
+  { name: 'Sugar', qty: '1 kg', category: 'Food', stockStatus: 'running_low' },
+  { name: 'Dish Soap', qty: '1 btl', category: 'Non Food', stockStatus: 'out_of_stock' },
+  { name: 'Garbage Bags', qty: '', category: 'Non Food', stockStatus: 'not_required' },
 ];
 
 export function todayIsoDate(): string {
@@ -125,6 +90,81 @@ export function todayIsoDate(): string {
 
 export function normalizeGroceryKey(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+export function formatQuantifiedQty(qtyValue?: number, qtyUnit?: GroceryQtyUnit, fallbackQty = ''): string {
+  if (qtyValue !== undefined && Number.isFinite(qtyValue) && qtyValue > 0) {
+    const cleanNum = Number.isInteger(qtyValue) ? String(qtyValue) : String(Number(qtyValue.toFixed(3)));
+    return qtyUnit ? `${cleanNum} ${qtyUnit}` : cleanNum;
+  }
+  return fallbackQty.trim();
+}
+
+function mapRawUnitToken(token: string): GroceryQtyUnit {
+  const u = token.trim().toLowerCase().replace(/\.$/, '');
+  if (u === 'kg' || u === 'kgs' || u === 'kilo' || u === 'kilos' || u === 'kilogram') return 'kg';
+  if (u === 'g' || u === 'gm' || u === 'gms' || u === 'grm' || u === 'grms' || u === 'gram' || u === 'grams') return 'g';
+  if (u === 'l' || u === 'lt' || u === 'ltr' || u === 'ltrs' || u === 'liter' || u === 'litre' || u === 'litres') return 'L';
+  if (u === 'ml' || u === 'mls') return 'ml';
+  if (u === 'nos' || u === 'no' || u === 'num' || u === 'number' || u === 'pc' || u === 'pcs' || u === 'piece' || u === 'pieces') return 'nos';
+  if (u === 'pkt' || u === 'pck' || u === 'pack' || u === 'packet' || u === 'packets') return 'pkt';
+  if (u === 'doz' || u === 'dozen' || u === 'dozens') return 'doz';
+  if (u === 'btl' || u === 'bottle' || u === 'bottles') return 'btl';
+  if (u === 'box' || u === 'boxes') return 'box';
+  if (u === 'bag' || u === 'bags') return 'bag';
+  return '';
+}
+
+/**
+ * Parses messy real-world quantity strings ("5KG", "400 gm", "1/2 kg", "13LTR", "6 number", "3 dozen", "")
+ * into unified `{ qtyValue, qtyUnit, qty }`. Preserves compound strings like "4 (100 grm)" verbatim.
+ */
+export function parseQuantifiedQty(raw: string): {
+  qtyValue?: number;
+  qtyUnit: GroceryQtyUnit;
+  qty: string;
+} {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return { qtyValue: undefined, qtyUnit: '', qty: '' };
+
+  // Compound description like "4 (100 grm)" — keep original display string, extract leading count as nos
+  const compoundMatch = trimmed.match(/^(\d+(?:\.\d+)?)\s*\(.+\)$/);
+  if (compoundMatch) {
+    return { qtyValue: Number(compoundMatch[1]), qtyUnit: 'nos', qty: trimmed };
+  }
+
+  // Fractions like "1/2 kg" or "1/4 kg"
+  const fracMatch = trimmed.match(/^(\d+)\s*\/\s*(\d+)\s*([a-zA-Z.]+)?$/);
+  if (fracMatch) {
+    const den = Number(fracMatch[2]);
+    if (den > 0) {
+      const val = Number(fracMatch[1]) / den;
+      const unit = fracMatch[3] ? mapRawUnitToken(fracMatch[3]) : '';
+      return {
+        qtyValue: Number(val.toFixed(3)),
+        qtyUnit: unit,
+        qty: unit ? formatQuantifiedQty(val, unit) : trimmed,
+      };
+    }
+  }
+
+  // Number + optional unit like "5KG", "0.5 kg", "13LTR", "6", "3 dozen"
+  const numUnitMatch = trimmed.match(/^(\d+(?:\.\d+)?)\s*([a-zA-Z.]+)?$/);
+  if (numUnitMatch) {
+    const val = Number(numUnitMatch[1]);
+    const unitRaw = numUnitMatch[2] || '';
+    const unit: GroceryQtyUnit = unitRaw ? mapRawUnitToken(unitRaw) : 'nos';
+    if (unitRaw && !unit) {
+      return { qtyValue: val, qtyUnit: '', qty: trimmed };
+    }
+    return {
+      qtyValue: val,
+      qtyUnit: unit,
+      qty: formatQuantifiedQty(val, unit),
+    };
+  }
+
+  return { qtyValue: undefined, qtyUnit: '', qty: trimmed };
 }
 
 export function normalizePantryStatus(raw: string): PantryStockStatus {
@@ -176,7 +216,6 @@ export function parseGroceryMasterSheetText(rawText: string): GroceryPantryItem[
   const lines = cleaned.split(/\r?\n/).filter((l) => l.trim().length > 0);
   if (lines.length === 0) return [];
 
-  // Detect tab-separated (Excel/Sheets copy-paste) vs CSV
   const firstLine = lines[0];
   const delimiter: ',' | '\t' = firstLine.includes('\t') ? '\t' : ',';
   const firstCols = parseDelimitedLine(firstLine, delimiter).map((h) => h.toLowerCase().trim());
@@ -187,8 +226,7 @@ export function parseGroceryMasterSheetText(rawText: string): GroceryPantryItem[
 
   const findIdx = (patterns: string[], fallback: number): number => {
     if (!looksLikeHeader) return fallback;
-    const hit = firstCols.findIndex((h) => patterns.some((p) => h === p || h.includes(p)));
-    return hit;
+    return firstCols.findIndex((h) => patterns.some((p) => h === p || h.includes(p)));
   };
 
   const hasDoneCol = looksLikeHeader && firstCols[0] === 'done';
@@ -196,6 +234,7 @@ export function parseGroceryMasterSheetText(rawText: string): GroceryPantryItem[
 
   const itemIdx = findIdx(['item', 'name', 'product'], baseOffset);
   const qtyIdx = findIdx(['quantity', 'qty'], baseOffset + 1);
+  const unitIdx = findIdx(['unit'], -1);
   const catIdx = findIdx(['category', 'aisle'], baseOffset + 2);
   const statusIdx = findIdx(['pantry status', 'status'], baseOffset + 3);
   const checkedIdx = findIdx(['last checked', 'checked on', 'checked'], -1);
@@ -215,7 +254,13 @@ export function parseGroceryMasterSheetText(rawText: string): GroceryPantryItem[
     if (!key || seen.has(key)) continue;
     seen.add(key);
 
-    const qty = qtyIdx >= 0 ? (cols[qtyIdx] ?? '').trim() : '';
+    const rawQty = qtyIdx >= 0 ? (cols[qtyIdx] ?? '').trim() : '';
+    const rawUnit = unitIdx >= 0 ? (cols[unitIdx] ?? '').trim() : '';
+    const combinedQty = rawUnit && rawQty && !rawQty.toLowerCase().includes(rawUnit.toLowerCase())
+      ? `${rawQty} ${rawUnit}`
+      : rawQty;
+    const parsedQty = parseQuantifiedQty(combinedQty);
+
     const category = normalizeGroceryCategory(catIdx >= 0 ? cols[catIdx] || '' : 'Food');
     const stockStatus = normalizePantryStatus(statusIdx >= 0 ? cols[statusIdx] || '' : '');
     const lastCheckedOn = checkedIdx >= 0 ? (cols[checkedIdx] || '').trim() || undefined : undefined;
@@ -227,7 +272,9 @@ export function parseGroceryMasterSheetText(rawText: string): GroceryPantryItem[
     items.push({
       id: `groc_${Date.now().toString(36)}_${i}`,
       name: name.trim(),
-      qty,
+      qty: parsedQty.qty,
+      qtyValue: parsedQty.qtyValue,
+      qtyUnit: parsedQty.qtyUnit,
       category,
       stockStatus,
       lastCheckedOn,
@@ -242,24 +289,43 @@ export function parseGroceryMasterSheetText(rawText: string): GroceryPantryItem[
   return items;
 }
 
-export function seedToGroceryItems(seed: MasterSeedRow[] = DEFAULT_MASTER_GROCERY_SEED): GroceryPantryItem[] {
+export function seedToGroceryItems(seed: MasterSeedRow[] = GENERIC_MASTER_TEMPLATE_ROWS): GroceryPantryItem[] {
   const nowIso = new Date().toISOString();
-  return seed.map((row, idx) => ({
-    id: `groc_m_${Date.now().toString(36)}_${idx}`,
-    name: row.name,
-    qty: row.qty,
-    category: row.category,
-    stockStatus: row.stockStatus,
-    lastCheckedOn: row.lastCheckedOn,
-    checked: false,
-    updatedAt: nowIso,
-  }));
+  return seed.map((row, idx) => {
+    const pq = parseQuantifiedQty(row.qty);
+    return {
+      id: `groc_t_${Date.now().toString(36)}_${idx}`,
+      name: row.name,
+      qty: pq.qty,
+      qtyValue: pq.qtyValue,
+      qtyUnit: pq.qtyUnit,
+      category: row.category,
+      stockStatus: row.stockStatus,
+      lastCheckedOn: row.lastCheckedOn,
+      checked: false,
+      updatedAt: nowIso,
+    };
+  });
 }
 
 export function buildMasterSheetCsv(items: GroceryPantryItem[]): string {
   const esc = (v: string | undefined | null) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const header = ['Item', 'Quantity', 'Category', 'Pantry Status', 'Last checked on'];
   const rows = items.map((i) => [
+    i.name,
+    i.qty,
+    i.category,
+    STOCK_META[i.stockStatus].label,
+    i.lastCheckedOn || '',
+  ]);
+  return '\uFEFF' + [header, ...rows].map((r) => r.map(esc).join(',')).join('\r\n');
+}
+
+export function buildChecklistCsv(items: GroceryPantryItem[]): string {
+  const esc = (v: string | number | undefined | null) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const header = ['Done', 'Item', 'Quantity', 'Category', 'Pantry Status', 'Last checked on'];
+  const rows = items.map((i) => [
+    i.checked ? '☑' : '☐',
     i.name,
     i.qty,
     i.category,
@@ -290,6 +356,8 @@ export function upsertItemsByName(
           next[idx] = {
             ...prev,
             qty: inc.qty,
+            qtyValue: inc.qtyValue,
+            qtyUnit: inc.qtyUnit,
             category: inc.category,
             stockStatus: inc.stockStatus,
             lastCheckedOn: inc.lastCheckedOn ?? prev.lastCheckedOn,
@@ -314,11 +382,58 @@ export function resetItemsQuantities(
   masterItems: GroceryPantryItem[],
   targetIds?: Set<string>
 ): GroceryPantryItem[] {
-  const masterQtyMap = new Map(masterItems.map((m) => [normalizeGroceryKey(m.name), m.qty]));
+  const masterMap = new Map(masterItems.map((m) => [normalizeGroceryKey(m.name), m]));
   const nowIso = new Date().toISOString();
   return items.map((item) => {
     if (targetIds && !targetIds.has(item.id)) return item;
-    const nextQty = mode === 'blank' ? '' : masterQtyMap.get(normalizeGroceryKey(item.name)) ?? item.qty;
-    return nextQty === item.qty ? item : { ...item, qty: nextQty, updatedAt: nowIso };
+    if (mode === 'blank') {
+      return item.qty === '' && item.qtyValue === undefined
+        ? item
+        : { ...item, qty: '', qtyValue: undefined, qtyUnit: '', updatedAt: nowIso };
+    }
+    const m = masterMap.get(normalizeGroceryKey(item.name));
+    if (!m) return item;
+    return {
+      ...item,
+      qty: m.qty,
+      qtyValue: m.qtyValue,
+      qtyUnit: m.qtyUnit,
+      updatedAt: nowIso,
+    };
   });
+}
+
+export interface ShareableShopPayload {
+  title: string;
+  createdAt: string;
+  items: Array<{ n: string; q: string; c: string; d?: 1 }>;
+}
+
+/**
+ * Encodes a shopping checklist into a zero-server, privacy-preserving URL hash fragment
+ * (`#list=...` never leaves the browser to the server). Opens cleanly in `/shop.html`.
+ */
+export function buildShareableChecklistUrl(items: GroceryPantryItem[], title = 'Shopping Checklist'): string {
+  const payload: ShareableShopPayload = {
+    title,
+    createdAt: todayIsoDate(),
+    items: items.map((i) => ({
+      n: i.name,
+      q: i.qty,
+      c: i.category,
+      ...(i.checked ? { d: 1 as const } : {}),
+    })),
+  };
+  const json = JSON.stringify(payload);
+  const bytes = new TextEncoder().encode(json);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) {
+    bin += String.fromCharCode(bytes[i]);
+  }
+  const b64url = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const origin =
+    typeof window !== 'undefined' && window.location.protocol.startsWith('http')
+      ? window.location.origin
+      : 'https://orbit-hub-66a1c.web.app';
+  return `${origin}/shop.html#list=${b64url}`;
 }

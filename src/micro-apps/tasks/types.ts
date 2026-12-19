@@ -192,10 +192,28 @@ export type GroceryCategory =
   | 'Personal Care'
   | 'Other';
 
+export type GroceryQtyUnit =
+  | ''
+  | 'kg'
+  | 'g'
+  | 'L'
+  | 'ml'
+  | 'nos'
+  | 'pkt'
+  | 'doz'
+  | 'btl'
+  | 'box'
+  | 'bag';
+
 export interface GroceryPantryItem {
   id: string;
   name: string;
+  /** Formatted quantity string (e.g. "5 kg", "400 g", "6 nos", or "") */
   qty: string;
+  /** Optional numeric quantity for unified quantified tracking */
+  qtyValue?: number;
+  /** Optional standardized unit (kg, g, L, ml, nos, pkt, doz, btl, box, bag) */
+  qtyUnit?: GroceryQtyUnit;
   category: GroceryCategory;
   stockStatus: PantryStockStatus;
   /** YYYY-MM-DD date when pantry status was last checked */

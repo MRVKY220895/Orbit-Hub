@@ -25,10 +25,11 @@ import {
   RefreshCw,
   ChevronDown,
   MoreHorizontal,
+  Share2,
 } from 'lucide-react';
-import type { GroceryPantryItem, PantryStockStatus } from '../../types';
+import type { GroceryCategory, GroceryPantryItem, GroceryQtyUnit, PantryStockStatus } from '../../types';
 import { GROCERY_CATS, STOCK_META, STOCK_ORDER, formatINR } from './homeShopMeta';
-import { todayIsoDate } from './groceryMaster';
+import { GROCERY_QTY_UNITS, formatQuantifiedQty, parseQuantifiedQty, todayIsoDate } from './groceryMaster';
 import { GroceryBulkEditTable } from './GroceryBulkEditTable';
 import { GroceryMasterImportModal } from './GroceryMasterImportModal';
 import type { HomeShopController } from './useHomeShop';
@@ -50,6 +51,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
     gName,
     gPrice,
     gQty,
+    gQtyUnit,
     gSearch,
     gStock,
     gViewMode,
@@ -63,11 +65,12 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
     handleExportMasterCsv,
     handleExportShoppingExcelCsv,
     handleFetchGroceryUrl,
+    handleInlinePatchGrocery,
     handleLoadMasterToPantry,
     handleResetAllQuantities,
     handleSaveBulkEdit,
-    handleSaveCurrentAsMaster,
     handleSaveGroceryItem,
+    handleShareChecklistLink,
     masterKeySet,
     onSaveGrocery,
     resetGroceryForm,
@@ -81,23 +84,26 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
     setGName,
     setGPrice,
     setGQty,
+    setGQtyUnit,
     setGSearch,
     setGStock,
     setGViewMode,
+    setShareLinkUrl,
+    shareLinkUrl,
     startEditGrocery,
     subTab,
   } = ctx;
 
   const [showAddForm, setShowAddForm] = useState(false);
   const [sheetMenuOpen, setSheetMenuOpen] = useState(false);
+  const [editingNameId, setEditingNameId] = useState<string | null>(null);
+  const [editingNameDraft, setEditingNameDraft] = useState('');
   const menuRef = useRef<HTMLDivElement>(null);
 
-  // Auto-open inline form when editing an item
   useEffect(() => {
     if (editingGId) setShowAddForm(true);
   }, [editingGId]);
 
-  // Close Sheet dropdown on outside click or Escape
   useEffect(() => {
     if (!sheetMenuOpen) return;
     const onDown = (e: MouseEvent) => {
@@ -130,13 +136,25 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
     fn();
   };
 
+  const commitInlineName = (item: GroceryPantryItem) => {
+    const trimmed = editingNameDraft.trim();
+    if (trimmed && trimmed !== item.name) {
+      handleInlinePatchGrocery(item.id, { name: trimmed });
+    }
+    setEditingNameId(null);
+  };
+
+  const getItemQtyParts = (item: GroceryPantryItem) =>
+    item.qtyValue !== undefined || item.qtyUnit !== undefined
+      ? { qtyValue: item.qtyValue, qtyUnit: item.qtyUnit || ('' as GroceryQtyUnit) }
+      : parseQuantifiedQty(item.qty);
+
   return (
     <>
       {subTab === 'grocery' && (
         <div className="space-y-3">
           {/* SINGLE CONSOLIDATED TOOLBAR */}
           <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-orbit-card border border-white/8">
-            {/* Left: Status Filter + Category + Search */}
             <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-[240px]">
               {!gBulkMode && (
                 <>
@@ -177,26 +195,23 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                     ))}
                   </select>
                   {groceryMasterItems.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setSheetMenuOpen((v) => !v)}
-                      title="Open Master Sheet options"
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500/12 border border-amber-500/25 text-amber-300 text-[11px] font-semibold cursor-pointer hover:bg-amber-500/20"
+                    <span
+                      title="Items saved in your reusable Master List"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500/12 border border-amber-500/25 text-amber-300 text-[11px] font-semibold"
                     >
                       <Star className="w-3 h-3 fill-amber-400/35" />
                       {groceryMasterItems.length} Master
-                    </button>
+                    </span>
                   )}
                 </>
               )}
               {gBulkMode && (
                 <span className="text-xs font-bold text-emerald-300 px-1">
-                  Editing spreadsheet view — click Save All Changes when done
+                  Bulk spreadsheet mode — select rows for batch actions
                 </span>
               )}
             </div>
 
-            {/* Right: Only 4 Clean Consolidated Controls */}
             <div className="flex items-center gap-1.5 shrink-0">
               {checkedItems.length > 0 && !gBulkMode && (
                 <button
@@ -247,7 +262,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                 {gBulkMode ? 'Done' : 'Bulk Edit'}
               </button>
 
-              {/* Consolidated Master / Import / Export / Reset Dropdown */}
+              {/* CLEAN CONSOLIDATED SHEET MENU (1 Import · 3 Exports · Copy & Checklist Link · Reset) */}
               <div className="relative" ref={menuRef}>
                 <button
                   type="button"
@@ -264,10 +279,10 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                 {sheetMenuOpen && (
                   <div
                     role="menu"
-                    className="absolute right-0 mt-1.5 w-60 rounded-2xl bg-orbit-card border border-white/12 shadow-2xl p-1.5 z-30 text-xs space-y-0.5"
+                    className="absolute right-0 mt-1.5 w-64 rounded-2xl bg-orbit-card border border-white/12 shadow-2xl p-1.5 z-30 text-xs space-y-0.5"
                   >
                     <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                      Import &amp; Export
+                      Import
                     </div>
                     <button
                       type="button"
@@ -276,7 +291,53 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                       className="w-full px-2.5 py-2 rounded-xl hover:bg-emerald-500/15 text-emerald-300 font-semibold flex items-center gap-2 text-left cursor-pointer"
                     >
                       <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
-                      Import / Set Master Sheet…
+                      Import Master / New Items…
+                    </button>
+
+                    <div className="my-1 border-t border-white/8" />
+                    <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Export (3)
+                    </div>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => runMenuAction(handleDownloadGroceryTemplate)}
+                      className="w-full px-2.5 py-1.5 rounded-xl hover:bg-white/8 text-slate-200 flex items-center gap-2 text-left cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      Master List Template (CSV)
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => runMenuAction(handleExportMasterCsv)}
+                      className="w-full px-2.5 py-1.5 rounded-xl hover:bg-white/8 text-slate-200 flex items-center gap-2 text-left cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                      Current Master List (CSV)
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => runMenuAction(handleExportShoppingExcelCsv)}
+                      className="w-full px-2.5 py-1.5 rounded-xl hover:bg-white/8 text-slate-200 flex items-center gap-2 text-left cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
+                      Current Checklist Items (CSV)
+                    </button>
+
+                    <div className="my-1 border-t border-white/8" />
+                    <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Shop &amp; Share
+                    </div>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => runMenuAction(handleShareChecklistLink)}
+                      className="w-full px-2.5 py-1.5 rounded-xl hover:bg-cyan-500/15 text-cyan-300 font-semibold flex items-center gap-2 text-left cursor-pointer"
+                    >
+                      <Share2 className="w-3.5 h-3.5 shrink-0" />
+                      Create Checklist Page Link
                     </button>
                     <button
                       type="button"
@@ -287,74 +348,22 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                       {copiedList ? <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> : <Copy className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
                       Copy List as Text
                     </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => runMenuAction(handleExportMasterCsv)}
-                      className="w-full px-2.5 py-1.5 rounded-xl hover:bg-white/8 text-slate-200 flex items-center gap-2 text-left cursor-pointer"
-                    >
-                      <Download className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                      Export Master CSV (5-col)
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => runMenuAction(handleExportShoppingExcelCsv)}
-                      className="w-full px-2.5 py-1.5 rounded-xl hover:bg-white/8 text-slate-200 flex items-center gap-2 text-left cursor-pointer"
-                    >
-                      <Download className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
-                      Export Excel Shopping List
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => runMenuAction(handleDownloadGroceryTemplate)}
-                      className="w-full px-2.5 py-1.5 rounded-xl hover:bg-white/8 text-slate-300 flex items-center gap-2 text-left cursor-pointer"
-                    >
-                      <Download className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      Download 63-Item Template
-                    </button>
 
                     <div className="my-1 border-t border-white/8" />
                     <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                      Master Sheet ({groceryMasterItems.length})
+                      Monthly Reset
                     </div>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => runMenuAction(handleSaveCurrentAsMaster)}
-                      className="w-full px-2.5 py-1.5 rounded-xl hover:bg-white/8 text-slate-200 flex items-center gap-2 text-left cursor-pointer"
-                    >
-                      <Star className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                      Save Current List as Master
-                    </button>
                     {groceryMasterItems.length > 0 && (
-                      <>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => runMenuAction(() => handleLoadMasterToPantry(false))}
-                          className="w-full px-2.5 py-1.5 rounded-xl hover:bg-white/8 text-slate-200 flex items-center gap-2 text-left cursor-pointer"
-                        >
-                          <RotateCcw className="w-3.5 h-3.5 text-slate-300 shrink-0" />
-                          Restore Saved Master Sheet
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => runMenuAction(() => handleLoadMasterToPantry(true))}
-                          className="w-full px-2.5 py-1.5 rounded-xl hover:bg-sky-500/15 text-sky-300 flex items-center gap-2 text-left cursor-pointer"
-                        >
-                          <RefreshCw className="w-3.5 h-3.5 shrink-0" />
-                          Start Fresh Monthly Check
-                        </button>
-                      </>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => runMenuAction(() => handleLoadMasterToPantry(true))}
+                        className="w-full px-2.5 py-1.5 rounded-xl hover:bg-sky-500/15 text-sky-300 flex items-center gap-2 text-left cursor-pointer"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+                        Start Fresh Monthly Check
+                      </button>
                     )}
-
-                    <div className="my-1 border-t border-white/8" />
-                    <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                      Quantity Reset
-                    </div>
                     <button
                       type="button"
                       role="menuitem"
@@ -372,7 +381,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                         className="w-full px-2.5 py-1.5 rounded-xl hover:bg-white/8 text-slate-200 flex items-center gap-2 text-left cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                        Reset Qty to Master Defaults
+                        Restore Master Quantities
                       </button>
                     )}
                   </div>
@@ -385,8 +394,8 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                     type="button"
                     onClick={() => setGViewMode('list')}
                     className={`p-1.5 rounded-lg cursor-pointer ${gViewMode === 'list' ? 'bg-emerald-500/20 text-emerald-300' : 'text-slate-400'}`}
-                    title="Table View"
-                    aria-label="Table View"
+                    title="Inline Table View"
+                    aria-label="Inline Table View"
                   >
                     <List className="w-3.5 h-3.5" />
                   </button>
@@ -404,6 +413,45 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
             </div>
           </div>
 
+          {/* Shareable Live Checklist Link Banner */}
+          {shareLinkUrl && (
+            <div className="px-3.5 py-2.5 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex flex-wrap items-center gap-2 text-xs">
+              <Share2 className="w-4 h-4 text-cyan-300 shrink-0" />
+              <span className="font-semibold text-cyan-200">Shopping Checklist Page Link ready:</span>
+              <input
+                readOnly
+                value={shareLinkUrl}
+                onFocus={(e) => e.currentTarget.select()}
+                className="flex-1 min-w-[200px] px-2.5 py-1 rounded-lg bg-orbit-bg border border-white/10 text-[11px] font-mono text-slate-200"
+              />
+              <a
+                href={shareLinkUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="px-3 py-1 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-[11px] inline-flex items-center gap-1"
+              >
+                <ExternalLink className="w-3 h-3" /> Open Page
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(shareLinkUrl).catch(() => {});
+                }}
+                className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-slate-100 font-semibold text-[11px] cursor-pointer"
+              >
+                Copy
+              </button>
+              <button
+                type="button"
+                onClick={() => setShareLinkUrl(null)}
+                className="p-1 text-slate-400 hover:text-white cursor-pointer"
+                aria-label="Dismiss link"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
           {/* COLLAPSIBLE ADD / EDIT ITEM PANEL */}
           {showAddForm && !gBulkMode && (
             <form
@@ -417,20 +465,34 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                 <input
                   value={gName}
                   onChange={(e) => setGName(e.target.value)}
-                  placeholder="Item name (e.g. Ulutham parupu, Pril)"
-                  className="sm:col-span-4 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none focus:border-emerald-500/50"
+                  placeholder="Item name (e.g. Rice, Dish Soap)"
+                  className="sm:col-span-3 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none focus:border-emerald-500/50"
                   autoFocus
                   required
                 />
-                <input
-                  value={gQty}
-                  onChange={(e) => setGQty(e.target.value)}
-                  placeholder="Quantity (optional)"
-                  className="sm:col-span-2 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none focus:border-emerald-500/50"
-                />
+                <div className="sm:col-span-3 flex items-center gap-1">
+                  <input
+                    value={gQty}
+                    onChange={(e) => setGQty(e.target.value)}
+                    placeholder="Qty (e.g. 5)"
+                    className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono text-white focus:outline-none focus:border-emerald-500/50"
+                  />
+                  <select
+                    value={gQtyUnit}
+                    onChange={(e) => setGQtyUnit(e.target.value as GroceryQtyUnit)}
+                    aria-label="Quantity unit"
+                    className="w-20 px-2 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
+                  >
+                    {GROCERY_QTY_UNITS.map((u) => (
+                      <option key={u.value || 'none'} value={u.value}>
+                        {u.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 <select
                   value={gCat}
-                  onChange={(e) => setGCat(e.target.value as GroceryPantryItem['category'])}
+                  onChange={(e) => setGCat(e.target.value as GroceryCategory)}
                   className="sm:col-span-2 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200"
                 >
                   {GROCERY_CATS.map((c) => (
@@ -522,17 +584,24 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
             <div className="p-10 text-center rounded-2xl border border-dashed border-white/10 text-xs text-slate-400 space-y-3">
               <p>
                 {groceryItems.length === 0
-                  ? 'Your pantry is empty. Import your Master Sheet or load the 63-item starter template.'
+                  ? 'Your pantry list is empty. Import your own Master List CSV/Excel sheet, download the blank template, or add items one by one.'
                   : 'No items match the current filter.'}
               </p>
               {groceryItems.length === 0 && (
-                <div className="flex items-center justify-center gap-2">
+                <div className="flex flex-wrap items-center justify-center gap-2">
                   <button
                     type="button"
                     onClick={() => setGImportModalOpen(true)}
                     className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer"
                   >
-                    Import / Load Master Sheet
+                    Import Master List
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadGroceryTemplate}
+                    className="px-4 py-2 rounded-xl bg-white/8 hover:bg-white/12 text-slate-200 font-semibold text-xs cursor-pointer"
+                  >
+                    Download Template
                   </button>
                   <button
                     type="button"
@@ -542,42 +611,41 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                     }}
                     className="px-4 py-2 rounded-xl bg-white/8 hover:bg-white/12 text-slate-200 font-semibold text-xs cursor-pointer"
                   >
-                    + Add One Item
+                    + Add Item
                   </button>
                 </div>
               )}
             </div>
           ) : gViewMode === 'list' ? (
-            /* DEFAULT 5-COLUMN MASTER TABLE VIEW */
+            /* DEFAULT INLINE-EDITABLE 5-COLUMN MASTER TABLE */
             <div className="rounded-2xl bg-orbit-card border border-white/10 overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead className="bg-orbit-sidebar border-b border-white/10 text-[10px] uppercase tracking-wide text-slate-300">
                   <tr>
                     <th className="py-2.5 px-3 w-8" />
                     <th className="py-2.5 px-2 min-w-[180px]">Item</th>
-                    <th className="py-2.5 px-2 w-32">Quantity</th>
-                    <th className="py-2.5 px-2 w-28">Category</th>
+                    <th className="py-2.5 px-2 w-40">Quantity</th>
+                    <th className="py-2.5 px-2 w-32">Category</th>
                     <th className="py-2.5 px-2 w-36">Pantry Status</th>
-                    <th className="py-2.5 px-2 w-28">Last checked on</th>
-                    <th className="py-2.5 px-3 w-28 text-right">Actions</th>
+                    <th className="py-2.5 px-2 w-36">Last checked on</th>
+                    <th className="py-2.5 px-3 w-24 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/6">
                   {filteredGrocery.map((item) => {
                     const isMaster = masterKeySet.has(item.name.trim().toLowerCase().replace(/\s+/g, ' '));
+                    const pq = getItemQtyParts(item);
+                    const isEditingName = editingNameId === item.id;
+
                     return (
                       <tr
                         key={item.id}
                         className={`transition ${item.checked ? 'bg-emerald-500/10' : 'hover:bg-white/[0.02]'}`}
                       >
-                        <td className="py-2 px-3">
+                        <td className="py-1.5 px-3">
                           <button
                             type="button"
-                            onClick={() =>
-                              onSaveGrocery(
-                                groceryItems.map((g) => (g.id === item.id ? { ...g, checked: !g.checked } : g))
-                              )
-                            }
+                            onClick={() => handleInlinePatchGrocery(item.id, { checked: !item.checked })}
                             className="text-emerald-400 cursor-pointer"
                             aria-label={`Toggle cart for ${item.name}`}
                           >
@@ -588,24 +656,46 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                             )}
                           </button>
                         </td>
-                        <td className="py-2 px-2">
-                          <div className="flex items-center gap-2 min-w-0">
+
+                        {/* Inline Editable Item Name */}
+                        <td className="py-1.5 px-2">
+                          <div className="flex items-center gap-1.5 min-w-0">
                             {item.imageUrl && (
                               <img
                                 src={item.imageUrl}
                                 alt={item.name}
-                                className="w-7 h-7 rounded-lg object-cover border border-white/10 shrink-0"
+                                className="w-6 h-6 rounded-md object-cover border border-white/10 shrink-0"
                               />
                             )}
-                            <span
-                              className={`font-semibold truncate ${
-                                item.checked ? 'line-through text-slate-400' : 'text-white'
-                              }`}
-                            >
-                              {item.name}
-                            </span>
+                            {isEditingName ? (
+                              <input
+                                autoFocus
+                                value={editingNameDraft}
+                                onChange={(e) => setEditingNameDraft(e.target.value)}
+                                onBlur={() => commitInlineName(item)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') commitInlineName(item);
+                                  if (e.key === 'Escape') setEditingNameId(null);
+                                }}
+                                className="flex-1 min-w-0 px-2 py-0.5 rounded-lg bg-orbit-bg border border-emerald-500/50 text-xs text-white focus:outline-none"
+                              />
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingNameId(item.id);
+                                  setEditingNameDraft(item.name);
+                                }}
+                                title="Click to rename inline"
+                                className={`text-left font-semibold truncate cursor-text hover:underline decoration-white/25 ${
+                                  item.checked ? 'line-through text-slate-400' : 'text-white'
+                                }`}
+                              >
+                                {item.name}
+                              </button>
+                            )}
                             {isMaster && (
-                              <span title="In Master Sheet" className="text-amber-400 shrink-0">
+                              <span title="Saved in Master List" className="text-amber-400 shrink-0">
                                 <Star className="w-3 h-3 fill-amber-400/40" />
                               </span>
                             )}
@@ -616,25 +706,79 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                             ) : null}
                           </div>
                         </td>
-                        <td className="py-2 px-2 font-mono text-slate-200">{item.qty || '—'}</td>
-                        <td className="py-2 px-2 text-slate-300">{item.category}</td>
-                        <td className="py-2 px-2">
+
+                        {/* Inline Quantified Quantity (Number + Unit Dropdown) */}
+                        <td className="py-1.5 px-2">
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="number"
+                              min="0"
+                              step="any"
+                              value={pq.qtyValue ?? ''}
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                const nextVal = raw === '' ? undefined : Number(raw);
+                                handleInlinePatchGrocery(item.id, {
+                                  qtyValue: nextVal,
+                                  qtyUnit: pq.qtyUnit,
+                                  qty: formatQuantifiedQty(nextVal, pq.qtyUnit),
+                                });
+                              }}
+                              placeholder="—"
+                              aria-label={`Quantity for ${item.name}`}
+                              className="w-16 px-2 py-1 rounded-lg bg-transparent hover:bg-orbit-bg focus:bg-orbit-bg border border-transparent hover:border-white/10 focus:border-emerald-500/50 text-xs font-mono text-slate-200 focus:outline-none"
+                            />
+                            <select
+                              value={pq.qtyUnit}
+                              onChange={(e) => {
+                                const nextUnit = e.target.value as GroceryQtyUnit;
+                                handleInlinePatchGrocery(item.id, {
+                                  qtyValue: pq.qtyValue,
+                                  qtyUnit: nextUnit,
+                                  qty: formatQuantifiedQty(pq.qtyValue, nextUnit),
+                                });
+                              }}
+                              aria-label={`Unit for ${item.name}`}
+                              className="w-16 px-1 py-1 rounded-lg bg-transparent hover:bg-orbit-bg focus:bg-orbit-bg border border-transparent hover:border-white/10 focus:border-emerald-500/50 text-[11px] text-slate-300 cursor-pointer focus:outline-none"
+                            >
+                              {GROCERY_QTY_UNITS.map((u) => (
+                                <option key={u.value || 'none'} value={u.value} className="bg-orbit-bg text-slate-100">
+                                  {u.label}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </td>
+
+                        {/* Inline Category */}
+                        <td className="py-1.5 px-2">
+                          <select
+                            value={item.category}
+                            onChange={(e) =>
+                              handleInlinePatchGrocery(item.id, { category: e.target.value as GroceryCategory })
+                            }
+                            aria-label={`Category for ${item.name}`}
+                            className="w-full px-1.5 py-1 rounded-lg bg-transparent hover:bg-orbit-bg focus:bg-orbit-bg border border-transparent hover:border-white/10 text-xs text-slate-300 cursor-pointer focus:outline-none"
+                          >
+                            {GROCERY_CATS.map((c) => (
+                              <option key={c} value={c} className="bg-orbit-bg text-slate-100">
+                                {c}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+
+                        {/* Inline Status (auto-stamps Last checked on) */}
+                        <td className="py-1.5 px-2">
                           <select
                             value={item.stockStatus}
                             onChange={(e) =>
-                              onSaveGrocery(
-                                groceryItems.map((g) =>
-                                  g.id === item.id
-                                    ? {
-                                        ...g,
-                                        stockStatus: e.target.value as PantryStockStatus,
-                                        lastCheckedOn: todayIsoDate(),
-                                        updatedAt: new Date().toISOString(),
-                                      }
-                                    : g
-                                )
-                              )
+                              handleInlinePatchGrocery(item.id, {
+                                stockStatus: e.target.value as PantryStockStatus,
+                                lastCheckedOn: todayIsoDate(),
+                              })
                             }
+                            aria-label={`Status for ${item.name}`}
                             className={`px-2 py-0.5 rounded-lg border text-[10px] font-semibold cursor-pointer ${STOCK_META[item.stockStatus].cls}`}
                           >
                             {STOCK_ORDER.map((st) => (
@@ -644,10 +788,23 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                             ))}
                           </select>
                         </td>
-                        <td className="py-2 px-2 font-mono text-[11px] text-slate-400">
-                          {item.lastCheckedOn || '—'}
+
+                        {/* Inline Last Checked Date */}
+                        <td className="py-1.5 px-2">
+                          <input
+                            type="date"
+                            value={item.lastCheckedOn || ''}
+                            onChange={(e) =>
+                              handleInlinePatchGrocery(item.id, {
+                                lastCheckedOn: e.target.value || undefined,
+                              })
+                            }
+                            aria-label={`Last checked date for ${item.name}`}
+                            className="w-full px-1.5 py-1 rounded-lg bg-transparent hover:bg-orbit-bg focus:bg-orbit-bg border border-transparent hover:border-white/10 text-[11px] font-mono text-slate-400 cursor-pointer focus:outline-none"
+                          />
                         </td>
-                        <td className="py-2 px-3">
+
+                        <td className="py-1.5 px-3">
                           <div className="flex items-center justify-end gap-1">
                             <button
                               type="button"
@@ -655,7 +812,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                               className={`p-1 rounded-lg hover:bg-white/8 cursor-pointer ${
                                 isMaster ? 'text-amber-400' : 'text-slate-500 hover:text-amber-300'
                               }`}
-                              title={isMaster ? 'Update in Master Sheet' : 'Add to Master Sheet'}
+                              title={isMaster ? 'Update in Master List' : 'Add to Master List'}
                             >
                               <Star className={`w-3.5 h-3.5 ${isMaster ? 'fill-amber-400/35' : ''}`} />
                             </button>
@@ -665,7 +822,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                                 target="_blank"
                                 rel="noreferrer"
                                 className="p-1 rounded-lg bg-white/5 hover:bg-white/10 text-indigo-300"
-                                title="Open link"
+                                title="Open store link"
                               >
                                 <ExternalLink className="w-3.5 h-3.5" />
                               </a>
@@ -674,7 +831,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                               type="button"
                               onClick={() => startEditGrocery(item)}
                               className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/8 cursor-pointer"
-                              title="Edit"
+                              title="Edit price / store link"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
@@ -706,11 +863,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                   <div className="flex items-start gap-2.5">
                     <button
                       type="button"
-                      onClick={() =>
-                        onSaveGrocery(
-                          groceryItems.map((g) => (g.id === item.id ? { ...g, checked: !g.checked } : g))
-                        )
-                      }
+                      onClick={() => handleInlinePatchGrocery(item.id, { checked: !item.checked })}
                       className="mt-0.5 text-emerald-400 cursor-pointer shrink-0"
                     >
                       {item.checked ? <CheckSquare className="w-5 h-5" /> : <Square className="w-5 h-5 text-slate-500" />}
@@ -737,18 +890,10 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                     <select
                       value={item.stockStatus}
                       onChange={(e) =>
-                        onSaveGrocery(
-                          groceryItems.map((g) =>
-                            g.id === item.id
-                              ? {
-                                  ...g,
-                                  stockStatus: e.target.value as PantryStockStatus,
-                                  lastCheckedOn: todayIsoDate(),
-                                  updatedAt: new Date().toISOString(),
-                                }
-                              : g
-                          )
-                        )
+                        handleInlinePatchGrocery(item.id, {
+                          stockStatus: e.target.value as PantryStockStatus,
+                          lastCheckedOn: todayIsoDate(),
+                        })
                       }
                       className={`px-2 py-0.5 rounded-lg border text-[10px] font-semibold ${STOCK_META[item.stockStatus].cls}`}
                     >
@@ -763,7 +908,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                         type="button"
                         onClick={() => handleAddItemsToMaster([item])}
                         className="p-1 text-slate-400 hover:text-amber-300 cursor-pointer"
-                        title="Add to Master Sheet"
+                        title="Add to Master List"
                       >
                         <Star className="w-3.5 h-3.5" />
                       </button>

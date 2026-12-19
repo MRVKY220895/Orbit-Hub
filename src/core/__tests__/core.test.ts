@@ -19,9 +19,13 @@ import {
 } from '../rbac';
 import { applyItemOrder, mergeOrder } from '../tabOrder';
 import {
-  DEFAULT_MASTER_GROCERY_SEED,
+  GENERIC_MASTER_TEMPLATE_ROWS,
+  buildChecklistCsv,
   buildMasterSheetCsv,
+  buildShareableChecklistUrl,
+  formatQuantifiedQty,
   parseGroceryMasterSheetText,
+  parseQuantifiedQty,
   resetItemsQuantities,
   seedToGroceryItems,
   upsertItemsByName,
@@ -414,61 +418,79 @@ describe('Multi-Currency Formatting & Diagnostics Ring Buffer', () => {
   });
 });
 
-describe('Grocery Master Sheet Parser, Upsert & Reset', () => {
-  it('ships exact 63-item starter template (43 Food, 20 Non Food) preserving blank quantities', () => {
-    expect(DEFAULT_MASTER_GROCERY_SEED.length).toBe(63);
-    expect(DEFAULT_MASTER_GROCERY_SEED.filter((r) => r.category === 'Food').length).toBe(43);
-    expect(DEFAULT_MASTER_GROCERY_SEED.filter((r) => r.category === 'Non Food').length).toBe(20);
-    expect(DEFAULT_MASTER_GROCERY_SEED.find((r) => r.name === 'Garbage bag')?.qty).toBe('');
-    expect(DEFAULT_MASTER_GROCERY_SEED.find((r) => r.name === 'thiri')?.qty).toBe('');
+describe('Grocery Master Sheet Parser, Quantified Qty & Shareable Checklist', () => {
+  it('ships a generic multi-user 6-row template with zero personal list hardcoding', () => {
+    expect(GENERIC_MASTER_TEMPLATE_ROWS.length).toBe(6);
+    expect(GENERIC_MASTER_TEMPLATE_ROWS.some((r) => r.category === 'Food')).toBe(true);
+    expect(GENERIC_MASTER_TEMPLATE_ROWS.some((r) => r.category === 'Non Food')).toBe(true);
+    expect(GENERIC_MASTER_TEMPLATE_ROWS.find((r) => r.name === 'Garbage Bags')?.qty).toBe('');
   });
 
-  it('round-trips 5-column CSV and parses TSV pasted from Excel with all 5 statuses', () => {
+  it('normalizes messy real-world quantity strings into unified qtyValue + qtyUnit', () => {
+    expect(parseQuantifiedQty('5KG')).toEqual({ qtyValue: 5, qtyUnit: 'kg', qty: '5 kg' });
+    expect(parseQuantifiedQty('400 gm')).toEqual({ qtyValue: 400, qtyUnit: 'g', qty: '400 g' });
+    expect(parseQuantifiedQty('1/2 kg')).toEqual({ qtyValue: 0.5, qtyUnit: 'kg', qty: '0.5 kg' });
+    expect(parseQuantifiedQty('13LTR')).toEqual({ qtyValue: 13, qtyUnit: 'L', qty: '13 L' });
+    expect(parseQuantifiedQty('6 number')).toEqual({ qtyValue: 6, qtyUnit: 'nos', qty: '6 nos' });
+    expect(parseQuantifiedQty('3 Packet')).toEqual({ qtyValue: 3, qtyUnit: 'pkt', qty: '3 pkt' });
+    expect(parseQuantifiedQty('3 dozen')).toEqual({ qtyValue: 3, qtyUnit: 'doz', qty: '3 doz' });
+    expect(parseQuantifiedQty('4 (100 grm)')).toEqual({ qtyValue: 4, qtyUnit: 'nos', qty: '4 (100 grm)' });
+    expect(parseQuantifiedQty('')).toEqual({ qtyValue: undefined, qtyUnit: '', qty: '' });
+    expect(formatQuantifiedQty(2.5, 'L')).toBe('2.5 L');
+  });
+
+  it('round-trips 5-column Master CSV, Checklist CSV, and TSV pasted from Excel', () => {
     const seeded = seedToGroceryItems();
     const csv = buildMasterSheetCsv(seeded);
     expect(csv).toContain('"Item","Quantity","Category","Pantry Status","Last checked on"');
     const reparsed = parseGroceryMasterSheetText(csv);
-    expect(reparsed.length).toBe(63);
-    expect(reparsed.find((r) => r.name === 'Kothuma ,maavu')?.qty).toBe('2Kg');
-    expect(reparsed.find((r) => r.name === 'Kadala parupu')?.stockStatus).toBe('in_pantry');
-    expect(reparsed.find((r) => r.name === 'Briyani masala')?.stockStatus).toBe('out_of_stock');
-    expect(reparsed.find((r) => r.name === 'Kondakadalai')?.stockStatus).toBe('not_required');
-    expect(reparsed.find((r) => r.name === 'Pril')?.category).toBe('Non Food');
+    expect(reparsed.length).toBe(6);
+    expect(reparsed[0].qtyValue).toBe(5);
+    expect(reparsed[0].qtyUnit).toBe('kg');
+
+    const checkCsv = buildChecklistCsv(seeded);
+    expect(checkCsv).toContain('"Done","Item","Quantity","Category","Pantry Status","Last checked on"');
 
     const tsv = [
       'Item\tQuantity\tCategory\tPantry Status\tLast checked on',
-      'Ulutham parupu\t5KG\tFood\tNeed to check\t2026-12-19',
+      'Flour\t2Kg\tFood\tNeed to check\t2026-12-19',
       'Soap\t3\tNon Food\tRunning Low\t',
-      'Garbage bag\t\tNon Food\tNot required\t2026-12-18',
+      'Bags\t\tNon Food\tNot required\t2026-12-18',
     ].join('\n');
     const tsvParsed = parseGroceryMasterSheetText(tsv);
     expect(tsvParsed.length).toBe(3);
-    expect(tsvParsed[0].lastCheckedOn).toBe('2026-12-19');
+    expect(tsvParsed[0].qty).toBe('2 kg');
+    expect(tsvParsed[1].qty).toBe('3 nos');
     expect(tsvParsed[1].stockStatus).toBe('running_low');
     expect(tsvParsed[2].qty).toBe('');
     expect(tsvParsed[2].stockStatus).toBe('not_required');
   });
 
-  it('upserts by normalized name, resets qty blank or from master, and counts sync records', () => {
+  it('upserts by normalized name, resets qty blank or from master, builds shareable link, and counts sync records', () => {
     const master = seedToGroceryItems().slice(0, 2);
-    const active = master.map((m) => ({ ...m, qty: '99KG' }));
+    const active = master.map((m) => ({ ...m, qty: '99 kg', qtyValue: 99, qtyUnit: 'kg' as const }));
     const blanked = resetItemsQuantities(active, 'blank', master, new Set([active[0].id]));
     expect(blanked[0].qty).toBe('');
-    expect(blanked[1].qty).toBe('99KG');
+    expect(blanked[0].qtyValue).toBeUndefined();
+    expect(blanked[1].qty).toBe('99 kg');
 
     const restored = resetItemsQuantities(blanked, 'master', master);
     expect(restored[0].qty).toBe(master[0].qty);
-    expect(restored[1].qty).toBe(master[1].qty);
+    expect(restored[0].qtyUnit).toBe(master[0].qtyUnit);
 
     const added = upsertItemsByName(
       master,
-      [{ ...master[0], name: '  ulutham   parupu ', qty: '10KG' }, { ...master[1], id: 'new2', name: 'Ghee', qty: '1L' }],
+      [{ ...master[0], name: '  RICE  ', qty: '10 kg', qtyValue: 10, qtyUnit: 'kg' }, { ...master[1], id: 'new2', name: 'Ghee', qty: '1 L', qtyValue: 1, qtyUnit: 'L' }],
       { overwriteFields: true }
     );
     expect(added.length).toBe(3);
-    expect(added[0].qty).toBe('10KG');
+    expect(added[0].qty).toBe('10 kg');
     expect(added[2].name).toBe('Ghee');
 
+    const url = buildShareableChecklistUrl(added, 'Weekend Shop');
+    expect(url).toContain('/shop.html#list=');
+    const shopHtml = readFileSync(resolve(process.cwd(), 'public/shop.html'), 'utf8');
+    expect(shopHtml).toContain('<script src="./shop.js" defer></script>');
     expect(countModulePayloadRecords({ groceryItems: active, groceryMasterItems: master })).toBe(4);
   });
 });

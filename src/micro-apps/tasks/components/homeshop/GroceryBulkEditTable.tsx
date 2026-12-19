@@ -1,12 +1,15 @@
 import React, { useMemo, useState } from 'react';
 import { Check, Plus, RotateCcw, Star, Trash2, X, CalendarCheck2, Eraser } from 'lucide-react';
 import { orbitConfirm } from '../../../../shell/ConfirmDialog';
-import type { GroceryCategory, GroceryPantryItem, PantryStockStatus } from '../../types';
+import type { GroceryCategory, GroceryPantryItem, GroceryQtyUnit, PantryStockStatus } from '../../types';
 import {
   GROCERY_CATS,
+  GROCERY_QTY_UNITS,
   STOCK_META,
   STOCK_ORDER,
+  formatQuantifiedQty,
   normalizeGroceryKey,
+  parseQuantifiedQty,
   resetItemsQuantities,
   todayIsoDate,
 } from './groceryMaster';
@@ -350,12 +353,51 @@ export const GroceryBulkEditTable: React.FC<GroceryBulkEditTableProps> = ({
                     </div>
                   </td>
                   <td className="py-1.5 px-2">
-                    <input
-                      value={row.qty}
-                      onChange={(e) => patchRow(row.id, { qty: e.target.value })}
-                      placeholder="(blank)"
-                      className="w-full px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-xs font-mono text-slate-200 focus:border-emerald-500/50 focus:outline-none"
-                    />
+                    {(() => {
+                      const pq = row.qtyValue !== undefined || row.qtyUnit !== undefined
+                        ? { qtyValue: row.qtyValue, qtyUnit: row.qtyUnit || ('' as GroceryQtyUnit) }
+                        : parseQuantifiedQty(row.qty);
+                      return (
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            value={pq.qtyValue ?? ''}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              const nextVal = raw === '' ? undefined : Number(raw);
+                              const nextUnit = pq.qtyUnit || '';
+                              patchRow(row.id, {
+                                qtyValue: nextVal,
+                                qtyUnit: nextUnit,
+                                qty: formatQuantifiedQty(nextVal, nextUnit),
+                              });
+                            }}
+                            placeholder="0"
+                            className="w-16 px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-xs font-mono text-slate-200 focus:border-emerald-500/50 focus:outline-none"
+                          />
+                          <select
+                            value={pq.qtyUnit}
+                            onChange={(e) => {
+                              const nextUnit = e.target.value as GroceryQtyUnit;
+                              patchRow(row.id, {
+                                qtyValue: pq.qtyValue,
+                                qtyUnit: nextUnit,
+                                qty: formatQuantifiedQty(pq.qtyValue, nextUnit),
+                              });
+                            }}
+                            className="w-[62px] px-1 py-1 rounded-lg bg-orbit-bg border border-white/10 text-[11px] text-slate-200"
+                          >
+                            {GROCERY_QTY_UNITS.map((u) => (
+                              <option key={u.value || 'none'} value={u.value}>
+                                {u.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      );
+                    })()}
                   </td>
                   <td className="py-1.5 px-2">
                     <select

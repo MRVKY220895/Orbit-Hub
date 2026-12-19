@@ -2,13 +2,13 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Upload, FileSpreadsheet, Star, X, Layers, Sparkles } from 'lucide-react';
 import type { GroceryPantryItem } from '../../types';
 import {
-  DEFAULT_MASTER_GROCERY_SEED,
+  GENERIC_MASTER_TEMPLATE_ROWS,
   STOCK_META,
   parseGroceryMasterSheetText,
   seedToGroceryItems,
 } from './groceryMaster';
 
-export type GroceryImportMode = 'merge_pantry' | 'add_to_master_and_pantry' | 'set_as_master';
+export type GroceryImportMode = 'add_to_master_and_pantry' | 'set_as_master';
 
 interface GroceryMasterImportModalProps {
   isOpen: boolean;
@@ -39,15 +39,14 @@ export const GroceryMasterImportModal: React.FC<GroceryMasterImportModalProps> =
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const text = await file.text();
-    setRawText(text);
+    setRawText(await file.text());
     e.target.value = '';
   };
 
-  const handleLoadStarter = () => {
+  const handleLoadSample = () => {
     const rows = [
       'Item\tQuantity\tCategory\tPantry Status\tLast checked on',
-      ...DEFAULT_MASTER_GROCERY_SEED.map(
+      ...GENERIC_MASTER_TEMPLATE_ROWS.map(
         (r) => `${r.name}\t${r.qty}\t${r.category}\t${STOCK_META[r.stockStatus].label}\t${r.lastCheckedOn || ''}`
       ),
     ];
@@ -66,7 +65,7 @@ export const GroceryMasterImportModal: React.FC<GroceryMasterImportModalProps> =
       className="fixed inset-0 z-[85] flex items-center justify-center bg-black/75 backdrop-blur-[2px] p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Import Grocery Master Sheet"
+      aria-label="Import Grocery Sheet"
       onClick={onClose}
     >
       <div
@@ -78,10 +77,10 @@ export const GroceryMasterImportModal: React.FC<GroceryMasterImportModalProps> =
             <FileSpreadsheet className="w-5 h-5 text-emerald-400" />
             <div>
               <h3 className="text-sm font-extrabold text-white">
-                Import / Set Grocery Master Sheet
+                Import Filled Master List or New Items
               </h3>
               <p className="text-[11px] text-slate-400">
-                Upload CSV/TSV or paste directly from Excel / Google Sheets (Item · Quantity · Category · Pantry Status · Last checked on)
+                Upload CSV/TSV or paste from Excel / Google Sheets. Units like kg, gm, L, pkt, pcs auto-normalize.
               </p>
             </div>
           </div>
@@ -113,10 +112,10 @@ export const GroceryMasterImportModal: React.FC<GroceryMasterImportModalProps> =
             />
             <button
               type="button"
-              onClick={handleLoadStarter}
-              className="px-3 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-indigo-300 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              onClick={handleLoadSample}
+              className="px-3 py-2 rounded-xl bg-white/8 hover:bg-white/15 border border-white/10 text-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
-              <Sparkles className="w-3.5 h-3.5" /> Load 63-Item Starter Master
+              <Sparkles className="w-3.5 h-3.5 text-amber-300" /> Try Sample (6 items)
             </button>
             {rawText && (
               <button
@@ -133,7 +132,7 @@ export const GroceryMasterImportModal: React.FC<GroceryMasterImportModalProps> =
             value={rawText}
             onChange={(e) => setRawText(e.target.value)}
             rows={6}
-            placeholder={'Item\tQuantity\tCategory\tPantry Status\tLast checked on\nUlutham parupu\t5KG\tFood\tNeed to check\t\nPril\t3Ltr\tNon Food\tNeed to check\t'}
+            placeholder={'Item\tQuantity\tCategory\tPantry Status\tLast checked on\nRice\t5 kg\tFood\tNeed to check\t\nDish Soap\t1 btl\tNon Food\tNeed to Buy\t'}
             className="w-full px-3 py-2.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-emerald-500/50"
           />
 
@@ -141,11 +140,11 @@ export const GroceryMasterImportModal: React.FC<GroceryMasterImportModalProps> =
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                 <span className="font-bold text-emerald-300">
-                  Preview: {parsed.length} unique item(s) detected
+                  Preview: {parsed.length} unique item(s)
                   {foodCount > 0 ? ` · ${foodCount} Food` : ''}
                   {nonFoodCount > 0 ? ` · ${nonFoodCount} Non Food` : ''}
                 </span>
-                <span className="text-slate-400">Blank quantities are preserved as-is</span>
+                <span className="text-slate-400">Quantities auto-normalized (blank kept empty)</span>
               </div>
               <div className="max-h-52 overflow-auto rounded-xl border border-white/10 bg-orbit-bg">
                 <table className="w-full text-left border-collapse text-[11px]">
@@ -186,7 +185,7 @@ export const GroceryMasterImportModal: React.FC<GroceryMasterImportModalProps> =
                 onChange={(e) => setReplacePantryWithMaster(e.target.checked)}
                 className="accent-emerald-500"
               />
-              When setting as Master Sheet, also replace current Pantry list
+              Also replace active Pantry list when replacing Master Sheet
             </label>
             <label className="inline-flex items-center gap-2 cursor-pointer">
               <input
@@ -204,18 +203,10 @@ export const GroceryMasterImportModal: React.FC<GroceryMasterImportModalProps> =
           <button
             type="button"
             disabled={parsed.length === 0}
-            onClick={() => runImport('merge_pantry')}
-            className="px-3 py-2 rounded-xl bg-white/8 hover:bg-white/15 disabled:opacity-40 text-xs font-semibold text-slate-200 cursor-pointer"
-          >
-            Merge into Pantry Only
-          </button>
-          <button
-            type="button"
-            disabled={parsed.length === 0}
             onClick={() => runImport('add_to_master_and_pantry')}
-            className="px-3 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 disabled:opacity-40 border border-indigo-500/35 text-xs font-bold text-indigo-300 flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 disabled:opacity-40 border border-indigo-500/35 text-xs font-bold text-indigo-300 flex items-center gap-1.5 cursor-pointer"
           >
-            <Layers className="w-3.5 h-3.5" /> Add to Master &amp; Pantry
+            <Layers className="w-3.5 h-3.5" /> Add / Update in Master List
           </button>
           <button
             type="button"
@@ -223,7 +214,7 @@ export const GroceryMasterImportModal: React.FC<GroceryMasterImportModalProps> =
             onClick={() => runImport('set_as_master')}
             className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-xs font-extrabold text-slate-950 flex items-center gap-1.5 cursor-pointer"
           >
-            <Star className="w-3.5 h-3.5" /> Set as Master Sheet
+            <Star className="w-3.5 h-3.5" /> Replace Master Sheet
           </button>
         </div>
       </div>
