@@ -33,6 +33,7 @@ import { GroceryBulkEditTable } from './GroceryBulkEditTable';
 import { GroceryInlineTable } from './GroceryInlineTable';
 import { GroceryMasterImportModal } from './GroceryMasterImportModal';
 import { GroceryShareBanner } from './GroceryShareBanner';
+import { MasterListModal } from './MasterListModal';
 import type { HomeShopController } from './useHomeShop';
 
 export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx }) => {
@@ -64,9 +65,13 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
     groceryItems,
     groceryMasterItems,
     handleAddItemsToMaster,
+    handleAddMissingFromMaster,
+    handleAddOneFromMaster,
     handleCheckoutCheckedToFinance,
+    handleClearActiveList,
     handleConfirmMasterImport,
     handleCopyShoppingText,
+    handleDeleteMasterList,
     handleDownloadGroceryTemplate,
     handleExportMasterCsv,
     handleExportShoppingExcelCsv,
@@ -75,10 +80,13 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
     handleLoadMasterToPantry,
     handleResetAllQuantities,
     handleSaveBulkEdit,
+    handleSaveCurrentAsMaster,
     handleSaveGroceryItem,
+    handleSaveMasterList,
     handleShareChecklistLink,
     handleStopSharingShopLink,
     masterKeySet,
+    masterModalOpen,
     onNotify,
     onSaveGrocery,
     resetGroceryForm,
@@ -96,6 +104,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
     setGSearch,
     setGStock,
     setGViewMode,
+    setMasterModalOpen,
     shareBusy,
     startEditGrocery,
     subTab,
@@ -187,15 +196,19 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                       </option>
                     ))}
                   </select>
-                  {groceryMasterItems.length > 0 && (
-                    <span
-                      title="Items saved in your reusable Master List"
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500/12 border border-amber-500/25 text-amber-300 text-[11px] font-semibold"
-                    >
-                      <Star className="w-3 h-3 fill-amber-400/35" />
-                      {groceryMasterItems.length} Master
-                    </span>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => setMasterModalOpen(true)}
+                    title="Manage saved Master List (add back, edit, import, or delete Master List independently)"
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold cursor-pointer transition ${
+                      groceryMasterItems.length > 0
+                        ? 'bg-amber-500/12 hover:bg-amber-500/20 border-amber-500/30 text-amber-300'
+                        : 'bg-white/5 hover:bg-white/10 border-white/10 text-slate-300'
+                    }`}
+                  >
+                    <Star className={`w-3 h-3 ${groceryMasterItems.length > 0 ? 'fill-amber-400/35' : ''}`} />
+                    {groceryMasterItems.length > 0 ? `Master (${groceryMasterItems.length})` : 'Master'}
+                  </button>
                 </>
               )}
               {gBulkMode && (
@@ -346,7 +359,43 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
 
                     <div className="my-1 border-t border-white/8" />
                     <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                      Monthly Reset
+                      Master List ({groceryMasterItems.length})
+                    </div>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => runMenuAction(() => setMasterModalOpen(true))}
+                      className="w-full px-2.5 py-1.5 rounded-xl hover:bg-amber-500/15 text-amber-300 font-semibold flex items-center gap-2 text-left cursor-pointer"
+                    >
+                      <Star className="w-3.5 h-3.5 shrink-0" />
+                      Manage / Edit Master List…
+                    </button>
+                    {groceryMasterItems.length > 0 && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => runMenuAction(handleAddMissingFromMaster)}
+                        className="w-full px-2.5 py-1.5 rounded-xl hover:bg-emerald-500/15 text-emerald-300 flex items-center gap-2 text-left cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5 shrink-0" />
+                        Add Missing from Master
+                      </button>
+                    )}
+                    {groceryItems.length > 0 && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => runMenuAction(handleSaveCurrentAsMaster)}
+                        className="w-full px-2.5 py-1.5 rounded-xl hover:bg-white/8 text-slate-200 flex items-center gap-2 text-left cursor-pointer"
+                      >
+                        <Star className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                        Save Current List as Master
+                      </button>
+                    )}
+
+                    <div className="my-1 border-t border-white/8" />
+                    <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Active List Reset
                     </div>
                     {groceryMasterItems.length > 0 && (
                       <button
@@ -377,6 +426,17 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                       >
                         <RotateCcw className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                         Restore Master Quantities
+                      </button>
+                    )}
+                    {groceryItems.length > 0 && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => runMenuAction(() => { void handleClearActiveList(); })}
+                        className="w-full px-2.5 py-1.5 rounded-xl hover:bg-rose-500/15 text-rose-300 flex items-center gap-2 text-left cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                        Clear Active List…
                       </button>
                     )}
                   </div>
@@ -555,13 +615,38 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
           ) : groceryItems.length === 0 ? (
             <div className="p-10 text-center rounded-2xl border border-dashed border-white/10 text-xs text-slate-400 space-y-3">
               <p>
-                Your pantry list is empty. Import your own Master List CSV/Excel sheet, download the blank template, or add items one by one.
+                {groceryMasterItems.length > 0
+                  ? `Your Active list is empty. Your saved Master List (${groceryMasterItems.length} items) is safe — load it back in 1 click!`
+                  : 'Your pantry list is empty. Import your own Master List CSV/Excel sheet, download the blank template, or add items one by one.'}
               </p>
               <div className="flex flex-wrap items-center justify-center gap-2">
+                {groceryMasterItems.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleAddMissingFromMaster}
+                    className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Star className="w-3.5 h-3.5 fill-slate-950/30" />
+                    Add from Master List ({groceryMasterItems.length})
+                  </button>
+                )}
+                {groceryMasterItems.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setMasterModalOpen(true)}
+                    className="px-4 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 font-semibold text-xs cursor-pointer"
+                  >
+                    Edit / Delete Master
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setGImportModalOpen(true)}
-                  className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer"
+                  className={`px-4 py-2 rounded-xl font-bold text-xs cursor-pointer ${
+                    groceryMasterItems.length > 0
+                      ? 'bg-white/8 hover:bg-white/12 text-slate-200'
+                      : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+                  }`}
                 >
                   Import Master List
                 </button>
@@ -682,6 +767,18 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
             isOpen={gImportModalOpen}
             onClose={() => setGImportModalOpen(false)}
             onConfirmImport={handleConfirmMasterImport}
+          />
+          <MasterListModal
+            isOpen={masterModalOpen}
+            masterItems={groceryMasterItems}
+            activeItems={groceryItems}
+            onClose={() => setMasterModalOpen(false)}
+            onSaveMaster={handleSaveMasterList}
+            onDeleteMaster={() => { void handleDeleteMasterList(); }}
+            onOpenImport={() => setGImportModalOpen(true)}
+            onAddMissingToActive={handleAddMissingFromMaster}
+            onAddOneToActive={handleAddOneFromMaster}
+            onStartFreshMonth={() => { void handleLoadMasterToPantry(true); }}
           />
         </div>
       )}

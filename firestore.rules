@@ -171,9 +171,19 @@ service cloud.firestore {
         && request.resource.data.items is list && request.resource.data.items.size() <= 250;
       allow update: if shortId.matches('^[a-zA-Z0-9_-]{8,16}$')
         && request.resource.data.ownerUid == resource.data.ownerUid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'updatedAt'])
         && request.resource.data.items is list && request.resource.data.items.size() <= 250
-        && request.resource.data.updatedAt is string && request.resource.data.updatedAt.size() <= 64;
+        && request.resource.data.updatedAt is string && request.resource.data.updatedAt.size() <= 64
+        && (
+          (
+            isVerifiedUser()
+            && resource.data.ownerUid == request.auth.uid
+            && request.resource.data.keys().hasOnly(['ownerUid', 'title', 'currency', 'createdAt', 'updatedAt', 'items'])
+            && request.resource.data.title is string && request.resource.data.title.size() <= 100
+            && request.resource.data.currency is string && request.resource.data.currency.size() <= 8
+            && request.resource.data.createdAt is string && request.resource.data.createdAt.size() <= 64
+          )
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'updatedAt'])
+        );
       allow delete: if isVerifiedUser() && resource.data.ownerUid == request.auth.uid;
     }
   }

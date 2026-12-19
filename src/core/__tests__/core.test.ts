@@ -31,6 +31,10 @@ import {
   upsertItemsByName,
 } from '../../micro-apps/tasks/components/homeshop/groceryMaster';
 import {
+  cloneMasterItemForActive,
+  mergeMissingFromMaster,
+} from '../../micro-apps/tasks/components/homeshop/useMasterListActions';
+import {
   buildShortShopUrl,
   generateShortShopId,
   mergeSharedItemsIntoPantry,
@@ -551,5 +555,21 @@ describe('Grocery Master Sheet Parser, Quantified Qty & Shareable Checklist', ()
       { ...seeded[0], id: 'm5', name: 'Skip Me', stockStatus: 'not_required' as const },
     ];
     expect(selectNeedToBuyForLink(mixed).map((i) => i.name)).toEqual(['Buy Me']);
+
+    // Decoupled Master List <-> Active List: fresh IDs, clearing Active never mutates Master, 1-click re-add works
+    const masterCopy = seedToGroceryItems().slice(0, 3);
+    const activePartial = [{ ...cloneMasterItemForActive(masterCopy[0], 0), estPrice: 120 }];
+    expect(activePartial[0].id).not.toBe(masterCopy[0].id);
+    const merged = mergeMissingFromMaster(activePartial, masterCopy, { resetStatus: true });
+    expect(merged.addedCount).toBe(2);
+    expect(merged.next.length).toBe(3);
+    expect(merged.next[0].estPrice).toBe(120); // Existing active row preserved
+    expect(merged.next[1].stockStatus).toBe('need_to_check');
+    expect(masterCopy.length).toBe(3); // Master untouched
+
+    // Clearing active completely still restores all 3 items cleanly in 1 click
+    const restoredAll = mergeMissingFromMaster([], masterCopy, { resetStatus: true });
+    expect(restoredAll.addedCount).toBe(3);
+    expect(restoredAll.next.length).toBe(3);
   });
 });

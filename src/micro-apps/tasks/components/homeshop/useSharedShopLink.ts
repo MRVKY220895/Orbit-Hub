@@ -59,10 +59,14 @@ export function useSharedShopLink({
             needToBuy,
             `Need to Buy (${todayIsoDate()})`,
             activeShareShopId
-          ).then(() => {
-            onNotifyRef.current(
-              `Auto-updated live link to ${needToBuy.length} "Need to Buy" item(s).`
-            );
+          ).then((res) => {
+            if (res.mode === 'cloud') {
+              onNotifyRef.current(
+                `Auto-updated live link to ${needToBuy.length} "Need to Buy" item(s).`
+              );
+            } else if (res.error) {
+              onNotifyRef.current(`Could not auto-update live link: ${res.error}`);
+            }
           });
         }
       }
@@ -90,6 +94,10 @@ export function useSharedShopLink({
         `Need to Buy (${todayIsoDate()})`,
         activeShareShopId
       );
+      if (res.mode === 'error') {
+        onNotify(`Could not refresh live link: ${res.error || 'Unknown error'}`);
+        return;
+      }
       setShareLinkUrl(res.url);
       setShareLinkMode(res.mode);
       if (res.shortId && res.shortId !== activeShareShopId) {

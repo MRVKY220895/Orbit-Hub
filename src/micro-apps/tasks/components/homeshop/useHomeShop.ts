@@ -16,6 +16,7 @@ import {
   todayIsoDate,
   upsertItemsByName,
 } from './groceryMaster';
+import { cloneMasterItemForActive, useMasterListActions } from './useMasterListActions';
 import { useSharedShopLink } from './useSharedShopLink';
 import type { GroceryImportMode } from './GroceryMasterImportModal';
 
@@ -385,9 +386,11 @@ export function useHomeShop({ groceryItems, groceryMasterItems = [], activeShare
       onSaveGrocery(nextPantry);
       onNotify(`Added/updated ${prepared.length} item(s) in Master List & Pantry!`);
     } else {
-      onSaveGroceryMaster?.(prepared);
+      onSaveGroceryMaster?.(
+        prepared.map((i, idx) => ({ ...i, id: `mst_${Date.now().toString(36)}_${idx}`, checked: false }))
+      );
       if (options.replacePantryWithMaster) {
-        onSaveGrocery(prepared);
+        onSaveGrocery(prepared.map((i, idx) => cloneMasterItemForActive(i, idx)));
       }
       setGFilter('all');
       onNotify(
@@ -398,50 +401,25 @@ export function useHomeShop({ groceryItems, groceryMasterItems = [], activeShare
     }
   };
 
-  const handleSaveCurrentAsMaster = async () => {
-    if (groceryItems.length === 0) {
-      onNotify('Add items first before saving as Master Sheet.');
-      return;
-    }
-    const ok = await orbitConfirm({
-      title: 'Set Current List as Master Sheet',
-      message: `Save all ${groceryItems.length} current items (names, quantities, categories) as your reusable Master Sheet baseline?`,
-      confirmLabel: 'Save as Master',
-      tone: 'primary',
-    });
-    if (!ok) return;
-    onSaveGroceryMaster?.(groceryItems.map((i) => ({ ...i, checked: false })));
-    onNotify(`Saved ${groceryItems.length} items as Master Sheet!`);
-  };
-
-  const handleLoadMasterToPantry = async (resetStatuses: boolean) => {
-    if (groceryMasterItems.length === 0) {
-      onNotify('No Master Sheet saved yet — import a sheet or click Save as Master.');
-      return;
-    }
-    const ok = await orbitConfirm({
-      title: resetStatuses ? 'Start Fresh Monthly Check' : 'Restore Master Sheet',
-      message: resetStatuses
-        ? `Load ${groceryMasterItems.length} items from Master Sheet with default quantities and reset all statuses to "Need to check"?`
-        : `Replace active Pantry list with your ${groceryMasterItems.length}-item Master Sheet?`,
-      confirmLabel: resetStatuses ? 'Start Monthly Check' : 'Load Master',
-      tone: 'primary',
-    });
-    if (!ok) return;
-    const loaded = groceryMasterItems.map((i) => ({
-      ...i,
-      stockStatus: resetStatuses ? ('need_to_check' as PantryStockStatus) : i.stockStatus,
-      checked: false,
-      updatedAt: new Date().toISOString(),
-    }));
-    onSaveGrocery(loaded);
-    setGFilter(resetStatuses ? 'need_to_check' : 'all');
-    onNotify(
-      resetStatuses
-        ? `Loaded ${loaded.length} items as "Need to check" for your new monthly check!`
-        : `Restored ${loaded.length} items from Master Sheet!`
-    );
-  };
+  const {
+    masterModalOpen,
+    setMasterModalOpen,
+    handleSaveCurrentAsMaster,
+    handleLoadMasterToPantry,
+    handleAddMissingFromMaster,
+    handleAddOneFromMaster,
+    handleAddItemsToMaster,
+    handleSaveMasterList,
+    handleClearActiveList,
+    handleDeleteMasterList,
+  } = useMasterListActions({
+    groceryItems,
+    groceryMasterItems,
+    onSaveGrocery,
+    onSaveGroceryMaster,
+    setGFilter,
+    onNotify,
+  });
 
   const handleResetAllQuantities = async (mode: 'blank' | 'master') => {
     if (groceryItems.length === 0) return;
@@ -461,13 +439,6 @@ export function useHomeShop({ groceryItems, groceryMasterItems = [], activeShare
     if (!ok) return;
     onSaveGrocery(resetItemsQuantities(groceryItems, mode, groceryMasterItems));
     onNotify(mode === 'blank' ? 'Cleared all quantities.' : 'Restored quantities from Master Sheet!');
-  };
-
-  const handleAddItemsToMaster = (selected: GroceryPantryItem[]) => {
-    if (selected.length === 0) return;
-    const nextMaster = upsertItemsByName(groceryMasterItems, selected, { overwriteFields: true });
-    onSaveGroceryMaster?.(nextMaster);
-    onNotify(`Updated Master Sheet with ${selected.length} item(s) (${nextMaster.length} total in Master)!`);
   };
 
   const handleSaveBulkEdit = (nextItems: GroceryPantryItem[]) => {
@@ -839,9 +810,13 @@ export function useHomeShop({ groceryItems, groceryMasterItems = [], activeShare
     groceryMasterItems,
     handleAddItemsToMaster,
     handleAddMember,
+    handleAddMissingFromMaster,
+    handleAddOneFromMaster,
     handleCheckoutCheckedToFinance,
+    handleClearActiveList,
     handleConfirmMasterImport,
     handleCopyShoppingText,
+    handleDeleteMasterList,
     handleDownloadGroceryTemplate,
     handleExportMasterCsv,
     handleExportShoppingExcelCsv,
@@ -857,6 +832,7 @@ export function useHomeShop({ groceryItems, groceryMasterItems = [], activeShare
     handleSaveChecklist,
     handleSaveCurrentAsMaster,
     handleSaveGroceryItem,
+    handleSaveMasterList,
     handleSaveRecipe,
     handleSaveWishlistItem,
     handleSendMissingIngredientsToGrocery,
@@ -867,6 +843,8 @@ export function useHomeShop({ groceryItems, groceryMasterItems = [], activeShare
     effectiveShareUrl,
     shareBusy,
     masterKeySet,
+    masterModalOpen,
+    setMasterModalOpen,
     newMemberName,
     onCreateFinanceGoal,
     onLogExpenseToFinance,

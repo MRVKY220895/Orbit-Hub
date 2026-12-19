@@ -248,6 +248,31 @@ test.describe('Authenticated CRUD + Firebase Emulator E2E Sync', () => {
     );
     expect(shopPatchRes.status).toBe(200);
 
+    // Verified owner full update (including title) must succeed (200) — regression check for Refresh / Need to Buy upgrade
+    const ownerUpdateRes = await fetch(shopDocUrl, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userA.idToken}` },
+      body: JSON.stringify({
+        fields: {
+          ownerUid: { stringValue: userA.uid },
+          title: { stringValue: 'Need to Buy (2026-12-19)' },
+          currency: { stringValue: 'INR' },
+          createdAt: { stringValue: '2026-12-19' },
+          updatedAt: { stringValue: new Date().toISOString() },
+          items: { arrayValue: { values: [] } },
+        },
+      }),
+    });
+    expect(ownerUpdateRes.status).toBe(200);
+
+    // Unauthenticated title tamper must be denied (403)
+    const unauthTitleRes = await fetch(`${shopDocUrl}?updateMask.fieldPaths=title`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields: { title: { stringValue: 'Hacked Title' } } }),
+    });
+    expect(unauthTitleRes.status).toBe(403);
+
     // Tampering with ownerUid must be denied (403)
     const tamperOwnerRes = await fetch(`${shopDocUrl}?updateMask.fieldPaths=ownerUid`, {
       method: 'PATCH',

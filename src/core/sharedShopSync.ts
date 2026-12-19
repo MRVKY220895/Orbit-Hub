@@ -90,13 +90,16 @@ export async function publishSharedShopList(
   items: GroceryPantryItem[],
   title = `Shopping (${todayIsoDate()})`,
   existingShortId?: string
-): Promise<{ shortId?: string; url: string; mode: 'cloud' | 'offline' }> {
+): Promise<{ shortId?: string; url: string; mode: 'cloud' | 'offline' | 'error'; error?: string }> {
   const currency = getActiveCurrency();
   const payloadItems = toSharedShopItems(items);
 
   if (isFirebaseConfigured()) {
     try {
       const { auth, db } = getFirebaseInstances();
+      if (typeof auth.authStateReady === 'function') {
+        await auth.authStateReady();
+      }
       const user = auth.currentUser;
       if (user && user.emailVerified) {
         const shortId = existingShortId && /^[a-zA-Z0-9_-]{8,16}$/.test(existingShortId)
@@ -116,10 +119,22 @@ export async function publishSharedShopList(
       }
     } catch (err) {
       logDiagnostic('sharedShop.publish', err);
+      const msg = err instanceof Error ? err.message : 'Cloud publish failed';
+      if (existingShortId && /^[a-zA-Z0-9_-]{8,16}$/.test(existingShortId)) {
+        return { shortId: existingShortId, url: buildShortShopUrl(existingShortId), mode: 'error', error: msg };
+      }
     }
   }
 
   // Fallback for 100% local / signed-out users: compact deflate-raw hash URL (#z=...)
+  if (existingShortId && /^[a-zA-Z0-9_-]{8,16}$/.test(existingShortId)) {
+    return {
+      shortId: existingShortId,
+      url: buildShortShopUrl(existingShortId),
+      mode: 'error',
+      error: 'Sign in with your verified Orbit Cloud account to update this live short link.',
+    };
+  }
   const compactUrl = await buildCompressedOfflineUrl(payloadItems, title, currency);
   return { url: compactUrl, mode: 'offline' };
 }

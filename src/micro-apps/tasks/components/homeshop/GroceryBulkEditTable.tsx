@@ -139,13 +139,34 @@ export const GroceryBulkEditTable: React.FC<GroceryBulkEditTableProps> = ({
   const handleDeleteSelected = async () => {
     if (selectedIds.size === 0) return;
     const ok = await orbitConfirm({
-      title: 'Delete Selected Items',
-      message: `Remove ${selectedIds.size} selected row(s) from this bulk edit draft?`,
+      title: 'Remove from Active List',
+      message: `Remove ${selectedIds.size} selected row(s) from your Active list?${
+        masterItems.length > 0
+          ? ` Your saved Master List (${masterItems.length} items) will NOT be deleted.`
+          : ''
+      }`,
       confirmLabel: 'Remove',
       tone: 'danger',
     });
     if (!ok) return;
     setDrafts((prev) => prev.filter((r) => !selectedIds.has(r.id)));
+    setSelectedIds(new Set());
+  };
+
+  const handleClearAllActive = async () => {
+    if (drafts.length === 0) return;
+    const ok = await orbitConfirm({
+      title: 'Clear All Active List Rows',
+      message: `Remove all ${drafts.length} row(s) from your Active list?${
+        masterItems.length > 0
+          ? ` Your saved Master List (${masterItems.length} items) will NOT be affected — click "Add from Master" anytime to bring them back.`
+          : ''
+      }`,
+      confirmLabel: 'Clear All',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    setDrafts([]);
     setSelectedIds(new Set());
   };
 
@@ -162,8 +183,13 @@ export const GroceryBulkEditTable: React.FC<GroceryBulkEditTableProps> = ({
       <div className="p-3 border-b border-white/8 bg-emerald-500/[0.06] flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-extrabold text-emerald-300">
-            Bulk Edit Master Table ({drafts.length} rows)
+            Bulk Edit Active List ({drafts.length} rows)
           </span>
+          {masterItems.length > 0 && (
+            <span className="px-2 py-0.5 rounded-lg bg-amber-500/12 border border-amber-500/25 text-[10px] font-semibold text-amber-300">
+              Master List ({masterItems.length}) protected
+            </span>
+          )}
           <span className="text-[11px] text-slate-400">
             {selectedIds.size > 0
               ? `${selectedIds.size} selected`
@@ -287,15 +313,27 @@ export const GroceryBulkEditTable: React.FC<GroceryBulkEditTableProps> = ({
           Add {selectedIds.size > 0 ? `${selectedIds.size} ` : 'All '}to Master
         </button>
 
-        {selectedIds.size > 0 && (
-          <button
-            type="button"
-            onClick={handleDeleteSelected}
-            className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 font-semibold flex items-center gap-1 cursor-pointer ml-auto"
-          >
-            <Trash2 className="w-3 h-3" /> Remove ({selectedIds.size})
-          </button>
-        )}
+        <div className="flex items-center gap-1.5 ml-auto">
+          {selectedIds.size > 0 && (
+            <button
+              type="button"
+              onClick={handleDeleteSelected}
+              className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 font-semibold flex items-center gap-1 cursor-pointer"
+            >
+              <Trash2 className="w-3 h-3" /> Remove ({selectedIds.size})
+            </button>
+          )}
+          {drafts.length > 0 && (
+            <button
+              type="button"
+              onClick={handleClearAllActive}
+              className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 font-semibold flex items-center gap-1 cursor-pointer"
+              title="Clear all rows from Active list (Master List stays safe)"
+            >
+              <Trash2 className="w-3 h-3" /> Clear All
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Spreadsheet Grid */}
