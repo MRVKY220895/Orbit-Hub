@@ -74,6 +74,7 @@
   var searchEl = document.getElementById('search-in');
   var catEl = document.getElementById('cat-filter');
   var resetBtn = document.getElementById('reset-checks-btn');
+  var refreshBtn = document.getElementById('refresh-btn');
   var copyBtn = document.getElementById('copy-btn');
   var addForm = document.getElementById('add-form');
   var newNameEl = document.getElementById('new-name');
@@ -265,34 +266,14 @@
 
     // 2) Short-link mode: pull live state from Firestore REST
     if (shortId) {
-      setSyncUi('busy', 'Loading live list...');
+      if (refreshBtn) refreshBtn.style.display = 'inline-block';
       rebuildCategories();
       render();
-      fetch(FIRESTORE_DOC_BASE + encodeURIComponent(shortId))
-        .then(function (res) {
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          return res.json();
-        })
-        .then(function (doc) {
-          var f = doc.fields || {};
-          state.title = (f.title && f.title.stringValue) || 'Shopping List';
-          state.currency = (f.currency && f.currency.stringValue) || 'INR';
-          state.createdAt = (f.createdAt && f.createdAt.stringValue) || '';
-          var vals = (f.items && f.items.arrayValue && f.items.arrayValue.values) || [];
-          state.items = vals.map(fromFirestoreItem);
-          saveLocal();
-          setSyncUi('ok', 'Live sync connected');
-          rebuildCategories();
-          render();
-        })
-        .catch(function (err) {
-          var reason = err && err.message ? ' (' + err.message + ')' : '';
-          setSyncUi('err', state.items.length > 0 ? 'Offline — showing saved list' : 'List unavailable' + reason);
-          rebuildCategories();
-          render();
-        });
+      fetchLiveList(false);
       return;
     }
+
+    if (refreshBtn) refreshBtn.style.display = 'none';
 
     privacyNote.textContent = 'Offline link — all changes stay private on this phone.';
     setSyncUi('ok', 'Saved on this phone (offline link)');
@@ -583,6 +564,60 @@
     scheduleCloudPatch();
     rebuildCategories();
     render();
+  });
+
+  function fetchLiveList(isManual) {
+    if (!shortId) return;
+    if (refreshBtn) {
+      refreshBtn.disabled = true;
+      refreshBtn.textContent = '...';
+    }
+    setSyncUi('busy', isManual ? 'Refreshing list...' : 'Loading live list...');
+    fetch(FIRESTORE_DOC_BASE + encodeURIComponent(shortId), { cache: 'no-store' })
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (doc) {
+        var f = doc.fields || {};
+        state.title = (f.title && f.title.stringValue) || 'Shopping List';
+        state.currency = (f.currency && f.currency.stringValue) || 'INR';
+        state.createdAt = (f.createdAt && f.createdAt.stringValue) || '';
+        var vals = (f.items && f.items.arrayValue && f.items.arrayValue.values) || [];
+        state.items = vals.map(fromFirestoreItem);
+        saveLocal();
+        setSyncUi('ok', isManual ? 'Refreshed just now' : 'Live sync connected');
+        rebuildCategories();
+        render();
+      })
+      .catch(function (err) {
+        var reason = err && err.message ? ' (' + err.message + ')' : '';
+        setSyncUi('err', state.items.length > 0 ? 'Offline — showing saved list' : 'List unavailable' + reason);
+        rebuildCategories();
+        render();
+      })
+      .finally(function () {
+        if (refreshBtn) {
+          refreshBtn.disabled = false;
+          refreshBtn.textContent = 'Refresh';
+        }
+      });
+  }
+
+  if (refreshBtn) {
+    refreshBtn.addEventListener('click', function () {
+      if (syncTimer) {
+        clearTimeout(syncTimer);
+        syncTimer = null;
+      }
+      fetchLiveList(true);
+    });
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && shortId && !syncTimer) {
+      fetchLiveList(false);
+    }
   });
 
   window.addEventListener('hashchange', function () {

@@ -63,7 +63,7 @@ export function useHomeShop({ groceryItems, groceryMasterItems = [], activeShare
 
   // ---- Grocery Sticker-List state (DEFAULT: LIST VIEW!) ----
   const [gViewMode, setGViewMode] = useState<'list' | 'cards'>('list');
-  const [gFilter, setGFilter] = useState<'to_buy' | 'need_to_check' | 'running_low' | 'in_pantry' | 'not_required' | 'checked' | 'all'>('all');
+  const [gFilter, setGFilter] = useState<'to_buy' | 'out_of_stock' | 'need_to_check' | 'running_low' | 'in_pantry' | 'not_required' | 'checked' | 'all'>('all');
   const [gCatFilter, setGCatFilter] = useState<string>('ALL');
   const [gSearch, setGSearch] = useState('');
   const [gBulkMode, setGBulkMode] = useState(false);
@@ -157,6 +157,7 @@ export function useHomeShop({ groceryItems, groceryMasterItems = [], activeShare
     const q = gSearch.trim().toLowerCase();
     return groceryItems.filter((item) => {
       if (gFilter === 'to_buy' && item.stockStatus !== 'out_of_stock' && item.stockStatus !== 'running_low') return false;
+      if (gFilter === 'out_of_stock' && item.stockStatus !== 'out_of_stock') return false;
       if (gFilter === 'need_to_check' && item.stockStatus !== 'need_to_check') return false;
       if (gFilter === 'running_low' && item.stockStatus !== 'running_low') return false;
       if (gFilter === 'in_pantry' && item.stockStatus !== 'in_pantry') return false;

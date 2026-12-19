@@ -1,10 +1,12 @@
 import React from 'react';
-import { ExternalLink, Radio, Share2, Trash2, X } from 'lucide-react';
+import { ExternalLink, Radio, RefreshCw, Share2, Trash2, X } from 'lucide-react';
 
 interface GroceryShareBannerProps {
   url: string;
   mode: 'cloud' | 'offline' | null;
   isLiveActive: boolean;
+  busy?: boolean;
+  onRefresh: () => void;
   onCopy: () => void;
   onStop: () => void;
   onDismiss: () => void;
@@ -14,6 +16,8 @@ export const GroceryShareBanner: React.FC<GroceryShareBannerProps> = ({
   url,
   mode,
   isLiveActive,
+  busy = false,
+  onRefresh,
   onCopy,
   onStop,
   onDismiss,
@@ -22,12 +26,12 @@ export const GroceryShareBanner: React.FC<GroceryShareBannerProps> = ({
     {mode === 'cloud' ? (
       <span className="inline-flex items-center gap-1.5 font-bold text-emerald-300 shrink-0">
         <Radio className="w-3.5 h-3.5 animate-pulse" />
-        Live Link
+        Live Link · Need to Buy
       </span>
     ) : (
       <span className="inline-flex items-center gap-1.5 font-semibold text-cyan-200 shrink-0">
         <Share2 className="w-3.5 h-3.5 text-cyan-300" />
-        Offline Link
+        Offline Link · Need to Buy
       </span>
     )}
     <input
@@ -37,6 +41,15 @@ export const GroceryShareBanner: React.FC<GroceryShareBannerProps> = ({
       aria-label="Shareable shopping checklist link"
       className="flex-1 min-w-[180px] px-2.5 py-1 rounded-lg bg-orbit-bg border border-white/10 text-[11px] font-mono text-slate-200"
     />
+    <button
+      type="button"
+      disabled={busy}
+      onClick={onRefresh}
+      title="Push your latest Need to Buy items to this link"
+      className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/35 text-emerald-300 font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+    >
+      <RefreshCw className={`w-3 h-3 ${busy ? 'animate-spin' : ''}`} /> Refresh
+    </button>
     <a
       href={url}
       target="_blank"

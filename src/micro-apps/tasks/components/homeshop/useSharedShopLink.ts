@@ -31,8 +31,11 @@ export function useSharedShopLink({
 
   const itemsRef = useRef(groceryItems);
   const onSaveRef = useRef(onSaveGrocery);
+  const onNotifyRef = useRef(onNotify);
+  const migratedRef = useRef<string | null>(null);
   itemsRef.current = groceryItems;
   onSaveRef.current = onSaveGrocery;
+  onNotifyRef.current = onNotify;
 
   useEffect(() => {
     if (!activeShareShopId) return;
@@ -41,6 +44,27 @@ export function useSharedShopLink({
       const { next, changed } = mergeSharedItemsIntoPantry(itemsRef.current, docData.items);
       if (changed) {
         onSaveRef.current(next);
+      }
+      // Auto-upgrade any legacy pre-v3.34.2 doc (titled "Shopping (...)" with all items)
+      // to strictly "Need to Buy" items once, keeping any already-checked items from the merge above.
+      if (
+        migratedRef.current !== activeShareShopId &&
+        typeof docData.title === 'string' &&
+        !docData.title.startsWith('Need to Buy')
+      ) {
+        migratedRef.current = activeShareShopId;
+        const needToBuy = selectNeedToBuyForLink(changed ? next : itemsRef.current);
+        if (needToBuy.length > 0) {
+          void publishSharedShopList(
+            needToBuy,
+            `Need to Buy (${todayIsoDate()})`,
+            activeShareShopId
+          ).then(() => {
+            onNotifyRef.current(
+              `Auto-updated live link to ${needToBuy.length} "Need to Buy" item(s).`
+            );
+          });
+        }
       }
     });
     return () => {
