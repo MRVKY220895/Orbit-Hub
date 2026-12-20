@@ -1,7 +1,7 @@
 {
   "name": "Orbit — Personal Micro-App Hub",
   "short_name": "Orbit",
-  "description": "Modular Windows Desktop & Android PWA Micro-App Hub with Google Drive Sync",
+  "description": "Modular Windows Desktop, macOS, Web & Android PWA Micro-App Hub with Zero-Knowledge Cloud Sync",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#0B0D12",
@@ -9,10 +9,45 @@
   "orientation": "portrait-primary",
   "icons": [
     {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
       "src": "./icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Finances",
+      "short_name": "Finances",
+      "description": "Track balances, expenses, and payday splits",
+      "url": "./#finance",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Life Desk & Grocery",
+      "short_name": "Life Desk",
+      "description": "Tasks, calendar, pantry & shopping checklist",
+      "url": "./#tasks",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Habits & Fitness",
+      "short_name": "Habits",
+      "description": "Daily habits, gym splits & run logs",
+      "url": "./#habits",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

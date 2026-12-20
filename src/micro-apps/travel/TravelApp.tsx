@@ -25,8 +25,8 @@ export const TravelApp: React.FC<MicroAppProps> = (props) => {
   }
   return (
     <div className="flex flex-col h-full">
-      <div className="sticky top-0 z-20 bg-orbit-bg/90 backdrop-blur-md border-b border-white/6 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+      <div className="sticky top-0 z-20 bg-orbit-bg/90 backdrop-blur-md border-b border-white/6 px-3 sm:px-6 py-2 sm:py-2.5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar min-w-0 flex-1">
           {/* Mode Switcher */}
           <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-orbit-card border border-white/10 shrink-0">
             <button
@@ -36,24 +36,28 @@ export const TravelApp: React.FC<MicroAppProps> = (props) => {
                 setSelectedTripId('');
                 setCreatingTrip(false);
               }}
-              className={`inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold transition ${
+              className={`orbit-tap inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 sm:py-1 rounded-lg text-xs font-bold whitespace-nowrap transition cursor-pointer ${
                 plannerMode === 'trips'
                   ? 'bg-cyan-500/20 text-cyan-300'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              <Compass className="w-3.5 h-3.5" /> Trips ({db.trips.length})
+              <Compass className="w-3.5 h-3.5" />
+              <span className="sm:hidden">Trips</span>
+              <span className="hidden sm:inline">Trips ({db.trips.length})</span>
             </button>
             <button
               type="button"
               onClick={() => setPlannerMode('events')}
-              className={`inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold transition ${
+              className={`orbit-tap inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 sm:py-1 rounded-lg text-xs font-bold whitespace-nowrap transition cursor-pointer ${
                 plannerMode === 'events'
                   ? 'bg-purple-500/20 text-purple-300'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              <PartyPopper className="w-3.5 h-3.5" /> Events ({(db.events || []).length})
+              <PartyPopper className="w-3.5 h-3.5" />
+              <span className="sm:hidden">Events</span>
+              <span className="hidden sm:inline">Events ({(db.events || []).length})</span>
             </button>
           </div>
 
@@ -65,13 +69,15 @@ export const TravelApp: React.FC<MicroAppProps> = (props) => {
                   setSelectedTripId('');
                   setCreatingTrip(false);
                 }}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap border transition ${
+                className={`orbit-tap inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap border transition shrink-0 cursor-pointer ${
                   !selectedTripId && !creatingTrip
                     ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
                     : 'bg-orbit-card border-white/8 text-slate-400 hover:text-white'
                 }`}
               >
-                <LayoutGrid className="w-3.5 h-3.5" /> Dashboard
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span className="sm:hidden">Home</span>
+                <span className="hidden sm:inline">Dashboard</span>
               </button>
               {db.trips.map((t) => (
                 <button
@@ -99,13 +105,15 @@ export const TravelApp: React.FC<MicroAppProps> = (props) => {
           <button
             type="button"
             onClick={() => setCreatingTrip((v) => !v)}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-bold text-slate-950 transition shrink-0"
+            className="orbit-tap flex items-center gap-1 px-3 py-2 sm:py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-bold text-slate-950 transition shrink-0 cursor-pointer"
           >
-            <Plus className="w-4 h-4" /> New Trip
+            <Plus className="w-4 h-4" />
+            <span className="sm:hidden">Trip</span>
+            <span className="hidden sm:inline">New Trip</span>
           </button>
         )}
       </div>
-      <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 pb-24 sm:pb-8 max-w-7xl w-full mx-auto space-y-5">
+      <div className="flex-1 overflow-y-auto px-3.5 sm:px-6 py-4 sm:py-5 pb-28 sm:pb-8 max-w-7xl w-full mx-auto space-y-5">
         {plannerMode === 'events' ? (
           <EventPlannerPanel
             events={db.events || []}
@@ -306,7 +314,7 @@ export const TravelApp: React.FC<MicroAppProps> = (props) => {
         )}
       </div>
       {toast && (
-        <div className="fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-emerald-500 text-slate-950 font-semibold text-xs shadow-xl">
+        <div className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-emerald-500 text-slate-950 font-semibold text-xs shadow-xl max-w-[90vw] truncate">
           {toast}
         </div>
       )}

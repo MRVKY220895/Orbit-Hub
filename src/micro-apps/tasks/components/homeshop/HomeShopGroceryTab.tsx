@@ -25,12 +25,15 @@ import {
   ChevronDown,
   MoreHorizontal,
   Share2,
+  SlidersHorizontal,
 } from 'lucide-react';
 import type { GroceryCategory, GroceryQtyUnit, PantryStockStatus } from '../../types';
 import { GROCERY_CATS, STOCK_META, STOCK_ORDER, formatINR } from './homeShopMeta';
 import { GROCERY_QTY_UNITS, todayIsoDate } from './groceryMaster';
 import { GroceryBulkEditTable } from './GroceryBulkEditTable';
 import { GroceryInlineTable } from './GroceryInlineTable';
+import { GroceryMobileCards } from './GroceryMobileCards';
+import { GroceryFilterSheet } from './GroceryFilterSheet';
 import { GroceryMasterImportModal } from './GroceryMasterImportModal';
 import { GroceryShareBanner } from './GroceryShareBanner';
 import { MasterListModal } from './MasterListModal';
@@ -112,6 +115,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
 
   const [showAddForm, setShowAddForm] = useState(false);
   const [sheetMenuOpen, setSheetMenuOpen] = useState(false);
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -147,15 +151,97 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
 
   const runMenuAction = (fn: () => void) => {
     setSheetMenuOpen(false);
+    setFilterSheetOpen(false);
     fn();
   };
+
+  const activeFilterCount = (gFilter !== 'all' ? 1 : 0) + (gCatFilter !== 'ALL' ? 1 : 0);
 
   return (
     <>
       {subTab === 'grocery' && (
         <div className="space-y-3">
-          {/* SINGLE CONSOLIDATED TOOLBAR */}
-          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-orbit-card border border-white/8">
+          {/* MOBILE COMPACT 1-ROW TOOLBAR (Search · Filter Sheet · + Add) */}
+          <div className="sm:hidden space-y-2">
+            <div className="flex items-center gap-2">
+              {!gBulkMode ? (
+                <>
+                  <div className="relative flex-1 min-w-0">
+                    <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      value={gSearch}
+                      onChange={(e) => setGSearch(e.target.value)}
+                      placeholder="Search pantry..."
+                      aria-label="Search grocery items"
+                      className="w-full h-11 pl-9 pr-3 rounded-xl bg-orbit-card border border-white/10 text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-500/50"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setFilterSheetOpen(true)}
+                    aria-label="Filter and sheet tools"
+                    className={`orbit-tap relative h-11 px-3 rounded-xl border text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer ${
+                      activeFilterCount > 0
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                        : 'bg-orbit-card border-white/10 text-slate-200'
+                    }`}
+                  >
+                    <SlidersHorizontal className="w-4 h-4" />
+                    <span>Filter</span>
+                    {activeFilterCount > 0 && (
+                      <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-extrabold flex items-center justify-center">
+                        {activeFilterCount}
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (showAddForm && !editingGId) {
+                        setShowAddForm(false);
+                      } else {
+                        resetGroceryForm();
+                        setShowAddForm(true);
+                      }
+                    }}
+                    className={`orbit-tap h-11 px-3.5 rounded-xl text-xs font-extrabold flex items-center gap-1 shrink-0 cursor-pointer ${
+                      showAddForm && !editingGId
+                        ? 'bg-white/10 text-white border border-white/15'
+                        : 'bg-emerald-500 text-slate-950'
+                    }`}
+                  >
+                    {showAddForm && !editingGId ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                    <span>{showAddForm && !editingGId ? 'Close' : 'Add'}</span>
+                  </button>
+                </>
+              ) : (
+                <div className="flex items-center justify-between gap-2 w-full px-3 py-2 rounded-xl bg-orbit-card border border-emerald-500/30">
+                  <span className="text-xs font-bold text-emerald-300">Bulk spreadsheet mode</span>
+                  <button
+                    type="button"
+                    onClick={() => setGBulkMode(false)}
+                    className="orbit-tap px-3 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold cursor-pointer"
+                  >
+                    Done
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {checkedItems.length > 0 && !gBulkMode && (
+              <button
+                type="button"
+                onClick={handleCheckoutCheckedToFinance}
+                className="orbit-tap w-full h-11 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer shadow-lg shadow-emerald-500/20"
+              >
+                <ArrowUpRight className="w-4 h-4" />
+                {checkedTotal > 0 ? `Record Spend (${formatINR(checkedTotal)})` : `Record Spend (${checkedItems.length})`}
+              </button>
+            )}
+          </div>
+
+          {/* DESKTOP CONSOLIDATED TOOLBAR */}
+          <div className="hidden sm:flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-orbit-card border border-white/8">
             <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-[240px]">
               {!gBulkMode && (
                 <>
@@ -670,21 +756,40 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
               </div>
             </div>
           ) : gViewMode === 'list' ? (
-            <GroceryInlineTable
-              items={filteredGrocery}
-              allItemsCount={groceryItems.length}
-              masterKeySet={masterKeySet}
-              gSearch={gSearch}
-              gFilter={gFilter}
-              gCatFilter={gCatFilter}
-              onChangeSearch={setGSearch}
-              onChangeFilter={setGFilter}
-              onChangeCatFilter={setGCatFilter}
-              onInlinePatch={handleInlinePatchGrocery}
-              onAddToMaster={handleAddItemsToMaster}
-              onStartEdit={startEditGrocery}
-              onDelete={(id) => onSaveGrocery(groceryItems.filter((g) => g.id !== id))}
-            />
+            <>
+              <div className="sm:hidden">
+                <GroceryMobileCards
+                  items={filteredGrocery}
+                  masterKeySet={masterKeySet}
+                  onInlinePatch={handleInlinePatchGrocery}
+                  onAddToMaster={handleAddItemsToMaster}
+                  onStartEdit={startEditGrocery}
+                  onDelete={(id) => onSaveGrocery(groceryItems.filter((g) => g.id !== id))}
+                  onResetFilters={() => {
+                    setGSearch('');
+                    setGFilter('all');
+                    setGCatFilter('ALL');
+                  }}
+                />
+              </div>
+              <div className="hidden sm:block">
+                <GroceryInlineTable
+                  items={filteredGrocery}
+                  allItemsCount={groceryItems.length}
+                  masterKeySet={masterKeySet}
+                  gSearch={gSearch}
+                  gFilter={gFilter}
+                  gCatFilter={gCatFilter}
+                  onChangeSearch={setGSearch}
+                  onChangeFilter={setGFilter}
+                  onChangeCatFilter={setGCatFilter}
+                  onInlinePatch={handleInlinePatchGrocery}
+                  onAddToMaster={handleAddItemsToMaster}
+                  onStartEdit={startEditGrocery}
+                  onDelete={(id) => onSaveGrocery(groceryItems.filter((g) => g.id !== id))}
+                />
+              </div>
+            </>
           ) : filteredGrocery.length === 0 ? (
             <div className="p-10 text-center rounded-2xl border border-dashed border-white/10 text-xs text-slate-400">
               No items match the current filter.
@@ -702,7 +807,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                     <button
                       type="button"
                       onClick={() => handleInlinePatchGrocery(item.id, { checked: !item.checked })}
-                      className="mt-0.5 text-emerald-400 cursor-pointer shrink-0"
+                      className="orbit-tap w-9 h-9 -ml-1 -mt-0.5 rounded-xl flex items-center justify-center text-emerald-400 cursor-pointer shrink-0"
                     >
                       {item.checked ? <CheckSquare className="w-5 h-5" /> : <Square className="w-5 h-5 text-slate-500" />}
                     </button>
@@ -779,6 +884,40 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
             onAddMissingToActive={handleAddMissingFromMaster}
             onAddOneToActive={handleAddOneFromMaster}
             onStartFreshMonth={() => { void handleLoadMasterToPantry(true); }}
+          />
+
+          <GroceryFilterSheet
+            isOpen={filterSheetOpen}
+            filteredCount={filteredGrocery.length}
+            totalCount={groceryItems.length}
+            outOfStockCount={groceryItems.filter((i) => i.stockStatus === 'out_of_stock').length}
+            statusCounts={statusCounts}
+            masterCount={groceryMasterItems.length}
+            gFilter={gFilter}
+            gCatFilter={gCatFilter}
+            activeFilterCount={activeFilterCount}
+            activeShareShopId={activeShareShopId}
+            shareBusy={shareBusy}
+            copiedList={copiedList}
+            gBulkMode={gBulkMode}
+            onClose={() => setFilterSheetOpen(false)}
+            onChangeFilter={setGFilter}
+            onChangeCatFilter={setGCatFilter}
+            onRunAction={runMenuAction}
+            onOpenMaster={() => setMasterModalOpen(true)}
+            onShareLink={() => { void handleShareChecklistLink(); }}
+            onOpenImport={() => setGImportModalOpen(true)}
+            onCopyText={handleCopyShoppingText}
+            onToggleBulk={() => { setShowAddForm(false); setGBulkMode((v) => !v); }}
+            onDownloadTemplate={handleDownloadGroceryTemplate}
+            onExportMasterCsv={handleExportMasterCsv}
+            onExportChecklistCsv={handleExportShoppingExcelCsv}
+            onAddMissingFromMaster={handleAddMissingFromMaster}
+            onSaveCurrentAsMaster={handleSaveCurrentAsMaster}
+            onFreshMonthCheck={() => handleLoadMasterToPantry(true)}
+            onResetQtyBlank={() => handleResetAllQuantities('blank')}
+            onResetQtyMaster={() => handleResetAllQuantities('master')}
+            onClearActiveList={() => { void handleClearActiveList(); }}
           />
         </div>
       )}

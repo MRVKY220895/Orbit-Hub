@@ -328,8 +328,8 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
   return (
     <div className="flex flex-col h-full">
       {/* Sub-navigation bar + Unified Global Date Range Filter */}
-      <div className="sticky top-0 z-20 bg-orbit-bg/90 backdrop-blur-md border-b border-white/6 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+      <div className="sticky top-0 z-20 bg-orbit-bg/90 backdrop-blur-md border-b border-white/6 px-3 sm:px-6 py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
           {tabs.map((t) => {
             const active = tab === t.id;
             return (
@@ -340,7 +340,7 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
                 <button
                   onClick={() => setTab(t.id)}
                   title={`${t.label} (Shortcut: ${t.shortcut})`}
-                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition ${
+                  className={`orbit-tap flex items-center gap-1.5 px-2.5 py-2 sm:py-1.5 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 transition cursor-pointer ${
                     active
                       ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
                       : 'text-slate-400 hover:text-white hover:bg-white/5 border border-transparent'
@@ -380,7 +380,7 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
       </div>
 
       {/* Main Content */}
-      <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 pb-24 sm:pb-8 max-w-7xl w-full mx-auto">
+      <div className="flex-1 overflow-y-auto px-3.5 sm:px-6 py-4 sm:py-5 pb-28 sm:pb-8 max-w-7xl w-full mx-auto">
         {tab === 'overview' && (
           <OverviewView
             transactions={filteredTransactions}
@@ -657,7 +657,7 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
         )}
       </div>
 
-      {/* Mobile Floating Action Button */}
+      {/* Mobile Floating Action Button (lifted clear of floating island dock) */}
       <button
         onClick={() => {
           setEditingTxn(null);
@@ -666,10 +666,10 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
           setModalType('expense');
           setModalOpen(true);
         }}
-        className="sm:hidden fixed right-4 bottom-20 z-30 w-13 h-13 rounded-2xl bg-emerald-500 active:scale-95 text-slate-950 shadow-lg shadow-emerald-500/30 flex items-center justify-center transition"
+        className="orbit-tap sm:hidden fixed right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] z-30 w-14 h-14 rounded-[18px] bg-emerald-500 text-slate-950 shadow-[0_10px_28px_rgba(16,185,129,0.38)] flex items-center justify-center cursor-pointer"
         aria-label="Add Transaction"
       >
-        <Plus className="w-6 h-6" />
+        <Plus className="w-6 h-6 stroke-[2.5]" />
       </button>
 
       {/* Add/Edit/Split Transaction Modal */}
@@ -710,7 +710,7 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
 
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-[#181C27] border border-emerald-500/40 text-xs font-medium text-emerald-300 shadow-2xl">
+        <div className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-[#181C27] border border-emerald-500/40 text-xs font-medium text-emerald-300 shadow-2xl max-w-[90vw] truncate">
           {toast}
         </div>
       )}

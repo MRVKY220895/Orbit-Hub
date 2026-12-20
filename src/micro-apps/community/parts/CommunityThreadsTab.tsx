@@ -1,17 +1,37 @@
-import React from 'react';
-import { Send, Trash2, Plus, Lock, Unlock } from 'lucide-react';
+import React, { useState } from 'react';
+import { Send, Trash2, Plus, Lock, Unlock, X } from 'lucide-react';
 import type { CommunityThread } from './communityMeta';
 import type { CommunityAppController } from './useCommunityApp';
 
 export const CommunityThreadsTab: React.FC<{ ctx: CommunityAppController }> = ({ ctx }) => {
   const { activeThread, activeThreadId, canPost, chatText, cloud, filteredThreads, handleCreateThread, handleDeleteMessage, handleDeleteThread, handleSendThreadMessage, handleToggleLockThread, isModerator, newThreadTitle, newThreadTopic, searchQuery, section, setActiveThreadId, setChatText, setNewThreadTitle, setNewThreadTopic, threadMessages } = ctx;
+  const [composerOpenMobile, setComposerOpenMobile] = useState(false);
   return (
     <>
       {section === 'threads' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Left: Thread List + New Thread */}
           <div className="lg:col-span-4 space-y-3">
-            <form onSubmit={handleCreateThread} className="p-3.5 rounded-2xl bg-orbit-card border border-white/10 space-y-2">
+            <button
+              type="button"
+              onClick={() => setComposerOpenMobile((v) => !v)}
+              className="orbit-tap lg:hidden w-full h-11 px-3.5 rounded-2xl bg-orbit-card border border-white/10 text-xs font-bold text-white flex items-center justify-between cursor-pointer"
+            >
+              <span className="flex items-center gap-2">
+                {composerOpenMobile ? <X className="w-4 h-4 text-slate-400" /> : <Plus className="w-4 h-4 text-emerald-400" />}
+                {composerOpenMobile ? 'Close New Thread' : 'Start a Community Thread'}
+              </span>
+              <span className="text-[10px] font-semibold text-emerald-400">
+                {composerOpenMobile ? '' : 'Tap to write'}
+              </span>
+            </button>
+            <form
+              onSubmit={(e) => {
+                handleCreateThread(e);
+                setComposerOpenMobile(false);
+              }}
+              className={`${composerOpenMobile ? 'block' : 'hidden'} lg:block p-3.5 rounded-2xl bg-orbit-card border border-white/10 space-y-2`}
+            >
               <div className="text-xs font-bold text-white">Start a Community Thread</div>
               <input
                 value={newThreadTitle}
@@ -99,8 +119,8 @@ export const CommunityThreadsTab: React.FC<{ ctx: CommunityAppController }> = ({
           {/* Right: Active Thread Live Chat */}
           <div className="lg:col-span-8 rounded-2xl bg-orbit-card border border-white/10 flex flex-col min-h-[460px] max-h-[600px]">
             {!activeThread ? (
-              <div className="flex-1 flex items-center justify-center text-xs text-slate-500 p-8">
-                Select a thread on the left or start a new one to chat with the community.
+              <div className="flex-1 flex items-center justify-center text-center text-xs text-slate-500 p-8">
+                Select a thread or start a new one to chat with the community.
               </div>
             ) : (
               <>

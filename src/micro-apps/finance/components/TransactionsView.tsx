@@ -604,7 +604,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   <div
                     key={t.id}
                     onClick={() => (selectMode ? toggleSelect(t.id) : onEditTransaction(t))}
-                    className={`group w-full flex items-start sm:items-center justify-between gap-3 px-4 py-3 hover:bg-white/[0.025] transition text-left cursor-pointer ${
+                    className={`orbit-tap group w-full min-h-[54px] flex items-start sm:items-center justify-between gap-2.5 sm:gap-3 px-3.5 sm:px-4 py-3 hover:bg-white/[0.025] transition text-left cursor-pointer ${
                       isSelected ? 'bg-indigo-500/10' : ''
                     }`}
                   >
@@ -659,7 +659,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                             onDuplicateTransaction(t);
                           }}
                           title="Duplicate / Repeat this transaction now"
-                          className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-slate-500 hover:text-emerald-400 hover:bg-emerald-500/10 transition"
+                          className="hidden sm:inline-flex opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-slate-500 hover:text-emerald-400 hover:bg-emerald-500/10 transition"
                         >
                           <Copy className="w-3.5 h-3.5" />
                         </button>

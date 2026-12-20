@@ -22,7 +22,10 @@ import {
   PinOff,
   PanelLeftOpen,
   PanelLeftClose,
+  MoreHorizontal,
+  Settings,
 } from 'lucide-react';
+import { MobileSheet } from './MobileSheet';
 import { MICRO_APPS } from '../core/registry';
 import { getPomodoroState, subscribePomodoro, type PomodoroState } from '../core/pomodoroEngine';
 import {
@@ -89,6 +92,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [railExpanded, setRailExpanded] = useState<boolean>(
     () => localStorage.getItem('orbitSidebarPinned') === '1'
   );
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const isSidebarOpen = railPinned || railExpanded;
 
@@ -135,6 +139,15 @@ export const AppShell: React.FC<AppShellProps> = ({
 
   const orderedApps = applyItemOrder(MICRO_APPS, dockOrder);
   const currentApp = orderedApps.find((a) => a.id === activeAppId);
+  const mobileShortTitle = (() => {
+    if (activeAppId === 'hub' || !currentApp) return 'Home';
+    if (currentApp.id === 'habits') return 'Habits';
+    return currentApp.name;
+  })();
+  const secondaryMobileApps = orderedApps.filter(
+    (a) => a.status === 'active' && !['finance', 'tasks', 'habits'].includes(a.id)
+  );
+  const isMoreRouteActive = secondaryMobileApps.some((a) => a.id === activeAppId);
 
   const syncPill = (() => {
     if (cloud.syncing || syncState === 'syncing') {
@@ -194,21 +207,25 @@ export const AppShell: React.FC<AppShellProps> = ({
   })();
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-orbit-bg text-slate-100 overflow-hidden">
-      {/* Top Bar (Frameless Windows Desktop Titlebar + Mobile Header) */}
-      <header className="h-12 shrink-0 bg-orbit-sidebar border-b border-white/6 flex items-center justify-between px-3 sm:px-4 app-drag select-none">
-        <div className="flex items-center gap-2.5 app-no-drag">
+    <div className="h-dvh w-screen flex flex-col bg-orbit-bg text-slate-100 overflow-hidden">
+      {/* Top Bar (Frameless Windows Desktop Titlebar + Clean Mobile Header with safe-area) */}
+      <header className="pt-safe shrink-0 bg-orbit-sidebar border-b border-white/6 app-drag select-none">
+        <div className="h-[52px] sm:h-12 flex items-center justify-between px-3.5 sm:px-4 gap-2">
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 app-no-drag">
           <button
             onClick={() => onSelectApp('hub')}
-            className="flex items-center gap-2 hover:opacity-90 transition cursor-pointer"
+            className="orbit-tap flex items-center gap-2 hover:opacity-90 cursor-pointer shrink-0"
           >
             <img src="./icon.svg" alt="Orbit" className="w-6 h-6 rounded-md" />
-            <span className="text-sm font-extrabold tracking-tight text-white">ORBIT</span>
+            <span className="hidden sm:inline text-sm font-extrabold tracking-tight text-white">ORBIT</span>
           </button>
+          <span className="sm:hidden text-[15px] font-extrabold tracking-tight text-white truncate">
+            {mobileShortTitle}
+          </span>
           {currentApp && (
             <>
-              <span className="text-slate-600 text-xs">/</span>
-              <span className="text-xs font-semibold text-slate-300">{currentApp.name}</span>
+              <span className="hidden sm:inline text-slate-600 text-xs">/</span>
+              <span className="hidden sm:inline text-xs font-semibold text-slate-300">{currentApp.name}</span>
             </>
           )}
           <button
@@ -223,11 +240,21 @@ export const AppShell: React.FC<AppShellProps> = ({
           </button>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 app-no-drag relative">
-          {/* Live Internet Connected / Offline Icon Only */}
+        <div className="flex items-center gap-2 sm:gap-2 app-no-drag relative shrink-0">
+          {/* Mobile Search (previously hidden on <640px) */}
+          <button
+            type="button"
+            onClick={onOpenCommandPalette}
+            aria-label="Search Orbit"
+            className="orbit-tap sm:hidden w-10 h-10 rounded-xl border border-white/10 bg-white/[0.04] text-slate-200 flex items-center justify-center cursor-pointer"
+          >
+            <Search className="w-4 h-4" />
+          </button>
+
+          {/* Live Internet Connected / Offline Icon (desktop only; shown as dot + More sheet on mobile) */}
           <span
             title={isOnline ? 'Online — Internet Connected' : 'Offline — No Internet Connection'}
-            className={`p-1.5 rounded-lg border inline-flex items-center justify-center ${
+            className={`hidden sm:inline-flex p-1.5 rounded-lg border items-center justify-center ${
               isOnline
                 ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
                 : 'border-amber-500/35 bg-amber-500/15 text-amber-300'
@@ -251,7 +278,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           <button
             onClick={onTogglePrivacyBlur}
             title={privacyBlur ? 'Disable Privacy Blur (Ctrl+Shift+L)' : 'Enable Privacy Blur — Hide Numbers (Ctrl+Shift+L)'}
-            className={`p-1.5 rounded-lg border transition cursor-pointer ${
+            className={`hidden sm:inline-flex p-1.5 rounded-lg border transition cursor-pointer ${
               privacyBlur
                 ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
                 : 'border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-amber-500/40'
@@ -264,25 +291,25 @@ export const AppShell: React.FC<AppShellProps> = ({
           <button
             onClick={onToggleTheme}
             title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            className="p-1.5 rounded-lg border border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-amber-500/40 transition cursor-pointer"
+            className="hidden sm:inline-flex p-1.5 rounded-lg border border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-amber-500/40 transition cursor-pointer"
             aria-label="Toggle Theme"
           >
             {theme === 'dark' ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-indigo-500" />}
           </button>
 
-          {/* Cloud Sync — Compact Green Cloud Icon Only */}
+          {/* Cloud Sync — Compact Green Cloud Icon with Online Corner Dot on Mobile */}
           <button
             data-tour="sync"
             onClick={onOpenSync}
             title={`Orbit Cloud Sync: ${syncPill.label}`}
             aria-label={`Orbit Cloud Sync: ${syncPill.label}`}
-            className={`p-1.5 rounded-lg border inline-flex items-center justify-center transition cursor-pointer ${syncPill.cls}`}
+            className={`orbit-tap relative w-10 h-10 sm:w-auto sm:h-auto sm:p-1.5 rounded-xl sm:rounded-lg border inline-flex items-center justify-center cursor-pointer ${syncPill.cls}`}
           >
             {cloud.syncing || syncState === 'syncing' ? (
-              <RefreshCw className="w-3.5 h-3.5 animate-spin text-emerald-400" />
+              <RefreshCw className="w-4 h-4 sm:w-3.5 sm:h-3.5 animate-spin text-emerald-400" />
             ) : (
               <Cloud
-                className={`w-3.5 h-3.5 ${
+                className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${
                   cloud.user && !cloud.unlocked
                     ? 'text-amber-400'
                     : syncState === 'error' || Boolean(cloud.user && cloud.unlocked && cloud.lastError)
@@ -291,25 +318,34 @@ export const AppShell: React.FC<AppShellProps> = ({
                 }`}
               />
             )}
+            <span
+              className={`sm:hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full border border-orbit-sidebar ${
+                !isOnline
+                  ? 'bg-amber-400'
+                  : syncState === 'error' || Boolean(cloud.user && cloud.unlocked && cloud.lastError)
+                  ? 'bg-rose-400'
+                  : 'bg-emerald-400'
+              }`}
+            />
           </button>
 
-          {/* Global Profile Switcher Avatar Pill */}
+          {/* Global Profile Switcher Avatar Pill (fixed circular padding on mobile!) */}
           {activeProfile && (
             <button
               data-tour="profile"
               onClick={onOpenProfiles}
               title={`Active Profile: ${activeProfile.name} (Click to switch or create profile)`}
-              className="flex items-center gap-1.5 pl-1 pr-2.5 py-0.5 rounded-full border border-white/10 bg-white/[0.04] hover:border-emerald-500/40 transition"
+              className="orbit-tap flex items-center gap-1.5 p-0.5 sm:pl-1 sm:pr-2.5 sm:py-0.5 rounded-full border border-white/10 bg-white/[0.04] hover:border-emerald-500/40 cursor-pointer"
             >
               {activeProfile.avatarDataUrl ? (
                 <img
                   src={activeProfile.avatarDataUrl}
                   alt={activeProfile.name}
-                  className="w-5 h-5 rounded-full object-cover shrink-0"
+                  className="w-8 h-8 sm:w-5 sm:h-5 rounded-full object-cover shrink-0"
                 />
               ) : (
                 <span
-                  className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-slate-950 shrink-0"
+                  className="w-8 h-8 sm:w-5 sm:h-5 rounded-full flex items-center justify-center text-xs sm:text-[10px] font-bold text-slate-950 shrink-0"
                   style={{ backgroundColor: activeProfile.avatarColor }}
                 >
                   {activeProfile.name
@@ -331,7 +367,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               </span>
               {cloud.user && cloud.unlocked && (
                 <span
-                  className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"
+                  className="hidden sm:inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"
                   title={`Synced globally as ${cloud.user.email}`}
                 />
               )}
@@ -363,6 +399,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               </button>
             </div>
           )}
+        </div>
         </div>
       </header>
 
@@ -504,44 +541,155 @@ export const AppShell: React.FC<AppShellProps> = ({
         </main>
       </div>
 
-      {/* Android / Mobile Bottom Navigation Bar */}
-      <nav className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-orbit-sidebar/95 backdrop-blur-lg border-t border-white/8 px-2 py-1.5 pb-safe flex items-center justify-start gap-1 overflow-x-auto no-scrollbar">
-        <button
-          onClick={() => onSelectApp('hub')}
-          className={`shrink-0 flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-medium transition ${
-            activeAppId === 'hub' ? 'text-white' : 'text-slate-500'
-          }`}
+      {/* Mobile Floating Glass 5-Tab Island Dock (zero horizontal overflow) */}
+      <div className="sm:hidden fixed bottom-0 inset-x-0 z-30 px-3 pb-[calc(0.65rem+env(safe-area-inset-bottom,0px))] pointer-events-none">
+        <nav
+          aria-label="Primary Mobile Navigation"
+          className="pointer-events-auto h-16 rounded-[26px] bg-orbit-sidebar/88 backdrop-blur-2xl border border-white/12 shadow-[0_14px_38px_rgba(0,0,0,0.38)] grid grid-cols-5 items-center px-1"
         >
-          <Grid2X2 className="w-5 h-5" />
-          <span>Hub</span>
-        </button>
-
-        {orderedApps.filter((a) => a.status === 'active').map((app) => {
-          const active = activeAppId === app.id;
-          return (
+          {(
+            [
+              { id: 'hub', label: 'Home', icon: <Grid2X2 className="w-[19px] h-[19px]" />, active: activeAppId === 'hub', onClick: () => onSelectApp('hub') },
+              { id: 'finance', label: 'Finances', icon: renderMicroAppIcon('wallet', 'w-[19px] h-[19px]'), active: activeAppId === 'finance', onClick: () => onSelectApp('finance') },
+              { id: 'tasks', label: 'Life Desk', icon: renderMicroAppIcon('check-square', 'w-[19px] h-[19px]'), active: activeAppId === 'tasks', onClick: () => onSelectApp('tasks') },
+              { id: 'habits', label: 'Habits', icon: renderMicroAppIcon('dumbbell', 'w-[19px] h-[19px]'), active: activeAppId === 'habits', onClick: () => onSelectApp('habits') },
+              { id: 'more', label: 'More', icon: <MoreHorizontal className="w-[20px] h-[20px]" />, active: isMoreRouteActive || moreOpen, onClick: () => setMoreOpen(true) },
+            ] as const
+          ).map((item) => (
             <button
-              key={app.id}
-              onClick={() => onSelectApp(app.id)}
-              className={`shrink-0 flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-medium transition ${
-                active ? 'text-emerald-400' : 'text-slate-500'
+              key={item.id}
+              type="button"
+              onClick={item.onClick}
+              aria-current={item.active ? 'page' : undefined}
+              className={`orbit-tap flex flex-col items-center justify-center gap-0.5 min-h-[48px] rounded-2xl cursor-pointer ${
+                item.active ? 'text-emerald-400' : 'text-slate-400'
               }`}
             >
-              {renderMicroAppIcon(app.iconName, 'w-5 h-5')}
-              <span className="whitespace-nowrap">{app.name}</span>
+              <span
+                className={`px-3 py-1 rounded-full transition-colors duration-150 ${
+                  item.active ? 'bg-emerald-500/18' : 'bg-transparent'
+                }`}
+              >
+                {item.icon}
+              </span>
+              <span className={`text-[10px] leading-none whitespace-nowrap ${item.active ? 'font-bold' : 'font-medium'}`}>
+                {item.label}
+              </span>
             </button>
-          );
-        })}
+          ))}
+        </nav>
+      </div>
 
-        <button
-          onClick={onOpenSync}
-          className={`shrink-0 flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-medium transition ${
-            syncState === 'synced' ? 'text-emerald-400' : 'text-slate-500'
-          }`}
-        >
-          <Cloud className="w-5 h-5" />
-          <span>Sync</span>
-        </button>
-      </nav>
+      {/* Mobile "More" Bottom Sheet (Planner, Arcade, Community, Quick Toggles, Settings) */}
+      <MobileSheet
+        isOpen={moreOpen}
+        title="More & Controls"
+        subtitle={`Orbit Hub v${appVersion} · ${isOnline ? 'Online' : 'Offline'}`}
+        onClose={() => setMoreOpen(false)}
+      >
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 px-1">
+              More Micro-Apps
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {secondaryMobileApps.map((app) => {
+                const active = activeAppId === app.id;
+                return (
+                  <button
+                    key={app.id}
+                    type="button"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      onSelectApp(app.id);
+                    }}
+                    className={`orbit-tap min-h-[72px] p-2 rounded-2xl border flex flex-col items-center justify-center gap-1.5 cursor-pointer ${
+                      active
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                        : 'bg-orbit-bg border-white/8 text-slate-200'
+                    }`}
+                  >
+                    <span style={{ color: app.accent }}>{renderMicroAppIcon(app.iconName, 'w-5 h-5')}</span>
+                    <span className="text-[11px] font-bold truncate max-w-full">{app.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 px-1">
+              Quick Controls
+            </div>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                className="orbit-tap w-full min-h-[48px] px-3.5 rounded-2xl bg-orbit-bg border border-white/8 flex items-center justify-between text-xs font-semibold text-slate-200 cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-400" />}
+                  Appearance
+                </span>
+                <span className="text-emerald-400 font-bold">{theme === 'dark' ? 'Dark' : 'Light'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onTogglePrivacyBlur}
+                className="orbit-tap w-full min-h-[48px] px-3.5 rounded-2xl bg-orbit-bg border border-white/8 flex items-center justify-between text-xs font-semibold text-slate-200 cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  {privacyBlur ? <EyeOff className="w-4 h-4 text-amber-400" /> : <Eye className="w-4 h-4 text-slate-400" />}
+                  Privacy Blur (Hide Numbers)
+                </span>
+                <span className={privacyBlur ? 'text-amber-300 font-bold' : 'text-slate-400 font-bold'}>
+                  {privacyBlur ? 'ON' : 'OFF'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  onOpenSettings();
+                }}
+                className="orbit-tap w-full min-h-[48px] px-3.5 rounded-2xl bg-orbit-bg border border-white/8 flex items-center justify-between text-xs font-semibold text-slate-200 cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <Settings className="w-4 h-4 text-slate-400" />
+                  App Settings
+                </span>
+                <span className="text-slate-500">→</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  if (isElectron) onOpenUpdates();
+                  else onOpenDownloads();
+                }}
+                className="orbit-tap w-full min-h-[48px] px-3.5 rounded-2xl bg-indigo-500/12 border border-indigo-500/30 flex items-center justify-between text-xs font-semibold text-indigo-300 cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <DownloadCloud className="w-4 h-4" />
+                  {isElectron ? 'Check for Updates' : 'Get Desktop App (Win / Mac)'}
+                </span>
+                <span className="text-[11px] font-mono">v{appVersion}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="px-3.5 py-2.5 rounded-2xl bg-orbit-bg/60 border border-white/6 flex items-center justify-between text-[11px]">
+            <span className={`inline-flex items-center gap-1.5 font-semibold ${isOnline ? 'text-emerald-400' : 'text-amber-300'}`}>
+              {isOnline ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
+              {isOnline ? 'Online' : 'Offline Mode'}
+            </span>
+            <span className="text-slate-400">{syncPill.label}</span>
+          </div>
+        </div>
+      </MobileSheet>
     </div>
   );
 };

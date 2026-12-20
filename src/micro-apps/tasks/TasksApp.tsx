@@ -32,34 +32,35 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
   return (
     <div className="flex flex-col h-full">
       {/* Sub-navigation bar */}
-      <div className="sticky top-0 z-20 bg-orbit-bg/90 backdrop-blur-md border-b border-white/6 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <div className="sticky top-0 z-20 bg-orbit-bg/90 backdrop-blur-md border-b border-white/6 px-3.5 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
           {applyItemOrder(
             [
-              { id: 'dashboard' as TasksTab, label: 'Dashboard', icon: <LayoutDashboard className="w-4 h-4 text-indigo-400" /> },
-              { id: 'tasks' as TasksTab, label: 'Tasks', icon: <Kanban className="w-4 h-4 text-emerald-400" /> },
-              { id: 'calendar' as TasksTab, label: 'Calendar & Reminders', icon: <CalendarDays className="w-4 h-4 text-cyan-400" /> },
-              { id: 'checklists' as TasksTab, label: 'Checklists', icon: <ListChecks className="w-4 h-4 text-cyan-300" /> },
-              { id: 'shopping' as TasksTab, label: 'Home & Shop', icon: <ShoppingCart className="w-4 h-4 text-emerald-400" /> },
-              { id: 'lifestyle' as TasksTab, label: 'Media & Journal', icon: <BookHeart className="w-4 h-4 text-pink-400" /> },
-              { id: 'goals' as TasksTab, label: 'Goals', icon: <Target className="w-4 h-4 text-amber-400" /> },
-              { id: 'notes' as TasksTab, label: 'Notes', icon: <BookOpen className="w-4 h-4 text-indigo-400" /> },
-              { id: 'focus' as TasksTab, label: 'Focus & Pomodoro', icon: <Flame className="w-4 h-4 text-amber-400" /> },
-              { id: 'vault' as TasksTab, label: 'Personal Vault', icon: <ShieldCheck className="w-4 h-4 text-emerald-400" /> },
+              { id: 'dashboard' as TasksTab, label: 'Dashboard', short: 'Home', icon: <LayoutDashboard className="w-4 h-4 text-indigo-400" /> },
+              { id: 'tasks' as TasksTab, label: 'Tasks', short: 'Tasks', icon: <Kanban className="w-4 h-4 text-emerald-400" /> },
+              { id: 'calendar' as TasksTab, label: 'Calendar & Reminders', short: 'Calendar', icon: <CalendarDays className="w-4 h-4 text-cyan-400" /> },
+              { id: 'checklists' as TasksTab, label: 'Checklists', short: 'Lists', icon: <ListChecks className="w-4 h-4 text-cyan-300" /> },
+              { id: 'shopping' as TasksTab, label: 'Home & Shop', short: 'Shop', icon: <ShoppingCart className="w-4 h-4 text-emerald-400" /> },
+              { id: 'lifestyle' as TasksTab, label: 'Media & Journal', short: 'Media', icon: <BookHeart className="w-4 h-4 text-pink-400" /> },
+              { id: 'goals' as TasksTab, label: 'Goals', short: 'Goals', icon: <Target className="w-4 h-4 text-amber-400" /> },
+              { id: 'notes' as TasksTab, label: 'Notes', short: 'Notes', icon: <BookOpen className="w-4 h-4 text-indigo-400" /> },
+              { id: 'focus' as TasksTab, label: 'Focus & Pomodoro', short: 'Focus', icon: <Flame className="w-4 h-4 text-amber-400" /> },
+              { id: 'vault' as TasksTab, label: 'Personal Vault', short: 'Vault', icon: <ShieldCheck className="w-4 h-4 text-emerald-400" /> },
             ],
             tasksTabOrder
           ).map((t) => (
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition ${
+              className={`orbit-tap flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer min-h-[38px] sm:min-h-0 ${
                 tab === t.id
                   ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
                   : 'text-slate-400 hover:text-white hover:bg-white/5 border border-transparent'
               }`}
             >
               {t.icon}
-              <span>{t.label}</span>
+              <span className="sm:hidden">{t.short}</span>
+              <span className="hidden sm:inline">{t.label}</span>
             </button>
           ))}
         </div>
@@ -131,7 +132,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
       </div>
 
       {/* Main Content */}
-      <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 pb-24 sm:pb-8 max-w-7xl w-full mx-auto space-y-5">
+      <div className="flex-1 overflow-y-auto px-3.5 sm:px-6 py-4 sm:py-5 pb-28 sm:pb-8 max-w-7xl w-full mx-auto space-y-4 sm:space-y-5">
         {tab === 'dashboard' ? (
           <div className="space-y-5">
             {/* Life Desk KPI Row */}
@@ -312,8 +313,10 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
               </div>
             </div>
 
-            {/* Mouse Wiggler & Keep Awake Utility */}
-            <MouseWigglerCard />
+            {/* Mouse Wiggler & Keep Awake Utility (hidden on small phones where OS cursor nudge N/A) */}
+            <div className="hidden sm:block">
+              <MouseWigglerCard />
+            </div>
 
             {/* Life Desk Analytics Graphs */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -941,7 +944,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
       />
 
       {toast && (
-        <div className="fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-emerald-500 text-slate-950 font-semibold text-xs shadow-xl">
+        <div className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-emerald-500 text-slate-950 font-semibold text-xs shadow-xl max-w-[90vw] truncate">
           {toast}
         </div>
       )}

@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile
-    await expect(page.getByText('v3.36.0')).toBeVisible();
+    await expect(page.getByText('v3.37.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
 
     expect(cspViolations).toEqual([]);
@@ -170,18 +170,78 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     expect(errors).toEqual([]);
   });
 
-  test('has zero horizontal overflow on mobile viewport (390x844)', async ({ page }) => {
+  test('mobile UX (390x844): zero nav/doc overflow, floating dock, More sheet, Grocery filter sheet, Community CTA bounds', async ({
+    page,
+  }) => {
     const { errors, cspViolations } = attachErrorGuards(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await createFirstWorkspace(page, 'Mobile Tester');
     await dismissWalkthroughIfOpen(page);
+
+    const assertNoOverflow = async (label: string) => {
+      const stats = await page.evaluate(() => {
+        const nav = document.querySelector('nav');
+        return {
+          docOverflow: document.documentElement.scrollWidth - window.innerWidth,
+          navOverflow: nav ? nav.scrollWidth - nav.clientWidth : 0,
+        };
+      });
+      expect(stats.docOverflow, `${label} docOverflow`).toBeLessThanOrEqual(2);
+      expect(stats.navOverflow, `${label} navOverflow`).toBeLessThanOrEqual(1);
+    };
+
+    await assertNoOverflow('Home');
     await page.screenshot({ path: 'test-results/mobile-home.png' });
 
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - window.innerWidth
-    );
-    expect(overflow).toBeLessThanOrEqual(2);
+    const nav = page.locator('nav');
+    await nav.getByRole('button', { name: 'Finances' }).click();
+    await page.waitForTimeout(350);
+    await assertNoOverflow('Finances');
+
+    await nav.getByRole('button', { name: 'Life Desk' }).click();
+    await page.waitForTimeout(350);
+    await assertNoOverflow('Life Desk');
+
+    // Open Home & Shop -> Filter & Sheet Tools bottom sheet
+    await page.getByRole('button', { name: /Shop/i }).first().click();
+    await page.waitForTimeout(300);
+    const filterBtn = page.getByRole('button', { name: 'Filter and sheet tools' });
+    await expect(filterBtn).toBeVisible();
+    await filterBtn.click();
+    const filterDialog = page.getByRole('dialog', { name: 'Filter & Sheet Tools' });
+    await expect(filterDialog).toBeVisible();
+    await filterDialog.getByRole('button', { name: 'Close Filter & Sheet Tools' }).click();
+    await expect(filterDialog).toBeHidden();
+    await assertNoOverflow('Home & Shop');
+
+    await nav.getByRole('button', { name: 'Habits' }).click();
+    await page.waitForTimeout(350);
+    await assertNoOverflow('Habits');
+
+    // More sheet -> Planner
+    await nav.getByRole('button', { name: 'More' }).click();
+    const moreDialog = page.getByRole('dialog', { name: 'More' });
+    await expect(moreDialog).toBeVisible();
+    await moreDialog.getByRole('button', { name: /Planner/i }).click();
+    await expect(moreDialog).toBeHidden();
+    await page.waitForTimeout(350);
+    await assertNoOverflow('Planner');
+
+    // More sheet -> Community (check Buy Me a Coffee right edge stays inside 390px)
+    await nav.getByRole('button', { name: 'More' }).click();
+    const moreDialog2 = page.getByRole('dialog', { name: 'More' });
+    await expect(moreDialog2).toBeVisible();
+    await moreDialog2.getByRole('button', { name: /Community/i }).click();
+    await expect(moreDialog2).toBeHidden();
+    await page.waitForTimeout(350);
+    await assertNoOverflow('Community');
+
+    const coffeeLink = page.getByRole('link', { name: /Buy Me a Coffee/i });
+    await expect(coffeeLink).toBeVisible();
+    const box = await coffeeLink.boundingBox();
+    expect(box, 'Buy Me a Coffee boundingBox').not.toBeNull();
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
 
     expect(cspViolations).toEqual([]);
     expect(errors).toEqual([]);
