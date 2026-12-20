@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile
-    await expect(page.getByText('v3.43.0')).toBeVisible();
+    await expect(page.getByText('v3.44.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
 
     expect(cspViolations).toEqual([]);
@@ -293,10 +293,16 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await createFirstWorkspace(page, 'Orbis Tester');
     await dismissWalkthroughIfOpen(page);
 
-    // Confirm Hub shows ONLY the pure rotating ORBIS icon (no bulky Try ORBIS card box / mic box)
+    // Confirm Hub shows ONLY the pure rotating ORBIS icon + clean Add Local Weather strip
     const orbisBtn = page.getByRole('button', { name: 'Try ORBIS Local AI' });
     await expect(orbisBtn).toBeVisible();
     await expect(page.getByRole('button', { name: 'Talk to ORBIS' })).toHaveCount(0);
+    await expect(page.getByText('Add Local Weather')).toBeVisible();
+    await page.getByRole('button', { name: 'Set City' }).click();
+    const weatherDialog = page.getByRole('dialog', { name: 'Weather location picker' });
+    await expect(weatherDialog).toBeVisible();
+    await weatherDialog.getByRole('button', { name: 'Close weather picker' }).click();
+    await expect(weatherDialog).toBeHidden();
     await page.screenshot({ path: 'test-results/hub-orbis-dark.png' });
 
     // Capture Light Mode Hub readability check, then cycle to JARVIS HUD theme!

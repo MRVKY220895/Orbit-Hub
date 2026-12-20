@@ -17,6 +17,7 @@ import {
 import { loadMicroAppData } from '../core/db';
 import { MICRO_APPS } from '../core/registry';
 import { OrbisCoreOrb } from './OrbisCoreOrb';
+import { WeatherPill } from './WeatherPill';
 import type { MicroAppDefinition, UserProfile } from '../core/types';
 import type { FinanceDatabase } from '../micro-apps/finance/types';
 import type { TasksDatabase } from '../micro-apps/tasks/types';
@@ -217,6 +218,9 @@ export const HubHome: React.FC<HubHomeProps> = ({
           />
         </button>
       </div>
+
+      {/* Live Local Weather Strip (zero API key, opt-in city/GPS) */}
+      <WeatherPill />
 
       {/* Double-Bezel Hero Balance Card (full clean width) */}
       <div className="orbit-bezel">

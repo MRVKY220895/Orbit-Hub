@@ -170,6 +170,61 @@ export interface VoiceCaptureHandle {
   abort: () => void;
 }
 
+/**
+ * Proactively checks and requests microphone access so browsers/Electron show the real
+ * permission prompt instead of SpeechRecognition failing silently with "not-allowed".
+ */
+export async function ensureMicrophonePermission(): Promise<{ ok: boolean; message?: string }> {
+  if (typeof navigator === 'undefined') {
+    return { ok: false, message: 'Microphone is unavailable in this environment.' };
+  }
+  try {
+    if (navigator.permissions?.query) {
+      const status = await navigator.permissions
+        .query({ name: 'microphone' as PermissionName })
+        .catch(() => null);
+      if (status?.state === 'granted') {
+        return { ok: true };
+      }
+      if (status?.state === 'denied') {
+        return {
+          ok: false,
+          message:
+            'Microphone is blocked for this site. Click the site info/lock icon in your address bar → Microphone → Allow, then retry.',
+        };
+      }
+    }
+  } catch {
+    // Permissions API not supported everywhere — fall through to getUserMedia
+  }
+
+  if (!navigator.mediaDevices?.getUserMedia) {
+    return { ok: true };
+  }
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream.getTracks().forEach((tr) => tr.stop());
+    return { ok: true };
+  } catch (err) {
+    const name = err instanceof Error ? err.name : '';
+    if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+      return { ok: false, message: 'No microphone detected on this device. Type your command anytime.' };
+    }
+    if (name === 'NotReadableError' || name === 'TrackStartError') {
+      return { ok: false, message: 'Microphone is busy in another app. Close it or type your command.' };
+    }
+    if (name === 'NotAllowedError' || name === 'SecurityError' || name === 'PermissionDeniedError') {
+      return {
+        ok: false,
+        message:
+          'Microphone permission was denied or blocked by browser settings. Click the lock/site icon → Microphone → Allow, then try again.',
+      };
+    }
+    return { ok: false, message: `Could not access microphone (${name || 'error'}).` };
+  }
+}
+
 export function startVoiceCapture(callbacks: {
   lang?: string;
   onInterim?: (text: string) => void;
@@ -340,14 +395,25 @@ export function startWakeWordListener(callbacks: {
   return { stop, abort: stop };
 }
 
-/** Speak text using the user's selected OS/browser voice, rate & pitch */
+let ttsProgressTimer: number | null = null;
+
+function clearTtsProgressTimer() {
+  if (ttsProgressTimer !== null) {
+    window.clearInterval(ttsProgressTimer);
+    ttsProgressTimer = null;
+  }
+}
+
+/** Speak text using the user's selected OS/browser voice, rate & pitch with live caption progress */
 export function speakOrbisText(
   text: string,
   onStateChange?: (speaking: boolean) => void,
-  overridePrefs?: Partial<OrbisVoicePrefs>
+  overridePrefs?: Partial<OrbisVoicePrefs>,
+  onProgress?: (ratio: number, spokenText: string) => void
 ): void {
   if (!isVoiceOutputSupported()) return;
   try {
+    clearTtsProgressTimer();
     const prefs = { ...loadOrbisVoicePrefs(), ...(overridePrefs || {}) };
     const clean = text
       .replace(/₹\s?([\d,]+(?:\.\d+)?)/g, '$1 rupees')
@@ -376,26 +442,52 @@ export function speakOrbisText(
       voices.find((v) => /^en/i.test(v.lang));
     if (preferred) utter.voice = preferred;
 
+    let boundarySeen = false;
+    let startedAtMs = 0;
+    const estMs = Math.max(1200, clean.length * (68 / Math.max(0.75, prefs.rate)));
+
     utter.onstart = () => {
+      startedAtMs = Date.now();
       setSimulatedSpeakingEnergy(true);
       onStateChange?.(true);
+      onProgress?.(0, clean);
+      if (onProgress) {
+        ttsProgressTimer = window.setInterval(() => {
+          if (boundarySeen) return;
+          const ratio = Math.min(0.98, Math.max(0, (Date.now() - startedAtMs) / estMs));
+          onProgress(ratio, clean);
+        }, 90);
+      }
+    };
+    utter.onboundary = (ev) => {
+      if (!onProgress) return;
+      if (ev.charIndex >= 0) {
+        boundarySeen = true;
+        const len = Math.max(1, clean.length);
+        onProgress(Math.min(1, ev.charIndex / len), clean);
+      }
     };
     utter.onend = () => {
+      clearTtsProgressTimer();
       setSimulatedSpeakingEnergy(false);
+      onProgress?.(1, clean);
       onStateChange?.(false);
     };
     utter.onerror = () => {
+      clearTtsProgressTimer();
       setSimulatedSpeakingEnergy(false);
       onStateChange?.(false);
     };
     window.speechSynthesis.speak(utter);
   } catch {
+    clearTtsProgressTimer();
     setSimulatedSpeakingEnergy(false);
     onStateChange?.(false);
   }
 }
 
 export function stopOrbisSpeech(): void {
+  clearTtsProgressTimer();
   stopGeminiAudio();
   setSimulatedSpeakingEnergy(false);
   if (!isVoiceOutputSupported()) return;

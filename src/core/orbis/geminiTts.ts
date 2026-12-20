@@ -24,6 +24,7 @@ export const DEFAULT_GEMINI_VOICE = 'Charon';
 let audioCtx: AudioContext | null = null;
 let analyser: AnalyserNode | null = null;
 let activeSource: AudioBufferSourceNode | null = null;
+let progressTimer: number | null = null;
 let freqData: Uint8Array<ArrayBuffer> | null = null;
 let simulatedSpeaking = false;
 let simPhase = 0;
@@ -106,6 +107,10 @@ export function sampleOrbisAudio(bandsOut: Float32Array, isListening = false): n
 }
 
 export function stopGeminiAudio(): void {
+  if (progressTimer !== null) {
+    window.clearInterval(progressTimer);
+    progressTimer = null;
+  }
   if (activeSource) {
     try {
       activeSource.stop();
@@ -160,6 +165,7 @@ export async function speakWithGeminiTts(options: {
   voiceName?: string;
   ttsModel?: string;
   onStateChange?: (speaking: boolean) => void;
+  onProgress?: (ratio: number, spokenText: string) => void;
 }): Promise<boolean> {
   const apiKey = options.apiKey.trim();
   if (!apiKey) throw new Error('Gemini API key is missing.');
@@ -232,10 +238,30 @@ export async function speakWithGeminiTts(options: {
   src.buffer = audioBuffer;
   src.connect(graph.node);
   activeSource = src;
+  const startedAt = graph.ctx.currentTime;
+  const totalDur = Math.max(0.3, audioBuffer.duration || 1);
   options.onStateChange?.(true);
+  options.onProgress?.(0, cleanText);
+
+  progressTimer = window.setInterval(() => {
+    if (activeSource !== src) {
+      if (progressTimer !== null) {
+        window.clearInterval(progressTimer);
+        progressTimer = null;
+      }
+      return;
+    }
+    const ratio = Math.min(1, Math.max(0, (graph.ctx.currentTime - startedAt) / totalDur));
+    options.onProgress?.(ratio, cleanText);
+  }, 65);
 
   src.onended = () => {
+    if (progressTimer !== null) {
+      window.clearInterval(progressTimer);
+      progressTimer = null;
+    }
     if (activeSource === src) activeSource = null;
+    options.onProgress?.(1, cleanText);
     options.onStateChange?.(false);
   };
   src.start(0);

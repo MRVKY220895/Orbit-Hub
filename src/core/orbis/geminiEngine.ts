@@ -92,7 +92,7 @@ export function subscribeOrbisAiConfig(cb: (cfg: OrbisAiConfig) => void): () => 
 interface GeminiResponsePayload {
   candidates?: Array<{
     content?: {
-      parts?: Array<{ text?: string }>;
+      parts?: Array<{ text?: string; thought?: boolean }>;
     };
   }>;
   error?: { message?: string };
@@ -168,7 +168,8 @@ export async function askGeminiOrbis(
   }
 
   const text = data.candidates?.[0]?.content?.parts
-    ?.map((p) => p.text || '')
+    ?.filter((p) => !p.thought)
+    .map((p) => p.text || '')
     .join('')
     .trim();
   if (!text) {
@@ -194,7 +195,7 @@ export async function fetchAvailableGeminiModels(
       (m) =>
         m.name &&
         /^models\/gemini-/i.test(m.name) &&
-        !/(embedding|tts|imagen|veo|audio|live)/i.test(m.name) &&
+        !/(embedding|tts|imagen|veo|audio|live|aqa|robotics|computer-use)/i.test(m.name) &&
         (m.supportedGenerationMethods || []).includes('generateContent')
     )
     .map((m) => {
@@ -205,7 +206,9 @@ export async function fetchAvailableGeminiModels(
   return live.length > 0 ? live : GEMINI_MODELS;
 }
 
-export async function testGeminiConnection(config: OrbisAiConfig): Promise<{ ok: boolean; message: string }> {
+export async function testGeminiConnection(
+  config: OrbisAiConfig
+): Promise<{ ok: boolean; message: string; activeModel?: string }> {
   if (!config.geminiApiKey.trim()) {
     return { ok: false, message: 'Paste your Gemini API key first.' };
   }
@@ -216,11 +219,34 @@ export async function testGeminiConnection(config: OrbisAiConfig): Promise<{ ok:
       [],
       config
     );
-    return { ok: true, message: `Connected: ${reply.slice(0, 90)}` };
+    return { ok: true, activeModel: config.geminiModel, message: `Connected (${config.geminiModel}): ${reply.slice(0, 80)}` };
   } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : 'Connection failed.',
-    };
+    const firstMsg = err instanceof Error ? err.message : 'Connection failed.';
+    // Auto-recover if the saved model ID is unavailable or deprecated on this user's API key
+    if (/not found|not available|no longer available|not supported|deprecated|404/i.test(firstMsg)) {
+      const live = await fetchAvailableGeminiModels(config.geminiApiKey).catch(() => []);
+      const preferred =
+        live.find((m) => /flash-lite/i.test(m.id)) ||
+        live.find((m) => /flash/i.test(m.id)) ||
+        live[0];
+      if (preferred && preferred.id !== config.geminiModel) {
+        try {
+          const retryReply = await askGeminiOrbis(
+            'Say "ORBIS Gemini connection ready." in one short sentence.',
+            'Connection health check.',
+            [],
+            { ...config, geminiModel: preferred.id }
+          );
+          return {
+            ok: true,
+            activeModel: preferred.id,
+            message: `Auto-switched to ${preferred.id}: ${retryReply.slice(0, 80)}`,
+          };
+        } catch {
+          // fall through to original error
+        }
+      }
+    }
+    return { ok: false, message: firstMsg };
   }
 }

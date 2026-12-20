@@ -1,6 +1,7 @@
 import { formatMoney } from '../currency';
 import { computeAccountBalances, getEnvelopeMonthAmount, getMonthKey } from '../../micro-apps/finance/store';
 import { normalizeText, todayIso } from './parser';
+import { getCachedWeatherSummary } from '../weather';
 import type { OrbisContextData } from './store';
 import type { OrbisParsedResult } from './types';
 
@@ -360,6 +361,13 @@ export function tryCoreConversation(
       } — like ${joinNatural(buy.map((g) => g.name), 2)}.`;
     }
     return `Honestly, your day looks wonderfully clear. Great time to finish a habit or check in on your monthly budget.`;
+  }
+  if (/\b(weather|temperature|forecast|is it raining|how hot|how cold)\b/.test(lower)) {
+    const w = getCachedWeatherSummary();
+    return (
+      w ||
+      'No weather city is saved yet. Open Orbit Hub home and click Set City on the Weather strip so I can read it anytime.'
+    );
   }
   if (/\b(bye|see ya|good night|goodnight)\b/.test(lower)) {
     return `Catch you later${firstName ? `, ${firstName}` : ''}! I'll keep everything tidy right here.`;

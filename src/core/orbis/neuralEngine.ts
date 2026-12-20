@@ -29,6 +29,18 @@ export function detectWebGpuSupport(): boolean {
   return typeof navigator !== 'undefined' && 'gpu' in navigator;
 }
 
+async function hasUsableGpuAdapter(): Promise<boolean> {
+  if (!detectWebGpuSupport()) return false;
+  try {
+    const gpu = (navigator as unknown as { gpu?: { requestAdapter?: () => Promise<unknown | null> } }).gpu;
+    if (!gpu?.requestAdapter) return false;
+    const adapter = await gpu.requestAdapter();
+    return Boolean(adapter);
+  } catch {
+    return false;
+  }
+}
+
 type WebLlmModule = typeof import('@mlc-ai/web-llm');
 type WebLlmEngine = import('@mlc-ai/web-llm').MLCEngineInterface;
 
@@ -118,6 +130,24 @@ export async function loadNeuralModel(modelId = currentStatus.modelId || DEFAULT
       phase: 'downloading',
       modelId,
       progress: 0.02,
+      message: 'Checking WebGPU adapter...',
+    });
+
+    const adapterOk = await hasUsableGpuAdapter();
+    if (!adapterOk) {
+      emit({
+        phase: 'error',
+        modelId,
+        progress: 0,
+        message: 'No WebGPU graphics adapter detected. Enable hardware acceleration in Chrome/Edge settings or use Core / Gemini.',
+      });
+      return false;
+    }
+
+    emit({
+      phase: 'downloading',
+      modelId,
+      progress: 0.05,
       message: 'Preparing local WebGPU runtime...',
     });
 
@@ -148,12 +178,17 @@ export async function loadNeuralModel(modelId = currentStatus.modelId || DEFAULT
     loadingPromise = null;
     engineInstance = null;
     loadedModelId = null;
-    const msg = err instanceof Error ? err.message : 'Could not initialize WebGPU model.';
+    const rawMsg = err instanceof Error ? err.message : 'Could not initialize WebGPU model.';
+    const friendlyMsg = /content security policy|wasm/i.test(rawMsg)
+      ? 'Browser security policy blocked WebLLM WASM. Hard-refresh (Ctrl+Shift+R) to load the updated CSP headers.'
+      : /failed to fetch|networkerror/i.test(rawMsg)
+      ? 'Could not download model weights from Hugging Face. Check internet access or firewall settings.'
+      : rawMsg.slice(0, 160);
     emit({
       phase: 'error',
       modelId,
       progress: 0,
-      message: msg.slice(0, 140),
+      message: friendlyMsg,
     });
     return false;
   }

@@ -43,6 +43,7 @@ import {
 } from '../core/orbis/geminiEngine';
 import { speakWithGeminiTts } from '../core/orbis/geminiTts';
 import {
+  ensureMicrophonePermission,
   isVoiceInputSupported,
   isVoiceOutputSupported,
   loadOrbisVoicePrefs,
@@ -141,6 +142,7 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
     theme === 'jarvis' ? 'orb' : 'chat'
   );
   const [lastCaption, setLastCaption] = useState('');
+  const [captionProgress, setCaptionProgress] = useState(0);
 
   const voiceSupported = isVoiceInputSupported();
   const ttsSupported = isVoiceOutputSupported();
@@ -251,7 +253,12 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
   const maybeSpeak = useCallback(
     (text: string) => {
       setLastCaption(text);
+      setCaptionProgress(0);
       if (!voicePrefs.speakReplies) return;
+      const handleProgress = (ratio: number, spokenText: string) => {
+        setLastCaption(spokenText);
+        setCaptionProgress(ratio);
+      };
       if (aiCfg.useGeminiVoice && aiCfg.geminiApiKey.trim()) {
         speakWithGeminiTts({
           text,
@@ -259,12 +266,13 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
           voiceName: aiCfg.geminiVoiceName,
           ttsModel: aiCfg.geminiTtsModel,
           onStateChange: setSpeaking,
+          onProgress: handleProgress,
         }).catch(() => {
-          if (ttsSupported) speakOrbisText(text, setSpeaking, voicePrefs);
+          if (ttsSupported) speakOrbisText(text, setSpeaking, voicePrefs, handleProgress);
         });
         return;
       }
-      if (ttsSupported) speakOrbisText(text, setSpeaking, voicePrefs);
+      if (ttsSupported) speakOrbisText(text, setSpeaking, voicePrefs, handleProgress);
     },
     [aiCfg, ttsSupported, voicePrefs]
   );
@@ -452,15 +460,24 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
     [aiCfg, busy, ctx, input, maybeSpeak, messages, profile, refreshContext, voicePrefs.soundCues]
   );
 
-  const toggleVoiceListen = useCallback(() => {
+  const toggleVoiceListen = useCallback(async () => {
     if (listening) {
       stopListening();
       return;
     }
     setVoiceNotice(null);
     stopOrbisSpeech();
+    setSpeaking(false);
+    setCaptionProgress(0);
     if (!voiceSupported) {
       setVoiceNotice('Voice input is unavailable in this browser. Type your command anytime.');
+      playOrbisCue('error', voicePrefs.soundCues);
+      return;
+    }
+    // Proactively trigger the real browser/Electron microphone permission prompt before SpeechRecognition starts!
+    const perm = await ensureMicrophonePermission();
+    if (!perm.ok) {
+      setVoiceNotice(perm.message || 'Microphone permission denied.');
       playOrbisCue('error', voicePrefs.soundCues);
       return;
     }
@@ -713,7 +730,15 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 truncate">
-                {geminiActive ? `${aiCfg.geminiModel} · Vault Excluded` : 'Private On-Device AI'}
+                {geminiActive
+                  ? `${aiCfg.geminiModel} · Vault Excluded`
+                  : aiCfg.provider === 'gemini'
+                  ? 'Gemini key missing — tap gear'
+                  : neuralActive
+                  ? 'Local GPU Qwen2.5 · Offline'
+                  : aiCfg.provider === 'neural'
+                  ? 'Local GPU not loaded — tap gear'
+                  : 'Private On-Device AI'}
               </p>
             </div>
           </div>
@@ -819,6 +844,7 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
                 : 'Tap Orb to Speak'
             }
             caption={listening ? interimText : lastCaption}
+            captionProgress={captionProgress}
             onOrbClick={() => {
               if (speaking) {
                 stopOrbisSpeech();

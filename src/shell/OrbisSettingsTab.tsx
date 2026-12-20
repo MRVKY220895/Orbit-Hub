@@ -135,6 +135,13 @@ export const OrbisSettingsTab: React.FC<OrbisSettingsTabProps> = ({
       fetchAvailableGeminiModels(aiCfg.geminiApiKey).catch(() => GEMINI_MODELS),
     ]);
     setGeminiModels(live);
+    if (res.activeModel && res.activeModel !== aiCfg.geminiModel) {
+      setAiCfg((prev) => {
+        const next = { ...prev, geminiModel: res.activeModel! };
+        saveOrbisAiConfig(next);
+        return next;
+      });
+    }
     setTestState({ kind: res.ok ? 'ok' : 'err', msg: res.message });
   };
 
@@ -169,6 +176,45 @@ export const OrbisSettingsTab: React.FC<OrbisSettingsTabProps> = ({
           <p className="text-[11px] text-amber-300">
             Add your free Google Gemini API key below under Advanced Settings.
           </p>
+        )}
+        {aiCfg.provider === 'gemini' && Boolean(aiCfg.geminiApiKey.trim()) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-emerald-300/90">
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+              Gemini active · <span className="font-mono">{aiCfg.geminiModel}</span>
+            </span>
+            {!aiCfg.useGeminiVoice && (
+              <button
+                type="button"
+                onClick={() => updateAi({ useGeminiVoice: true })}
+                className="text-[10.5px] font-bold text-indigo-300 hover:underline cursor-pointer"
+              >
+                Enable Real Gemini Voice →
+              </button>
+            )}
+          </div>
+        )}
+        {aiCfg.provider === 'neural' && (
+          <div className="text-[11px]">
+            {neural.phase === 'ready' || neural.phase === 'generating' ? (
+              <span className="text-cyan-300 inline-flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                Local GPU ready ({neural.modelId?.split('-Instruct')[0] || 'Qwen2.5'})
+              </span>
+            ) : !neural.webGpuAvailable ? (
+              <span className="text-amber-300">
+                WebGPU is unavailable in this browser/device — ORBIS stays on Core offline.
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setAdvancedOpen(true)}
+                className="text-cyan-300 hover:underline cursor-pointer"
+              >
+                Model not downloaded yet — open Advanced Settings and click Download Local Model →
+              </button>
+            )}
+          </div>
         )}
       </div>
 
@@ -391,12 +437,12 @@ export const OrbisSettingsTab: React.FC<OrbisSettingsTabProps> = ({
                     {aiCfg.useGeminiVoice ? 'ON' : 'OFF'}
                   </button>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                   <select
                     aria-label="Gemini voice"
                     value={aiCfg.geminiVoiceName || DEFAULT_GEMINI_VOICE}
                     onChange={(e) => updateAi({ geminiVoiceName: e.target.value })}
-                    className="flex-1 min-w-[130px] px-2 py-1 rounded-lg bg-orbit-card border border-white/12 text-[11px] text-white"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-[11px] text-white"
                   >
                     {GEMINI_VOICES.map((v) => (
                       <option key={v.id} value={v.id}>
@@ -408,7 +454,7 @@ export const OrbisSettingsTab: React.FC<OrbisSettingsTabProps> = ({
                     aria-label="Gemini TTS model"
                     value={aiCfg.geminiTtsModel || DEFAULT_GEMINI_TTS_MODEL}
                     onChange={(e) => updateAi({ geminiTtsModel: e.target.value })}
-                    className="flex-1 min-w-[140px] px-2 py-1 rounded-lg bg-orbit-card border border-white/12 text-[11px] text-white"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-[11px] text-white"
                   >
                     {GEMINI_TTS_MODELS.map((m) => (
                       <option key={m.id} value={m.id}>
@@ -416,6 +462,13 @@ export const OrbisSettingsTab: React.FC<OrbisSettingsTabProps> = ({
                       </option>
                     ))}
                   </select>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] text-slate-400">
+                    {aiCfg.useGeminiVoice
+                      ? 'Active — replies speak with real Google Gemini neural audio.'
+                      : 'Turn ON to replace OS voice with real Google Gemini neural audio.'}
+                  </span>
                   <button
                     type="button"
                     onClick={async () => {
@@ -436,9 +489,9 @@ export const OrbisSettingsTab: React.FC<OrbisSettingsTabProps> = ({
                         setTtsPreviewMsg(err instanceof Error ? err.message : 'TTS preview failed.');
                       }
                     }}
-                    className="px-2.5 py-1 rounded-lg bg-indigo-500/25 border border-indigo-400/40 text-indigo-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg bg-indigo-500/25 border border-indigo-400/40 text-indigo-200 text-[10px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
                   >
-                    <Play className="w-2.5 h-2.5" /> Hear
+                    <Play className="w-2.5 h-2.5" /> Hear Sample
                   </button>
                 </div>
                 {ttsPreviewMsg && (

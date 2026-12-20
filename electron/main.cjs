@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, dialog, powerSaveBlocker } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, powerSaveBlocker, session } = require('electron');
 const { execFile, exec, spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -134,6 +134,19 @@ if (!gotLock) {
   });
 
   app.whenReady().then(() => {
+    const allowedPermissions = new Set(['media', 'audioCapture', 'geolocation', 'notifications']);
+    const isTrustedOrigin = (origin) => {
+      if (!origin || origin === 'null') return true;
+      return origin.startsWith('file://') || origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:');
+    };
+    session.defaultSession.setPermissionCheckHandler((_wc, permission, requestingOrigin) => {
+      return allowedPermissions.has(permission) && isTrustedOrigin(requestingOrigin);
+    });
+    session.defaultSession.setPermissionRequestHandler((wc, permission, callback) => {
+      const origin = wc?.getURL?.() || '';
+      callback(allowedPermissions.has(permission) && isTrustedOrigin(origin));
+    });
+
     wireAutoUpdater();
     createWindow();
 

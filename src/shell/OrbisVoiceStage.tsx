@@ -7,6 +7,7 @@ interface OrbisVoiceStageProps {
   theme: ThemeMode;
   statusLabel: string;
   caption?: string;
+  captionProgress?: number; // 0..1 live word progression while speaking
   onOrbClick: () => void;
 }
 
@@ -20,6 +21,7 @@ export const OrbisVoiceStage: React.FC<OrbisVoiceStageProps> = ({
   theme,
   statusLabel,
   caption,
+  captionProgress = 0,
   onOrbClick,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -245,7 +247,7 @@ export const OrbisVoiceStage: React.FC<OrbisVoiceStageProps> = ({
         />
       </button>
 
-      <div className="mt-2 text-center space-y-1.5 max-w-sm">
+      <div className="mt-2 text-center space-y-2 w-full max-w-md px-2">
         <div
           className={`text-[11px] font-mono font-bold uppercase tracking-[0.22em] ${
             mode === 'listening'
@@ -261,11 +263,50 @@ export const OrbisVoiceStage: React.FC<OrbisVoiceStageProps> = ({
         >
           {statusLabel}
         </div>
-        {caption && (
-          <p className="text-xs text-slate-300 line-clamp-2 leading-relaxed">
-            {caption}
-          </p>
-        )}
+        {caption && (() => {
+          const words = caption.split(/\s+/).filter(Boolean);
+          if (mode === 'speaking' && words.length > 0) {
+            const p = Math.min(1, Math.max(0, captionProgress));
+            const activeIdx = Math.min(words.length - 1, Math.floor(p * words.length));
+            // Running teleprompter window centered on the currently spoken word (never truncated with "...")
+            const winStart = Math.max(0, activeIdx - 6);
+            const winEnd = Math.min(words.length, Math.max(winStart + 14, activeIdx + 8));
+            const visible = words.slice(winStart, winEnd);
+            return (
+              <p
+                aria-live="polite"
+                className="text-xs sm:text-[13px] leading-relaxed min-h-[3.1rem] flex flex-wrap justify-center gap-x-1 gap-y-0.5 transition-all"
+              >
+                {visible.map((w, i) => {
+                  const globalIdx = winStart + i;
+                  const isCurrent = globalIdx === activeIdx;
+                  const isSpoken = globalIdx < activeIdx;
+                  return (
+                    <span
+                      key={`${globalIdx}-${w}`}
+                      className={`transition-colors duration-150 ${
+                        isCurrent
+                          ? theme === 'jarvis'
+                            ? 'text-cyan-200 font-bold underline decoration-cyan-400/70 underline-offset-4'
+                            : 'text-sky-300 font-bold'
+                          : isSpoken
+                          ? 'text-slate-100'
+                          : 'text-slate-400/65'
+                      }`}
+                    >
+                      {w}
+                    </span>
+                  );
+                })}
+              </p>
+            );
+          }
+          return (
+            <div className="max-h-20 overflow-y-auto px-1">
+              <p className="text-xs text-slate-300 leading-relaxed">{caption}</p>
+            </div>
+          );
+        })()}
       </div>
     </div>
   );
