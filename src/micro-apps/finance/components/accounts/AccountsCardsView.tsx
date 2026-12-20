@@ -2,21 +2,21 @@ import React from 'react';
 import { getCurrencySymbol } from '../../../../core/currency';
 import { Plus, Edit3, Check, ArrowRight, X, Scale, Layers, ChevronDown, ChevronRight, CreditCard, Calendar } from 'lucide-react';
 import { computeCreditCardStats, isCreditCardAccount } from '../../creditCardEngine';
-import type { CreditCardNetwork } from '../../types';
 import { formatINR } from '../../store';
 import type { ComputedAccount } from '../../store';
 import { getAccountBadge, getCategoryIcon } from '../../icons';
+import { AccountMetaEditor } from './AccountMetaEditor';
 import type { AccountsViewController } from './useAccountsView';
 import { LinkedEmisStrip } from './LinkedEmisStrip';
 
 export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ ctx }) => {
-  const { accountInsights, accounts, activeMonth, actualBalInput, addingBucketForAccount, bucketAmount, bucketCategory, bucketEditDraft, bucketLabel, bucketSubCategory, cardDraft, categories, customAccountIcons, customCategoryIcons, editingBucketId, editingCardAcc, editingNoteAcc, filteredAccounts, handleApplyReconcile, handleCreateBucket, handleDeleteBucket, liabilities, microChartMode, noteInput, onCustomizeAccountIcon, onOpenCategoryLedger, onPayLoanEmi, onSelectAccount, onUpdateAccountMeta, onUpdateAccountNote, reconcilingAcc, saveEditBucket, saveEditCard, selectedBentoAcc, setActualBalInput, setAddingBucketForAccount, setBucketAmount, setBucketCategory, setBucketEditDraft, setBucketLabel, setBucketSubCategory, setCardDraft, setEditingBucketId, setEditingCardAcc, setEditingNoteAcc, setNoteInput, setPayingCard, setReconcilingAcc, setSelectedBentoAcc, setTileBucketOverrides, showTileBucketsGlobal, startEditBucket, startEditCard, subCategoriesMap, tileBucketOverrides, viewMode } = ctx;
+  const { accountDraft, accountInsights, accounts, activeMonth, actualBalInput, addingBucketForAccount, bucketAmount, bucketCategory, bucketCycleMonths, bucketEditDraft, bucketLabel, bucketStartingBalance, bucketSubCategory, categories, customAccountIcons, customCategoryIcons, editingAccountAcc, editingBucketId, editingNoteAcc, filteredAccounts, handleApplyReconcile, handleCreateBucket, handleDeleteBucket, liabilities, microChartMode, noteInput, onCustomizeAccountIcon, onOpenCategoryLedger, onPayLoanEmi, onSelectAccount, onUpdateAccountMeta, onUpdateAccountNote, reconcilingAcc, saveEditAccount, saveEditBucket, selectedBentoAcc, setAccountDraft, setActualBalInput, setAddingBucketForAccount, setBucketAmount, setBucketCategory, setBucketCycleMonths, setBucketEditDraft, setBucketLabel, setBucketStartingBalance, setBucketSubCategory, setEditingAccountAcc, setEditingBucketId, setEditingNoteAcc, setNoteInput, setPayingCard, setReconcilingAcc, setSelectedBentoAcc, setTileBucketOverrides, showTileBucketsGlobal, startEditAccount, startEditBucket, subCategoriesMap, tileBucketOverrides, viewMode } = ctx;
         const renderAccountDetailCard = (acc: ComputedAccount, onCollapse?: () => void) => {
           const isReconciling = reconcilingAcc === acc.name;
           const isEditingNote = editingNoteAcc === acc.name;
           const isCard = isCreditCardAccount(acc);
           const ccStats = isCard ? computeCreditCardStats(acc) : null;
-          const isEditingCard = editingCardAcc === acc.name;
+          const isEditingAccount = editingAccountAcc === acc.name;
           const badge = isCard && !customAccountIcons?.[acc.name]
             ? { icon: <CreditCard className="w-4 h-4" />, code: 'CARD', color: '#06B6D4', bg: 'rgba(6, 182, 212, 0.16)' }
             : getAccountBadge(acc.name, 'w-4 h-4', customAccountIcons);
@@ -66,6 +66,20 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
+                    {onUpdateAccountMeta && (
+                      <button
+                        type="button"
+                        onClick={() => (isEditingAccount ? setEditingAccountAcc(null) : startEditAccount(acc))}
+                        title="Edit account type (move Bank / Emergency / Cash / Card / Loan)"
+                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition cursor-pointer ${
+                          isEditingAccount
+                            ? 'bg-cyan-500/20 text-cyan-300'
+                            : 'bg-white/5 hover:bg-white/10 text-slate-300 hover:text-cyan-300'
+                        }`}
+                      >
+                        <Edit3 className="w-3.5 h-3.5" /> {isEditingAccount ? 'Close' : 'Edit Type'}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => onSelectAccount(acc.name)}
@@ -113,10 +127,10 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                           {onUpdateAccountMeta && (
                             <button
                               type="button"
-                              onClick={() => (isEditingCard ? setEditingCardAcc(null) : startEditCard(acc))}
+                              onClick={() => (isEditingAccount ? setEditingAccountAcc(null) : startEditAccount(acc))}
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 text-xs font-semibold transition"
                             >
-                              <Edit3 className="w-3 h-3" /> {isEditingCard ? 'Cancel' : 'Edit Rules'}
+                              <Edit3 className="w-3 h-3" /> {isEditingAccount ? 'Cancel' : 'Edit Rules'}
                             </button>
                           )}
                         </div>
@@ -202,90 +216,27 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                         )}
                       </div>
 
-                      {isEditingCard && (
-                        <div className="pt-2.5 border-t border-white/8 grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
-                          <label className="space-y-1">
-                            <span className="text-[10px] text-slate-400">Credit Limit</span>
-                            <input
-                              type="number"
-                              min="0"
-                              step="1"
-                              placeholder="100000"
-                              value={cardDraft.creditLimit}
-                              onChange={(e) => setCardDraft((d) => ({ ...d, creditLimit: e.target.value }))}
-                              className="w-full px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-white font-mono-num focus:border-cyan-400 focus:outline-none"
-                            />
-                          </label>
-                          <label className="space-y-1">
-                            <span className="text-[10px] text-slate-400">Network</span>
-                            <select
-                              value={cardDraft.network}
-                              onChange={(e) => setCardDraft((d) => ({ ...d, network: e.target.value as CreditCardNetwork }))}
-                              className="w-full px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-white focus:border-cyan-400 focus:outline-none"
-                            >
-                              <option value="Visa">Visa</option>
-                              <option value="Mastercard">Mastercard</option>
-                              <option value="RuPay">RuPay</option>
-                              <option value="Amex">Amex</option>
-                              <option value="Other">Other</option>
-                            </select>
-                          </label>
-                          <label className="space-y-1">
-                            <span className="text-[10px] text-slate-400">Last 4 Digits</span>
-                            <input
-                              type="text"
-                              maxLength={4}
-                              placeholder="4821"
-                              value={cardDraft.last4}
-                              onChange={(e) => setCardDraft((d) => ({ ...d, last4: e.target.value.replace(/\D/g, '').slice(0, 4) }))}
-                              className="w-full px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-white font-mono-num focus:border-cyan-400 focus:outline-none"
-                            />
-                          </label>
-                          <label className="space-y-1">
-                            <span className="text-[10px] text-slate-400">Bill Day (1-31)</span>
-                            <input
-                              type="number"
-                              min="1"
-                              max="31"
-                              placeholder="15"
-                              value={cardDraft.statementDay}
-                              onChange={(e) => setCardDraft((d) => ({ ...d, statementDay: e.target.value }))}
-                              className="w-full px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-white font-mono-num focus:border-cyan-400 focus:outline-none"
-                            />
-                          </label>
-                          <label className="space-y-1">
-                            <span className="text-[10px] text-slate-400">Due Day (1-31)</span>
-                            <input
-                              type="number"
-                              min="1"
-                              max="31"
-                              placeholder="5"
-                              value={cardDraft.dueDay}
-                              onChange={(e) => setCardDraft((d) => ({ ...d, dueDay: e.target.value }))}
-                              className="w-full px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-white font-mono-num focus:border-cyan-400 focus:outline-none"
-                            />
-                          </label>
-                          <div className="col-span-2 sm:col-span-5 flex justify-end gap-2 pt-1">
-                            <button
-                              type="button"
-                              onClick={() => setEditingCardAcc(null)}
-                              className="px-3 py-1.5 rounded-lg text-xs text-slate-400 hover:text-white"
-                            >
-                              Cancel
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => saveEditCard(acc.name)}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold transition"
-                            >
-                              <Check className="w-3.5 h-3.5" /> Save Card Rules
-                            </button>
-                          </div>
-                        </div>
+                      {isEditingAccount && (
+                        <AccountMetaEditor
+                          accountName={acc.name}
+                          draft={accountDraft}
+                          onChange={(fn) => setAccountDraft(fn)}
+                          onSave={() => saveEditAccount(acc.name)}
+                          onCancel={() => setEditingAccountAcc(null)}
+                        />
                       )}
                     </div>
                   ) : (
                   <div className="p-3.5 rounded-xl bg-orbit-bg border border-white/6 space-y-2.5">
+                    {isEditingAccount && (
+                      <AccountMetaEditor
+                        accountName={acc.name}
+                        draft={accountDraft}
+                        onChange={(fn) => setAccountDraft(fn)}
+                        onSave={() => saveEditAccount(acc.name)}
+                        onCancel={() => setEditingAccountAcc(null)}
+                      />
+                    )}
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <div>
                         <span className="block text-[10px] uppercase tracking-wider text-slate-500">Live Bank Balance</span>
@@ -495,25 +446,49 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                             ))}
                           </select>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-center">
                           <input
                             type="number"
                             step="100"
-                            placeholder={`Monthly Payday Add ${getCurrencySymbol()}`}
+                            placeholder={`Monthly Save ${getCurrencySymbol()}`}
                             value={bucketAmount}
                             onChange={(e) => setBucketAmount(e.target.value)}
-                            className="flex-1 px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                            className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
                           />
-                          <button type="submit" className="px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-semibold text-xs">
-                            Save
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setAddingBucketForAccount(null)}
-                            className="p-1.5 rounded-lg bg-white/5 text-slate-400"
+                          <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            placeholder={`Saved So Far ${getCurrencySymbol()}`}
+                            value={bucketStartingBalance}
+                            onChange={(e) => setBucketStartingBalance(e.target.value)}
+                            title="Prior accumulated pool already sitting in this account before Orbit Hub"
+                            className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:outline-none"
+                          />
+                          <select
+                            aria-label="Bucket bill cycle"
+                            value={bucketCycleMonths}
+                            onChange={(e) => setBucketCycleMonths(Number(e.target.value) as 1 | 2 | 3 | 6 | 12)}
+                            className="px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                           >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
+                            <option value={1} className="bg-orbit-card">Monthly (1M)</option>
+                            <option value={2} className="bg-orbit-card">Bi-monthly (2M)</option>
+                            <option value={3} className="bg-orbit-card">Quarterly (3M)</option>
+                            <option value={6} className="bg-orbit-card">Half-Yearly (6M)</option>
+                            <option value={12} className="bg-orbit-card">Yearly (12M)</option>
+                          </select>
+                          <div className="flex items-center gap-1.5 justify-end">
+                            <button type="submit" className="px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-semibold text-xs">
+                              Save
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setAddingBucketForAccount(null)}
+                              className="p-1.5 rounded-lg bg-white/5 text-slate-400"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
                       </form>
                     )}
@@ -583,6 +558,47 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                                     ))}
                                   </select>
                                 </div>
+                                <div className="grid grid-cols-2 gap-2 pt-0.5">
+                                  <label className="space-y-0.5">
+                                    <span className="text-[9.5px] text-slate-400">{`Saved So Far (${getCurrencySymbol()})`}</span>
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      step="1"
+                                      placeholder="0"
+                                      value={bucketEditDraft.startingBalance ?? ''}
+                                      onChange={(e) =>
+                                        setBucketEditDraft({
+                                          ...bucketEditDraft,
+                                          startingBalance: e.target.value ? Math.max(0, parseFloat(e.target.value) || 0) : undefined,
+                                        })
+                                      }
+                                      className="w-full px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-[11px] font-mono-num text-white focus:outline-none"
+                                    />
+                                  </label>
+                                  <label className="space-y-0.5">
+                                    <span className="text-[9.5px] text-slate-400">Bill Cycle (Sinking Fund)</span>
+                                    <select
+                                      aria-label="Edit bucket bill cycle"
+                                      value={bucketEditDraft.cycleMonths || 1}
+                                      onChange={(e) => {
+                                        const cm = Number(e.target.value) as 1 | 2 | 3 | 6 | 12;
+                                        setBucketEditDraft({
+                                          ...bucketEditDraft,
+                                          cycleMonths: cm > 1 ? cm : undefined,
+                                          rollover: cm > 1 ? true : bucketEditDraft.rollover,
+                                        });
+                                      }}
+                                      className="w-full px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-[11px] text-white focus:outline-none"
+                                    >
+                                      <option value={1} className="bg-orbit-card">Monthly (1M)</option>
+                                      <option value={2} className="bg-orbit-card">Bi-monthly (2M)</option>
+                                      <option value={3} className="bg-orbit-card">Quarterly (3M)</option>
+                                      <option value={6} className="bg-orbit-card">Half-Yearly (6M)</option>
+                                      <option value={12} className="bg-orbit-card">Yearly (12M)</option>
+                                    </select>
+                                  </label>
+                                </div>
                                 <div className="flex items-center justify-between pt-1">
                                   <label className="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
                                     <input
@@ -624,8 +640,12 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                             );
                           }
 
-                          const budgetTotal = Math.max(0, item.allocated + (item.carryIn || 0));
-                          const rawPct = budgetTotal > 0 ? Math.round((item.spent / budgetTotal) * 100) : item.spent > 0 ? 100 : 0;
+                          const isSinkingCovered = item.statusKind === 'sinking_covered';
+                          const isSavedPool = item.statusKind === 'saved_pool';
+                          const isReallyOver = item.statusKind === 'over';
+                          const budgetTotal = Math.max(0, item.poolTotal || item.allocated + (item.carryIn || 0));
+                          const capDenom = Math.max(budgetTotal, item.cycleMonths > 1 ? item.cycleTarget : 0);
+                          const rawPct = capDenom > 0 ? Math.round((item.spent / capDenom) * 100) : item.spent > 0 ? 100 : 0;
                           const clampedSpentPct = Math.min(100, rawPct);
                           const remPct = Math.max(0, 100 - clampedSpentPct);
                           const todayDate = new Date();
@@ -637,8 +657,10 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                             <div
                               key={item.id}
                               className={`group/row px-3 py-2.5 rounded-xl bg-orbit-bg border transition space-y-2 ${
-                                over
+                                isReallyOver
                                   ? 'border-rose-500/25 hover:border-rose-500/45'
+                                  : isSinkingCovered || isSavedPool
+                                  ? 'border-cyan-500/25 hover:border-cyan-400/45'
                                   : 'border-white/5 hover:border-white/15'
                               }`}
                             >
@@ -648,7 +670,7 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                                     {iconStyle.icon}
                                   </span>
                                   <div className="min-w-0">
-                                    <div className="flex items-center gap-1.5 min-w-0">
+                                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                                       <button
                                         type="button"
                                         onClick={() => onOpenCategoryLedger(acc.name, item.category)}
@@ -660,11 +682,17 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                                         {item.category}
                                         {item.subCategory ? ` › ${item.subCategory}` : ''}
                                       </span>
+                                      {item.cycleMonths > 1 && (
+                                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 font-semibold shrink-0">
+                                          {item.cycleMonths}M · {formatINR(item.cycleTarget, true)}
+                                        </span>
+                                      )}
                                     </div>
-                                    <div className="text-[10px] font-mono-num text-slate-500 truncate flex items-center gap-2">
+                                    <div className="text-[10px] font-mono-num text-slate-500 truncate flex flex-wrap items-center gap-1.5">
                                       <span>
-                                        {item.carryIn > 0 ? `Prev ${formatINR(item.carryIn, true)} + ` : ''}
-                                        Budget {formatINR(item.allocated, true)}
+                                        {item.carryIn > 0
+                                          ? `Prev ${formatINR(item.carryIn, true)} + ${formatINR(item.allocated, true)} = ${formatINR(budgetTotal, true)}`
+                                          : `Budget ${formatINR(item.allocated, true)}`}
                                       </span>
                                       <span className="text-rose-400/90">Spent {formatINR(item.spent, true)}</span>
                                       {item.viaCardSpent > 0 && (
@@ -686,7 +714,7 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                                     const br = 11;
                                     const bc = 2 * Math.PI * br;
                                     const bDash = (clampedSpentPct / 100) * bc;
-                                    const bColor = over ? '#F43F5E' : rawPct >= 80 ? '#FBBF24' : '#38BDF8';
+                                    const bColor = isReallyOver ? '#F43F5E' : isSinkingCovered || isSavedPool ? '#22D3EE' : rawPct >= 80 ? '#FBBF24' : '#38BDF8';
                                     return (
                                       <div
                                         className="relative w-7 h-7 shrink-0"
@@ -698,7 +726,7 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                                             cy="14"
                                             r={br}
                                             fill="none"
-                                            stroke={over ? 'rgba(244,63,94,0.2)' : 'rgba(16,185,129,0.75)'}
+                                            stroke={isReallyOver ? 'rgba(244,63,94,0.2)' : 'rgba(16,185,129,0.75)'}
                                             strokeWidth="4.5"
                                           />
                                           {clampedSpentPct > 0 && (
@@ -719,19 +747,37 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                                   <div className="text-right">
                                     <div
                                       className={`font-mono-num text-xs font-bold leading-none ${
-                                        over ? 'text-rose-400' : 'text-emerald-400'
+                                        isReallyOver
+                                          ? 'text-rose-400'
+                                          : isSinkingCovered || isSavedPool
+                                          ? 'text-cyan-300'
+                                          : 'text-emerald-400'
                                       }`}
                                     >
-                                      {over ? `-${formatINR(Math.abs(item.remaining))}` : formatINR(item.remaining)}
+                                      {isSinkingCovered
+                                        ? `${formatINR(item.cycleTarget - item.spent)} cycle left`
+                                        : over
+                                        ? `-${formatINR(Math.abs(item.remaining))}`
+                                        : formatINR(item.remaining)}
                                     </div>
-                                    <div className={`text-[9px] font-mono-num mt-0.5 ${over ? 'text-rose-400' : 'text-slate-400'}`}>
-                                      {over ? `${rawPct}% OVER` : `${rawPct}% spent`}
+                                    <div
+                                      className={`text-[9px] font-mono-num mt-0.5 ${
+                                        isReallyOver ? 'text-rose-400' : isSinkingCovered || isSavedPool ? 'text-cyan-300' : 'text-slate-400'
+                                      }`}
+                                    >
+                                      {isSinkingCovered
+                                        ? `${item.cycleMonths}M covered · ${rawPct}%`
+                                        : isSavedPool
+                                        ? `From pool · OK ✓`
+                                        : isReallyOver
+                                        ? `${rawPct}% OVER`
+                                        : `${rawPct}% spent`}
                                     </div>
                                   </div>
                                   <button
                                     type="button"
                                     onClick={() => startEditBucket(item)}
-                                    title="Edit bucket, move account, or delete"
+                                    title="Edit bucket, cycle, saved pool, move account, or delete"
                                     className="p-1 rounded-lg text-slate-500 hover:text-emerald-400 hover:bg-white/5 transition"
                                   >
                                     <Edit3 className="w-3.5 h-3.5" />
@@ -745,8 +791,10 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                                   {clampedSpentPct > 0 && (
                                     <div
                                       className={`h-full rounded-l-full transition-all duration-500 ${
-                                        over
+                                        isReallyOver
                                           ? 'bg-rose-500'
+                                          : isSinkingCovered || isSavedPool
+                                          ? 'bg-cyan-400'
                                           : rawPct >= 80
                                             ? 'bg-amber-400'
                                             : 'bg-sky-400'

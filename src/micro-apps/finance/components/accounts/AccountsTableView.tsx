@@ -4,10 +4,12 @@ import { Plus, X, RefreshCw, Trash2, ChevronDown, ChevronRight, CreditCard } fro
 import { computeCreditCardStats, isCreditCardAccount } from '../../creditCardEngine';
 import { formatINR } from '../../store';
 import { getAccountBadge, getCategoryIcon } from '../../icons';
+import type { AccountMeta } from '../../types';
+import { ACCOUNT_GROUP_LABELS } from './AccountMetaEditor';
 import type { AccountsViewController } from './useAccountsView';
 
 export const AccountsTableView: React.FC<{ ctx: AccountsViewController }> = ({ ctx }) => {
-  const { accountInsights, accounts, addingBucketForAccount, bucketAmount, bucketCategory, bucketLabel, bucketSubCategory, categories, customAccountIcons, customCategoryIcons, expandedTableRows, filteredAccounts, handleBucketAmountChange, handleCreateBucket, handleDeleteBucket, handleMoveBucketAccount, handleToggleBucketRollover, onOpenCategoryLedger, onSelectAccount, setAddingBucketForAccount, setBucketAmount, setBucketCategory, setBucketLabel, setBucketSubCategory, setExpandedTableRows, setPayingCard, subCategoriesMap } = ctx;
+  const { accountInsights, accounts, addingBucketForAccount, bucketAmount, bucketCategory, bucketLabel, bucketSubCategory, categories, customAccountIcons, customCategoryIcons, expandedTableRows, filteredAccounts, handleBucketAmountChange, handleCreateBucket, handleDeleteBucket, handleMoveBucketAccount, handleToggleBucketRollover, onOpenCategoryLedger, onSelectAccount, onUpdateAccountMeta, setAddingBucketForAccount, setBucketAmount, setBucketCategory, setBucketLabel, setBucketSubCategory, setExpandedTableRows, setPayingCard, subCategoriesMap } = ctx;
   return (
         <div className="rounded-2xl bg-orbit-card border border-white/8 overflow-hidden">
           <div className="overflow-x-auto">
@@ -89,13 +91,28 @@ export const AccountsTableView: React.FC<{ ctx: AccountsViewController }> = ({ c
                             </div>
                           </div>
                         </td>
-                        <td className="py-3 px-3 font-sans uppercase text-[10px] text-slate-400">
-                          {isCard ? (
-                            <span className="text-cyan-300 font-bold">
+                        <td className="py-3 px-3 font-sans text-[10px] text-slate-400">
+                          {onUpdateAccountMeta ? (
+                            <select
+                              aria-label={`Change type for ${acc.name}`}
+                              value={acc.group}
+                              onChange={(e) =>
+                                onUpdateAccountMeta(acc.name, { group: e.target.value as AccountMeta['group'] })
+                              }
+                              className="px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-[10px] text-slate-200 focus:border-cyan-400 focus:outline-none cursor-pointer"
+                            >
+                              {(Object.keys(ACCOUNT_GROUP_LABELS) as AccountMeta['group'][]).map((g) => (
+                                <option key={g} value={g} className="bg-orbit-card text-white">
+                                  {ACCOUNT_GROUP_LABELS[g]}
+                                </option>
+                              ))}
+                            </select>
+                          ) : isCard ? (
+                            <span className="text-cyan-300 font-bold uppercase">
                               Credit Card{acc.last4 ? ` · ${acc.last4}` : ''}
                             </span>
                           ) : (
-                            acc.group
+                            <span className="uppercase">{acc.group}</span>
                           )}
                         </td>
                         <td className="py-3 px-3 text-right text-emerald-400">+{formatINR(mf.in, true)}</td>

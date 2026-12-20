@@ -407,15 +407,41 @@ export function alignEnvelopesWithSubCategories(db: FinanceDatabase): { db: Fina
   };
 }
 
+export type BucketStatusKind = 'ok' | 'saved_pool' | 'sinking_covered' | 'over';
+
 export function computeEnvelopeMonthStatus(
   plan: PaydayPlan,
   envId: string,
   monthKey: string,
   allTransactions: Transaction[],
   accounts?: Array<Pick<AccountMeta, 'name' | 'group'>>
-): { allocated: number; carryIn: number; spent: number; viaCardSpent: number; remaining: number; pct: number } {
+): {
+  allocated: number;
+  carryIn: number;
+  spent: number;
+  viaCardSpent: number;
+  remaining: number;
+  pct: number;
+  cycleMonths: 1 | 2 | 3 | 6 | 12;
+  cycleTarget: number;
+  poolTotal: number;
+  statusKind: BucketStatusKind;
+} {
   const env = plan.envelopes.find((e) => e.id === envId);
-  if (!env) return { allocated: 0, carryIn: 0, spent: 0, viaCardSpent: 0, remaining: 0, pct: 0 };
+  if (!env) {
+    return {
+      allocated: 0,
+      carryIn: 0,
+      spent: 0,
+      viaCardSpent: 0,
+      remaining: 0,
+      pct: 0,
+      cycleMonths: 1,
+      cycleTarget: 0,
+      poolTotal: 0,
+      statusKind: 'ok',
+    };
+  }
 
   const creditCardNames = buildCreditCardNameSet(accounts);
   const matchOpts: EnvelopeMatchOptions = {
@@ -464,10 +490,38 @@ export function computeEnvelopeMonthStatus(
     carryIn = Math.max(0, Math.round(carryIn * 100) / 100);
   }
 
-  const totalAvailable = allocated + carryIn;
+  const totalAvailable = Math.round((allocated + carryIn) * 100) / 100;
+  const cycleMonths: 1 | 2 | 3 | 6 | 12 = env.cycleMonths && env.cycleMonths > 1 ? env.cycleMonths : 1;
+  const cycleTarget = Math.round(allocated * cycleMonths * 100) / 100;
+  const effectiveCap = Math.max(totalAvailable, cycleMonths > 1 ? cycleTarget : 0);
   const remaining = Math.round((totalAvailable - spent) * 100) / 100;
-  const pct = totalAvailable > 0 ? (spent / totalAvailable) * 100 : 0;
-  return { allocated, carryIn, spent, viaCardSpent, remaining, pct };
+  const pct = effectiveCap > 0 ? (spent / effectiveCap) * 100 : 0;
+
+  let statusKind: BucketStatusKind = 'ok';
+  if (spent > totalAvailable) {
+    // Paying a multi-month bill (e.g. ₹6,000 for 6-month Internet saved at ₹1,000/mo) is NOT over limit!
+    if (cycleMonths > 1 && spent <= cycleTarget) {
+      statusKind = 'sinking_covered';
+    } else {
+      statusKind = 'over';
+    }
+  } else if (spent > allocated && (carryIn > 0 || env.rollover !== false)) {
+    // Spent above this month's deposit, cleanly covered by accumulated prior-month pool!
+    statusKind = 'saved_pool';
+  }
+
+  return {
+    allocated,
+    carryIn,
+    spent,
+    viaCardSpent,
+    remaining,
+    pct,
+    cycleMonths,
+    cycleTarget,
+    poolTotal: totalAvailable,
+    statusKind,
+  };
 }
 
 export function inferAccountGroup(name: string): AccountMeta['group'] {

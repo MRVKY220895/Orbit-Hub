@@ -77,6 +77,8 @@ export interface BudgetEnvelopeItem {
   rollover?: boolean;
   /** Optional opening accumulated balance carried into this bucket */
   startingBalance?: number;
+  /** Optional multi-month bill cycle (e.g. 6 = pay every 6 months while saving `amount` monthly). Default 1. */
+  cycleMonths?: 1 | 2 | 3 | 6 | 12;
 }
 
 export interface PaydayPlan {

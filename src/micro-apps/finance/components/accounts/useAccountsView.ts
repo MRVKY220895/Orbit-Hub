@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { computeEnvelopeMonthStatus, createDefaultPaydayPlan, getMonthKey } from '../../store';
+import { computeEnvelopeMonthStatus, createDefaultPaydayPlan, getMonthKey, type BucketStatusKind } from '../../store';
 import { computeCreditCardBillHolds, summarizeCreditCards } from '../../creditCardEngine';
 import type { ComputedAccount } from '../../store';
 import type { AccountMeta, BudgetEnvelopeItem, CreditCardNetwork, CustomIconConfig, LiabilityItem, PaydayPlan, Transaction } from '../../types';
+import type { AccountMetaDraft } from './AccountMetaEditor';
 
 export interface AccountsViewProps {
   accounts: ComputedAccount[];
@@ -50,14 +51,16 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
   const [newLast4, setNewLast4] = useState('');
   const [newNetwork, setNewNetwork] = useState<CreditCardNetwork>('Visa');
   const [payingCard, setPayingCard] = useState<ComputedAccount | null>(null);
-  const [editingCardAcc, setEditingCardAcc] = useState<string | null>(null);
-  const [cardDraft, setCardDraft] = useState<{
-    creditLimit: string;
-    statementDay: string;
-    dueDay: string;
-    last4: string;
-    network: CreditCardNetwork;
-  }>({ creditLimit: '', statementDay: '', dueDay: '', last4: '', network: 'Visa' });
+  const [editingAccountAcc, setEditingAccountAcc] = useState<string | null>(null);
+  const [accountDraft, setAccountDraft] = useState<AccountMetaDraft>({
+    group: 'bank',
+    note: '',
+    creditLimit: '',
+    statementDay: '',
+    dueDay: '',
+    last4: '',
+    network: 'Visa',
+  });
 
   // Quick Add Category Bucket form
   const [addingBucketForAccount, setAddingBucketForAccount] = useState<string | null>(null);
@@ -65,6 +68,8 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
   const [bucketCategory, setBucketCategory] = useState(categories[0] || 'Bills');
   const [bucketSubCategory, setBucketSubCategory] = useState('');
   const [bucketAmount, setBucketAmount] = useState('');
+  const [bucketStartingBalance, setBucketStartingBalance] = useState('');
+  const [bucketCycleMonths, setBucketCycleMonths] = useState<1 | 2 | 3 | 6 | 12>(1);
 
   // Inline bucket editor (keeps tile cards ultra-clean until user clicks Edit)
   const [editingBucketId, setEditingBucketId] = useState<string | null>(null);
@@ -159,6 +164,7 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
     e.preventDefault();
     if (!addingBucketForAccount || !bucketLabel.trim()) return;
     const amt = Math.max(0, parseFloat(bucketAmount) || 0);
+    const startBal = Math.max(0, parseFloat(bucketStartingBalance) || 0);
     const nextItem: BudgetEnvelopeItem = {
       id: `env_${Date.now().toString(36)}`,
       label: bucketLabel.trim(),
@@ -166,6 +172,8 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
       category: bucketCategory,
       subCategory: bucketSubCategory.trim() || undefined,
       amount: amt,
+      startingBalance: startBal > 0 ? startBal : undefined,
+      cycleMonths: bucketCycleMonths > 1 ? bucketCycleMonths : undefined,
       mode: addingBucketForAccount === plan.hubAccount ? 'stay' : 'transfer',
       rollover: true,
     };
@@ -174,15 +182,28 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
     setBucketLabel('');
     setBucketSubCategory('');
     setBucketAmount('');
+    setBucketStartingBalance('');
+    setBucketCycleMonths(1);
   };
 
   const totalBalance = accounts.reduce((s, a) => s + a.balance, 0);
-  const savingsTotal = accounts.filter((a) => a.group === 'savings').reduce((s, a) => s + a.balance, 0);
-  const liquidTotal = accounts
-    .filter((a) => a.group === 'bank' || a.group === 'wallet')
-    .reduce((s, a) => s + a.balance, 0);
+  const savingsAccounts = accounts.filter((a) => a.group === 'savings');
+  const savingsTotal = savingsAccounts.reduce((s, a) => s + a.balance, 0);
+  const bankAccounts = accounts.filter((a) => a.group === 'bank');
+  const bankTotal = bankAccounts.reduce((s, a) => s + a.balance, 0);
+  const cashWalletAccounts = accounts.filter((a) => a.group === 'wallet');
+  const cashWalletTotal = cashWalletAccounts.reduce((s, a) => s + a.balance, 0);
+  const liquidTotal = Math.round((bankTotal + cashWalletTotal) * 100) / 100;
   const positiveTotal = accounts.reduce((s, a) => s + Math.max(0, a.balance), 0);
   const creditSummary = useMemo(() => summarizeCreditCards(accounts), [accounts]);
+
+  const quickAddCashInHand = () => {
+    setNewName('Cash in Hand');
+    setNewGroup('wallet');
+    setNewOpening('0');
+    setNewNote('Physical cash & daily wallet');
+    setShowAdd(true);
+  };
 
   // Enriched accumulated category buckets per account + CC Bill Holds + monthly inflow/outflow + latest transaction
   const accountInsights = useMemo(() => {
@@ -198,6 +219,10 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
           viaCardSpent: number;
           remaining: number;
           pct: number;
+          cycleMonths: 1 | 2 | 3 | 6 | 12;
+          cycleTarget: number;
+          poolTotal: number;
+          statusKind: BucketStatusKind;
         }
       >
     >();
@@ -300,9 +325,11 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
     setShowAdd(false);
   };
 
-  const startEditCard = (acc: ComputedAccount) => {
-    setEditingCardAcc(acc.name);
-    setCardDraft({
+  const startEditAccount = (acc: ComputedAccount) => {
+    setEditingAccountAcc(acc.name);
+    setAccountDraft({
+      group: acc.group,
+      note: acc.note || '',
       creditLimit: acc.creditLimit ? String(acc.creditLimit) : '',
       statementDay: acc.statementDay ? String(acc.statementDay) : '',
       dueDay: acc.dueDay ? String(acc.dueDay) : '',
@@ -311,18 +338,21 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
     });
   };
 
-  const saveEditCard = (accName: string) => {
+  const saveEditAccount = (accName: string) => {
     if (!onUpdateAccountMeta) return;
-    const stmt = parseInt(cardDraft.statementDay, 10);
-    const due = parseInt(cardDraft.dueDay, 10);
+    const isCard = accountDraft.group === 'credit_card';
+    const stmt = parseInt(accountDraft.statementDay, 10);
+    const due = parseInt(accountDraft.dueDay, 10);
     onUpdateAccountMeta(accName, {
-      creditLimit: Math.max(0, parseFloat(cardDraft.creditLimit) || 0),
-      statementDay: stmt >= 1 && stmt <= 31 ? stmt : undefined,
-      dueDay: due >= 1 && due <= 31 ? due : undefined,
-      last4: cardDraft.last4.replace(/\D/g, '').slice(-4) || undefined,
-      network: cardDraft.network,
+      group: accountDraft.group,
+      note: accountDraft.note.trim() || undefined,
+      creditLimit: isCard ? Math.max(0, parseFloat(accountDraft.creditLimit) || 0) : undefined,
+      statementDay: isCard && stmt >= 1 && stmt <= 31 ? stmt : undefined,
+      dueDay: isCard && due >= 1 && due <= 31 ? due : undefined,
+      last4: isCard ? accountDraft.last4.replace(/\D/g, '').slice(-4) || undefined : undefined,
+      network: isCard ? accountDraft.network : undefined,
     });
-    setEditingCardAcc(null);
+    setEditingAccountAcc(null);
   };
 
   const handleApplyReconcile = (acc: ComputedAccount) => {
@@ -336,24 +366,30 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
     setReconcilingAcc(null);
   };
   return {
+    accountDraft,
     accountInsights,
     accounts,
     activeMonth,
     actualBalInput,
     addingBucketForAccount,
     allTransactions,
+    bankCount: bankAccounts.length,
+    bankTotal,
     bucketAmount,
     bucketCategory,
+    bucketCycleMonths,
     bucketEditDraft,
     bucketLabel,
+    bucketStartingBalance,
     bucketSubCategory,
-    cardDraft,
+    cashWalletCount: cashWalletAccounts.length,
+    cashWalletTotal,
     categories,
     creditSummary,
     customAccountIcons,
     customCategoryIcons,
+    editingAccountAcc,
     editingBucketId,
-    editingCardAcc,
     editingNoteAcc,
     expandedTableRows,
     filteredAccounts,
@@ -397,21 +433,25 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
     payingCard,
     plan,
     positiveTotal,
+    quickAddCashInHand,
     reconcilingAcc,
+    saveEditAccount,
     saveEditBucket,
-    saveEditCard,
+    savingsCount: savingsAccounts.length,
     savingsTotal,
     selectedBentoAcc,
+    setAccountDraft,
     setActualBalInput,
     setAddingBucketForAccount,
     setBucketAmount,
     setBucketCategory,
+    setBucketCycleMonths,
     setBucketEditDraft,
     setBucketLabel,
+    setBucketStartingBalance,
     setBucketSubCategory,
-    setCardDraft,
+    setEditingAccountAcc,
     setEditingBucketId,
-    setEditingCardAcc,
     setEditingNoteAcc,
     setExpandedTableRows,
     setGroupFilter,
@@ -436,8 +476,8 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
     setViewMode,
     showAdd,
     showTileBucketsGlobal,
+    startEditAccount,
     startEditBucket,
-    startEditCard,
     subCategoriesMap,
     tileBucketOverrides,
     totalBalance,

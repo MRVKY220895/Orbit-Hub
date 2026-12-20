@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile
-    await expect(page.getByText('v3.50.0')).toBeVisible();
+    await expect(page.getByText('v3.51.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
 
     expect(cspViolations).toEqual([]);
@@ -670,6 +670,24 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.waitForTimeout(250);
     await page.getByRole('button', { name: /Add Manually/i }).click();
     await expect(page.getByLabel('EMI debit account or credit card')).toBeVisible();
+
+    // 10. Edit Account Type (move Bank -> Savings / Emergency) + Cash in Hand KPI breakdown
+    await page.getByRole('button', { name: /Accounts/i }).first().click();
+    await page.waitForTimeout(250);
+    await expect(page.getByText('Cash in Hand').first()).toBeVisible();
+    await expect(page.getByText(/Bank .* \+ Cash/i)).toBeVisible();
+    await page.getByRole('button', { name: 'Bank', exact: true }).click();
+    await page.waitForTimeout(200);
+    await page.getByRole('button', { name: /HDFC Bank/i }).filter({ hasText: '43,960' }).first().click();
+    await page.waitForTimeout(200);
+    await page.getByRole('button', { name: 'Edit Type' }).click();
+    await page.getByLabel('Account type for HDFC Bank').selectOption('savings');
+    await page.getByRole('button', { name: 'Save Account' }).click();
+    await page.waitForTimeout(250);
+    await page.getByRole('button', { name: 'Savings', exact: true }).click();
+    await page.waitForTimeout(200);
+    await expect(page.getByRole('button', { name: /HDFC Bank/i }).first()).toBeVisible();
+    await page.screenshot({ path: 'test-results/finance-accounts-v351.png' });
 
     expect(cspViolations).toEqual([]);
     expect(errors).toEqual([]);

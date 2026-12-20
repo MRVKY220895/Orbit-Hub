@@ -768,17 +768,28 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
                     const spentPct = totalAvail > 0 ? Math.round((st.spent / totalAvail) * 100) : 0;
                     const remPct = Math.max(0, 100 - spentPct);
                     const over = st.remaining < 0;
+                    const isSinkingCovered = st.statusKind === 'sinking_covered';
+                    const isSavedPool = st.statusKind === 'saved_pool';
+                    const overBadge = st.statusKind === 'over';
+                    const capDenom = Math.max(totalAvail, st.cycleMonths > 1 ? st.cycleTarget : 0);
+                    const displayPct = capDenom > 0 ? Math.round((st.spent / capDenom) * 100) : spentPct;
                     budgetBadge = (
                       <span
                         className={`inline-flex items-center gap-1 text-[10px] font-mono-num font-semibold px-1.5 py-0.5 rounded-md mt-1 ${
-                          over
+                          overBadge
                             ? 'bg-rose-500/15 text-rose-400'
+                            : isSinkingCovered || isSavedPool
+                            ? 'bg-cyan-500/15 text-cyan-300'
                             : spentPct >= 80
                             ? 'bg-amber-500/15 text-amber-300'
                             : 'bg-emerald-500/15 text-emerald-400'
                         }`}
                       >
-                        {over
+                        {isSinkingCovered
+                          ? `${st.cycleMonths}M Bill Covered (${displayPct}% of ${formatINR(st.cycleTarget, true)})`
+                          : isSavedPool
+                          ? `From Saved Pool · ${remPct}% left (${formatINR(st.remaining, true)})`
+                          : overBadge
                           ? `${spentPct}% spent · Over ${formatINR(Math.abs(st.remaining), true)}`
                           : `${spentPct}% spent · ${remPct}% left (${formatINR(st.remaining, true)})`}
                       </span>

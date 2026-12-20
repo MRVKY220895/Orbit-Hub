@@ -400,4 +400,56 @@ describe('creditCardEngine', () => {
     expect(resolveEnvelopeForTransaction(haircutTxn, envelopes, opts)).toBeNull();
     expect(resolveEnvelopeForTransaction(grocTxn, envelopes, opts)?.id).toBe('env_groc_all');
   });
+
+  it('handles multi-month sinking funds (Airtel 6-month Internet bill) without false OVER alerts', () => {
+    const billTxn = (amt: number): Transaction => ({
+      id: `t_net_${amt}`,
+      timestamp: '2026-12-20T10:00:00.000Z',
+      displayTime: 'Dec 20, 2026',
+      type: 'expense',
+      amount: amt,
+      category: 'Bills',
+      subCategory: 'Internet / Wi-Fi',
+      account: 'Airtel',
+      notes: '6-month broadband',
+      updatedAt: '2026-12-20T10:00:00.000Z',
+    });
+
+    // Scenario A: Prior saved pool ₹5,000 + Dec ₹1,000 = ₹6,000 -> pay ₹6,000 -> saved_pool, NOT over!
+    const planPool: PaydayPlan = {
+      ...createDefaultPaydayPlan('Test', 'Airtel'),
+      envelopes: [
+        {
+          id: 'env_net',
+          label: 'Internet',
+          account: 'Airtel',
+          category: 'Bills',
+          subCategory: 'Internet / Wi-Fi',
+          amount: 1000,
+          startingBalance: 5000,
+          cycleMonths: 6,
+          mode: 'stay',
+          rollover: true,
+        },
+      ],
+    };
+    const stPool = computeEnvelopeMonthStatus(planPool, 'env_net', '2026-12', [billTxn(6000)]);
+    expect(stPool.poolTotal).toBe(6000);
+    expect(stPool.remaining).toBe(0);
+    expect(stPool.statusKind).toBe('saved_pool');
+
+    // Scenario B: No prior months logged yet, 6M cycle ₹1,000/mo (₹6,000 target), pay ₹6,000 -> sinking_covered, NOT 600% OVER!
+    const planCycle: PaydayPlan = {
+      ...planPool,
+      envelopes: [{ ...planPool.envelopes[0], startingBalance: 0 }],
+    };
+    const stCycle = computeEnvelopeMonthStatus(planCycle, 'env_net', '2026-12', [billTxn(6000)]);
+    expect(stCycle.cycleTarget).toBe(6000);
+    expect(Math.round(stCycle.pct)).toBe(100);
+    expect(stCycle.statusKind).toBe('sinking_covered');
+
+    // Scenario C: Paying ₹6,500 truly exceeds both pool (₹1,000) and 6M target (₹6,000) -> over!
+    const stOver = computeEnvelopeMonthStatus(planCycle, 'env_net', '2026-12', [billTxn(6500)]);
+    expect(stOver.statusKind).toBe('over');
+  });
 });

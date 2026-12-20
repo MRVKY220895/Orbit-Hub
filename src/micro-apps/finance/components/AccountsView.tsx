@@ -1,6 +1,6 @@
 import React from 'react';
 import { getCurrencySymbol } from '../../../core/currency';
-import { Plus, ArrowLeftRight, X, LayoutGrid, LayoutDashboard, List, Wallet, PiggyBank, Building2, Send, Layers, BarChart3, PieChart as PieChartIcon, CreditCard } from 'lucide-react';
+import { Plus, ArrowLeftRight, X, LayoutGrid, LayoutDashboard, List, Wallet, PiggyBank, Building2, Send, Layers, BarChart3, PieChart as PieChartIcon, CreditCard, Banknote } from 'lucide-react';
 import { formatINR } from '../store';
 import { getAccountBadge } from '../icons';
 import { PaydayPlanView } from './PaydayPlanView';
@@ -12,7 +12,7 @@ import { PayCardBillModal } from './accounts/PayCardBillModal';
 
 export const AccountsView: React.FC<AccountsViewProps> = (props) => {
   const ctx = useAccountsView(props);
-  const { accountInsights, accounts, activeMonth, allTransactions, categories, creditSummary, customAccountIcons, customCategoryIcons, groupFilter, handleCreate, liquidTotal, microChartMode, newCreditLimit, newDueDay, newGroup, newLast4, newName, newNetwork, newNote, newOpening, newStatementDay, onExecuteDirectPayout, onExecutePaydayTransfer, onLogSalaryIncome, onOpenCategoryLedger, onOpenPaydayInBills, onPayCreditCard, onQuickTransfer, onSavePaydayPlan, onSelectAccount, paydayOpen, payingCard, plan, positiveTotal, savingsTotal, setGroupFilter, setMicroChartMode, setNewCreditLimit, setNewDueDay, setNewGroup, setNewLast4, setNewName, setNewNetwork, setNewNote, setNewOpening, setNewStatementDay, setPaydayOpen, setPayingCard, setShowAdd, setShowTileBucketsGlobal, setTileBucketOverrides, setViewMode, showAdd, showTileBucketsGlobal, subCategoriesMap, totalBalance, viewMode } = ctx;
+  const { accountInsights, accounts, activeMonth, allTransactions, bankCount, bankTotal, cashWalletCount, cashWalletTotal, categories, creditSummary, customAccountIcons, customCategoryIcons, groupFilter, handleCreate, liquidTotal, microChartMode, newCreditLimit, newDueDay, newGroup, newLast4, newName, newNetwork, newNote, newOpening, newStatementDay, onExecuteDirectPayout, onExecutePaydayTransfer, onLogSalaryIncome, onOpenCategoryLedger, onOpenPaydayInBills, onPayCreditCard, onQuickTransfer, onSavePaydayPlan, onSelectAccount, paydayOpen, payingCard, plan, positiveTotal, quickAddCashInHand, savingsCount, savingsTotal, setGroupFilter, setMicroChartMode, setNewCreditLimit, setNewDueDay, setNewGroup, setNewLast4, setNewName, setNewNetwork, setNewNote, setNewOpening, setNewStatementDay, setPaydayOpen, setPayingCard, setShowAdd, setShowTileBucketsGlobal, setTileBucketOverrides, setViewMode, showAdd, showTileBucketsGlobal, subCategoriesMap, totalBalance, viewMode } = ctx;
   if (paydayOpen) {
     return (
       <PaydayPlanView
@@ -72,36 +72,89 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
         </div>
       </div>
       <div className="rounded-2xl bg-gradient-to-br from-[#151B28] to-orbit-card border border-white/8 p-5 space-y-4">
-        <div className={`grid grid-cols-1 gap-4 ${creditSummary.cards.length > 0 ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'}`}>
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
+        <div className={`grid grid-cols-1 gap-4 ${creditSummary.cards.length > 0 ? 'sm:grid-cols-2 lg:grid-cols-5' : 'sm:grid-cols-2 lg:grid-cols-4'}`}>
+          <button
+            type="button"
+            onClick={() => setGroupFilter('all')}
+            className="flex items-center gap-3 text-left cursor-pointer group"
+          >
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
               <Wallet className="w-5 h-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <span className="text-[11px] text-slate-400 block">Total Net Balance</span>
               <span className="text-xl font-bold font-mono-num text-white">{formatINR(totalBalance)}</span>
+              <span className="block text-[10px] text-slate-500 truncate">
+                {accounts.length} account{accounts.length !== 1 ? 's' : ''}
+              </span>
             </div>
-          </div>
+          </button>
 
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center shrink-0">
+          <button
+            type="button"
+            onClick={() => setGroupFilter('bank')}
+            className="flex items-center gap-3 text-left cursor-pointer group"
+          >
+            <div className="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
               <Building2 className="w-5 h-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <span className="text-[11px] text-slate-400 block">Liquid / Daily Cash</span>
               <span className="text-xl font-bold font-mono-num text-white">{formatINR(liquidTotal)}</span>
+              <span className="block text-[10px] font-mono-num text-indigo-300/90 truncate">
+                {bankCount} Bank {formatINR(bankTotal, true)} + Cash {formatINR(cashWalletTotal, true)}
+              </span>
+            </div>
+          </button>
+
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => (cashWalletCount > 0 ? setGroupFilter('wallet') : quickAddCashInHand())}
+              className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center shrink-0 hover:scale-105 transition cursor-pointer"
+              title="Track physical cash in hand or daily wallets"
+            >
+              <Banknote className="w-5 h-5" />
+            </button>
+            <div className="min-w-0">
+              <span className="text-[11px] text-slate-400 block">Cash in Hand</span>
+              <button
+                type="button"
+                onClick={() => (cashWalletCount > 0 ? setGroupFilter('wallet') : quickAddCashInHand())}
+                className="text-left cursor-pointer"
+              >
+                <span className="text-xl font-bold font-mono-num text-amber-300 block">
+                  {formatINR(cashWalletTotal)}
+                </span>
+                {cashWalletCount > 0 ? (
+                  <span className="block text-[10px] text-slate-400 truncate">
+                    {cashWalletCount} cash / wallet
+                  </span>
+                ) : (
+                  <span className="block text-[10px] font-semibold text-amber-300 hover:underline">
+                    + Track Cash in Hand
+                  </span>
+                )}
+              </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-pink-500/15 text-pink-400 flex items-center justify-center shrink-0">
+          <button
+            type="button"
+            onClick={() => setGroupFilter('savings')}
+            className="flex items-center gap-3 text-left cursor-pointer group"
+          >
+            <div className="w-10 h-10 rounded-xl bg-pink-500/15 text-pink-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
               <PiggyBank className="w-5 h-5" />
             </div>
-            <div>
-              <span className="text-[11px] text-slate-400 block">Savings & Emergency</span>
+            <div className="min-w-0">
+              <span className="text-[11px] text-slate-400 block">Savings &amp; Emergency</span>
               <span className="text-xl font-bold font-mono-num text-emerald-400">{formatINR(savingsTotal)}</span>
+              <span className="block text-[10px] text-slate-500 truncate">
+                {savingsCount} account{savingsCount !== 1 ? 's' : ''}
+              </span>
             </div>
-          </div>
+          </button>
 
           {creditSummary.cards.length > 0 && (
             <button
@@ -182,7 +235,7 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
               ['savings', 'Savings'],
               ['credit_card', 'Cards'],
               ['loan', 'Loan'],
-              ['wallet', 'Wallet'],
+              ['wallet', 'Cash / Wallet'],
             ] as const
           ).map(([g, label]) => (
             <button
@@ -306,7 +359,7 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
                 <option value="savings" className="bg-orbit-card">Savings / Emergency</option>
                 <option value="credit_card" className="bg-orbit-card">Credit Card</option>
                 <option value="loan" className="bg-orbit-card">Loan / EMI Account</option>
-                <option value="wallet" className="bg-orbit-card">Wallet / Cash</option>
+                <option value="wallet" className="bg-orbit-card">Cash in Hand / Wallet</option>
               </select>
             </div>
             <div>
