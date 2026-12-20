@@ -39,6 +39,7 @@ import { OnboardingWalkthrough } from './shell/OnboardingWalkthrough';
 import { OrbitDialogHost } from './shell/ConfirmDialog';
 import { OrbisAssistant } from './shell/OrbisAssistant';
 import { SwUpdateBanner } from './shell/SwUpdateBanner';
+import { startWakeWordListener } from './core/orbis/voiceEngine';
 
 export default function App() {
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
@@ -60,6 +61,9 @@ export default function App() {
   const [orbisOpen, setOrbisOpen] = useState(false);
   const [orbisThinking, setOrbisThinking] = useState(false);
   const [orbisNeuralActive, setOrbisNeuralActive] = useState(false);
+  const [orbisAutoListenNonce, setOrbisAutoListenNonce] = useState(0);
+  const [orbisPendingVoiceCmd, setOrbisPendingVoiceCmd] = useState<string | null>(null);
+  const [orbisWakeEnabled, setOrbisWakeEnabled] = useState(false);
   const [walkthroughOpen, setWalkthroughOpen] = useState(false);
   const [walkthroughChecked, setWalkthroughChecked] = useState(false);
   const [privacyBlur, setPrivacyBlur] = useState(false);
@@ -170,7 +174,7 @@ export default function App() {
     };
   }, [appLocked]);
 
-  // Global keyboard shortcuts: Ctrl+K (Command Palette) & Ctrl+Shift+L (Privacy Blur)
+  // Global keyboard shortcuts: Ctrl+K (Command Palette), Ctrl+Shift+L (Privacy Blur), Alt+O (ORBIS)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -179,11 +183,33 @@ export default function App() {
       } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'l') {
         e.preventDefault();
         setPrivacyBlur((v) => !v);
+      } else if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'o') {
+        e.preventDefault();
+        setOrbisOpen((v) => !v);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
+
+  // Opt-in hands-free "Hey Orbis" wake-phrase listener (OFF by default)
+  useEffect(() => {
+    if (!orbisWakeEnabled || appLocked || orbisOpen) return;
+    const handle = startWakeWordListener({
+      lang: 'en-IN',
+      onWake: (cmd) => {
+        setOrbisOpen(true);
+        if (cmd) setOrbisPendingVoiceCmd(cmd);
+        else setOrbisAutoListenNonce((n) => n + 1);
+      },
+      onError: () => {
+        setOrbisWakeEnabled(false);
+      },
+    });
+    return () => {
+      handle?.stop();
+    };
+  }, [orbisWakeEnabled, appLocked, orbisOpen]);
 
   // Live Desktop Notifications watcher for Calendar Reminders
   useEffect(() => {
@@ -374,10 +400,6 @@ export default function App() {
         syncState={syncState}
         theme={theme}
         privacyBlur={privacyBlur}
-        orbisOpen={orbisOpen}
-        orbisThinking={orbisThinking}
-        orbisNeuralActive={orbisNeuralActive}
-        onToggleOrbis={() => setOrbisOpen((v) => !v)}
         onToggleTheme={handleToggleTheme}
         onTogglePrivacyBlur={() => setPrivacyBlur((v) => !v)}
         onOpenCommandPalette={() => setCommandPaletteOpen(true)}
@@ -396,9 +418,18 @@ export default function App() {
           <HubHome
             profile={activeProfile}
             syncVersion={syncVersion}
+            orbisOpen={orbisOpen}
+            orbisThinking={orbisThinking}
+            orbisNeuralActive={orbisNeuralActive}
+            wakeListening={orbisWakeEnabled && !orbisOpen}
             onSelectApp={setActiveAppId}
             onOpenSync={() => setSyncModalOpen(true)}
             onOpenSearch={() => setCommandPaletteOpen(true)}
+            onOpenOrbis={(opts) => {
+              setOrbisOpen(true);
+              if (opts?.autoListen) setOrbisAutoListenNonce((n) => n + 1);
+              if (opts?.initialPrompt) setOrbisPendingVoiceCmd(opts.initialPrompt);
+            }}
           />
         ) : (
           <ErrorBoundary appName={activeApp?.name}>
@@ -437,6 +468,11 @@ export default function App() {
         isOpen={orbisOpen}
         profile={activeProfile}
         syncVersion={syncVersion}
+        autoListenNonce={orbisAutoListenNonce}
+        pendingVoiceCommand={orbisPendingVoiceCmd}
+        wakeEnabled={orbisWakeEnabled}
+        onToggleWake={setOrbisWakeEnabled}
+        onConsumePendingCommand={() => setOrbisPendingVoiceCmd(null)}
         onClose={() => setOrbisOpen(false)}
         onDataMutated={() => {
           setSyncVersion((v) => v + 1);

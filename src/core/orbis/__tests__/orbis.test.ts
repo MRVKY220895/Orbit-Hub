@@ -7,6 +7,7 @@ import {
   parseOrbisInput,
 } from '../parser';
 import { answerOrbisQuery, buildGroundedPromptContext } from '../store';
+import { extractWakeCommand } from '../voiceEngine';
 import type { FinanceDatabase } from '../../../micro-apps/finance/types';
 import type { TasksDatabase } from '../../../micro-apps/tasks/types';
 import type { HabitsDatabase } from '../../../micro-apps/habits/types';
@@ -334,5 +335,13 @@ describe('ORBIS Local AI parser & query engine', () => {
     expect(snapshot).toContain('Finances');
     expect(snapshot).not.toContain('SUPER_SECRET_VAULT_PAYLOAD');
     expect(snapshot).not.toContain('SECRET_SALT');
+  });
+
+  it('extracts wake-word commands cleanly for hands-free voice activation', () => {
+    expect(extractWakeCommand('Hey Orbis, 50rs for snack')).toBe('50rs for snack');
+    expect(extractWakeCommand('orbis balance')).toBe('balance');
+    expect(extractWakeCommand('Hey Orbis')).toBe('');
+    expect(extractWakeCommand('ok orbis: remind me to call mom tomorrow')).toBe('remind me to call mom tomorrow');
+    expect(extractWakeCommand('how is the weather today')).toBeNull();
   });
 });

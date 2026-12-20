@@ -613,11 +613,20 @@ html.light .orbit-walkthrough-subglass {
     box-shadow: 0 0 18px 2px rgba(6, 182, 212, 0.45);
   }
 }
+.orbis-ring-slow {
+  animation: orbisRingSpin 16s linear infinite;
+}
 .orbis-ring-active {
   animation: orbisRingSpin 4.2s linear infinite;
 }
+.orbis-ring-fast {
+  animation: orbisRingSpin 2.2s linear infinite;
+}
 .orbis-ring-reverse {
-  animation: orbisRingSpinReverse 6.4s linear infinite;
+  animation: orbisRingSpinReverse 8.5s linear infinite;
+}
+.orbis-ring-reverse-fast {
+  animation: orbisRingSpinReverse 1.7s linear infinite;
 }
 .orbis-ring-thinking {
   animation: orbisRingSpin 1.15s linear infinite;
@@ -628,13 +637,36 @@ html.light .orbit-walkthrough-subglass {
 .orbis-core-pulse {
   animation: orbisCorePulse 1.9s ease-in-out infinite;
 }
+@keyframes orbisRippleOut {
+  0% { transform: scale(0.88); opacity: 0.72; }
+  100% { transform: scale(1.42); opacity: 0; }
+}
+.orbis-ripple {
+  animation: orbisRippleOut 1.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+.orbis-ripple-delay {
+  animation-delay: 0.8s;
+}
+@keyframes orbisEq {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
+.orbis-eq-bar {
+  animation: orbisEq 0.75s ease-in-out infinite;
+  transform-origin: center;
+}
 
 @media (prefers-reduced-motion: reduce) {
+  .orbis-ring-slow,
   .orbis-ring-active,
+  .orbis-ring-fast,
   .orbis-ring-reverse,
+  .orbis-ring-reverse-fast,
   .orbis-ring-thinking,
   .orbis-aura-active,
-  .orbis-core-pulse {
+  .orbis-core-pulse,
+  .orbis-ripple,
+  .orbis-eq-bar {
     animation: none !important;
   }
 }

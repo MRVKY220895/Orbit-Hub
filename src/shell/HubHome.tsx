@@ -13,9 +13,11 @@ import {
   Bell,
   Calendar,
   MessageSquareHeart,
+  Mic,
 } from 'lucide-react';
 import { loadMicroAppData } from '../core/db';
 import { MICRO_APPS } from '../core/registry';
+import { OrbisCoreOrb } from './OrbisCoreOrb';
 import type { MicroAppDefinition, UserProfile } from '../core/types';
 import type { FinanceDatabase } from '../micro-apps/finance/types';
 import type { TasksDatabase } from '../micro-apps/tasks/types';
@@ -25,9 +27,14 @@ import type { TravelDatabase } from '../micro-apps/travel/types';
 interface HubHomeProps {
   profile: UserProfile;
   syncVersion: number;
+  orbisOpen?: boolean;
+  orbisThinking?: boolean;
+  orbisNeuralActive?: boolean;
+  wakeListening?: boolean;
   onSelectApp: (appId: string) => void;
   onOpenSync: () => void;
   onOpenSearch: () => void;
+  onOpenOrbis?: (opts?: { autoListen?: boolean; initialPrompt?: string }) => void;
 }
 
 export function renderMicroAppIcon(name: MicroAppDefinition['iconName'], className = 'w-5 h-5') {
@@ -69,7 +76,12 @@ interface TodaySnapshot {
 export const HubHome: React.FC<HubHomeProps> = ({
   profile,
   syncVersion,
+  orbisOpen = false,
+  orbisThinking = false,
+  orbisNeuralActive = false,
+  wakeListening = false,
   onSelectApp,
+  onOpenOrbis,
 }) => {
   const [snap, setSnap] = useState<TodaySnapshot | null>(null);
 
@@ -183,35 +195,101 @@ export const HubHome: React.FC<HubHomeProps> = ({
         </div>
       </div>
 
-      {/* Double-Bezel Hero Balance Card */}
-      <div className="orbit-bezel">
-        <div className="orbit-bezel-inner p-4 sm:p-5 bg-gradient-to-br from-[#151B28] to-[#11141D] flex flex-wrap items-center justify-between gap-4">
-          <div className="min-w-0">
-            <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5">
-              <Wallet className="w-3.5 h-3.5 text-emerald-400" />
-              Total Net Balance
+      {/* Hero Row: Net Balance + Rotating JARVIS-style Try ORBIS Portal */}
+      <div className="grid grid-cols-1 lg:grid-cols-[1.45fr_1fr] gap-3 sm:gap-4">
+        <div className="orbit-bezel">
+          <div className="orbit-bezel-inner h-full p-4 sm:p-5 bg-gradient-to-br from-[#151B28] to-[#11141D] flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-0">
+              <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5">
+                <Wallet className="w-3.5 h-3.5 text-emerald-400" />
+                Total Net Balance
+              </div>
+              <div className="text-3xl sm:text-4xl font-mono-num font-extrabold text-emerald-300 tracking-tight mt-1">
+                {new Intl.NumberFormat(profile.currency === 'INR' ? 'en-IN' : 'en-US', {
+                  style: 'currency',
+                  currency: profile.currency || 'INR',
+                  maximumFractionDigits: 0,
+                }).format(Math.round(snap?.totalBalance || 0))}
+              </div>
+              <div className="text-[11px] text-slate-400 mt-1">
+                Synced across all accounts &amp; savings buckets
+              </div>
             </div>
-            <div className="text-3xl sm:text-4xl font-mono-num font-extrabold text-emerald-300 tracking-tight mt-1">
-              {new Intl.NumberFormat(profile.currency === 'INR' ? 'en-IN' : 'en-US', {
-                style: 'currency',
-                currency: profile.currency || 'INR',
-                maximumFractionDigits: 0,
-              }).format(Math.round(snap?.totalBalance || 0))}
-            </div>
-            <div className="text-[11px] text-slate-400 mt-1">
-              Synced across all accounts &amp; savings buckets
-            </div>
+            <button
+              type="button"
+              onClick={() => onSelectApp('finance')}
+              className="orbit-tap inline-flex items-center gap-2.5 pl-4 pr-1.5 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs cursor-pointer shadow-lg shadow-emerald-500/20"
+            >
+              <span>Open Finances</span>
+              <span className="w-7 h-7 rounded-full bg-slate-950/15 flex items-center justify-center">
+                <ArrowRight className="w-3.5 h-3.5" />
+              </span>
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => onSelectApp('finance')}
-            className="orbit-tap inline-flex items-center gap-2.5 pl-4 pr-1.5 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs cursor-pointer shadow-lg shadow-emerald-500/20"
-          >
-            <span>Open Finances</span>
-            <span className="w-7 h-7 rounded-full bg-slate-950/15 flex items-center justify-center">
-              <ArrowRight className="w-3.5 h-3.5" />
-            </span>
-          </button>
+        </div>
+
+        {/* Rotating JARVIS-style ORBIS Launch Portal */}
+        <div className="orbit-bezel">
+          <div className="orbit-bezel-inner h-full p-4 sm:p-5 bg-gradient-to-br from-[#0F1B24] via-[#101725] to-[#11141D] flex items-center justify-between gap-3.5">
+            <button
+              type="button"
+              data-tour="orbis"
+              data-orbis-active={orbisOpen || orbisThinking || wakeListening ? 'true' : 'false'}
+              onClick={() => onOpenOrbis?.()}
+              aria-label="Try ORBIS Local AI"
+              className="orbit-tap flex items-center gap-3.5 text-left min-w-0 flex-1 group cursor-pointer focus:outline-none"
+            >
+              <OrbisCoreOrb
+                size="md"
+                neuralActive={orbisNeuralActive}
+                mode={
+                  orbisThinking
+                    ? 'thinking'
+                    : wakeListening
+                    ? 'listening'
+                    : orbisOpen
+                    ? 'active'
+                    : 'idle'
+                }
+              />
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-sm font-extrabold tracking-[0.04em] text-white group-hover:text-cyan-300 transition">
+                    Try ORBIS
+                  </span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border ${
+                      wakeListening
+                        ? 'border-rose-400/45 bg-rose-500/15 text-rose-300'
+                        : orbisNeuralActive
+                        ? 'border-cyan-400/40 bg-cyan-500/15 text-cyan-300'
+                        : 'border-emerald-400/35 bg-emerald-500/15 text-emerald-300'
+                    }`}
+                  >
+                    {wakeListening ? 'Listening' : orbisNeuralActive ? 'Neural' : 'Local AI'}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-400 mt-0.5 truncate">
+                  &ldquo;50rs for Snack&rdquo; &middot; &ldquo;Balance&rdquo;
+                </p>
+                <div className="hidden sm:inline-flex items-center gap-1 mt-1 text-[10px] font-mono text-slate-500">
+                  <span>Zero tokens</span>
+                  <span>&middot;</span>
+                  <kbd className="px-1 py-0.2 rounded bg-white/8 text-slate-400">Alt O</kbd>
+                </div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenOrbis?.({ autoListen: true })}
+              aria-label="Talk to ORBIS"
+              title="Voice command — Talk to ORBIS"
+              className="orbit-tap w-11 h-11 rounded-2xl border border-cyan-400/35 bg-cyan-500/12 hover:bg-cyan-500/22 text-cyan-300 flex items-center justify-center shrink-0 cursor-pointer"
+            >
+              <Mic className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </div>
 
