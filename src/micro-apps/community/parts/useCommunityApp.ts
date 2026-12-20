@@ -12,7 +12,7 @@ import { ADMIN_DISPLAY_NAME, ADMIN_EMAIL, CommunityPost, CommunityThread, Thread
 
 export function useCommunityApp({ profile }: MicroAppProps) {
   const [cloud, setCloud] = useState<CloudSyncStatus>(() => getCloudSyncStatus());
-  const [section, setSection] = useState<'threads' | 'issues' | 'roles'>('threads');
+  const [section, setSection] = useState<'threads' | 'issues' | 'leaderboard' | 'roles'>('threads');
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [threads, setThreads] = useState<CommunityThread[]>([]);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);

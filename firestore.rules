@@ -186,5 +186,33 @@ service cloud.firestore {
         );
       allow delete: if isVerifiedUser() && resource.data.ownerUid == request.auth.uid;
     }
+
+    // 6. Global Arcade Leaderboard (/arcadeLeaderboard/{gameId_uid})
+    // Public read, verified-owner monotonic personal-best write (1 doc per game per user).
+    match /arcadeLeaderboard/{entryId} {
+      function isValidLeaderboardEntry() {
+        return request.resource.data.keys().hasOnly(['uid', 'displayName', 'gameId', 'score', 'updatedAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.gameId in ['snake', 'tetris', '2048', 'memory']
+          && entryId == (request.resource.data.gameId + '_' + request.auth.uid)
+          && request.resource.data.displayName is string
+          && request.resource.data.displayName.size() > 0
+          && request.resource.data.displayName.size() <= 40
+          && request.resource.data.score is int
+          && request.resource.data.score >= 10
+          && request.resource.data.score <= 250000
+          && request.resource.data.updatedAt is string
+          && request.resource.data.updatedAt.size() <= 64;
+      }
+
+      allow read: if true;
+      allow create: if isVerifiedUser() && isValidLeaderboardEntry();
+      allow update: if isVerifiedUser()
+        && isValidLeaderboardEntry()
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.gameId == resource.data.gameId
+        && request.resource.data.score >= resource.data.score;
+      allow delete: if isModerator() || (isVerifiedUser() && resource.data.uid == request.auth.uid);
+    }
   }
 }

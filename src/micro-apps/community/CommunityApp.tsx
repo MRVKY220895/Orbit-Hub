@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bug, Coffee, ShieldCheck, Shield, ExternalLink, AlertCircle, MessagesSquare, Users, Search, LogIn, LogOut, MailCheck, RefreshCw } from 'lucide-react';
+import { Bug, Coffee, ShieldCheck, Shield, ExternalLink, AlertCircle, MessagesSquare, Users, Search, LogIn, LogOut, MailCheck, RefreshCw, Trophy } from 'lucide-react';
 import { signOutCloud, resendVerificationEmail } from '../../core/firebaseSync';
 import type { MicroAppProps } from '../../core/types';
 import { useCommunityApp } from './parts/useCommunityApp';
@@ -7,6 +7,7 @@ import { ADMIN_DISPLAY_NAME, ADMIN_EMAIL, BUY_ME_COFFEE_URL } from './parts/comm
 import { CommunityThreadsTab } from './parts/CommunityThreadsTab';
 import { CommunityIssuesTab } from './parts/CommunityIssuesTab';
 import { CommunityRolesTab } from './parts/CommunityRolesTab';
+import { CommunityLeaderboardTab } from './parts/CommunityLeaderboardTab';
 export { ADMIN_EMAIL, ADMIN_DISPLAY_NAME, BUY_ME_COFFEE_URL, type CommunityPostType, type CommunityPostStatus, type CommunityComment, type CommunityPost, type CommunityThread, type ThreadMessage, type CommunityRoleDoc } from './parts/communityMeta';
 
 export const CommunityApp: React.FC<MicroAppProps> = (props) => {
@@ -237,6 +238,17 @@ export const CommunityApp: React.FC<MicroAppProps> = (props) => {
           <span className="sm:hidden">Roadmap ({posts.length})</span>
           <span className="hidden sm:inline">Bugs &amp; Release Roadmap ({posts.length})</span>
         </button>
+        <button
+          type="button"
+          onClick={() => setSection('leaderboard')}
+          className={`orbit-tap flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+            section === 'leaderboard' ? 'bg-amber-500/20 text-amber-300' : 'text-slate-400 hover:text-white'
+          }`}
+        >
+          <Trophy className="w-3.5 h-3.5" />
+          <span className="sm:hidden">Ranks</span>
+          <span className="hidden sm:inline">Arcade Leaderboard</span>
+        </button>
           {isAdmin && (
             <button
               type="button"
@@ -271,6 +283,7 @@ export const CommunityApp: React.FC<MicroAppProps> = (props) => {
       )}
       <CommunityThreadsTab ctx={ctx} />
       <CommunityIssuesTab ctx={ctx} />
+      <CommunityLeaderboardTab ctx={ctx} />
       <CommunityRolesTab ctx={ctx} />
       {toast && (
         <div className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-emerald-500 text-slate-950 font-semibold text-xs shadow-xl max-w-[90vw] truncate">

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Play, Pause, RotateCcw, Trophy } from 'lucide-react';
+import { Play, Pause, RotateCcw, Trophy, ArrowLeft, ArrowRight, ArrowDown, RotateCw, ChevronsDown } from 'lucide-react';
 
 interface TetrisGameProps {
   highScore: number;
@@ -63,6 +63,7 @@ export const TetrisGame: React.FC<TetrisGameProps> = ({ highScore, onNewHighScor
   const nextRef = useRef<Piece>(nextPreview);
   const scoreRef = useRef(0);
   const linesRef = useRef(0);
+  const touchRef = useRef<{ x: number; y: number } | null>(null);
 
   const collides = (board: (string | null)[][], p: Piece, dx = 0, dy = 0, mat = p.matrix) => {
     for (let r = 0; r < mat.length; r++) {
@@ -191,6 +192,37 @@ export const TetrisGame: React.FC<TetrisGameProps> = ({ highScore, onNewHighScor
     draw();
   }, [draw, lockAndSpawn]);
 
+  const actMove = useCallback(
+    (dir: 'left' | 'right' | 'down' | 'rotate' | 'drop') => {
+      if (!running || gameOver) return;
+      const b = boardRef.current;
+      const p = pieceRef.current;
+      if (dir === 'left') {
+        if (!collides(b, p, -1, 0)) p.x -= 1;
+      } else if (dir === 'right') {
+        if (!collides(b, p, 1, 0)) p.x += 1;
+      } else if (dir === 'down') {
+        stepDown();
+        return;
+      } else if (dir === 'rotate') {
+        const rot = rotateMatrix(p.matrix);
+        if (!collides(b, p, 0, 0, rot)) p.matrix = rot;
+        else if (!collides(b, p, -1, 0, rot)) {
+          p.x -= 1;
+          p.matrix = rot;
+        } else if (!collides(b, p, 1, 0, rot)) {
+          p.x += 1;
+          p.matrix = rot;
+        }
+      } else if (dir === 'drop') {
+        while (!collides(b, p, 0, 1)) p.y += 1;
+        lockAndSpawn();
+      }
+      draw();
+    },
+    [running, gameOver, stepDown, lockAndSpawn, draw]
+  );
+
   const resetGame = useCallback(() => {
     boardRef.current = createBoard();
     pieceRef.current = randomPiece();
@@ -256,21 +288,64 @@ export const TetrisGame: React.FC<TetrisGameProps> = ({ highScore, onNewHighScor
   }, [running, gameOver, draw, stepDown, lockAndSpawn]);
 
   return (
-    <div className="flex flex-wrap items-start justify-center gap-6">
-      <div className="relative rounded-2xl overflow-hidden border-4 border-white/10 shadow-2xl">
-        <canvas ref={canvasRef} width={COLS * CELL} height={ROWS * CELL} className="block max-w-full h-auto" />
+    <div className="flex flex-col sm:flex-row items-center sm:items-start justify-center gap-4 sm:gap-6 w-full">
+      {/* Compact mobile stats strip */}
+      <div className="sm:hidden w-full max-w-[300px] grid grid-cols-4 gap-1.5 text-center font-mono-num text-[10px]">
+        <div className="rounded-xl bg-orbit-bg border border-white/8 py-1.5">
+          <div className="text-slate-400">Score</div>
+          <div className="font-bold text-white text-xs">{score}</div>
+        </div>
+        <div className="rounded-xl bg-orbit-bg border border-white/8 py-1.5">
+          <div className="text-slate-400">Best</div>
+          <div className="font-bold text-amber-300 text-xs">{Math.max(highScore, score)}</div>
+        </div>
+        <div className="rounded-xl bg-orbit-bg border border-white/8 py-1.5">
+          <div className="text-slate-400">Lines</div>
+          <div className="font-bold text-cyan-300 text-xs">{lines}</div>
+        </div>
+        <div className="rounded-xl bg-orbit-bg border border-white/8 py-1.5">
+          <div className="text-slate-400">Lvl</div>
+          <div className="font-bold text-emerald-300 text-xs">{level}</div>
+        </div>
+      </div>
+
+      <div
+        className="relative w-full max-w-[260px] sm:max-w-[300px] rounded-2xl overflow-hidden border-4 border-white/10 shadow-2xl touch-none select-none"
+        onTouchStart={(e) => {
+          const t = e.touches[0];
+          if (t) touchRef.current = { x: t.clientX, y: t.clientY };
+        }}
+        onTouchEnd={(e) => {
+          const start = touchRef.current;
+          const t = e.changedTouches[0];
+          touchRef.current = null;
+          if (!start || !t) return;
+          const dx = t.clientX - start.x;
+          const dy = t.clientY - start.y;
+          if (Math.max(Math.abs(dx), Math.abs(dy)) < 16) {
+            actMove('rotate');
+          } else if (Math.abs(dx) > Math.abs(dy)) {
+            actMove(dx > 0 ? 'right' : 'left');
+          } else if (dy > 55) {
+            actMove('drop');
+          } else if (dy > 16) {
+            actMove('down');
+          }
+        }}
+      >
+        <canvas ref={canvasRef} width={COLS * CELL} height={ROWS * CELL} className="block w-full h-auto" />
         {(!running || gameOver) && (
           <div className="game-overlay absolute inset-0 bg-black/75 backdrop-blur-xs flex flex-col items-center justify-center gap-3 p-4 text-center">
             <div className="text-xl font-extrabold text-white">
               {gameOver ? `Game Over · ${score}` : 'Tetris'}
             </div>
             <p className="text-xs text-slate-300">
-              Arrows / WASD to move & rotate · Space for Hard Drop
+              Tap/swipe board, use buttons below, or Arrows / Space
             </p>
             <button
               type="button"
               onClick={gameOver ? resetGame : () => setRunning(true)}
-              className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-bold text-slate-950"
+              className="orbit-tap flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-bold text-slate-950"
             >
               <Play className="w-4 h-4" /> {gameOver ? 'Play Again' : 'Start Tetris'}
             </button>
@@ -278,7 +353,26 @@ export const TetrisGame: React.FC<TetrisGameProps> = ({ highScore, onNewHighScor
         )}
       </div>
 
-      <div className="w-56 space-y-3">
+      {/* Thumb-friendly touch controls */}
+      <div className="sm:hidden w-full max-w-[300px] grid grid-cols-5 gap-1.5 select-none">
+        <button type="button" aria-label="Move Left" onClick={() => actMove('left')} className="orbit-tap h-12 rounded-xl bg-white/10 active:bg-cyan-500/35 flex items-center justify-center text-white">
+          <ArrowLeft className="w-5 h-5" />
+        </button>
+        <button type="button" aria-label="Rotate" onClick={() => actMove('rotate')} className="orbit-tap h-12 rounded-xl bg-white/10 active:bg-cyan-500/35 flex items-center justify-center text-cyan-300">
+          <RotateCw className="w-5 h-5" />
+        </button>
+        <button type="button" aria-label="Move Right" onClick={() => actMove('right')} className="orbit-tap h-12 rounded-xl bg-white/10 active:bg-cyan-500/35 flex items-center justify-center text-white">
+          <ArrowRight className="w-5 h-5" />
+        </button>
+        <button type="button" aria-label="Soft Drop" onClick={() => actMove('down')} className="orbit-tap h-12 rounded-xl bg-white/10 active:bg-cyan-500/35 flex items-center justify-center text-white">
+          <ArrowDown className="w-5 h-5" />
+        </button>
+        <button type="button" aria-label="Hard Drop" onClick={() => actMove('drop')} className="orbit-tap h-12 rounded-xl bg-emerald-500/20 border border-emerald-500/35 active:bg-emerald-500/40 flex items-center justify-center text-emerald-300">
+          <ChevronsDown className="w-5 h-5" />
+        </button>
+      </div>
+
+      <div className="hidden sm:block w-56 space-y-3">
         {/* Next Piece Preview */}
         <div className="rounded-2xl bg-orbit-bg border border-white/8 p-3.5 space-y-2">
           <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Next Piece</div>

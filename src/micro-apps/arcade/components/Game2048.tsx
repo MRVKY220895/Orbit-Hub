@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { RotateCcw, Trophy } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { RotateCcw, Trophy, ArrowUp, ArrowDown, ArrowLeft, ArrowRight } from 'lucide-react';
 
 interface Game2048Props {
   highScore: number;
@@ -76,6 +76,7 @@ function tileStyle(val: number): string {
 export const Game2048: React.FC<Game2048Props> = ({ highScore, onNewHighScore }) => {
   const [grid, setGrid] = useState<number[][]>(() => addRandomTile(addRandomTile(emptyGrid())));
   const [score, setScore] = useState(0);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const reset = () => {
     setGrid(addRandomTile(addRandomTile(emptyGrid())));
@@ -157,11 +158,28 @@ export const Game2048: React.FC<Game2048Props> = ({ highScore, onNewHighScore })
         </button>
       </div>
 
-      <div className="p-3.5 rounded-2xl bg-orbit-bg border border-white/10 grid grid-cols-4 gap-3 w-[440px] max-w-full aspect-square">
+      <div
+        className="p-2.5 sm:p-3.5 rounded-2xl bg-orbit-bg border border-white/10 grid grid-cols-4 gap-2 sm:gap-3 w-full max-w-[340px] sm:max-w-[420px] aspect-square touch-none select-none"
+        onTouchStart={(e) => {
+          const t = e.touches[0];
+          if (t) touchStartRef.current = { x: t.clientX, y: t.clientY };
+        }}
+        onTouchEnd={(e) => {
+          const start = touchStartRef.current;
+          const t = e.changedTouches[0];
+          touchStartRef.current = null;
+          if (!start || !t) return;
+          const dx = t.clientX - start.x;
+          const dy = t.clientY - start.y;
+          if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
+          if (Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 'RIGHT' : 'LEFT');
+          else move(dy > 0 ? 'DOWN' : 'UP');
+        }}
+      >
         {grid.flat().map((val, idx) => (
           <div
             key={idx}
-            className={`rounded-xl flex items-center justify-center font-mono-num font-extrabold text-2xl sm:text-3xl transition-all ${tileStyle(
+            className={`rounded-xl flex items-center justify-center font-mono-num font-extrabold text-xl sm:text-3xl transition-all ${tileStyle(
               val
             )}`}
           >
@@ -170,7 +188,25 @@ export const Game2048: React.FC<Game2048Props> = ({ highScore, onNewHighScore })
         ))}
       </div>
 
-      <p className="text-[11px] text-slate-400">Use Arrow Keys or WASD to merge tiles to 2048.</p>
+      {/* Optional compact mobile swipe buttons */}
+      <div className="sm:hidden grid grid-cols-3 gap-1.5 w-44 select-none">
+        <div />
+        <button type="button" aria-label="Slide Up" onClick={() => move('UP')} className="orbit-tap h-11 rounded-xl bg-white/10 active:bg-amber-500/30 flex items-center justify-center text-white">
+          <ArrowUp className="w-5 h-5" />
+        </button>
+        <div />
+        <button type="button" aria-label="Slide Left" onClick={() => move('LEFT')} className="orbit-tap h-11 rounded-xl bg-white/10 active:bg-amber-500/30 flex items-center justify-center text-white">
+          <ArrowLeft className="w-5 h-5" />
+        </button>
+        <button type="button" aria-label="Slide Down" onClick={() => move('DOWN')} className="orbit-tap h-11 rounded-xl bg-white/10 active:bg-amber-500/30 flex items-center justify-center text-white">
+          <ArrowDown className="w-5 h-5" />
+        </button>
+        <button type="button" aria-label="Slide Right" onClick={() => move('RIGHT')} className="orbit-tap h-11 rounded-xl bg-white/10 active:bg-amber-500/30 flex items-center justify-center text-white">
+          <ArrowRight className="w-5 h-5" />
+        </button>
+      </div>
+
+      <p className="text-[11px] text-slate-400 text-center">Swipe board, tap arrows, or use Arrow Keys / WASD.</p>
     </div>
   );
 };

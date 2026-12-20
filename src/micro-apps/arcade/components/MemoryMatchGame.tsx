@@ -81,7 +81,7 @@ export const MemoryMatchGame: React.FC<MemoryMatchGameProps> = ({ bestScore, onN
         </button>
       </div>
 
-      <div className="grid grid-cols-4 gap-3 w-[440px] max-w-full">
+      <div className="grid grid-cols-4 gap-2 sm:gap-3 w-full max-w-[340px] sm:max-w-[420px]">
         {deck.map((card, idx) => {
           const revealed = card.matched || flipped.includes(idx);
           return (
@@ -89,7 +89,7 @@ export const MemoryMatchGame: React.FC<MemoryMatchGameProps> = ({ bestScore, onN
               key={card.id}
               type="button"
               onClick={() => handleFlip(idx)}
-              className={`h-24 rounded-2xl text-3xl sm:text-4xl font-bold border transition flex items-center justify-center ${
+              className={`orbit-tap aspect-square rounded-2xl text-2xl sm:text-4xl font-bold border transition flex items-center justify-center touch-manipulation ${
                 card.matched
                   ? 'bg-emerald-500/20 border-emerald-500/50'
                   : revealed

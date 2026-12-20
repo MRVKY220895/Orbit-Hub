@@ -1,5 +1,6 @@
 import type { TransactionType } from '../../micro-apps/finance/types';
 import type { PantryStockStatus } from '../../micro-apps/tasks/types';
+import type { OrbisPlanDraft } from './agentPlanner';
 
 export type OrbisActionKind =
   | 'add_transaction'
@@ -161,6 +162,14 @@ export interface OrbisChatMessage {
   actions?: OrbisAction[];
   executedIds?: string[];
   undo?: OrbisUndoRecord;
+  quickReplies?: string[];
+  planDraft?: OrbisPlanDraft;
+  planSaved?: boolean;
+  followUpPlan?: {
+    targetAppId: 'travel' | 'habits' | 'finance' | 'tasks';
+    targetAppLabel: string;
+    plan: OrbisPlanDraft;
+  };
   createdAt: string;
 }
 

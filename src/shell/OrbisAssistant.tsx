@@ -66,6 +66,14 @@ import type { UserProfile, ThemeMode } from '../core/types';
 import type { TransactionType } from '../micro-apps/finance/types';
 import { OrbisCoreOrb, type OrbisOrbMode } from './OrbisCoreOrb';
 import { OrbisVoiceStage } from './OrbisVoiceStage';
+import { OrbisFollowUpBar, OrbisPlanCard } from './OrbisPlanCard';
+import {
+  buildAgentPlan,
+  commitAgentPlan,
+  detectPlanIntent,
+  formatPlanWalkthrough,
+  type OrbisPlanDraft,
+} from '../core/orbis/agentPlanner';
 
 interface OrbisAssistantProps {
   isOpen: boolean;
@@ -85,6 +93,7 @@ interface OrbisAssistantProps {
 
 const STARTER_PROMPTS = [
   '50rs for Snack',
+  'Plan a trip to Ooty',
   'Balance',
   'Need to buy',
   'Due today',
@@ -169,6 +178,7 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
           m.actions && m.executedIds && m.executedIds.length === m.actions.length
             ? undefined
             : m.actions,
+        planDraft: m.planSaved ? undefined : m.planDraft,
       }));
       localStorage.setItem(chatKey(profile.id), JSON.stringify(slim));
     } catch {
@@ -293,6 +303,44 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
 
         if (/\b(morning brief|daily brief|briefing|status report|summary)\b/i.test(text)) {
           pushReply(buildConversationalSummary(activeCtx, profile.name));
+          return;
+        }
+
+        const planMatch = detectPlanIntent(text);
+        if (planMatch) {
+          if (planMatch.missingPrompt) {
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: makeMsgId('orb'),
+                role: 'orbis',
+                text: planMatch.missingPrompt!,
+                engine: 'core',
+                quickReplies: planMatch.quickReplies,
+                createdAt: new Date().toISOString(),
+              },
+            ]);
+            setDisplayMode('chat');
+            playOrbisCue('reply', voicePrefs.soundCues);
+            maybeSpeak(planMatch.missingPrompt!);
+            return;
+          }
+          const plan = await buildAgentPlan(planMatch, aiCfg, activeCtx.history.hubAccount);
+          const intro = `I built a structured ${plan.title} for ${plan.targetAppLabel}. Review the preview below and save it when you are ready.`;
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: makeMsgId('orb'),
+              role: 'orbis',
+              text: intro,
+              engine: plan.sourceEngine === 'gemini' ? 'gemini' : 'core',
+              planDraft: plan,
+              createdAt: new Date().toISOString(),
+            },
+          ]);
+          setDisplayMode('chat');
+          playOrbisCue('reply', voicePrefs.soundCues);
+          maybeSpeak(intro);
           return;
         }
 
@@ -529,6 +577,63 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
   const handleConfirmAll = async (msg: OrbisChatMessage) => {
     const remaining = (msg.actions || []).filter((a) => !(msg.executedIds || []).includes(a.id));
     for (const a of remaining) await handleConfirmAction(msg.id, a.id);
+  };
+
+  const handleSavePlan = async (msgId: string, plan: OrbisPlanDraft) => {
+    if (!profile) return;
+    setBusy(true);
+    try {
+      const followUp = await commitAgentPlan(profile.id, profile.name, profile.currency || 'INR', plan);
+      setMessages((prev) => [
+        ...prev.map((m) => (m.id === msgId ? { ...m, planSaved: true } : m)),
+        {
+          id: makeMsgId('orb'),
+          role: 'orbis',
+          text: followUp,
+          engine: plan.sourceEngine === 'gemini' ? 'gemini' : 'core',
+          followUpPlan: {
+            targetAppId: plan.targetAppId,
+            targetAppLabel: plan.targetAppLabel,
+            plan,
+          },
+          createdAt: new Date().toISOString(),
+        },
+      ]);
+      playOrbisCue('confirm', voicePrefs.soundCues);
+      maybeSpeak(followUp);
+      onDataMutated();
+      await refreshContext();
+    } catch (err) {
+      playOrbisCue('error', voicePrefs.soundCues);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: makeMsgId('orb'),
+          role: 'orbis',
+          text: `Could not save plan: ${err instanceof Error ? err.message : 'Unknown error.'}`,
+          engine: 'core',
+          createdAt: new Date().toISOString(),
+        },
+      ]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleWalkthrough = (plan: OrbisPlanDraft) => {
+    const text = formatPlanWalkthrough(plan);
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: makeMsgId('orb'),
+        role: 'orbis',
+        text,
+        engine: 'core',
+        createdAt: new Date().toISOString(),
+      },
+    ]);
+    playOrbisCue('reply', voicePrefs.soundCues);
+    maybeSpeak(text);
   };
 
   const handleUndo = async (msg: OrbisChatMessage) => {
@@ -791,6 +896,42 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
                   </div>
                   {msg.text}
                 </div>
+
+                {msg.quickReplies && msg.quickReplies.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {msg.quickReplies.map((chip) => (
+                      <button
+                        key={chip}
+                        type="button"
+                        disabled={busy}
+                        onClick={() => handleSend(chip)}
+                        className="orbit-tap px-2.5 py-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/10 hover:bg-cyan-500/20 text-[11px] font-semibold text-cyan-200 cursor-pointer disabled:opacity-50"
+                      >
+                        {chip}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {msg.planDraft && (
+                  <OrbisPlanCard
+                    plan={msg.planDraft}
+                    saved={msg.planSaved}
+                    busy={busy}
+                    onSave={() => handleSavePlan(msg.id, msg.planDraft!)}
+                  />
+                )}
+
+                {msg.followUpPlan && (
+                  <OrbisFollowUpBar
+                    targetAppLabel={msg.followUpPlan.targetAppLabel}
+                    onOpen={() => {
+                      onSelectApp(msg.followUpPlan!.targetAppId);
+                      onClose();
+                    }}
+                    onWalkthrough={() => handleWalkthrough(msg.followUpPlan!.plan)}
+                  />
+                )}
 
                 {(msg.actions || []).map((orig) => {
                   const done = (msg.executedIds || []).includes(orig.id);

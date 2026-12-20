@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Gamepad2, Trophy, Sparkles } from 'lucide-react';
+import { Gamepad2, Trophy, Sparkles, UploadCloud } from 'lucide-react';
 import { loadMicroAppData, saveMicroAppData } from '../../core/db';
+import { submitArcadeHighScore, type ArcadeGameId } from '../../core/arcadeLeaderboard';
 import type { MicroAppProps } from '../../core/types';
 import { SnakeXenziaGame } from './components/SnakeXenziaGame';
 import { TetrisGame } from './components/TetrisGame';
@@ -32,6 +33,7 @@ const ARCADE_GAMES: Array<{
 export const ArcadeApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syncVersion }) => {
   const [activeGame, setActiveGame] = useState<GameId>('snake');
   const [scores, setScores] = useState<Partial<Record<GameId, number>>>({});
+  const [boardNote, setBoardNote] = useState<string>('');
 
   useEffect(() => {
     let active = true;
@@ -56,9 +58,25 @@ export const ArcadeApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
         }).then(() => onDataMutated());
         return next;
       });
+      // Silently publish personal best to Community Global Leaderboard when signed in
+      submitArcadeHighScore(gameId as ArcadeGameId, score, profile.name)
+        .then((res) => {
+          if (res.ok) setBoardNote(`Synced ${gameId} best (${score}) to Community Leaderboard!`);
+        })
+        .catch(() => {});
     },
-    [profile.id, onDataMutated]
+    [profile.id, profile.name, onDataMutated]
   );
+
+  const handleManualPublish = async () => {
+    const sc = scores[activeGame] || 0;
+    if (sc < 10) {
+      setBoardNote('Play once to score 10+ before publishing.');
+      return;
+    }
+    const res = await submitArcadeHighScore(activeGame as ArcadeGameId, sc, profile.name);
+    setBoardNote(res.ok ? `Published ${activeGame} score (${sc}) globally!` : res.reason || 'Sign in to publish.');
+  };
 
   return (
     <div className="flex flex-col h-full">
@@ -81,15 +99,31 @@ export const ArcadeApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
             </button>
           ))}
         </div>
-        <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-slate-400 shrink-0">
-          <Sparkles className="w-3.5 h-3.5 text-amber-400" /> Modular Arcade · High Scores Synced
-        </span>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleManualPublish}
+            className="orbit-tap px-2.5 py-1.5 rounded-xl border border-amber-400/35 bg-amber-500/12 text-amber-300 text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+          >
+            <UploadCloud className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Publish Best</span>
+            <span className="sm:hidden">Rank</span>
+          </button>
+          <span className="hidden md:inline-flex items-center gap-1 text-[11px] text-slate-400">
+            <Sparkles className="w-3.5 h-3.5 text-amber-400" /> Community Leaderboard
+          </span>
+        </div>
       </div>
 
       {/* Main Content */}
-      <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-6 pb-24 sm:pb-8 max-w-5xl w-full mx-auto space-y-6">
+      <div className="flex-1 overflow-y-auto px-3 sm:px-6 py-4 sm:py-6 pb-28 sm:pb-8 max-w-5xl w-full mx-auto space-y-5">
+        {boardNote && (
+          <div className="px-3 py-2 rounded-xl bg-amber-500/12 border border-amber-400/30 text-[11px] text-amber-200 text-center">
+            {boardNote}
+          </div>
+        )}
         {/* Active Game Stage */}
-        <div className="rounded-3xl bg-orbit-card border border-white/8 p-5 sm:p-7 flex flex-col items-center">
+        <div className="rounded-3xl bg-orbit-card border border-white/8 p-3.5 sm:p-7 flex flex-col items-center">
           {activeGame === 'snake' && (
             <SnakeXenziaGame
               highScore={scores.snake || 0}

@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile
-    await expect(page.getByText('v3.42.0')).toBeVisible();
+    await expect(page.getByText('v3.43.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
 
     expect(cspViolations).toEqual([]);
@@ -228,7 +228,23 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.waitForTimeout(350);
     await assertNoOverflow('Planner');
 
-    // More sheet -> Community (check Buy Me a Coffee right edge stays inside 390px)
+    // More sheet -> Arcade (verify all 4 games mobile-friendly with zero horizontal overflow)
+    await nav.getByRole('button', { name: 'More' }).click();
+    const moreArcade = page.getByRole('dialog', { name: 'More' });
+    await expect(moreArcade).toBeVisible();
+    await moreArcade.getByRole('button', { name: /Arcade/i }).click();
+    await expect(moreArcade).toBeHidden();
+    await page.waitForTimeout(350);
+    await assertNoOverflow('Arcade Snake');
+    await page.screenshot({ path: 'test-results/arcade-mobile.png' });
+
+    for (const gameLabel of ['Tetris', '2048', 'Memory Match']) {
+      await page.getByRole('button', { name: gameLabel, exact: true }).first().click();
+      await page.waitForTimeout(220);
+      await assertNoOverflow(`Arcade ${gameLabel}`);
+    }
+
+    // More sheet -> Community (check Buy Me a Coffee bounds & Arcade Leaderboard tab)
     await nav.getByRole('button', { name: 'More' }).click();
     const moreDialog2 = page.getByRole('dialog', { name: 'More' });
     await expect(moreDialog2).toBeVisible();
@@ -236,6 +252,14 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(moreDialog2).toBeHidden();
     await page.waitForTimeout(350);
     await assertNoOverflow('Community');
+
+    const ranksTab = page.getByRole('button', { name: /Ranks|Arcade Leaderboard/i });
+    await expect(ranksTab).toBeVisible();
+    await ranksTab.click();
+    await page.waitForTimeout(250);
+    await expect(page.getByText('Global Arcade Leaderboard')).toBeVisible();
+    await assertNoOverflow('Community Leaderboard');
+    await page.screenshot({ path: 'test-results/community-leaderboard.png' });
 
     const coffeeLink = page.getByRole('link', { name: /Buy Me a Coffee/i });
     await expect(coffeeLink).toBeVisible();
@@ -327,6 +351,27 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await dialog.getByRole('button', { name: 'Confirm' }).click();
     await expect(dialog.getByText(/Logged Expense/i)).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Undo' })).toBeVisible();
+
+    // Agentic Multi-Tab Planner: Ask -> Quick Reply -> Plan Preview -> Save -> Walk Me Through It
+    await input.fill('Plan a trip to Ooty');
+    await input.press('Enter');
+    await expect(dialog.getByText(/How many days, starting from where/i)).toBeVisible();
+    const ootyChip = dialog.getByRole('button', {
+      name: /Plan 3 day trip to Ooty from Bangalore/i,
+    });
+    await expect(ootyChip).toBeVisible();
+    await ootyChip.click();
+
+    await expect(dialog.getByRole('heading', { name: '3-Day Ooty Getaway' })).toBeVisible();
+    await expect(dialog.getByText('Government Botanical Garden').first()).toBeVisible();
+    await expect(dialog.getByText(/7:00 AM – 6:30 PM/).first()).toBeVisible();
+    await page.screenshot({ path: 'test-results/orbis-ooty-plan.png' });
+
+    await dialog.getByRole('button', { name: /Save to Planner/i }).click();
+    await expect(dialog.getByRole('button', { name: /Open in Planner/i })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: /Walk Me Through It/i })).toBeVisible();
+    await dialog.getByRole('button', { name: /Walk Me Through It/i }).click();
+    await expect(dialog.getByText(/Here is your 3-Day Ooty Getaway walkthrough:/i)).toBeVisible();
 
     // Open consolidated ORBIS AI Settings via gear icon (Basic view has Advanced collapsed!)
     await dialog.getByRole('button', { name: 'Open ORBIS Settings' }).click();
