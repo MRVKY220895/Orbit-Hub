@@ -2,15 +2,17 @@ import React from 'react';
 import { getCurrencySymbol } from '../../../../core/currency';
 import { Plus, Edit3, Check, ArrowRight, X, Scale, Layers, ChevronDown, ChevronRight, CreditCard, Calendar } from 'lucide-react';
 import { computeCreditCardStats, isCreditCardAccount } from '../../creditCardEngine';
+import { computeAccountAllocationSummary, shouldShowDailyAllowance } from '../../bucketAllocation';
 import { formatINR } from '../../store';
 import type { ComputedAccount } from '../../store';
 import { getAccountBadge, getCategoryIcon } from '../../icons';
 import { AccountMetaEditor } from './AccountMetaEditor';
+import { ExcessAllocationPanel } from './ExcessAllocationPanel';
 import type { AccountsViewController } from './useAccountsView';
 import { LinkedEmisStrip } from './LinkedEmisStrip';
 
 export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ ctx }) => {
-  const { accountDraft, accountInsights, accounts, activeMonth, actualBalInput, addingBucketForAccount, bucketAmount, bucketCategory, bucketCycleMonths, bucketEditDraft, bucketLabel, bucketStartingBalance, bucketSubCategory, categories, customAccountIcons, customCategoryIcons, editingAccountAcc, editingBucketId, editingNoteAcc, filteredAccounts, handleApplyReconcile, handleCreateBucket, handleDeleteBucket, liabilities, microChartMode, noteInput, onCustomizeAccountIcon, onOpenCategoryLedger, onPayLoanEmi, onSelectAccount, onUpdateAccountMeta, onUpdateAccountNote, reconcilingAcc, saveEditAccount, saveEditBucket, selectedBentoAcc, setAccountDraft, setActualBalInput, setAddingBucketForAccount, setBucketAmount, setBucketCategory, setBucketCycleMonths, setBucketEditDraft, setBucketLabel, setBucketStartingBalance, setBucketSubCategory, setEditingAccountAcc, setEditingBucketId, setEditingNoteAcc, setNoteInput, setPayingCard, setReconcilingAcc, setSelectedBentoAcc, setTileBucketOverrides, showTileBucketsGlobal, startEditAccount, startEditBucket, subCategoriesMap, tileBucketOverrides, viewMode } = ctx;
+  const { accountDraft, accountInsights, accounts, activeMonth, actualBalInput, addingBucketForAccount, bucketAmount, bucketCategory, bucketCycleMonths, bucketEditDraft, bucketLabel, bucketStartingBalance, bucketSubCategory, categories, customAccountIcons, customCategoryIcons, editingAccountAcc, editingBucketId, editingNoteAcc, filteredAccounts, handleAllocateExcessToBuckets, handleApplyReconcile, handleCoverOverdrawnPriorPool, handleCreateBucket, handleDeleteBucket, liabilities, microChartMode, noteInput, onCustomizeAccountIcon, onOpenCategoryLedger, onPayLoanEmi, onSelectAccount, onUpdateAccountMeta, onUpdateAccountNote, reconcilingAcc, saveEditAccount, saveEditBucket, selectedBentoAcc, setAccountDraft, setActualBalInput, setAddingBucketForAccount, setBucketAmount, setBucketCategory, setBucketCycleMonths, setBucketEditDraft, setBucketLabel, setBucketStartingBalance, setBucketSubCategory, setEditingAccountAcc, setEditingBucketId, setEditingNoteAcc, setNoteInput, setPayingCard, setReconcilingAcc, setSelectedBentoAcc, setTileBucketOverrides, showTileBucketsGlobal, startEditAccount, startEditBucket, subCategoriesMap, tileBucketOverrides, viewMode } = ctx;
         const renderAccountDetailCard = (acc: ComputedAccount, onCollapse?: () => void) => {
           const isReconciling = reconcilingAcc === acc.name;
           const isEditingNote = editingNoteAcc === acc.name;
@@ -24,6 +26,7 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
           const ccHold = isCard ? 0 : accountInsights.ccHolds.holdByBank.get(acc.name) || 0;
           const totalReserved = Math.round((reserved + ccHold) * 100) / 100;
           const buckets = accountInsights.bucketsByAcc.get(acc.name) || [];
+          const allocSummary = computeAccountAllocationSummary(acc.balance, buckets, ccHold);
           const freeBuffer = Math.round((acc.balance - totalReserved) * 100) / 100;
           const reservedPct = acc.balance > 0 ? Math.min(100, (reserved / acc.balance) * 100) : 0;
           const mf = accountInsights.monthFlow.get(acc.name) || { in: 0, out: 0 };
@@ -261,7 +264,7 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                       const totalBudgeted = buckets.reduce((s, b) => s + Math.max(0, b.allocated + (b.carryIn || 0)), 0);
                       const totalSpent = buckets.reduce((s, b) => s + Math.max(0, b.spent), 0);
                       const totalBalLeft = buckets.reduce((s, b) => s + Math.max(0, b.remaining), 0);
-                      const overCount = buckets.filter((b) => b.remaining < 0).length;
+                      const overCount = buckets.filter((b) => b.statusKind === 'over').length;
                       const spentPct = totalBudgeted > 0 ? Math.min(100, Math.round((totalSpent / totalBudgeted) * 100)) : 0;
                       const remainPct = Math.max(0, 100 - spentPct);
                       const spentColorHex =
@@ -356,10 +359,35 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                                 </span>
                               )}
                             </span>
-                            <span className={freeBuffer >= 0 ? 'text-emerald-400 font-semibold' : 'text-amber-400 font-semibold'}>
-                              {freeBuffer >= 0 ? `Free Cash: ${formatINR(freeBuffer)}` : `Short: ${formatINR(freeBuffer)}`}
+                            <span className={freeBuffer >= 0 ? 'text-amber-300 font-semibold' : 'text-rose-400 font-semibold'}>
+                              {freeBuffer >= 0
+                                ? acc.unallocatedPolicy === 'keep_unallocated'
+                                  ? `Unallocated Fund: ${formatINR(freeBuffer)}`
+                                  : freeBuffer === 0
+                                  ? 'Unallocated: ₹0'
+                                  : `Unallocated Excess: ${formatINR(freeBuffer)}`
+                                : `Short: ${formatINR(freeBuffer)}`}
                             </span>
                           </div>
+                          <ExcessAllocationPanel
+                            accountName={acc.name}
+                            accountBalance={acc.balance}
+                            unallocatedPolicy={acc.unallocatedPolicy}
+                            unallocatedNote={acc.unallocatedNote}
+                            buckets={buckets}
+                            summary={allocSummary}
+                            onApplyAllocations={handleAllocateExcessToBuckets}
+                            onCoverOverdrawnPriorPool={handleCoverOverdrawnPriorPool}
+                            onUpdatePolicy={
+                              onUpdateAccountMeta
+                                ? (policy, note) =>
+                                    onUpdateAccountMeta(acc.name, {
+                                      unallocatedPolicy: policy,
+                                      unallocatedNote: note,
+                                    })
+                                : undefined
+                            }
+                          />
                         </div>
                       );
                     })()}
@@ -688,21 +716,23 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                                         </span>
                                       )}
                                     </div>
-                                    <div className="text-[10px] font-mono-num text-slate-500 truncate flex flex-wrap items-center gap-1.5">
+                                    <div className="text-[10px] font-mono-num text-slate-400 truncate flex flex-wrap items-center gap-1.5">
                                       <span>
                                         {item.carryIn > 0
                                           ? `Prev ${formatINR(item.carryIn, true)} + ${formatINR(item.allocated, true)} = ${formatINR(budgetTotal, true)}`
                                           : `Budget ${formatINR(item.allocated, true)}`}
                                       </span>
-                                      <span className="text-rose-400/90">Spent {formatINR(item.spent, true)}</span>
+                                      <span className={item.spent > 0 ? 'text-slate-300' : 'text-slate-500'}>
+                                        {item.spent > 0 ? `Spent ${formatINR(item.spent, true)}` : 'Unspent this month'}
+                                      </span>
                                       {item.viaCardSpent > 0 && (
                                         <span className="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 text-[9px] font-sans font-semibold">
                                           {formatINR(item.viaCardSpent, true)} via CC
                                         </span>
                                       )}
-                                      {safeDaily > 0 && (
+                                      {safeDaily > 0 && shouldShowDailyAllowance(item) && (
                                         <span className="text-emerald-400/80 hidden sm:inline">
-                                          · {formatINR(safeDaily, true)}/day left
+                                          · {formatINR(safeDaily, true)}/day left ({daysLeft}d)
                                         </span>
                                       )}
                                     </div>

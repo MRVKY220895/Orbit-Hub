@@ -38,6 +38,9 @@ export interface AccountMeta {
   dueDay?: number; // 1..31
   last4?: string;
   network?: CreditCardNetwork;
+  /** If 'keep_unallocated', cash above bucket reserves is intentionally held as an Unallocated Fund / Buffer */
+  unallocatedPolicy?: 'auto' | 'keep_unallocated';
+  unallocatedNote?: string;
   updatedAt: string;
 }
 

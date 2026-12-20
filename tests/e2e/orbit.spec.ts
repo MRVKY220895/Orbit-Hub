@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile
-    await expect(page.getByText('v3.51.0')).toBeVisible();
+    await expect(page.getByText('v3.52.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
 
     expect(cspViolations).toEqual([]);
@@ -687,7 +687,15 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.getByRole('button', { name: 'Savings', exact: true }).click();
     await page.waitForTimeout(200);
     await expect(page.getByRole('button', { name: /HDFC Bank/i }).first()).toBeVisible();
-    await page.screenshot({ path: 'test-results/finance-accounts-v351.png' });
+
+    // 11. Excess unallocated cash -> Allocate / Mark as Unallocated Fund + no contradictory /day left on Grocery
+    await expect(page.getByText(/\/day left/i)).toHaveCount(0);
+    await expect(page.getByText(/Excess .* not in buckets yet/i)).toBeVisible();
+    await page.getByRole('button', { name: /Allocate \/ Mark/i }).click();
+    await page.getByRole('button', { name: 'Mark as Unallocated Fund' }).click();
+    await page.waitForTimeout(200);
+    await expect(page.getByText(/Unallocated Fund:/i).first()).toBeVisible();
+    await page.screenshot({ path: 'test-results/finance-accounts-v352.png' });
 
     expect(cspViolations).toEqual([]);
     expect(errors).toEqual([]);

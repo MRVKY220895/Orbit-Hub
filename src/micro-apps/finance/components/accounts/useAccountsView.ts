@@ -186,6 +186,43 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
     setBucketCycleMonths(1);
   };
 
+  /**
+   * Adds cash directly into selected buckets' accumulated startingBalance pools
+   * (sets rollover = true so the allocated money stays accumulated month-to-month).
+   */
+  const handleAllocateExcessToBuckets = (allocations: Record<string, number>) => {
+    updatePlan({
+      envelopes: plan.envelopes.map((env) => {
+        const add = Math.round((allocations[env.id] || 0) * 100) / 100;
+        if (add <= 0) return env;
+        return {
+          ...env,
+          rollover: true,
+          startingBalance: Math.round(((env.startingBalance || 0) + add) * 100) / 100,
+        };
+      }),
+    });
+  };
+
+  /**
+   * Records missing prior savings for overdrawn buckets (e.g. Internet paid ₹3,212.20 from earlier deposits)
+   * so they clear from red OVER without touching today's live bank balance or unallocated cash.
+   */
+  const handleCoverOverdrawnPriorPool = (deficits: Array<{ id: string; deficit: number }>) => {
+    const map = new Map(deficits.map((d) => [d.id, d.deficit]));
+    updatePlan({
+      envelopes: plan.envelopes.map((env) => {
+        const deficit = map.get(env.id);
+        if (!deficit || deficit <= 0) return env;
+        return {
+          ...env,
+          rollover: true,
+          startingBalance: Math.round(((env.startingBalance || 0) + deficit) * 100) / 100,
+        };
+      }),
+    });
+  };
+
   const totalBalance = accounts.reduce((s, a) => s + a.balance, 0);
   const savingsAccounts = accounts.filter((a) => a.group === 'savings');
   const savingsTotal = savingsAccounts.reduce((s, a) => s + a.balance, 0);
@@ -394,8 +431,10 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
     expandedTableRows,
     filteredAccounts,
     groupFilter,
+    handleAllocateExcessToBuckets,
     handleApplyReconcile,
     handleBucketAmountChange,
+    handleCoverOverdrawnPriorPool,
     handleCreate,
     handleCreateBucket,
     handleDeleteBucket,
