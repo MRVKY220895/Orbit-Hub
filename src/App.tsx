@@ -39,7 +39,9 @@ import { OnboardingWalkthrough } from './shell/OnboardingWalkthrough';
 import { OrbitDialogHost } from './shell/ConfirmDialog';
 import { OrbisAssistant } from './shell/OrbisAssistant';
 import { SwUpdateBanner } from './shell/SwUpdateBanner';
-import { startWakeWordListener } from './core/orbis/voiceEngine';
+import { startWakeWordListener, loadOrbisVoicePrefs, speakOrbisText, isVoiceOutputSupported } from './core/orbis/voiceEngine';
+import { loadOrbisContext } from './core/orbis/store';
+import { buildConversationalSummary } from './core/orbis/conversation';
 
 export default function App() {
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
@@ -64,6 +66,7 @@ export default function App() {
   const [orbisAutoListenNonce, setOrbisAutoListenNonce] = useState(0);
   const [orbisPendingVoiceCmd, setOrbisPendingVoiceCmd] = useState<string | null>(null);
   const [orbisWakeEnabled, setOrbisWakeEnabled] = useState(false);
+  const autoBriefSpokenRef = useRef<string | null>(null);
   const [walkthroughOpen, setWalkthroughOpen] = useState(false);
   const [walkthroughChecked, setWalkthroughChecked] = useState(false);
   const [privacyBlur, setPrivacyBlur] = useState(false);
@@ -191,6 +194,47 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
+
+  // Opt-in: speak conversational daily summary once when Orbit Hub opens
+  useEffect(() => {
+    if (!profilesLoaded || !activeProfile || needsOnboarding || appLocked) return;
+    if (autoBriefSpokenRef.current === activeProfile.id) return;
+    const prefs = loadOrbisVoicePrefs();
+    if (!prefs.speakSummaryOnOpen || !isVoiceOutputSupported()) return;
+    autoBriefSpokenRef.current = activeProfile.id;
+
+    let cancelled = false;
+    let cleanupGesture: (() => void) | null = null;
+    loadOrbisContext(activeProfile.id, activeProfile.name, activeProfile.currency || 'INR')
+      .then((loaded) => {
+        if (cancelled) return;
+        const summary = buildConversationalSummary(loaded, activeProfile.name);
+        if (window.orbitDesktop?.isElectron) {
+          window.setTimeout(() => {
+            if (!cancelled) speakOrbisText(summary);
+          }, 900);
+        } else {
+          // On browsers that gate autoplay audio, speak smoothly on first user interaction
+          const fireOnce = () => {
+            cleanupGesture?.();
+            cleanupGesture = null;
+            if (!cancelled) speakOrbisText(summary);
+          };
+          window.addEventListener('pointerdown', fireOnce, { once: true, passive: true });
+          window.addEventListener('keydown', fireOnce, { once: true });
+          cleanupGesture = () => {
+            window.removeEventListener('pointerdown', fireOnce);
+            window.removeEventListener('keydown', fireOnce);
+          };
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+      cleanupGesture?.();
+    };
+  }, [profilesLoaded, activeProfile, needsOnboarding, appLocked]);
 
   // Opt-in hands-free "Hey Orbis" wake-phrase listener (OFF by default)
   useEffect(() => {

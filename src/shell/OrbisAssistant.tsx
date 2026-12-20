@@ -14,12 +14,10 @@ import {
   MicOff,
   Volume2,
   VolumeX,
-  Radio,
   Sun,
 } from 'lucide-react';
 import { parseOrbisInput, todayIso } from '../core/orbis/parser';
 import {
-  answerOrbisQuery,
   buildGroundedPromptContext,
   clearOrbisAliases,
   executeOrbisAction,
@@ -28,6 +26,11 @@ import {
   undoOrbisAction,
   type OrbisContextData,
 } from '../core/orbis/store';
+import {
+  buildConversationalQueryReply,
+  buildConversationalSummary,
+  tryCoreConversation,
+} from '../core/orbis/conversation';
 import {
   askNeuralOrbis,
   getNeuralStatus,
@@ -40,14 +43,18 @@ import {
 import {
   isVoiceInputSupported,
   isVoiceOutputSupported,
+  loadOrbisVoicePrefs,
+  saveOrbisVoicePrefs,
   speakOrbisText,
   startVoiceCapture,
   stopOrbisSpeech,
+  subscribeOrbisVoices,
+  type OrbisVoiceOption,
+  type OrbisVoicePrefs,
   type VoiceCaptureHandle,
 } from '../core/orbis/voiceEngine';
 import { playOrbisCue } from '../core/orbis/audioCue';
 import { formatMoney } from '../core/currency';
-import { computeAccountBalances } from '../micro-apps/finance/store';
 import type {
   NeuralStatus,
   OrbisAction,
@@ -57,6 +64,7 @@ import type {
 import type { UserProfile } from '../core/types';
 import type { TransactionType } from '../micro-apps/finance/types';
 import { OrbisCoreOrb, type OrbisOrbMode } from './OrbisCoreOrb';
+import { OrbisVoiceSettings } from './OrbisVoiceSettings';
 
 interface OrbisAssistantProps {
   isOpen: boolean;
@@ -82,51 +90,10 @@ const STARTER_PROMPTS = [
   'Ran 5km in 28m',
 ];
 
-const PREF_TTS_KEY = 'orbisSpeakReplies';
-const PREF_FX_KEY = 'orbisSoundCues';
 const chatKey = (profileId: string) => `orbisChatHistory::${profileId}`;
 
 function makeMsgId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-}
-
-function readBoolPref(key: string, fallback: boolean): boolean {
-  try {
-    const v = localStorage.getItem(key);
-    if (v === null) return fallback;
-    return v === '1';
-  } catch {
-    return fallback;
-  }
-}
-
-function buildBriefSummary(ctx: OrbisContextData): string {
-  const today = todayIso();
-  const money = (n: number) => formatMoney(n, ctx.currency);
-  const dueTasks = (ctx.tasks?.tasks || []).filter(
-    (t) => !t.deletedAt && t.status !== 'done' && t.dueDate && t.dueDate <= today
-  );
-  const rems = (ctx.tasks?.reminders || []).filter((r) => !r.done && r.date === today);
-  const needBuy = (ctx.tasks?.groceryItems || []).filter((g) => g.stockStatus === 'out_of_stock');
-  const habits = ctx.habits?.habits || [];
-  const habitsDone = habits.filter((h) => h.completedDates.includes(today)).length;
-  const balances = ctx.fin ? computeAccountBalances(ctx.fin) : [];
-  const totalBal = balances.reduce((s, a) => s + a.balance, 0);
-
-  const hour = new Date().getHours();
-  const part = hour < 12 ? 'Morning' : hour < 17 ? 'Afternoon' : 'Evening';
-  const lines: string[] = [
-    `${part} Brief — here is your live workspace snapshot:`,
-    ctx.fin && ctx.fin.accounts.length > 0
-      ? `• Net Balance: ${money(totalBal)} across ${balances.length} accounts.`
-      : '• Finances: no accounts configured yet.',
-    `• Tasks & Reminders: ${dueTasks.length} due today, ${rems.length} reminders.`,
-    `• Pantry: ${needBuy.length} items marked Need to Buy.`,
-    habits.length > 0
-      ? `• Habits: ${habitsDone}/${habits.length} completed today.`
-      : '• Habits: none added yet.',
-  ];
-  return lines.join('\n');
 }
 
 export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
@@ -159,8 +126,22 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
   const [interimText, setInterimText] = useState('');
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const [speaking, setSpeaking] = useState(false);
-  const [speakReplies, setSpeakReplies] = useState<boolean>(() => readBoolPref(PREF_TTS_KEY, false));
-  const [soundCues, setSoundCues] = useState<boolean>(() => readBoolPref(PREF_FX_KEY, true));
+  const [voicePrefs, setVoicePrefs] = useState<OrbisVoicePrefs>(() => loadOrbisVoicePrefs());
+  const [voices, setVoices] = useState<OrbisVoiceOption[]>([]);
+  const speakReplies = voicePrefs.speakReplies;
+  const soundCues = voicePrefs.soundCues;
+
+  const updateVoicePrefs = useCallback((patch: Partial<OrbisVoicePrefs>) => {
+    setVoicePrefs((prev) => {
+      const next = { ...prev, ...patch };
+      saveOrbisVoicePrefs(next);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    return subscribeOrbisVoices(setVoices);
+  }, []);
 
   const voiceSupported = isVoiceInputSupported();
   const ttsSupported = isVoiceOutputSupported();
@@ -265,9 +246,9 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
   const maybeSpeak = useCallback(
     (text: string) => {
       if (!speakReplies || !ttsSupported) return;
-      speakOrbisText(text, setSpeaking);
+      speakOrbisText(text, setSpeaking, voicePrefs);
     },
-    [speakReplies, ttsSupported]
+    [speakReplies, ttsSupported, voicePrefs]
   );
 
   const handleSend = useCallback(
@@ -302,9 +283,9 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
           return;
         }
 
-        // Daily / Morning Brief shortcut
+        // Daily / Morning Brief shortcut (fluent conversational prose)
         if (/\b(morning brief|daily brief|briefing|status report|summary)\b/i.test(text)) {
-          const brief = buildBriefSummary(activeCtx);
+          const brief = buildConversationalSummary(activeCtx, profile.name);
           setMessages((prev) => [
             ...prev,
             {
@@ -335,8 +316,8 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
           });
           const label =
             parsed.actions.length === 1
-              ? 'Review & edit before I save it locally:'
-              : `I prepared ${parsed.actions.length} local actions — review & confirm:`;
+              ? 'Got it — take a quick look below and confirm when you are ready.'
+              : `Got it — I lined up ${parsed.actions.length} updates below. Review them and hit Confirm whenever you are ready.`;
           setMessages((prev) => [
             ...prev,
             {
@@ -355,7 +336,7 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
         }
 
         if (parsed.intent === 'query') {
-          const answer = answerOrbisQuery(parsed, activeCtx);
+          const answer = buildConversationalQueryReply(parsed, activeCtx, profile.name);
           setMessages((prev) => [
             ...prev,
             {
@@ -393,8 +374,25 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
           return;
         }
 
+        const chatReply = tryCoreConversation(text, activeCtx, profile.name);
+        if (chatReply) {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: makeMsgId('orb'),
+              role: 'orbis',
+              text: chatReply,
+              engine: 'core',
+              createdAt: new Date().toISOString(),
+            },
+          ]);
+          playOrbisCue('reply', soundCues);
+          maybeSpeak(chatReply);
+          return;
+        }
+
         const fallback =
-          'Running in instant Core mode. Try "50rs for Snack", "buy 2kg rice", "Morning Brief", or "balance".\nOpen Engine settings above to enable the on-device WebGPU Qwen2.5 model for natural conversation.';
+          `I am listening right here locally! You can chat with me about your day, balance, or pantry, or say something like "50rs for Snack" to log an entry. If you want deeper open-ended conversation, turn on the on-device Qwen2.5 model inside Engine.`;
         setMessages((prev) => [
           ...prev,
           {
@@ -405,6 +403,7 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
             createdAt: new Date().toISOString(),
           },
         ]);
+        maybeSpeak(fallback);
       } catch (err) {
         playOrbisCue('error', soundCues);
         setMessages((prev) => [
@@ -675,12 +674,7 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
                 type="button"
                 onClick={() => {
                   const next = !speakReplies;
-                  setSpeakReplies(next);
-                  try {
-                    localStorage.setItem(PREF_TTS_KEY, next ? '1' : '0');
-                  } catch {
-                    // ignore
-                  }
+                  updateVoicePrefs({ speakReplies: next });
                   if (!next) stopOrbisSpeech();
                 }}
                 aria-label={speakReplies ? 'Mute ORBIS voice replies' : 'Enable ORBIS voice replies'}
@@ -751,59 +745,15 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
               </p>
             </div>
 
-            {/* Voice & Wake Word Controls */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <button
-                type="button"
-                disabled={!voiceSupported}
-                onClick={() => onToggleWake(!wakeEnabled)}
-                className={`orbit-tap p-2.5 rounded-xl border text-left flex items-center justify-between gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
-                  wakeEnabled
-                    ? 'border-rose-400/50 bg-rose-500/12 text-rose-200'
-                    : 'border-white/10 bg-white/[0.03] text-slate-200'
-                }`}
-              >
-                <span className="inline-flex items-center gap-2 min-w-0">
-                  <Radio className={`w-4 h-4 shrink-0 ${wakeEnabled ? 'animate-pulse text-rose-300' : 'text-slate-400'}`} />
-                  <span className="min-w-0">
-                    <span className="block text-[11px] font-bold truncate">&ldquo;Hey Orbis&rdquo; Wake Word</span>
-                    <span className="block text-[10px] text-slate-400">
-                      {voiceSupported ? (wakeEnabled ? 'Listening in tab' : 'Off (click to enable)') : 'Unsupported browser'}
-                    </span>
-                  </span>
-                </span>
-                <span className={`text-[10px] font-bold ${wakeEnabled ? 'text-rose-300' : 'text-slate-500'}`}>
-                  {wakeEnabled ? 'ON' : 'OFF'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !soundCues;
-                  setSoundCues(next);
-                  try {
-                    localStorage.setItem(PREF_FX_KEY, next ? '1' : '0');
-                  } catch {
-                    // ignore
-                  }
-                  if (next) playOrbisCue('wake', true);
-                }}
-                className={`orbit-tap p-2.5 rounded-xl border text-left flex items-center justify-between gap-2 cursor-pointer ${
-                  soundCues
-                    ? 'border-emerald-400/45 bg-emerald-500/10 text-emerald-200'
-                    : 'border-white/10 bg-white/[0.03] text-slate-200'
-                }`}
-              >
-                <span>
-                  <span className="block text-[11px] font-bold">HUD Sound Chimes</span>
-                  <span className="block text-[10px] text-slate-400">Subtle synthesized tones</span>
-                </span>
-                <span className={`text-[10px] font-bold ${soundCues ? 'text-emerald-300' : 'text-slate-500'}`}>
-                  {soundCues ? 'ON' : 'OFF'}
-                </span>
-              </button>
-            </div>
+            {/* Voice Selection, Wake Word, Sound Chimes & Auto Summary on Open */}
+            <OrbisVoiceSettings
+              prefs={voicePrefs}
+              voices={voices}
+              wakeEnabled={wakeEnabled}
+              onToggleWake={onToggleWake}
+              onUpdatePrefs={updateVoicePrefs}
+              onSpeakingChange={setSpeaking}
+            />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {NEURAL_MODELS.map((m) => {

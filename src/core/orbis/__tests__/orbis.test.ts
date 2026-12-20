@@ -7,6 +7,11 @@ import {
   parseOrbisInput,
 } from '../parser';
 import { answerOrbisQuery, buildGroundedPromptContext } from '../store';
+import {
+  buildConversationalQueryReply,
+  buildConversationalSummary,
+  tryCoreConversation,
+} from '../conversation';
 import { extractWakeCommand } from '../voiceEngine';
 import type { FinanceDatabase } from '../../../micro-apps/finance/types';
 import type { TasksDatabase } from '../../../micro-apps/tasks/types';
@@ -343,5 +348,33 @@ describe('ORBIS Local AI parser & query engine', () => {
     expect(extractWakeCommand('Hey Orbis')).toBe('');
     expect(extractWakeCommand('ok orbis: remind me to call mom tomorrow')).toBe('remind me to call mom tomorrow');
     expect(extractWakeCommand('how is the weather today')).toBeNull();
+  });
+
+  it('produces warm conversational prose for Daily Summary, queries, and small talk', () => {
+    const ctx = {
+      profileId: 'p1',
+      currency: 'INR',
+      fin: SAMPLE_FIN,
+      tasks: SAMPLE_TASKS,
+      habits: SAMPLE_HABITS,
+      travel: { version: 1, trips: [], updatedAt: TODAY },
+      history,
+      aliases: [],
+    };
+    const summary = buildConversationalSummary(ctx, 'Vignesh', NOW);
+    expect(summary).toContain('Good morning, Vignesh.');
+    expect(summary).toContain('36,290');
+    expect(summary).not.toContain('•');
+
+    const balQ = parseOrbisInput('balance', history, [], NOW);
+    const balReply = buildConversationalQueryReply(balQ, ctx, 'Vignesh');
+    expect(balReply).toContain('Altogether you have');
+    expect(balReply).not.toContain('•');
+
+    const hiReply = tryCoreConversation('hi', ctx, 'Vignesh');
+    expect(hiReply).toContain('Hey Vignesh');
+
+    const nextReply = tryCoreConversation('what should I do next?', ctx, 'Vignesh');
+    expect(nextReply).toContain('Pay water bill');
   });
 });

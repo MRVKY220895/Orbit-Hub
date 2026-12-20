@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile
-    await expect(page.getByText('v3.39.0')).toBeVisible();
+    await expect(page.getByText('v3.40.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
 
     expect(cspViolations).toEqual([]);
@@ -269,10 +269,10 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await createFirstWorkspace(page, 'Orbis Tester');
     await dismissWalkthroughIfOpen(page);
 
-    // Confirm ORBIS portal & Mic button are inside the Hub page
+    // Confirm Hub shows ONLY the pure rotating ORBIS icon (no bulky Try ORBIS card box / mic box)
     const orbisBtn = page.getByRole('button', { name: 'Try ORBIS Local AI' });
     await expect(orbisBtn).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Talk to ORBIS' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Talk to ORBIS' })).toHaveCount(0);
     await page.screenshot({ path: 'test-results/hub-orbis-dark.png' });
 
     // Capture Light Mode Hub readability check
@@ -289,9 +289,9 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.waitForTimeout(320);
     await page.screenshot({ path: 'test-results/orbis-hud-empty.png' });
 
-    // Daily Brief chip
+    // Conversational Daily Brief (natural prose, first-name greeting, no bullet dumps)
     await dialog.getByRole('button', { name: /Daily Brief/i }).click();
-    await expect(dialog.getByText(/Brief — here is your live workspace snapshot/i)).toBeVisible();
+    await expect(dialog.getByText(/Good (morning|afternoon|evening), Orbis\./i)).toBeVisible();
 
     const input = dialog.getByPlaceholder(/50rs for Snack/i);
     await input.fill('50rs for Snack');
@@ -306,10 +306,11 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialog.getByText(/Logged Expense/i)).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Undo' })).toBeVisible();
 
-    // Open Engine settings panel (Wake Word + Sound Chimes + Qwen2.5 WebGPU)
+    // Open Engine settings panel (Voice picker + Speak Summary on Open + Wake Word + Qwen2.5 WebGPU)
     await dialog.getByRole('button', { name: /Engine/i }).click();
     await expect(dialog.getByText('Qwen2.5 0.5B (Fast)')).toBeVisible();
-    await expect(dialog.getByText(/Hey Orbis/i).first()).toBeVisible();
+    await expect(dialog.getByText(/Speak Daily Summary on App Open/i)).toBeVisible();
+    await expect(dialog.getByLabel('ORBIS voice selection')).toBeVisible();
     await page.screenshot({ path: 'test-results/orbis-engine-panel.png' });
 
     await page.keyboard.press('Escape');

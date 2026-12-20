@@ -1,7 +1,6 @@
 /**
  * Browser Speech Recognition (voice input + optional "Hey Orbis" wake listener)
- * and OS-native Speech Synthesis (local TTS replies).
- * Note: SpeechRecognition uses the browser/OS speech service; SpeechSynthesis runs locally on OS voices.
+ * and OS-native Speech Synthesis (local TTS with selectable voices, rate & pitch).
  */
 
 interface SpeechRecognitionAlt {
@@ -41,6 +40,74 @@ interface SpeechRecognitionLike extends EventTarget {
 
 type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
 
+export interface OrbisVoiceOption {
+  voiceURI: string;
+  name: string;
+  lang: string;
+  localService: boolean;
+}
+
+export interface OrbisVoicePrefs {
+  voiceURI: string; // '' = auto-select best English voice
+  rate: number; // 0.75 .. 1.35
+  pitch: number; // 0.75 .. 1.25
+  speakReplies: boolean;
+  speakSummaryOnOpen: boolean;
+  soundCues: boolean;
+}
+
+export const VOICE_PREFS_KEY = 'orbisVoicePrefs_v1';
+
+const DEFAULT_VOICE_PREFS: OrbisVoicePrefs = {
+  voiceURI: '',
+  rate: 1.0,
+  pitch: 0.98,
+  speakReplies: false,
+  speakSummaryOnOpen: false,
+  soundCues: true,
+};
+
+export function loadOrbisVoicePrefs(): OrbisVoicePrefs {
+  try {
+    const raw = localStorage.getItem(VOICE_PREFS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<OrbisVoicePrefs>;
+      return {
+        voiceURI: typeof parsed.voiceURI === 'string' ? parsed.voiceURI : '',
+        rate:
+          typeof parsed.rate === 'number' && Number.isFinite(parsed.rate)
+            ? Math.min(1.35, Math.max(0.75, parsed.rate))
+            : DEFAULT_VOICE_PREFS.rate,
+        pitch:
+          typeof parsed.pitch === 'number' && Number.isFinite(parsed.pitch)
+            ? Math.min(1.25, Math.max(0.75, parsed.pitch))
+            : DEFAULT_VOICE_PREFS.pitch,
+        speakReplies: Boolean(parsed.speakReplies),
+        speakSummaryOnOpen: Boolean(parsed.speakSummaryOnOpen),
+        soundCues: parsed.soundCues !== undefined ? Boolean(parsed.soundCues) : true,
+      };
+    }
+    // Migrate legacy flags if present
+    const legacyTts = localStorage.getItem('orbisSpeakReplies');
+    const legacyFx = localStorage.getItem('orbisSoundCues');
+    return {
+      ...DEFAULT_VOICE_PREFS,
+      speakReplies: legacyTts === '1',
+      soundCues: legacyFx === null ? true : legacyFx === '1',
+    };
+  } catch {
+    return { ...DEFAULT_VOICE_PREFS };
+  }
+}
+
+export function saveOrbisVoicePrefs(prefs: OrbisVoicePrefs): void {
+  try {
+    localStorage.setItem(VOICE_PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function getSpeechCtor(): SpeechRecognitionCtor | null {
   if (typeof window === 'undefined') return null;
   const w = window as unknown as {
@@ -58,12 +125,50 @@ export function isVoiceOutputSupported(): boolean {
   return typeof window !== 'undefined' && 'speechSynthesis' in window;
 }
 
+/** Return sorted list of available OS/browser TTS voices (English prioritized) */
+export function listOrbisVoices(): OrbisVoiceOption[] {
+  if (!isVoiceOutputSupported()) return [];
+  try {
+    const raw = window.speechSynthesis.getVoices();
+    const mapped: OrbisVoiceOption[] = raw.map((v) => ({
+      voiceURI: v.voiceURI,
+      name: v.name,
+      lang: v.lang,
+      localService: Boolean(v.localService),
+    }));
+    return mapped.sort((a, b) => {
+      const aEn = /^en/i.test(a.lang) ? 0 : 1;
+      const bEn = /^en/i.test(b.lang) ? 0 : 1;
+      if (aEn !== bEn) return aEn - bEn;
+      const aIn = /en-IN/i.test(a.lang) ? 0 : 1;
+      const bIn = /en-IN/i.test(b.lang) ? 0 : 1;
+      if (aIn !== bIn) return aIn - bIn;
+      return a.name.localeCompare(b.name);
+    });
+  } catch {
+    return [];
+  }
+}
+
+/** Subscribe to asynchronous voice list updates (`voiceschanged`) */
+export function subscribeOrbisVoices(cb: (voices: OrbisVoiceOption[]) => void): () => void {
+  if (!isVoiceOutputSupported()) {
+    cb([]);
+    return () => {};
+  }
+  const emit = () => cb(listOrbisVoices());
+  emit();
+  window.speechSynthesis.addEventListener('voiceschanged', emit);
+  return () => {
+    window.speechSynthesis.removeEventListener('voiceschanged', emit);
+  };
+}
+
 export interface VoiceCaptureHandle {
   stop: () => void;
   abort: () => void;
 }
 
-/** Single-shot push-to-talk capture returning live interim & final transcripts */
 export function startVoiceCapture(callbacks: {
   lang?: string;
   onInterim?: (text: string) => void;
@@ -152,20 +257,12 @@ export function startVoiceCapture(callbacks: {
 
 const WAKE_PATTERN = /\b(?:hey|ok|hi|yo)?\s*(?:orbis|orbits|orvis|orb)\b[\s,.:;!?-]*(.*)$/i;
 
-/**
- * Strips wake phrase from a continuous transcript.
- * Returns null if the phrase did not address ORBIS; returns '' if wake word only.
- */
 export function extractWakeCommand(transcript: string): string | null {
   const m = transcript.trim().match(WAKE_PATTERN);
   if (!m) return null;
   return (m[1] || '').trim();
 }
 
-/**
- * Opt-in continuous wake-word listener ("Hey Orbis, balance").
- * Automatically restarts on natural silence until stopped.
- */
 export function startWakeWordListener(callbacks: {
   lang?: string;
   onWake: (command: string) => void;
@@ -242,26 +339,39 @@ export function startWakeWordListener(callbacks: {
   return { stop, abort: stop };
 }
 
-/** Speak a concise reply using local OS/browser SpeechSynthesis voices */
-export function speakOrbisText(text: string, onStateChange?: (speaking: boolean) => void): void {
+/** Speak text using the user's selected OS/browser voice, rate & pitch */
+export function speakOrbisText(
+  text: string,
+  onStateChange?: (speaking: boolean) => void,
+  overridePrefs?: Partial<OrbisVoicePrefs>
+): void {
   if (!isVoiceOutputSupported()) return;
   try {
+    const prefs = { ...loadOrbisVoicePrefs(), ...(overridePrefs || {}) };
     const clean = text
-      .replace(/[•₹]/g, (ch) => (ch === '₹' ? ' rupees ' : ', '))
+      .replace(/₹\s?([\d,]+(?:\.\d+)?)/g, '$1 rupees')
+      .replace(/[•·]/g, ', ')
       .replace(/\s+/g, ' ')
       .trim()
-      .slice(0, 320);
+      .slice(0, 480);
     if (!clean) return;
 
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(clean);
-    utter.rate = 1.04;
-    utter.pitch = 0.96;
+    utter.rate = prefs.rate;
+    utter.pitch = prefs.pitch;
 
     const voices = window.speechSynthesis.getVoices();
+    const chosen = prefs.voiceURI
+      ? voices.find((v) => v.voiceURI === prefs.voiceURI)
+      : undefined;
     const preferred =
+      chosen ||
       voices.find((v) => /en-IN/i.test(v.lang)) ||
-      voices.find((v) => /en-GB|en-US/i.test(v.lang) && /natural|neural|samantha|daniel|google/i.test(v.name)) ||
+      voices.find(
+        (v) =>
+          /en-GB|en-US/i.test(v.lang) && /natural|neural|samantha|daniel|google/i.test(v.name)
+      ) ||
       voices.find((v) => /^en/i.test(v.lang));
     if (preferred) utter.voice = preferred;
 
