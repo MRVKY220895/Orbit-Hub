@@ -21,13 +21,14 @@ interface ArcadeDatabase {
 const ARCADE_GAMES: Array<{
   id: GameId;
   name: string;
+  shortName: string;
   tagline: string;
   accent: string;
 }> = [
-  { id: 'snake', name: 'Snake Xenzia', tagline: 'Classic Nokia LCD & Neon mode', accent: '#10B981' },
-  { id: 'tetris', name: 'Tetris', tagline: 'Tetrominoes, ghost preview & levels', accent: '#06B6D4' },
-  { id: '2048', name: '2048', tagline: 'Fast tile-merging brain break', accent: '#F59E0B' },
-  { id: 'memory', name: 'Memory Match', tagline: 'Quick focus card-flip challenge', accent: '#A855F7' },
+  { id: 'snake', name: 'Snake Xenzia', shortName: 'Snake', tagline: 'Classic Nokia LCD & Neon mode', accent: '#10B981' },
+  { id: 'tetris', name: 'Tetris', shortName: 'Tetris', tagline: 'Tetrominoes, ghost preview & levels', accent: '#06B6D4' },
+  { id: '2048', name: '2048', shortName: '2048', tagline: 'Fast tile-merging brain break', accent: '#F59E0B' },
+  { id: 'memory', name: 'Memory Match', shortName: 'Memory', tagline: 'Quick focus card-flip challenge', accent: '#A855F7' },
 ];
 
 export const ArcadeApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syncVersion }) => {
@@ -81,21 +82,22 @@ export const ArcadeApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
   return (
     <div className="flex flex-col h-full">
       {/* Top Game Switcher Bar */}
-      <div className="sticky top-0 z-20 bg-orbit-bg/90 backdrop-blur-md border-b border-white/6 px-4 sm:px-6 py-2.5 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
-        <div className="flex items-center gap-1.5">
-          <Gamepad2 className="w-4 h-4 text-purple-400 shrink-0 mr-1" />
+      <div className="sticky top-0 z-20 bg-orbit-bg/90 backdrop-blur-md border-b border-white/6 px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0 flex-1">
+          <Gamepad2 className="w-4 h-4 text-purple-400 shrink-0 mr-0.5" />
           {ARCADE_GAMES.map((g) => (
             <button
               key={g.id}
               type="button"
               onClick={() => setActiveGame(g.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition shrink-0 cursor-pointer ${
                 activeGame === g.id
                   ? 'bg-purple-500/20 border-purple-500/40 text-purple-200'
                   : 'bg-orbit-card border-white/8 text-slate-400 hover:text-white'
               }`}
             >
-              {g.name}
+              <span className="sm:hidden">{g.shortName}</span>
+              <span className="hidden sm:inline">{g.name}</span>
             </button>
           ))}
         </div>
@@ -105,7 +107,7 @@ export const ArcadeApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
             onClick={handleManualPublish}
             className="orbit-tap px-2.5 py-1.5 rounded-xl border border-amber-400/35 bg-amber-500/12 text-amber-300 text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
           >
-            <UploadCloud className="w-3.5 h-3.5" />
+            <UploadCloud className="w-3.5 h-3.5 shrink-0" />
             <span className="hidden sm:inline">Publish Best</span>
             <span className="sm:hidden">Rank</span>
           </button>

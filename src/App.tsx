@@ -16,10 +16,12 @@ import {
 import { getAppLockConfig, isAppLockEnabled } from './core/appLock';
 import { setActiveCurrency } from './core/currency';
 import {
+  getCloudSyncStatus,
   initCloudAuthListener,
   registerRemoteCloudUpdateHandler,
   scheduleCloudPush,
 } from './core/firebaseSync';
+import { isConfiguredAdminProfile, isPrimaryCloudAdmin } from './core/rbac';
 import { syncAllAppsToCalendar } from './core/crossAppSync';
 import { hasValidDriveToken, syncWithGoogleDrive, syncWithLocalFolder } from './core/driveSync';
 import { MICRO_APPS } from './core/registry';
@@ -607,6 +609,10 @@ export default function App() {
         onCreateProfile={handleCreateProfile}
         onDeleteProfile={handleDeleteProfile}
         onUpdateProfileRole={async (profileId, role) => {
+          // Strict double-gate: ONLY Primary Cloud Admin actively using an Admin profile may edit profile roles
+          if (!isPrimaryCloudAdmin(getCloudSyncStatus().user) || !isConfiguredAdminProfile(activeProfile)) {
+            return;
+          }
           const target = profiles.find((p) => p.id === profileId);
           if (!target) return;
           const updated = await updateProfileMeta({ ...target, role });

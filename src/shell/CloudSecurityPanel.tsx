@@ -398,7 +398,7 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
             </div>
           ) : (
             <form onSubmit={handleEnableAppLock} className="space-y-2.5">
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <input
                   type="password"
                   value={newPin}
@@ -540,6 +540,15 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
           )}
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
+          {cloud.user && (
+            <button
+              type="button"
+              onClick={() => signOutCloud()}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-[11px] font-bold text-rose-300 cursor-pointer transition"
+            >
+              <LogOut className="w-3.5 h-3.5" /> Sign Out
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setShowInfo((v) => !v)}
@@ -640,7 +649,7 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
       {/* Step 1: Sign In / Sign Up */}
       {cloud.configured && !cloud.user && (
         <div className="p-4 rounded-2xl bg-orbit-bg border border-slate-800 space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-bold text-white">
               {authMode === 'signin' ? 'Sign In to Orbit Cloud' : 'Create Private Orbit Cloud Account'}
             </span>
@@ -768,12 +777,12 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
       {/* Step 3: Zero-Knowledge Sync Passphrase Unlock */}
       {cloud.configured && cloud.user && cloud.user.emailVerified && !cloud.unlocked && (
         <form onSubmit={handleUnlockSync} className="p-4 rounded-2xl bg-orbit-bg border border-emerald-500/30 space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
             <div className="text-xs font-bold text-white flex items-center gap-2">
-              <KeyRound className="w-4 h-4 text-emerald-400" />
+              <KeyRound className="w-4 h-4 text-emerald-400 shrink-0" />
               Sync Passphrase
             </div>
-            <span className="text-[11px] text-slate-400">{cloud.user.email}</span>
+            <span className="text-[11px] text-slate-400 break-all">{cloud.user.email}</span>
           </div>
           {showInfo && (
             <p className="text-[11px] text-slate-400">
@@ -867,11 +876,11 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
       {/* Step 4: Live Connected Controls */}
       {cloud.configured && cloud.user && cloud.unlocked && (
         <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 space-y-3">
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4" />
-                Signed in as {cloud.user.email}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-emerald-300 flex items-center gap-1.5 break-all">
+                <ShieldCheck className="w-4 h-4 shrink-0" />
+                <span>Signed in as {cloud.user.email}</span>
               </div>
               <p className="text-[11px] text-slate-400 mt-0.5">
                 {cloud.lastSyncedAt
@@ -879,7 +888,7 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
                   : 'Real-time listener active'}
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 disabled={cloud.syncing}
@@ -887,7 +896,7 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
                   const ok = await pushEncryptedSnapshotToCloud();
                   setNotice(ok ? 'Pushed this device’s local data to Orbit Cloud!' : 'Push failed — check connection.');
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs cursor-pointer"
                 title="Upload this device's data to Orbit Cloud"
               >
                 <Upload className="w-3.5 h-3.5" />
@@ -900,7 +909,7 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
                   const ok = await pullEncryptedSnapshotFromCloud(true);
                   setNotice(ok ? 'Pulled latest Orbit Cloud data onto this device!' : 'No newer cloud snapshot found.');
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-semibold text-xs cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-semibold text-xs cursor-pointer"
                 title="Download latest encrypted data from Orbit Cloud to this device"
               >
                 <Download className="w-3.5 h-3.5" />

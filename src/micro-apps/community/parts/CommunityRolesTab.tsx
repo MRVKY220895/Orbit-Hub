@@ -61,10 +61,10 @@ export const CommunityRolesTab: React.FC<{ ctx: CommunityAppController }> = ({ c
               </span>
             </div>
             {rolesList.map((r) => (
-              <div key={r.email} className="p-3 rounded-xl bg-orbit-bg border border-white/8 flex items-center justify-between text-xs">
-                <div>
+              <div key={r.email} className="p-3 rounded-xl bg-orbit-bg border border-white/8 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="min-w-0">
                   <span className="font-bold text-white">{r.name || r.email}</span>
-                  <span className="ml-2 text-slate-400 font-mono">{r.email}</span>
+                  <span className="block sm:inline sm:ml-2 text-slate-400 font-mono text-[11px] break-all">{r.email}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 font-bold text-[10px] uppercase">

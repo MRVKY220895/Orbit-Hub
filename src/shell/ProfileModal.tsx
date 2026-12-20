@@ -1,15 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { X, Plus, Trash2, Check, Cloud, UserPlus, FolderOpen, RefreshCw, ShieldCheck, ArrowUpRight, Settings, Compass } from 'lucide-react';
+import { X, Plus, Trash2, Check, Cloud, UserPlus, FolderOpen, RefreshCw, ShieldCheck, ArrowUpRight, Settings, Compass, LogOut, LogIn } from 'lucide-react';
 import { orbitConfirm } from './ConfirmDialog';
 import {
   getCloudSyncStatus,
   pushEncryptedSnapshotToCloud,
+  signOutCloud,
   subscribeCloudSyncStatus,
   type CloudSyncStatus,
 } from '../core/firebaseSync';
 import {
   ROLE_META,
   getProfileEffectiveRole,
+  isConfiguredAdminProfile,
   isPrimaryCloudAdmin,
   resolveOrbitUserRole,
   type OrbitUserRole,
@@ -64,7 +66,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
       .catch(() => setUserRole('local'));
   }, [cloud.user?.email, cloud.user?.emailVerified, activeProfile?.id, activeProfile?.role, activeProfile?.name]);
 
-  const canManageProfileRoles = isPrimaryCloudAdmin(cloud.user);
+  // Strict RBAC gate: ONLY show role selector when signed in as Primary Cloud Admin AND actively using an Admin profile!
+  const canManageProfileRoles = isPrimaryCloudAdmin(cloud.user) && isConfiguredAdminProfile(activeProfile);
 
   if (!isOpen && !isOnboarding) return null;
 
@@ -93,23 +96,35 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-md p-0 sm:p-4">
       <div className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl bg-orbit-card border border-white/10 shadow-2xl overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-white/8">
-          <div className="flex items-center gap-2.5">
-            <img src="./icon.svg" alt="Orbit" className="w-7 h-7 rounded-lg" />
-            <div>
-              <h2 className="text-sm font-bold text-white">
-                {isOnboarding ? 'Welcome to Orbit Hub' : 'Orbit Profiles'}
-              </h2>
-              <p className="text-[11px] text-slate-400">
-                {isOnboarding
-                  ? 'Local-first workspace · Optional Zero-Knowledge Cloud Sync & offline backups'
-                  : 'Each profile stays isolated with its own role, currency & backup settings'}
-              </p>
+        {/* Clean Uncluttered Header (2-row on mobile so nothing wraps into 4 lines) */}
+        <div className="px-4 sm:px-5 pt-4 pb-3 border-b border-white/8 space-y-2.5">
+          <div className="flex items-start justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <img src="./icon.svg" alt="Orbit" className="w-8 h-8 rounded-xl shrink-0" />
+              <div className="min-w-0">
+                <h2 className="text-sm font-extrabold text-white leading-tight">
+                  {isOnboarding ? 'Welcome to Orbit Hub' : 'Orbit Profiles'}
+                </h2>
+                <p className="text-[11px] text-slate-400 leading-snug mt-0.5">
+                  {isOnboarding
+                    ? 'Local-first workspace · Optional encrypted Cloud Sync'
+                    : 'Isolated workspaces with separate currency & backups'}
+                </p>
+              </div>
             </div>
+            {!isOnboarding && (
+              <button
+                type="button"
+                aria-label="Close Profiles"
+                onClick={onClose}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/8 transition cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
-          {!isOnboarding && (
-            <div className="flex items-center gap-1.5">
+          {!isOnboarding && (onStartWalkthrough || onOpenSettings) && (
+            <div className="grid grid-cols-2 gap-2">
               {onStartWalkthrough && (
                 <button
                   type="button"
@@ -117,11 +132,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     onClose();
                     onStartWalkthrough();
                   }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/8 hover:bg-white/15 border border-white/10 text-xs font-semibold text-slate-200 transition cursor-pointer"
-                  title="Replay App Walkthrough"
+                  className="orbit-tap inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-slate-200 whitespace-nowrap transition cursor-pointer"
                 >
-                  <Compass className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>Tour</span>
+                  <Compass className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                  <span>App Tour</span>
                 </button>
               )}
               {onOpenSettings && (
@@ -131,102 +145,126 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     onClose();
                     onOpenSettings();
                   }}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/8 hover:bg-white/15 border border-white/10 text-xs font-semibold text-slate-200 transition cursor-pointer"
-                  title="App Settings, Appearance, Tab Order & About"
+                  className="orbit-tap inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-slate-200 whitespace-nowrap transition cursor-pointer"
                 >
-                  <Settings className="w-3.5 h-3.5 text-emerald-400" />
+                  <Settings className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                   <span>App Settings</span>
                 </button>
               )}
-              <button
-                onClick={onClose}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
             </div>
           )}
         </div>
 
-        <div className="p-5 space-y-5 max-h-[82vh] overflow-y-auto">
-          {/* Unified Local -> Global Cloud Account Banner */}
+        <div className="p-4 sm:p-5 space-y-4 max-h-[82vh] overflow-y-auto">
+          {/* Unified Account & Sign In / Sign Out Card */}
           {!isOnboarding && (
-            <div className="p-3.5 rounded-2xl bg-orbit-bg border border-emerald-500/25 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-white flex flex-wrap items-center gap-1.5">
+            <div className="p-3.5 rounded-2xl bg-orbit-bg border border-emerald-500/25 space-y-3">
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-bold text-white flex items-center gap-1.5 min-w-0">
                     {cloud.user && cloud.unlocked ? (
                       <>
                         <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                        <span>Synced Globally to Orbit Cloud</span>
+                        <span>Synced to Orbit Cloud</span>
                       </>
                     ) : cloud.user ? (
                       <>
                         <Cloud className="w-4 h-4 text-amber-400 shrink-0" />
-                        <span>Signed In — Unlock Sync Passphrase</span>
+                        <span>Signed In · Sync Locked</span>
                       </>
                     ) : (
                       <>
                         <Cloud className="w-4 h-4 text-slate-400 shrink-0" />
-                        <span>Local Workspace Only (Not Synced Globally)</span>
+                        <span>Local Workspace</span>
                       </>
                     )}
-                    <span
-                      className={`px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase ${ROLE_META[userRole].badgeCls}`}
-                      title={ROLE_META[userRole].description}
-                    >
-                      {ROLE_META[userRole].label}
-                    </span>
                   </div>
-                  <p className="text-[11px] text-slate-400 mt-0.5 truncate">
-                    {cloud.user
-                      ? `${cloud.user.email}${
-                          cloud.lastSyncedAt
-                            ? ` · Last synced ${new Date(cloud.lastSyncedAt).toLocaleTimeString()}`
-                            : ''
-                        }`
-                      : 'Sign in once to sync your local profile & data across Web, Windows, and macOS.'}
-                  </p>
+                  <span
+                    className={`px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase shrink-0 ${ROLE_META[userRole].badgeCls}`}
+                    title={ROLE_META[userRole].description}
+                  >
+                    {ROLE_META[userRole].label}
+                  </span>
                 </div>
-
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {cloud.user && cloud.unlocked ? (
-                    <>
-                      <button
-                        type="button"
-                        disabled={syncingNow || cloud.syncing}
-                        onClick={handlePushLocalToGlobal}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-bold text-[11px] cursor-pointer transition"
-                      >
-                        <RefreshCw className={`w-3.5 h-3.5 ${syncingNow || cloud.syncing ? 'animate-spin' : ''}`} />
-                        Sync Local → Cloud
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onClose();
-                          onOpenSyncForActive();
-                        }}
-                        className="px-2.5 py-1.5 rounded-xl bg-white/8 hover:bg-white/15 text-[11px] font-semibold text-slate-200 cursor-pointer transition"
-                      >
-                        Manage
-                      </button>
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        onOpenSyncForActive();
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[11px] cursor-pointer transition"
-                    >
-                      <ArrowUpRight className="w-3.5 h-3.5" />
-                      {cloud.user ? 'Complete Cloud Sync' : 'Sign In & Sync to Cloud'}
-                    </button>
-                  )}
-                </div>
+                <p className="text-[11px] text-slate-400 leading-relaxed break-all">
+                  {cloud.user
+                    ? `${cloud.user.email}${
+                        cloud.lastSyncedAt
+                          ? ` · Synced ${new Date(cloud.lastSyncedAt).toLocaleTimeString()}`
+                          : ''
+                      }`
+                    : 'Sign in once to sync across Web, Windows & macOS.'}
+                </p>
               </div>
+
+              {cloud.user && cloud.unlocked ? (
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={syncingNow || cloud.syncing}
+                    onClick={handlePushLocalToGlobal}
+                    className="orbit-tap col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-bold text-xs cursor-pointer transition"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${syncingNow || cloud.syncing ? 'animate-spin' : ''}`} />
+                    Sync Now
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenSyncForActive();
+                    }}
+                    className="orbit-tap px-3 py-2 rounded-xl bg-white/8 hover:bg-white/15 text-xs font-semibold text-slate-200 cursor-pointer transition"
+                  >
+                    Cloud Settings
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await signOutCloud();
+                      setSyncNotice('Signed out of Orbit Cloud. Local data remains safe.');
+                    }}
+                    className="orbit-tap inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-xs font-bold text-rose-300 cursor-pointer transition sm:ml-auto"
+                  >
+                    <LogOut className="w-3.5 h-3.5" /> Sign Out
+                  </button>
+                </div>
+              ) : cloud.user ? (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenSyncForActive();
+                    }}
+                    className="orbit-tap inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer transition"
+                  >
+                    <ArrowUpRight className="w-3.5 h-3.5" /> Unlock Sync
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await signOutCloud();
+                      setSyncNotice('Signed out of Orbit Cloud.');
+                    }}
+                    className="orbit-tap inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-xs font-bold text-rose-300 cursor-pointer transition"
+                  >
+                    <LogOut className="w-3.5 h-3.5" /> Sign Out
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenSyncForActive();
+                  }}
+                  className="orbit-tap w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs cursor-pointer transition"
+                >
+                  <LogIn className="w-4 h-4" />
+                  Sign In &amp; Sync to Cloud
+                </button>
+              )}
               {syncNotice && (
                 <div className="text-[11px] text-emerald-400 font-medium">{syncNotice}</div>
               )}
@@ -268,7 +306,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                           onClose();
                         }
                       }}
-                      className={`flex items-center justify-between gap-3 p-3 rounded-xl border transition cursor-pointer ${
+                      className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl border transition cursor-pointer ${
                         isActive
                           ? 'bg-emerald-500/10 border-emerald-500/40'
                           : 'bg-orbit-bg border-white/8 hover:border-white/20'
@@ -281,26 +319,27 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                         >
                           {initials}
                         </span>
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <div className="text-sm font-semibold text-white truncate flex items-center gap-2">
-                            <span>{p.name}</span>
+                            <span className="truncate">{p.name}</span>
                             {isActive && (
-                              <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400">
+                              <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 shrink-0">
                                 Active
                               </span>
                             )}
                           </div>
-                          <div className="text-[11px] text-slate-500 truncate">
-                            {p.email || `Local Workspace · ${p.currency}`}
+                          <div className="text-[11px] text-slate-400 truncate">
+                            {p.email || `Currency · ${p.currency}`}
                           </div>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center flex-wrap gap-1.5 sm:shrink-0 pl-12 sm:pl-0" onClick={(e) => e.stopPropagation()}>
                         {(() => {
                           const pRole = getProfileEffectiveRole(p, cloud.user);
                           return canManageProfileRoles && onUpdateProfileRole ? (
                             <select
+                              aria-label={`Role for ${p.name}`}
                               value={pRole === 'local' ? 'member' : pRole}
                               onChange={(ev) =>
                                 onUpdateProfileRole(p.id, ev.target.value as 'admin' | 'moderator' | 'member')
@@ -323,14 +362,14 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                         })()}
                         {isActive && (
                           <span
-                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold ${
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
                               cloud.user && cloud.unlocked
                                 ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
                                 : 'bg-white/5 text-slate-400 border border-white/10'
                             }`}
                           >
                             <Cloud className="w-3 h-3" />
-                            {cloud.user && cloud.unlocked ? 'Global' : 'Local'}
+                            {cloud.user && cloud.unlocked ? 'Cloud' : 'Offline'}
                           </span>
                         )}
                         {profiles.length > 1 && (
@@ -348,7 +387,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                               }
                             }}
                             title="Delete local profile"
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition ml-auto sm:ml-0"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>

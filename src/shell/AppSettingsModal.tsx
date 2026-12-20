@@ -182,11 +182,11 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-2xl bg-orbit-card border border-white/12 shadow-2xl overflow-hidden max-h-[88vh] flex flex-col"
+        className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl bg-orbit-card border border-white/12 shadow-2xl overflow-hidden max-h-[90dvh] sm:max-h-[88vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-5 py-3.5 border-b border-white/8 flex items-center justify-between gap-2">
@@ -424,22 +424,23 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
             <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-orbit-bg border border-white/8">
               {(
                 [
-                  { id: 'financeTabs', label: 'Finances Tabs' },
-                  { id: 'tasksTabs', label: 'Life Desk Tabs' },
-                  { id: 'dockApps', label: 'Main Dock Apps' },
+                  { id: 'financeTabs', short: 'Finances', label: 'Finances Tabs' },
+                  { id: 'tasksTabs', short: 'Life Desk', label: 'Life Desk Tabs' },
+                  { id: 'dockApps', short: 'Dock', label: 'Main Dock Apps' },
                 ] as const
               ).map((sec) => (
                 <button
                   key={sec.id}
                   type="button"
                   onClick={() => setOrderSection(sec.id)}
-                  className={`py-1.5 rounded-lg text-[11px] font-semibold transition ${
+                  className={`py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap transition ${
                     orderSection === sec.id
                       ? 'bg-emerald-500/20 text-emerald-300'
                       : 'text-slate-400 hover:text-white'
                   }`}
                 >
-                  {sec.label}
+                  <span className="sm:hidden">{sec.short}</span>
+                  <span className="hidden sm:inline">{sec.label}</span>
                 </button>
               ))}
             </div>

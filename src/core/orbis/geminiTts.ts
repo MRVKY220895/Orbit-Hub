@@ -10,7 +10,7 @@ export const GEMINI_TTS_MODELS = [
 ] as const;
 
 export const GEMINI_VOICES = [
-  { id: 'Charon', label: 'Charon', note: 'Deep, calm JARVIS-like' },
+  { id: 'Charon', label: 'Charon', note: 'Deep, calm · JARVIS' },
   { id: 'Puck', label: 'Puck', note: 'Warm, upbeat & natural' },
   { id: 'Kore', label: 'Kore', note: 'Clear, balanced & poised' },
   { id: 'Aoede', label: 'Aoede', note: 'Expressive & conversational' },

@@ -183,15 +183,15 @@ export const SyncModal: React.FC<SyncModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
       <div className="w-full sm:max-w-xl rounded-t-2xl sm:rounded-2xl bg-orbit-card border border-white/10 shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-white/8">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
+        <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-white/8 gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
               {syncTab === 'offline' ? <HardDrive className="w-4 h-4" /> : <Cloud className="w-4 h-4" />}
             </div>
-            <div>
-              <h2 className="text-sm font-semibold text-white">Sync & Database — {profile.name}</h2>
-              <p className="text-[11px] text-slate-400">
-                Account Login, Global Real-Time Sync &amp; Local Backups
+            <div className="min-w-0">
+              <h2 className="text-sm font-semibold text-white truncate">Sync &amp; Database — {profile.name}</h2>
+              <p className="text-[11px] text-slate-400 truncate">
+                Login, Cloud Sync &amp; Local Backups
               </p>
             </div>
           </div>
@@ -199,52 +199,55 @@ export const SyncModal: React.FC<SyncModalProps> = ({
             type="button"
             aria-label="Close Sync Modal"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-5 space-y-4 max-h-[84vh] overflow-y-auto">
-          {/* Streamlined 3-Tab Switcher (Eliminates Sync Confusion) */}
-          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-orbit-bg border border-white/8">
+        <div className="p-3.5 sm:p-5 space-y-4 max-h-[84dvh] overflow-y-auto">
+          {/* Streamlined 3-Tab Switcher (Compact labels on mobile so nothing wraps!) */}
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-orbit-bg border border-white/8">
             <button
               type="button"
               onClick={() => setSyncTab('orbit-cloud')}
-              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+              className={`flex items-center justify-center gap-1.5 py-2 px-1.5 sm:px-2 rounded-lg text-[11px] font-semibold whitespace-nowrap transition cursor-pointer ${
                 syncTab === 'orbit-cloud'
                   ? 'bg-emerald-500/20 text-emerald-300'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              <Wifi className="w-3.5 h-3.5" />
-              Cloud Login &amp; Sync
+              <Wifi className="w-3.5 h-3.5 shrink-0" />
+              <span className="sm:hidden">Cloud</span>
+              <span className="hidden sm:inline">Cloud Login &amp; Sync</span>
             </button>
             <button
               type="button"
               onClick={() => setSyncTab('security')}
-              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+              className={`flex items-center justify-center gap-1.5 py-2 px-1.5 sm:px-2 rounded-lg text-[11px] font-semibold whitespace-nowrap transition cursor-pointer ${
                 syncTab === 'security'
                   ? 'bg-amber-500/20 text-amber-300'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              Security &amp; Lock
+              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+              <span className="sm:hidden">Security</span>
+              <span className="hidden sm:inline">Security &amp; Lock</span>
             </button>
             <button
               type="button"
               onClick={() => setSyncTab('offline')}
-              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+              className={`flex items-center justify-center gap-1.5 py-2 px-1.5 sm:px-2 rounded-lg text-[11px] font-semibold whitespace-nowrap transition cursor-pointer ${
                 syncTab === 'offline'
                   ? 'bg-indigo-500/20 text-indigo-300'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              <HardDrive className="w-3.5 h-3.5" />
-              Offline &amp; Drive
+              <HardDrive className="w-3.5 h-3.5 shrink-0" />
+              <span className="sm:hidden">Offline</span>
+              <span className="hidden sm:inline">Offline &amp; Drive</span>
               {(connectedLocal || connectedCloud) && (
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
               )}
             </button>
           </div>

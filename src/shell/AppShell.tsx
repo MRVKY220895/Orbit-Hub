@@ -25,12 +25,15 @@ import {
   MoreHorizontal,
   Settings,
   Cpu,
+  LogIn,
+  LogOut,
 } from 'lucide-react';
 import { MobileSheet } from './MobileSheet';
 import { MICRO_APPS } from '../core/registry';
 import { getPomodoroState, subscribePomodoro, type PomodoroState } from '../core/pomodoroEngine';
 import {
   getCloudSyncStatus,
+  signOutCloud,
   subscribeCloudSyncStatus,
   type CloudSyncStatus,
 } from '../core/firebaseSync';
@@ -312,13 +315,13 @@ export const AppShell: React.FC<AppShellProps> = ({
             )}
           </button>
 
-          {/* Cloud Sync — Compact Green Cloud Icon with Online Corner Dot on Mobile */}
+          {/* Cloud Sync / Sign In Control */}
           <button
             data-tour="sync"
             onClick={onOpenSync}
             title={`Orbit Cloud Sync: ${syncPill.label}`}
             aria-label={`Orbit Cloud Sync: ${syncPill.label}`}
-            className={`orbit-tap relative w-10 h-10 sm:w-auto sm:h-auto sm:p-1.5 rounded-xl sm:rounded-lg border inline-flex items-center justify-center cursor-pointer ${syncPill.cls}`}
+            className={`orbit-tap relative w-10 h-10 sm:w-auto sm:h-auto sm:px-2 sm:py-1.5 rounded-xl sm:rounded-lg border inline-flex items-center justify-center gap-1.5 cursor-pointer ${syncPill.cls}`}
           >
             {cloud.syncing || syncState === 'syncing' ? (
               <RefreshCw className="w-4 h-4 sm:w-3.5 sm:h-3.5 animate-spin text-emerald-400" />
@@ -332,6 +335,9 @@ export const AppShell: React.FC<AppShellProps> = ({
                     : 'text-emerald-400'
                 }`}
               />
+            )}
+            {!cloud.user && (
+              <span className="hidden lg:inline text-[11px] font-bold">Sign In</span>
             )}
             <span
               className={`sm:hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full border border-orbit-sidebar ${
@@ -603,6 +609,58 @@ export const AppShell: React.FC<AppShellProps> = ({
         onClose={() => setMoreOpen(false)}
       >
         <div className="space-y-4">
+          {/* Prominent 1-tap Account Sign In / Sign Out Card on Mobile */}
+          <div className="p-3 rounded-2xl bg-orbit-bg border border-white/10 space-y-2">
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-white truncate">
+                  {activeProfile?.name || 'Orbit Account'}
+                </div>
+                <div className="text-[11px] text-slate-400 truncate">
+                  {cloud.user ? cloud.user.email : 'Local workspace · Not signed in'}
+                </div>
+              </div>
+              <span className={`px-2 py-0.5 rounded-full border text-[9px] font-bold uppercase shrink-0 ${ROLE_META[userRole].badgeCls}`}>
+                {ROLE_META[userRole].label}
+              </span>
+            </div>
+            {cloud.user ? (
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    onOpenSync();
+                  }}
+                  className="orbit-tap min-h-[40px] px-3 rounded-xl bg-white/[0.06] border border-white/10 text-xs font-semibold text-slate-200 cursor-pointer"
+                >
+                  Cloud Sync
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await signOutCloud();
+                    setMoreOpen(false);
+                  }}
+                  className="orbit-tap min-h-[40px] px-3 rounded-xl bg-rose-500/15 border border-rose-500/35 text-xs font-bold text-rose-300 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" /> Sign Out
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  onOpenSync();
+                }}
+                className="orbit-tap w-full min-h-[42px] px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <LogIn className="w-4 h-4" /> Sign In to Orbit Cloud
+              </button>
+            )}
+          </div>
+
           <div className="space-y-2">
             <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 px-1">
               More Micro-Apps

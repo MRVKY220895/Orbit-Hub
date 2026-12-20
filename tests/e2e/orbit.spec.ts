@@ -60,7 +60,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
 
     // Updated copy on Welcome screen
     await expect(page.getByText('Welcome to Orbit Hub')).toBeVisible();
-    await expect(page.getByText(/Zero-Knowledge Cloud Sync/i).first()).toBeVisible();
+    await expect(page.getByText(/Optional encrypted Cloud Sync/i).first()).toBeVisible();
 
     await createFirstWorkspace(page, 'Tester One');
 
@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile
-    await expect(page.getByText('v3.45.0')).toBeVisible();
+    await expect(page.getByText('v3.46.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
 
     expect(cspViolations).toEqual([]);
@@ -194,6 +194,33 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await assertNoOverflow('Home');
     await page.screenshot({ path: 'test-results/mobile-home.png' });
 
+    // Mobile ProfileModal: clean 2-row header, clear Sign In, ZERO role selector dropdown for test user!
+    await page.locator('[data-tour="profile"]').click();
+    await expect(page.getByText('Orbit Profiles')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Sign In & Sync to Cloud/i })).toBeVisible();
+    await expect(page.getByLabel(/Role for Mobile Tester/i)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'App Tour' })).toBeVisible();
+    await page.screenshot({ path: 'test-results/profile-mobile.png' });
+    await page.getByRole('button', { name: 'Close Profiles' }).click();
+
+    // Mobile More sheet: prominent Sign In card right at the top
+    await page.locator('nav').getByRole('button', { name: 'More' }).click();
+    const moreFirst = page.getByRole('dialog', { name: 'More' });
+    await expect(moreFirst).toBeVisible();
+    await expect(moreFirst.getByRole('button', { name: /Sign In to Orbit Cloud/i })).toBeVisible();
+    await page.waitForTimeout(350);
+    await page.screenshot({ path: 'test-results/more-sheet-mobile.png' });
+    await moreFirst.getByRole('button', { name: 'App Settings' }).click();
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: 'test-results/settings-mobile.png' });
+    await page.getByRole('button', { name: 'Close Settings' }).click();
+
+    // Mobile SyncModal: crisp Cloud / Security / Offline tabs with zero wrap
+    await page.locator('[data-tour="sync"]').click();
+    await expect(page.getByText(/Sync & Database/i).first()).toBeVisible();
+    await page.screenshot({ path: 'test-results/sync-modal-mobile.png' });
+    await page.getByRole('button', { name: 'Close Sync Modal' }).click();
+
     const nav = page.locator('nav');
     await nav.getByRole('button', { name: 'Finances' }).click();
     await page.waitForTimeout(350);
@@ -238,7 +265,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await assertNoOverflow('Arcade Snake');
     await page.screenshot({ path: 'test-results/arcade-mobile.png' });
 
-    for (const gameLabel of ['Tetris', '2048', 'Memory Match']) {
+    for (const gameLabel of ['Tetris', '2048', 'Memory']) {
       await page.getByRole('button', { name: gameLabel, exact: true }).first().click();
       await page.waitForTimeout(220);
       await assertNoOverflow(`Arcade ${gameLabel}`);
