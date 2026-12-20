@@ -15,7 +15,7 @@ import {
   FileText,
   Sparkles,
 } from 'lucide-react';
-import { formatINR } from '../store';
+import { formatINR, getMonthKey, type ComputedAccount } from '../store';
 import {
   autoCalculateLoanStanding,
   computeLoanAnalytics,
@@ -26,7 +26,9 @@ import type { LiabilityItem } from '../types';
 
 interface LoansSectionProps {
   liabilities: LiabilityItem[];
+  accounts?: ComputedAccount[];
   onSaveLiabilities: (next: LiabilityItem[]) => void;
+  onPayEmi?: (loanId: string, account: string, amount: number) => void;
 }
 
 const EMPTY_DRAFT: Omit<LiabilityItem, 'id'> = {
@@ -47,10 +49,17 @@ const EMPTY_DRAFT: Omit<LiabilityItem, 'id'> = {
   maturityDate: '',
   statementAsOfDate: '',
   bouncedCount: 0,
+  paymentAccount: '',
   owner: 'Joint',
 };
 
-export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveLiabilities }) => {
+export const LoansSection: React.FC<LoansSectionProps> = ({
+  liabilities,
+  accounts = [],
+  onSaveLiabilities,
+  onPayEmi,
+}) => {
+  const activeMonthKey = getMonthKey(new Date().toISOString());
   const fileRef = useRef<HTMLInputElement>(null);
   const [parsing, setParsing] = useState(false);
   const [parseNotice, setParseNotice] = useState<string | null>(null);
@@ -425,6 +434,34 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
             </div>
           </div>
 
+          {accounts.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div>
+                <label className="block text-[10px] text-cyan-300 mb-1 font-semibold">
+                  EMI Debit Account / Credit Card
+                </label>
+                <select
+                  aria-label="EMI debit account or credit card"
+                  value={draft.paymentAccount || ''}
+                  onChange={(e) => setDraft({ ...draft, paymentAccount: e.target.value || undefined })}
+                  className="w-full px-2.5 py-2 rounded-xl bg-orbit-card border border-cyan-500/30 text-xs text-white focus:border-cyan-400 focus:outline-none"
+                >
+                  <option value="" className="bg-orbit-card text-slate-400">
+                    Unlinked (choose when paying)
+                  </option>
+                  {accounts.map((a) => (
+                    <option key={a.name} value={a.name} className="bg-orbit-card text-white">
+                      {a.name} ({a.group === 'credit_card' ? 'Credit Card' : a.group})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex items-end pb-1 text-[10px] text-slate-400">
+                Links this loan directly to that Bank Account or Credit Card — logging an EMI updates both balances &amp; this tracker automatically.
+              </div>
+            </div>
+          )}
+
           {/* Live EMI Schedule Preview inside form */}
           {(() => {
             const preview = computeLoanAnalytics({ ...draft, id: 'preview' });
@@ -561,6 +598,11 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
                         <span className="text-[10px] font-mono-num text-slate-500">
                           · {loan.interestRate}% p.a. · EMI {formatINR(analytics.effectiveEmi)}
                         </span>
+                        {loan.paymentAccount && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 font-semibold">
+                            {accounts.find((a) => a.name === loan.paymentAccount)?.group === 'credit_card' ? 'Card EMI' : 'Auto-debit'}: {loan.paymentAccount}
+                          </span>
+                        )}
                       </div>
                       <h4 className="text-base font-bold text-white truncate mt-0.5">{loan.name}</h4>
                       {loan.statementAsOfDate && (
@@ -572,7 +614,26 @@ export const LoansSection: React.FC<LoansSectionProps> = ({ liabilities, onSaveL
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    {onPayEmi && analytics.effectiveEmi > 0 && analytics.livePrincipal > 0 && (
+                      loan.lastPaidMonths?.[activeMonthKey] ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-semibold text-emerald-300">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Paid ({activeMonthKey})
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const targetAcc = loan.paymentAccount || accounts[0]?.name || '';
+                            if (!targetAcc) return;
+                            onPayEmi(loan.id, targetAcc, analytics.effectiveEmi);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-bold transition cursor-pointer"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Pay EMI
+                        </button>
+                      )
+                    )}
                     <button
                       type="button"
                       onClick={() => {

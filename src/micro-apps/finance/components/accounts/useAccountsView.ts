@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { computeEnvelopeMonthStatus, createDefaultPaydayPlan, getMonthKey } from '../../store';
 import { computeCreditCardBillHolds, summarizeCreditCards } from '../../creditCardEngine';
 import type { ComputedAccount } from '../../store';
-import type { AccountMeta, BudgetEnvelopeItem, CreditCardNetwork, CustomIconConfig, PaydayPlan, Transaction } from '../../types';
+import type { AccountMeta, BudgetEnvelopeItem, CreditCardNetwork, CustomIconConfig, LiabilityItem, PaydayPlan, Transaction } from '../../types';
 
 export interface AccountsViewProps {
   accounts: ComputedAccount[];
@@ -10,6 +10,7 @@ export interface AccountsViewProps {
   categories: string[];
   subCategoriesMap?: Record<string, string[]>;
   paydayPlan?: PaydayPlan;
+  liabilities?: LiabilityItem[];
   activeMonth: string;
   customAccountIcons?: Record<string, CustomIconConfig>;
   customCategoryIcons?: Record<string, CustomIconConfig>;
@@ -20,6 +21,7 @@ export interface AccountsViewProps {
   onUpdateAccountNote: (name: string, note: string) => void;
   onUpdateAccountMeta?: (name: string, patch: Partial<AccountMeta>) => void;
   onPayCreditCard?: (fromAccount: string, cardName: string, amount: number, dateStr: string, notes: string) => void;
+  onPayLoanEmi?: (loanId: string, account: string, amount: number) => void;
   onQuickTransfer: () => void;
   onSelectAccount: (accountName: string) => void;
   onOpenCategoryLedger: (account: string, category: string) => void;
@@ -30,7 +32,7 @@ export interface AccountsViewProps {
   onLogSalaryIncome: (account: string, amount: number, contributorName: string) => void;
 }
 
-export function useAccountsView({ accounts, allTransactions, categories, subCategoriesMap = {}, paydayPlan: incomingPlan, activeMonth, customAccountIcons, customCategoryIcons, openPaydaySignal = 0, onOpenPaydayInBills, onAddAccount, onUpdateOpeningBalance, onUpdateAccountNote, onUpdateAccountMeta, onPayCreditCard, onQuickTransfer, onSelectAccount, onOpenCategoryLedger, onCustomizeAccountIcon, onSavePaydayPlan, onExecutePaydayTransfer, onExecuteDirectPayout, onLogSalaryIncome }: AccountsViewProps) {
+export function useAccountsView({ accounts, allTransactions, categories, subCategoriesMap = {}, paydayPlan: incomingPlan, liabilities = [], activeMonth, customAccountIcons, customCategoryIcons, openPaydaySignal = 0, onOpenPaydayInBills, onAddAccount, onUpdateOpeningBalance, onUpdateAccountNote, onUpdateAccountMeta, onPayCreditCard, onPayLoanEmi, onQuickTransfer, onSelectAccount, onOpenCategoryLedger, onCustomizeAccountIcon, onSavePaydayPlan, onExecutePaydayTransfer, onExecuteDirectPayout, onLogSalaryIncome }: AccountsViewProps) {
   const plan = incomingPlan || createDefaultPaydayPlan();
   const [paydayOpen, setPaydayOpen] = useState(false);
   const [groupFilter, setGroupFilter] = useState<'all' | AccountMeta['group']>('all');
@@ -363,6 +365,7 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
     handleDeleteBucket,
     handleMoveBucketAccount,
     handleToggleBucketRollover,
+    liabilities,
     liquidTotal,
     microChartMode,
     newCreditLimit,
@@ -383,6 +386,7 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
     onOpenCategoryLedger,
     onOpenPaydayInBills,
     onPayCreditCard,
+    onPayLoanEmi,
     onQuickTransfer,
     onSavePaydayPlan,
     onSelectAccount,

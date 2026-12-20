@@ -26,7 +26,18 @@ import {
 } from '../store';
 import { getCategoryIcon } from '../icons';
 import { describeDateRange, type DateRangeFilter } from './DateRangeBar';
-import type { CategoryKind, CustomIconConfig, Transaction } from '../types';
+import { AnalyticsInsightsPanel } from './AnalyticsInsightsPanel';
+import type {
+  CategoryBudget,
+  CategoryKind,
+  CustomIconConfig,
+  HomeStaffMember,
+  LiabilityItem,
+  PaydayPlan,
+  RecurringBillConfig,
+  SubscriptionItem,
+  Transaction,
+} from '../types';
 
 interface AnalyticsViewProps {
   filteredTransactions: Transaction[];
@@ -36,6 +47,12 @@ interface AnalyticsViewProps {
   dateRange: DateRangeFilter;
   categoryKinds?: Record<string, CategoryKind>;
   customCategoryIcons?: Record<string, CustomIconConfig>;
+  paydayPlan?: PaydayPlan;
+  budgets?: CategoryBudget[];
+  liabilities?: LiabilityItem[];
+  subscriptions?: SubscriptionItem[];
+  homeStaff?: HomeStaffMember[];
+  recurringBills?: RecurringBillConfig[];
   onDrillDownCategory: (category: string) => void;
   onDrillDownAccount: (accountName: string) => void;
   onCustomizeCategoryIcon: (category: string) => void;
@@ -51,10 +68,17 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   dateRange,
   categoryKinds,
   customCategoryIcons,
+  paydayPlan,
+  budgets,
+  liabilities,
+  subscriptions,
+  homeStaff,
+  recurringBills,
   onDrillDownCategory,
   onDrillDownAccount,
   onCustomizeCategoryIcon,
 }) => {
+  const activeMonth = dateRange.month || availableMonths[0] || getMonthKey(new Date().toISOString());
   const [compareMonthA, setCompareMonthA] = useState(availableMonths[1] || availableMonths[0] || '');
   const [compareMonthB, setCompareMonthB] = useState(availableMonths[0] || '');
   // 1. Monthly Income vs Expense + Net Savings Line
@@ -135,7 +159,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       accounts.map((a) => ({
         name: a.name,
         short: a.name.length > 18 ? `${a.name.slice(0, 16)}…` : a.name,
-        balance: Math.max(0, a.balance),
+        balance: a.balance,
         inflow: a.totalIn,
         outflow: a.totalOut,
       })),
@@ -319,6 +343,20 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           Showing insights for <span className="text-emerald-400 font-medium">{describeDateRange(dateRange)}</span> · Click any category or account to inspect its ledger
         </p>
       </div>
+
+      <AnalyticsInsightsPanel
+        filteredTransactions={filteredTransactions}
+        allTransactions={allTransactions}
+        accounts={accounts}
+        paydayPlan={paydayPlan}
+        budgets={budgets}
+        liabilities={liabilities}
+        subscriptions={subscriptions}
+        homeStaff={homeStaff}
+        recurringBills={recurringBills}
+        activeMonth={activeMonth}
+        onDrillDownAccount={onDrillDownAccount}
+      />
 
       {/* Row 1: Net Worth Trajectory + Daily Spend Velocity */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">

@@ -4,6 +4,7 @@ import type { MicroAppProps, TabOrderPreferences } from '../../../core/types';
 import { DEFAULT_FINANCE_TAB_ORDER, loadTabOrderPreferences, TAB_ORDER_EVENT } from '../../../core/tabOrder';
 import { exportFinanceCSV, formatDisplayTime, parseFinanceCSV } from '../csvCodec';
 import { buildCardBillPaymentTxn } from '../creditCardEngine';
+import { buildEmiPaymentAndUpdateLoan, syncManualTransactionToLoans } from '../emiSync';
 import { computeAccountBalances, doesTransactionMatchEnvelope, extractAccountsFromTransactions, formatMonthLabel, getEffectiveSubCategories, getMonthKey, loadFinanceDB, saveFinanceDB } from '../store';
 import type { AccountMeta, FinanceDatabase, RecurringBillConfig, SavingsGoal, SplitContact, SplitExpense, SplitGroup, SplitSettlement, Transaction, TransactionType } from '../types';
 import { filterTransactionsByDateRange } from '../components/DateRangeBar';
@@ -161,13 +162,22 @@ export function useFinanceApp({ profile, onDataMutated, syncVersion, theme, font
   ) => {
     if (!dbRef.current || txns.length === 0) return;
     const existed = dbRef.current.transactions.some((t) => t.id === txns[0].id);
+    let syncedLoanName: string | undefined;
     await persistPatch((curr) => {
       let transactions = [...curr.transactions];
+      let nextWealth = curr.wealthProfile;
       for (const txn of txns) {
         const exists = transactions.some((t) => t.id === txn.id);
         transactions = exists
           ? transactions.map((t) => (t.id === txn.id ? txn : t))
           : [txn, ...transactions];
+        if (!exists && nextWealth?.liabilities?.length) {
+          const syncRes = syncManualTransactionToLoans(nextWealth.liabilities, txn);
+          if (syncRes.syncedLoanName) {
+            syncedLoanName = syncRes.syncedLoanName;
+            nextWealth = { ...nextWealth, liabilities: syncRes.liabilities, updatedAt: new Date().toISOString() };
+          }
+        }
       }
 
       const accounts = extractAccountsFromTransactions(transactions, curr.accounts);
@@ -185,10 +195,12 @@ export function useFinanceApp({ profile, onDataMutated, syncVersion, theme, font
         };
       }
 
-      return { ...curr, transactions, accounts, customCategories, subCategories };
+      return { ...curr, transactions, accounts, customCategories, subCategories, wealthProfile: nextWealth };
     });
     showToast(
-      txns.length > 1
+      syncedLoanName
+        ? `Transaction added · synced EMI to ${syncedLoanName}`
+        : txns.length > 1
         ? `Added ${txns.length} split entries`
         : existed
         ? 'Transaction updated'
@@ -382,6 +394,39 @@ export function useFinanceApp({ profile, onDataMutated, syncVersion, theme, font
     });
     await handleSaveTransactions([txn]);
     showToast(`Paid ${getCurrencySymbol()}${amount.toLocaleString('en-IN')} from ${fromAccount} → ${cardName}`);
+  };
+
+  const handlePayLoanEmi = async (loanId: string, account: string, amount?: number) => {
+    const curr = dbRef.current;
+    const loan = curr?.wealthProfile?.liabilities.find((l) => l.id === loanId);
+    if (!curr || !loan || !account) return;
+
+    const { txn, updatedLoan, monthKey } = buildEmiPaymentAndUpdateLoan({
+      loan,
+      account,
+      amount,
+    });
+    if (loan.lastPaidMonths?.[monthKey]) {
+      showToast(`EMI for ${loan.name} (${monthKey}) already logged`);
+      return;
+    }
+
+    await persistPatch((c) => {
+      const transactions = [txn, ...c.transactions];
+      const accounts = extractAccountsFromTransactions(transactions, c.accounts);
+      const nextLiabilities = (c.wealthProfile?.liabilities || []).map((l) =>
+        l.id === loanId ? updatedLoan : l
+      );
+      return {
+        ...c,
+        transactions,
+        accounts,
+        wealthProfile: c.wealthProfile
+          ? { ...c.wealthProfile, liabilities: nextLiabilities, updatedAt: new Date().toISOString() }
+          : undefined,
+      };
+    });
+    showToast(`Logged EMI ${getCurrencySymbol()}${txn.amount.toLocaleString('en-IN')} on ${account} · synced to Loans Tracker`);
   };
 
   const handleSaveBudget = async (category: string, monthlyLimit: number) => {
@@ -816,6 +861,7 @@ export function useFinanceApp({ profile, onDataMutated, syncVersion, theme, font
     handleSaveTransactions,
     handleSyncSplitReimbursement,
     handlePayCreditCard,
+    handlePayLoanEmi,
     handleUpdateAccountMeta,
     handleUpdateAccountNote,
     handleUpdateOpeningBalance,

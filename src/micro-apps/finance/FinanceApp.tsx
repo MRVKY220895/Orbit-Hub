@@ -25,7 +25,7 @@ import type { FinanceTab } from './parts/financeMeta';
 
 export const FinanceApp: React.FC<MicroAppProps> = (props) => {
   const ctx = useFinanceApp(props);
-  const { accountNames, activeCategories, activeTransactions, archivedCategories, availableMonths, categories, computedAccounts, dateRange, db, dbRef, editingTxn, filteredTransactions, financeTabOrder, fontStyle, handleAddAccount, handleAddSubCategory, handleBulkDelete, handleBulkMoveAccount, handleBulkRecategorize, handleDeleteBudget, handleDeleteTransaction, handleDuplicateTransaction, handleExportCSV, handleImportCSV, handlePayCreditCard, handlePayRecurringBill, handlePostBillCycleToSplits, handleRemoveSubCategory, handleSaveBudget, handleSaveGoals, handleSaveRecurringBills, handleSaveSplitContacts, handleSaveSplitGroups, handleSaveTransactions, handleSyncSplitReimbursement, handleUpdateAccountMeta, handleUpdateAccountNote, handleUpdateOpeningBalance, iconPicker, ledgerAccountFilter, ledgerCategoryFilter, modalOpen, modalPresetAcc, modalPresetCat, modalType, onChangeFontStyle, onChangeTextSize, onDataMutated, onToggleTheme, openPaydaySignal, persist, persistPatch, profile, setDateRange, setEditingTxn, setIconPicker, setLedgerAccountFilter, setLedgerCategoryFilter, setModalOpen, setModalPresetAcc, setModalPresetCat, setModalType, setOpenPaydaySignal, setTab, showToast, subCategoriesMap, tab, textSize, theme, toast } = ctx;
+  const { accountNames, activeCategories, activeTransactions, archivedCategories, availableMonths, categories, computedAccounts, dateRange, db, dbRef, editingTxn, filteredTransactions, financeTabOrder, fontStyle, handleAddAccount, handleAddSubCategory, handleBulkDelete, handleBulkMoveAccount, handleBulkRecategorize, handleDeleteBudget, handleDeleteTransaction, handleDuplicateTransaction, handleExportCSV, handleImportCSV, handlePayCreditCard, handlePayLoanEmi, handlePayRecurringBill, handlePostBillCycleToSplits, handleRemoveSubCategory, handleSaveBudget, handleSaveGoals, handleSaveRecurringBills, handleSaveSplitContacts, handleSaveSplitGroups, handleSaveTransactions, handleSyncSplitReimbursement, handleUpdateAccountMeta, handleUpdateAccountNote, handleUpdateOpeningBalance, iconPicker, ledgerAccountFilter, ledgerCategoryFilter, modalOpen, modalPresetAcc, modalPresetCat, modalType, onChangeFontStyle, onChangeTextSize, onDataMutated, onToggleTheme, openPaydaySignal, persist, persistPatch, profile, setDateRange, setEditingTxn, setIconPicker, setLedgerAccountFilter, setLedgerCategoryFilter, setModalOpen, setModalPresetAcc, setModalPresetCat, setModalType, setOpenPaydaySignal, setTab, showToast, subCategoriesMap, tab, textSize, theme, toast } = ctx;
   const handleExportFullFinanceJSON = () => {
     if (!db) return;
     const payload = {
@@ -464,6 +464,7 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
             categories={activeCategories}
             subCategoriesMap={subCategoriesMap}
             paydayPlan={db.paydayPlan}
+            liabilities={db.wealthProfile?.liabilities || []}
             activeMonth={activeMonth}
             customAccountIcons={db.customAccountIcons}
             customCategoryIcons={db.customCategoryIcons}
@@ -477,6 +478,7 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
             onUpdateAccountNote={handleUpdateAccountNote}
             onUpdateAccountMeta={handleUpdateAccountMeta}
             onPayCreditCard={handlePayCreditCard}
+            onPayLoanEmi={handlePayLoanEmi}
             onQuickTransfer={() => {
               setEditingTxn(null);
               setModalType('transfer');
@@ -552,6 +554,7 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
             categoryKinds={db.categoryKinds}
             onSaveProfile={handleSaveWealthProfile}
             onLogSipPayment={handleLogSipPayment}
+            onPayLoanEmi={handlePayLoanEmi}
             onSyncToCalendar={async () => {
               const rep = await syncAllAppsToCalendar(profile.id);
               onDataMutated();
@@ -643,6 +646,12 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
             dateRange={dateRange}
             categoryKinds={db.categoryKinds}
             customCategoryIcons={db.customCategoryIcons}
+            paydayPlan={db.paydayPlan}
+            budgets={db.budgets}
+            liabilities={db.wealthProfile?.liabilities || []}
+            subscriptions={db.subscriptions || []}
+            homeStaff={db.homeStaff || []}
+            recurringBills={db.recurringBills || []}
             onDrillDownCategory={(cat) => {
               setLedgerAccountFilter('ALL');
               setLedgerCategoryFilter(cat);

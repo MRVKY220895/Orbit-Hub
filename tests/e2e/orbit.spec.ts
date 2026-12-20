@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile
-    await expect(page.getByText('v3.49.0')).toBeVisible();
+    await expect(page.getByText('v3.50.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
 
     expect(cspViolations).toEqual([]);
@@ -657,6 +657,19 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.waitForTimeout(200);
     await expect(page.getByText(/CC Hold/i)).toHaveCount(0);
     await expect(page.getByText('₹3,960.00').first()).toBeVisible();
+
+    // 9. Verify Analytics Insights Panel + Wealth & Loans Tracker EMI debit account selector
+    await page.getByRole('button', { name: 'Analytics', exact: true }).click();
+    await page.waitForTimeout(300);
+    await expect(page.getByText('Savings Rate')).toBeVisible();
+    await expect(page.getByText('Payment Mode Split')).toBeVisible();
+    await expect(page.getByText('Monthly Commitments Breakdown')).toBeVisible();
+    await page.screenshot({ path: 'test-results/finance-analytics-v350.png' });
+
+    await page.getByRole('button', { name: /Wealth & Loans/i }).click();
+    await page.waitForTimeout(250);
+    await page.getByRole('button', { name: /Add Manually/i }).click();
+    await expect(page.getByLabel('EMI debit account or credit card')).toBeVisible();
 
     expect(cspViolations).toEqual([]);
     expect(errors).toEqual([]);

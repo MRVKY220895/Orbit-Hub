@@ -7,9 +7,10 @@ import { formatINR } from '../../store';
 import type { ComputedAccount } from '../../store';
 import { getAccountBadge, getCategoryIcon } from '../../icons';
 import type { AccountsViewController } from './useAccountsView';
+import { LinkedEmisStrip } from './LinkedEmisStrip';
 
 export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ ctx }) => {
-  const { accountInsights, accounts, actualBalInput, addingBucketForAccount, bucketAmount, bucketCategory, bucketEditDraft, bucketLabel, bucketSubCategory, cardDraft, categories, customAccountIcons, customCategoryIcons, editingBucketId, editingCardAcc, editingNoteAcc, filteredAccounts, handleApplyReconcile, handleCreateBucket, handleDeleteBucket, microChartMode, noteInput, onCustomizeAccountIcon, onOpenCategoryLedger, onSelectAccount, onUpdateAccountMeta, onUpdateAccountNote, reconcilingAcc, saveEditBucket, saveEditCard, selectedBentoAcc, setActualBalInput, setAddingBucketForAccount, setBucketAmount, setBucketCategory, setBucketEditDraft, setBucketLabel, setBucketSubCategory, setCardDraft, setEditingBucketId, setEditingCardAcc, setEditingNoteAcc, setNoteInput, setPayingCard, setReconcilingAcc, setSelectedBentoAcc, setTileBucketOverrides, showTileBucketsGlobal, startEditBucket, startEditCard, subCategoriesMap, tileBucketOverrides, viewMode } = ctx;
+  const { accountInsights, accounts, activeMonth, actualBalInput, addingBucketForAccount, bucketAmount, bucketCategory, bucketEditDraft, bucketLabel, bucketSubCategory, cardDraft, categories, customAccountIcons, customCategoryIcons, editingBucketId, editingCardAcc, editingNoteAcc, filteredAccounts, handleApplyReconcile, handleCreateBucket, handleDeleteBucket, liabilities, microChartMode, noteInput, onCustomizeAccountIcon, onOpenCategoryLedger, onPayLoanEmi, onSelectAccount, onUpdateAccountMeta, onUpdateAccountNote, reconcilingAcc, saveEditBucket, saveEditCard, selectedBentoAcc, setActualBalInput, setAddingBucketForAccount, setBucketAmount, setBucketCategory, setBucketEditDraft, setBucketLabel, setBucketSubCategory, setCardDraft, setEditingBucketId, setEditingCardAcc, setEditingNoteAcc, setNoteInput, setPayingCard, setReconcilingAcc, setSelectedBentoAcc, setTileBucketOverrides, showTileBucketsGlobal, startEditBucket, startEditCard, subCategoriesMap, tileBucketOverrides, viewMode } = ctx;
         const renderAccountDetailCard = (acc: ComputedAccount, onCollapse?: () => void) => {
           const isReconciling = reconcilingAcc === acc.name;
           const isEditingNote = editingNoteAcc === acc.name;
@@ -413,7 +414,7 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                     })()}
                   </div>
                   )}
-
+                  <LinkedEmisStrip accountName={acc.name} activeMonth={activeMonth} liabilities={liabilities} onPayLoanEmi={onPayLoanEmi} />
                   {/* ZONE 2: Clean, Scannable Category Buckets (Collapsible per card or globally) */}
                   {(() => {
                     const isBucketsVisible =

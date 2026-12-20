@@ -3,6 +3,7 @@ import { Copy, Download, Eye, EyeOff, Flame, Share2, X } from 'lucide-react';
 import { loadMicroAppData } from '../core/db';
 import {
   buildMonthlyReceiptData,
+  listReceiptMonths,
   renderReceiptCanvas,
   type MonthlyReceiptData,
 } from '../core/receiptCard';
@@ -25,6 +26,14 @@ export const MonthlyReceiptModal: React.FC<MonthlyReceiptModalProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [data, setData] = useState<MonthlyReceiptData | null>(null);
+  const [months, setMonths] = useState<string[]>([]);
+  const [selectedMonth, setSelectedMonth] = useState<string>('');
+  const [rawLoaded, setRawLoaded] = useState<{
+    fin: FinanceDatabase | null;
+    habits: HabitsDatabase | null;
+    tasks: TasksDatabase | null;
+    travel: TravelDatabase | null;
+  } | null>(null);
   const [roastMode, setRoastMode] = useState(true);
   const [showAmounts, setShowAmounts] = useState(false); // Privacy-first default!
   const [notice, setNotice] = useState('');
@@ -39,21 +48,30 @@ export const MonthlyReceiptModal: React.FC<MonthlyReceiptModalProps> = ({
       loadMicroAppData<TravelDatabase>(profile.id, 'travel'),
     ]).then(([fin, habits, tasks, travel]) => {
       if (!active) return;
-      setData(
-        buildMonthlyReceiptData({
-          profileName: profile.name,
-          currency: profile.currency || 'INR',
-          fin,
-          habits,
-          tasks,
-          travel,
-        })
-      );
+      const available = listReceiptMonths(fin);
+      setMonths(available);
+      setRawLoaded({ fin, habits, tasks, travel });
+      setSelectedMonth((prev) => (prev && available.includes(prev) ? prev : available[0] || ''));
     });
     return () => {
       active = false;
     };
-  }, [isOpen, profile.id, profile.name, profile.currency]);
+  }, [isOpen, profile.id]);
+
+  useEffect(() => {
+    if (!isOpen || !rawLoaded) return;
+    setData(
+      buildMonthlyReceiptData({
+        profileName: profile.name,
+        currency: profile.currency || 'INR',
+        fin: rawLoaded.fin,
+        habits: rawLoaded.habits,
+        tasks: rawLoaded.tasks,
+        travel: rawLoaded.travel,
+        monthKey: selectedMonth || undefined,
+      })
+    );
+  }, [isOpen, rawLoaded, selectedMonth, profile.name, profile.currency]);
 
   useEffect(() => {
     if (!isOpen || !data || !canvasRef.current) return;
@@ -146,29 +164,50 @@ export const MonthlyReceiptModal: React.FC<MonthlyReceiptModalProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
+          {months.length > 1 && (
+            <select
+              aria-label="Receipt month"
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              className="px-2.5 py-2 rounded-xl border border-white/10 bg-orbit-bg text-xs font-mono-num text-white focus:border-cyan-400 focus:outline-none cursor-pointer"
+            >
+              {months.map((mk) => {
+                const [y, m] = mk.split('-').map(Number);
+                const lbl = new Date(y, (m || 1) - 1, 1).toLocaleDateString('en-US', {
+                  month: 'short',
+                  year: 'numeric',
+                });
+                return (
+                  <option key={mk} value={mk} className="bg-orbit-card text-white">
+                    {lbl}
+                  </option>
+                );
+              })}
+            </select>
+          )}
           <button
             type="button"
             aria-pressed={roastMode}
             onClick={() => setRoastMode((v) => !v)}
-            className={`orbit-tap flex-1 px-3 py-2 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+            className={`orbit-tap flex-1 px-2.5 py-2 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
               roastMode
                 ? 'border-rose-400/50 bg-rose-500/15 text-rose-200'
                 : 'border-white/10 bg-orbit-bg text-slate-300'
             }`}
           >
-            <Flame className="w-3.5 h-3.5" /> Roast Mode: {roastMode ? 'ON' : 'OFF'}
+            <Flame className="w-3.5 h-3.5 shrink-0" /> {roastMode ? 'Roast' : 'Clean'}
           </button>
           <button
             type="button"
             aria-pressed={showAmounts}
             onClick={() => setShowAmounts((v) => !v)}
-            className={`orbit-tap flex-1 px-3 py-2 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+            className={`orbit-tap flex-1 px-2.5 py-2 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
               showAmounts
                 ? 'border-amber-400/50 bg-amber-500/15 text-amber-200'
                 : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
             }`}
           >
-            {showAmounts ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+            {showAmounts ? <Eye className="w-3.5 h-3.5 shrink-0" /> : <EyeOff className="w-3.5 h-3.5 shrink-0" />}
             {showAmounts ? 'Amounts Shown' : 'Amounts Hidden'}
           </button>
         </div>

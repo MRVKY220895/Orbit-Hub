@@ -46,6 +46,7 @@ interface ProfileViewProps {
   categoryKinds?: Record<string, CategoryKind>;
   onSaveProfile: (next: WealthProfile) => void;
   onLogSipPayment: (account: string, fundName: string, amount: number) => void;
+  onPayLoanEmi?: (loanId: string, account: string, amount: number) => void;
   onSyncToCalendar?: () => void;
 }
 
@@ -67,6 +68,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   categoryKinds,
   onSaveProfile,
   onLogSipPayment,
+  onPayLoanEmi,
   onSyncToCalendar,
 }) => {
   const profile = incomingProfile || createDefaultWealthProfile('My Household');
@@ -742,7 +744,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
          =================================================================== */}
       <LoansSection
         liabilities={profile.liabilities}
+        accounts={accounts}
         onSaveLiabilities={(liabilities) => updateProfile({ liabilities })}
+        onPayEmi={onPayLoanEmi}
       />
 
       {/* ===================================================================

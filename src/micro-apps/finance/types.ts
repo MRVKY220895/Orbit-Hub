@@ -197,6 +197,10 @@ export interface LiabilityItem {
   maturityDate?: string;
   statementAsOfDate?: string;
   bouncedCount?: number;
+  /** Account or Credit Card name from which the monthly EMI is debited / charged */
+  paymentAccount?: string;
+  /** Tracks which months (YYYY-MM -> txnId) have already been logged & synced so EMIs never double-count */
+  lastPaidMonths?: Record<string, string>;
   owner: string;
 }
 
