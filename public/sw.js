@@ -1,4 +1,4 @@
-const CACHE_NAME = 'orbit-hub-v13';
+const CACHE_NAME = 'orbit-hub-v14';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './keep-awake.html', './keep-awake.js', './shop.html', './shop.js'];
 
 self.addEventListener('install', (event) => {
@@ -39,8 +39,12 @@ self.addEventListener('fetch', (event) => {
     fetch(networkReq)
       .then((res) => {
         if (res && res.status === 200 && res.type === 'basic') {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          const contentType = res.headers.get('content-type') || '';
+          const badChunkFallback = isHashedAsset && contentType.includes('text/html');
+          if (!badChunkFallback) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
         }
         return res;
       })

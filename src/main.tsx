@@ -1,7 +1,15 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
+import { attemptStaleChunkReload } from './core/chunkRecovery';
 import './index.css';
+
+// Automatically recover once if Vite fails to preload a stale hashed chunk after a web deploy
+window.addEventListener('vite:preloadError', (event) => {
+  if (attemptStaleChunkReload()) {
+    event.preventDefault();
+  }
+});
 
 // Register Service Worker for Web/PWA offline support + update prompt (skip in Electron file://)
 if ('serviceWorker' in navigator && window.location.protocol.startsWith('http') && !window.orbitDesktop?.isElectron) {

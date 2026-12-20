@@ -1,24 +1,25 @@
 import { lazy } from 'react';
+import { lazyWithRetry } from './chunkRecovery';
 import { APP_VERSION } from './version';
 import type { MicroAppDefinition } from './types';
 
 const FinanceApp = lazy(() =>
-  import('../micro-apps/finance/FinanceApp').then((m) => ({ default: m.FinanceApp }))
+  lazyWithRetry(() => import('../micro-apps/finance/FinanceApp').then((m) => ({ default: m.FinanceApp })))
 );
 const TasksApp = lazy(() =>
-  import('../micro-apps/tasks/TasksApp').then((m) => ({ default: m.TasksApp }))
+  lazyWithRetry(() => import('../micro-apps/tasks/TasksApp').then((m) => ({ default: m.TasksApp })))
 );
 const HabitsApp = lazy(() =>
-  import('../micro-apps/habits/HabitsApp').then((m) => ({ default: m.HabitsApp }))
+  lazyWithRetry(() => import('../micro-apps/habits/HabitsApp').then((m) => ({ default: m.HabitsApp })))
 );
 const TravelApp = lazy(() =>
-  import('../micro-apps/travel/TravelApp').then((m) => ({ default: m.TravelApp }))
+  lazyWithRetry(() => import('../micro-apps/travel/TravelApp').then((m) => ({ default: m.TravelApp })))
 );
 const ArcadeApp = lazy(() =>
-  import('../micro-apps/arcade/ArcadeApp').then((m) => ({ default: m.ArcadeApp }))
+  lazyWithRetry(() => import('../micro-apps/arcade/ArcadeApp').then((m) => ({ default: m.ArcadeApp })))
 );
 const CommunityApp = lazy(() =>
-  import('../micro-apps/community/CommunityApp').then((m) => ({ default: m.CommunityApp }))
+  lazyWithRetry(() => import('../micro-apps/community/CommunityApp').then((m) => ({ default: m.CommunityApp })))
 );
 
 /**
