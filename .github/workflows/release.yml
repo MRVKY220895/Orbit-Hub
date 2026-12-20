@@ -33,7 +33,12 @@ jobs:
           VITE_TMDB_API_KEY: ${{ secrets.VITE_TMDB_API_KEY }}
           CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        shell: pwsh
         run: |
+          if ([string]::IsNullOrWhiteSpace($env:CSC_LINK)) {
+            Remove-Item Env:CSC_LINK -ErrorAction SilentlyContinue
+            Remove-Item Env:CSC_KEY_PASSWORD -ErrorAction SilentlyContinue
+          }
           npm run build
           npx electron-builder --win nsis --publish never
       - name: Prepare stable latest asset name
@@ -41,7 +46,7 @@ jobs:
         run: |
           $exe = Get-ChildItem release\*.exe | Where-Object { $_.Name -notlike "*uninstaller*" } | Select-Object -First 1
           if ($exe) { Copy-Item $exe.FullName "release\Orbit-Hub-Windows-Setup.exe" -Force }
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: |
             release/Orbit-Hub-Windows-Setup.exe
@@ -75,6 +80,16 @@ jobs:
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
+          if [ -z "${CSC_LINK:-}" ]; then
+            unset CSC_LINK
+            unset CSC_KEY_PASSWORD
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+          fi
+          if [ -z "${APPLE_ID:-}" ] || [ -z "${APPLE_APP_SPECIFIC_PASSWORD:-}" ] || [ -z "${APPLE_TEAM_ID:-}" ]; then
+            unset APPLE_ID
+            unset APPLE_APP_SPECIFIC_PASSWORD
+            unset APPLE_TEAM_ID
+          fi
           npm run build
           npx electron-builder --mac dmg --publish never
       - name: Prepare stable latest macOS asset names
@@ -86,7 +101,7 @@ jobs:
               *) cp "$f" release/Orbit-Hub-macOS-Intel.dmg ;;
             esac
           done
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: |
             release/Orbit-Hub-macOS-AppleSilicon.dmg
