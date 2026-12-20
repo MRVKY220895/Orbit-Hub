@@ -26,6 +26,7 @@ import {
   Settings,
 } from 'lucide-react';
 import { MobileSheet } from './MobileSheet';
+import { OrbisIconButton } from './OrbisIconButton';
 import { MICRO_APPS } from '../core/registry';
 import { getPomodoroState, subscribePomodoro, type PomodoroState } from '../core/pomodoroEngine';
 import {
@@ -50,6 +51,10 @@ interface AppShellProps {
   syncState: SyncState;
   theme: ThemeMode;
   privacyBlur: boolean;
+  orbisOpen?: boolean;
+  orbisThinking?: boolean;
+  orbisNeuralActive?: boolean;
+  onToggleOrbis?: () => void;
   onToggleTheme: () => void;
   onTogglePrivacyBlur: () => void;
   onOpenCommandPalette: () => void;
@@ -68,6 +73,10 @@ export const AppShell: React.FC<AppShellProps> = ({
   syncState,
   theme,
   privacyBlur,
+  orbisOpen = false,
+  orbisThinking = false,
+  orbisNeuralActive = false,
+  onToggleOrbis,
   onToggleTheme,
   onTogglePrivacyBlur,
   onOpenCommandPalette,
@@ -212,12 +221,19 @@ export const AppShell: React.FC<AppShellProps> = ({
       <header className="pt-safe shrink-0 bg-orbit-sidebar border-b border-white/6 app-drag select-none">
         <div className="h-[52px] sm:h-12 flex items-center justify-between px-3.5 sm:px-4 gap-2">
         <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 app-no-drag">
+          <OrbisIconButton
+            isOpen={orbisOpen}
+            isThinking={orbisThinking}
+            neuralActive={orbisNeuralActive}
+            onClick={() => (onToggleOrbis ? onToggleOrbis() : onSelectApp('hub'))}
+          />
           <button
+            type="button"
             onClick={() => onSelectApp('hub')}
-            className="orbit-tap flex items-center gap-2 hover:opacity-90 cursor-pointer shrink-0"
+            title="Go to Orbit Hub Home"
+            className="orbit-tap hidden sm:inline-flex items-center hover:opacity-90 cursor-pointer shrink-0"
           >
-            <img src="./icon.svg" alt="Orbit" className="w-6 h-6 rounded-md" />
-            <span className="hidden sm:inline text-sm font-extrabold tracking-tight text-white">ORBIT</span>
+            <span className="text-sm font-extrabold tracking-tight text-white">ORBIT</span>
           </button>
           <span className="sm:hidden text-[15px] font-extrabold tracking-tight text-white truncate">
             {mobileShortTitle}

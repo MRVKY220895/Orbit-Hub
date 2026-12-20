@@ -29,6 +29,7 @@ export default defineConfig({
             }
             if (id.includes('recharts') || id.includes('d3-')) return 'vendor-charts';
             if (id.includes('pdfjs-dist')) return 'vendor-pdf';
+            if (id.includes('@mlc-ai/web-llm')) return 'vendor-webllm';
             if (id.includes('lucide-react')) return 'vendor-icons';
             if (id.includes('react-dom') || id.includes('/react/')) return 'vendor-react';
           }

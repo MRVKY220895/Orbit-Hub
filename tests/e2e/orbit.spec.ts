@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile
-    await expect(page.getByText('v3.37.0')).toBeVisible();
+    await expect(page.getByText('v3.38.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
 
     expect(cspViolations).toEqual([]);
@@ -242,6 +242,60 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     const box = await coffeeLink.boundingBox();
     expect(box, 'Buy Me a Coffee boundingBox').not.toBeNull();
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
+
+    // Activate ORBIS from mobile header Orbit icon
+    const mobileOrbisBtn = page.getByRole('button', { name: 'Toggle ORBIS Local AI' });
+    await mobileOrbisBtn.click();
+    await expect(mobileOrbisBtn).toHaveAttribute('aria-pressed', 'true');
+    const mobileOrbisDialog = page.getByRole('dialog', { name: 'ORBIS Local AI Assistant' });
+    await expect(mobileOrbisDialog).toBeVisible();
+    await page.screenshot({ path: 'test-results/orbis-mobile.png' });
+    await mobileOrbisDialog.getByRole('button', { name: 'Close ORBIS' }).click();
+    await expect(mobileOrbisDialog).toBeHidden();
+
+    expect(cspViolations).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test('ORBIS Local AI activates via Orbit icon, categorizes "50rs for Snack", confirms and supports Undo', async ({
+    page,
+  }) => {
+    const { errors, cspViolations } = attachErrorGuards(page);
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await createFirstWorkspace(page, 'Orbis Tester');
+    await dismissWalkthroughIfOpen(page);
+
+    const orbisBtn = page.getByRole('button', { name: 'Toggle ORBIS Local AI' });
+    await expect(orbisBtn).toHaveAttribute('data-orbis-active', 'false');
+    await orbisBtn.click();
+    await expect(orbisBtn).toHaveAttribute('data-orbis-active', 'true');
+    await expect(orbisBtn).toHaveAttribute('aria-pressed', 'true');
+
+    const dialog = page.getByRole('dialog', { name: 'ORBIS Local AI Assistant' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText('Core Ready')).toBeVisible();
+
+    const input = dialog.getByPlaceholder(/50rs for Snack/i);
+    await input.fill('50rs for Snack');
+    await input.press('Enter');
+
+    await expect(dialog.getByLabel('Amount')).toHaveValue('50');
+    await expect(dialog.getByLabel('Category', { exact: true })).toHaveValue('Food');
+    await expect(dialog.getByLabel('Sub-category', { exact: true })).toHaveValue('Snacks & Coffee');
+    await page.screenshot({ path: 'test-results/orbis-desktop.png' });
+
+    await dialog.getByRole('button', { name: 'Confirm' }).click();
+    await expect(dialog.getByText(/Logged Expense/i)).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Undo' })).toBeVisible();
+
+    // Open Engine settings panel cleanly (no crashes or CSP errors)
+    await dialog.getByRole('button', { name: /Engine/i }).click();
+    await expect(dialog.getByText('Qwen2.5 0.5B (Fast)')).toBeVisible();
+    await page.screenshot({ path: 'test-results/orbis-engine-panel.png' });
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(orbisBtn).toHaveAttribute('data-orbis-active', 'false');
 
     expect(cspViolations).toEqual([]);
     expect(errors).toEqual([]);

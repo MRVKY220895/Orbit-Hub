@@ -37,6 +37,7 @@ import { UpdateModal } from './shell/UpdateModal';
 import { DownloadAppsModal } from './shell/DownloadAppsModal';
 import { OnboardingWalkthrough } from './shell/OnboardingWalkthrough';
 import { OrbitDialogHost } from './shell/ConfirmDialog';
+import { OrbisAssistant } from './shell/OrbisAssistant';
 import { SwUpdateBanner } from './shell/SwUpdateBanner';
 
 export default function App() {
@@ -56,6 +57,9 @@ export default function App() {
   const [downloadsModalOpen, setDownloadsModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [orbisOpen, setOrbisOpen] = useState(false);
+  const [orbisThinking, setOrbisThinking] = useState(false);
+  const [orbisNeuralActive, setOrbisNeuralActive] = useState(false);
   const [walkthroughOpen, setWalkthroughOpen] = useState(false);
   const [walkthroughChecked, setWalkthroughChecked] = useState(false);
   const [privacyBlur, setPrivacyBlur] = useState(false);
@@ -370,6 +374,10 @@ export default function App() {
         syncState={syncState}
         theme={theme}
         privacyBlur={privacyBlur}
+        orbisOpen={orbisOpen}
+        orbisThinking={orbisThinking}
+        orbisNeuralActive={orbisNeuralActive}
+        onToggleOrbis={() => setOrbisOpen((v) => !v)}
         onToggleTheme={handleToggleTheme}
         onTogglePrivacyBlur={() => setPrivacyBlur((v) => !v)}
         onOpenCommandPalette={() => setCommandPaletteOpen(true)}
@@ -423,6 +431,20 @@ export default function App() {
         profileId={activeProfileId}
         onClose={() => setCommandPaletteOpen(false)}
         onSelectApp={setActiveAppId}
+      />
+
+      <OrbisAssistant
+        isOpen={orbisOpen}
+        profile={activeProfile}
+        syncVersion={syncVersion}
+        onClose={() => setOrbisOpen(false)}
+        onDataMutated={() => {
+          setSyncVersion((v) => v + 1);
+          handleDataMutated();
+        }}
+        onSelectApp={setActiveAppId}
+        onThinkingChange={setOrbisThinking}
+        onNeuralActiveChange={setOrbisNeuralActive}
       />
 
       {liveReminderBanner && (
