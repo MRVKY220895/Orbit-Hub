@@ -1,17 +1,24 @@
 import React from 'react';
 import { getCurrencySymbol } from '../../../../core/currency';
-import { Plus, Edit3, Check, ArrowRight, X, Scale, Layers, ChevronDown, ChevronRight } from 'lucide-react';
+import { Plus, Edit3, Check, ArrowRight, X, Scale, Layers, ChevronDown, ChevronRight, CreditCard, Calendar } from 'lucide-react';
+import { computeCreditCardStats, isCreditCardAccount } from '../../creditCardEngine';
+import type { CreditCardNetwork } from '../../types';
 import { formatINR } from '../../store';
 import type { ComputedAccount } from '../../store';
 import { getAccountBadge, getCategoryIcon } from '../../icons';
 import type { AccountsViewController } from './useAccountsView';
 
 export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ ctx }) => {
-  const { accountInsights, accounts, actualBalInput, addingBucketForAccount, bucketAmount, bucketCategory, bucketEditDraft, bucketLabel, bucketSubCategory, categories, customAccountIcons, customCategoryIcons, editingBucketId, editingNoteAcc, filteredAccounts, handleApplyReconcile, handleCreateBucket, handleDeleteBucket, microChartMode, noteInput, onCustomizeAccountIcon, onOpenCategoryLedger, onSelectAccount, onUpdateAccountNote, reconcilingAcc, saveEditBucket, selectedBentoAcc, setActualBalInput, setAddingBucketForAccount, setBucketAmount, setBucketCategory, setBucketEditDraft, setBucketLabel, setBucketSubCategory, setEditingBucketId, setEditingNoteAcc, setNoteInput, setReconcilingAcc, setSelectedBentoAcc, setTileBucketOverrides, showTileBucketsGlobal, startEditBucket, subCategoriesMap, tileBucketOverrides, viewMode } = ctx;
+  const { accountInsights, accounts, actualBalInput, addingBucketForAccount, bucketAmount, bucketCategory, bucketEditDraft, bucketLabel, bucketSubCategory, cardDraft, categories, customAccountIcons, customCategoryIcons, editingBucketId, editingCardAcc, editingNoteAcc, filteredAccounts, handleApplyReconcile, handleCreateBucket, handleDeleteBucket, microChartMode, noteInput, onCustomizeAccountIcon, onOpenCategoryLedger, onSelectAccount, onUpdateAccountMeta, onUpdateAccountNote, reconcilingAcc, saveEditBucket, saveEditCard, selectedBentoAcc, setActualBalInput, setAddingBucketForAccount, setBucketAmount, setBucketCategory, setBucketEditDraft, setBucketLabel, setBucketSubCategory, setCardDraft, setEditingBucketId, setEditingCardAcc, setEditingNoteAcc, setNoteInput, setPayingCard, setReconcilingAcc, setSelectedBentoAcc, setTileBucketOverrides, showTileBucketsGlobal, startEditBucket, startEditCard, subCategoriesMap, tileBucketOverrides, viewMode } = ctx;
         const renderAccountDetailCard = (acc: ComputedAccount, onCollapse?: () => void) => {
           const isReconciling = reconcilingAcc === acc.name;
           const isEditingNote = editingNoteAcc === acc.name;
-          const badge = getAccountBadge(acc.name, 'w-4 h-4', customAccountIcons);
+          const isCard = isCreditCardAccount(acc);
+          const ccStats = isCard ? computeCreditCardStats(acc) : null;
+          const isEditingCard = editingCardAcc === acc.name;
+          const badge = isCard && !customAccountIcons?.[acc.name]
+            ? { icon: <CreditCard className="w-4 h-4" />, code: 'CARD', color: '#06B6D4', bg: 'rgba(6, 182, 212, 0.16)' }
+            : getAccountBadge(acc.name, 'w-4 h-4', customAccountIcons);
           const reserved = accountInsights.reserved.get(acc.name) || 0;
           const buckets = accountInsights.bucketsByAcc.get(acc.name) || [];
           const freeBuffer = acc.balance - reserved;
@@ -41,7 +48,7 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                       <h3 className="text-base font-bold text-white truncate">{acc.name}</h3>
                       <div className="flex items-center gap-2 text-[11px] text-slate-400">
                         <span className="uppercase tracking-wider text-[10px] font-semibold" style={{ color: badge.color }}>
-                          {acc.group}
+                          {isCard ? `${acc.network || 'Credit Card'}${acc.last4 ? ` •••• ${acc.last4}` : ''}` : acc.group}
                         </span>
                         <span>·</span>
                         <span>{acc.txCount} txns</span>
@@ -76,7 +83,205 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                   </div>
                 </div>
 
-                  {/* Hero Balance + Monthly Flow Pill */}
+                  {/* Hero Balance + Monthly Flow Pill (or Credit Card Statement Dashboard) */}
+                  {isCard && ccStats ? (
+                    <div className="p-3.5 rounded-xl bg-orbit-bg border border-cyan-500/20 space-y-3">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <span className="block text-[10px] uppercase tracking-wider text-cyan-400 font-semibold">
+                            {ccStats.used > 0 ? 'Outstanding Due' : ccStats.surplus > 0 ? 'Credit Surplus' : 'Card Balance'}
+                          </span>
+                          <div
+                            className={`text-2xl font-extrabold font-mono-num tracking-tight ${
+                              ccStats.used > 0 ? 'text-rose-400' : ccStats.surplus > 0 ? 'text-cyan-300' : 'text-emerald-400'
+                            }`}
+                          >
+                            {ccStats.used > 0 ? formatINR(acc.balance) : ccStats.surplus > 0 ? `+${formatINR(ccStats.surplus)}` : `${getCurrencySymbol()}0 Clear`}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setPayingCard(acc)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition shadow-lg shadow-emerald-500/15"
+                          >
+                            <CreditCard className="w-3.5 h-3.5" /> Pay Bill
+                          </button>
+                          {onUpdateAccountMeta && (
+                            <button
+                              type="button"
+                              onClick={() => (isEditingCard ? setEditingCardAcc(null) : startEditCard(acc))}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 text-xs font-semibold transition"
+                            >
+                              <Edit3 className="w-3 h-3" /> {isEditingCard ? 'Cancel' : 'Edit Rules'}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {ccStats.limit > 0 ? (
+                        <div className="space-y-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-num">
+                            <span className="text-slate-400">
+                              Used <strong className="text-white">{formatINR(ccStats.used, true)}</strong> / {formatINR(ccStats.limit, true)}
+                            </span>
+                            <span className="flex items-center gap-1.5">
+                              {ccStats.isOverLimit && (
+                                <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-400 text-[10px] font-sans font-bold">
+                                  Over Limit!
+                                </span>
+                              )}
+                              <span
+                                className={`font-bold ${
+                                  ccStats.health === 'healthy'
+                                    ? 'text-emerald-400'
+                                    : ccStats.health === 'moderate'
+                                    ? 'text-amber-400'
+                                    : 'text-rose-400'
+                                }`}
+                              >
+                                {ccStats.utilizationPct}% used
+                              </span>
+                            </span>
+                          </div>
+                          <div className="h-2.5 rounded-full bg-white/8 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all duration-500 ${
+                                ccStats.health === 'healthy'
+                                  ? 'bg-emerald-400'
+                                  : ccStats.health === 'moderate'
+                                  ? 'bg-amber-400'
+                                  : 'bg-rose-500'
+                              }`}
+                              style={{ width: `${Math.min(100, ccStats.utilizationPct)}%` }}
+                            />
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                            <span>
+                              Available: <strong className="font-mono-num text-emerald-400">{formatINR(ccStats.available)}</strong>
+                            </span>
+                            {(ccStats.nextStatementDate || ccStats.nextDueDate) && (
+                              <span className="inline-flex items-center gap-2 font-mono-num text-[10px]">
+                                <Calendar className="w-3 h-3 text-cyan-400 shrink-0" />
+                                {ccStats.nextStatementDate && <span>Stmt: {acc.statementDay}th</span>}
+                                {ccStats.nextDueDate && (
+                                  <span
+                                    className={
+                                      ccStats.daysUntilDue !== undefined && ccStats.daysUntilDue <= 5 && ccStats.used > 0
+                                        ? 'px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-400 font-semibold'
+                                        : 'text-slate-300'
+                                    }
+                                  >
+                                    Due: {acc.dueDay}th{ccStats.daysUntilDue !== undefined ? ` (${ccStats.daysUntilDue === 0 ? 'Today' : `${ccStats.daysUntilDue}d`})` : ''}
+                                  </span>
+                                )}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="text-[11px] text-amber-300/90 bg-amber-500/10 border border-amber-500/20 rounded-lg px-2.5 py-1.5">
+                          No credit limit set yet. Click <strong>Edit Rules</strong> to add your limit, bill date &amp; due date.
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/6 text-[10px] text-slate-400">
+                        <span>Spending drives balance negative · Bill pay (Transfer) nullifies to {getCurrencySymbol()}0</span>
+                        {(mf.in > 0 || mf.out > 0) && (
+                          <div className="flex items-center gap-1.5 font-mono-num">
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400">
+                              +{formatINR(mf.in, true)}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-400">
+                              -{formatINR(mf.out, true)}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      {isEditingCard && (
+                        <div className="pt-2.5 border-t border-white/8 grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+                          <label className="space-y-1">
+                            <span className="text-[10px] text-slate-400">Credit Limit</span>
+                            <input
+                              type="number"
+                              min="0"
+                              step="1"
+                              placeholder="100000"
+                              value={cardDraft.creditLimit}
+                              onChange={(e) => setCardDraft((d) => ({ ...d, creditLimit: e.target.value }))}
+                              className="w-full px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-white font-mono-num focus:border-cyan-400 focus:outline-none"
+                            />
+                          </label>
+                          <label className="space-y-1">
+                            <span className="text-[10px] text-slate-400">Network</span>
+                            <select
+                              value={cardDraft.network}
+                              onChange={(e) => setCardDraft((d) => ({ ...d, network: e.target.value as CreditCardNetwork }))}
+                              className="w-full px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-white focus:border-cyan-400 focus:outline-none"
+                            >
+                              <option value="Visa">Visa</option>
+                              <option value="Mastercard">Mastercard</option>
+                              <option value="RuPay">RuPay</option>
+                              <option value="Amex">Amex</option>
+                              <option value="Other">Other</option>
+                            </select>
+                          </label>
+                          <label className="space-y-1">
+                            <span className="text-[10px] text-slate-400">Last 4 Digits</span>
+                            <input
+                              type="text"
+                              maxLength={4}
+                              placeholder="4821"
+                              value={cardDraft.last4}
+                              onChange={(e) => setCardDraft((d) => ({ ...d, last4: e.target.value.replace(/\D/g, '').slice(0, 4) }))}
+                              className="w-full px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-white font-mono-num focus:border-cyan-400 focus:outline-none"
+                            />
+                          </label>
+                          <label className="space-y-1">
+                            <span className="text-[10px] text-slate-400">Bill Day (1-31)</span>
+                            <input
+                              type="number"
+                              min="1"
+                              max="31"
+                              placeholder="15"
+                              value={cardDraft.statementDay}
+                              onChange={(e) => setCardDraft((d) => ({ ...d, statementDay: e.target.value }))}
+                              className="w-full px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-white font-mono-num focus:border-cyan-400 focus:outline-none"
+                            />
+                          </label>
+                          <label className="space-y-1">
+                            <span className="text-[10px] text-slate-400">Due Day (1-31)</span>
+                            <input
+                              type="number"
+                              min="1"
+                              max="31"
+                              placeholder="5"
+                              value={cardDraft.dueDay}
+                              onChange={(e) => setCardDraft((d) => ({ ...d, dueDay: e.target.value }))}
+                              className="w-full px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-white font-mono-num focus:border-cyan-400 focus:outline-none"
+                            />
+                          </label>
+                          <div className="col-span-2 sm:col-span-5 flex justify-end gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => setEditingCardAcc(null)}
+                              className="px-3 py-1.5 rounded-lg text-xs text-slate-400 hover:text-white"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => saveEditCard(acc.name)}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold transition"
+                            >
+                              <Check className="w-3.5 h-3.5" /> Save Card Rules
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
                   <div className="p-3.5 rounded-xl bg-orbit-bg border border-white/6 space-y-2.5">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <div>
@@ -195,6 +400,7 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                       );
                     })()}
                   </div>
+                  )}
 
                   {/* ZONE 2: Clean, Scannable Category Buckets (Collapsible per card or globally) */}
                   {(() => {
@@ -552,14 +758,14 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
 
                 <div className="space-y-2 pt-3 border-t border-white/6" onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-center justify-between text-[11px] text-slate-500">
-                    <span>Actual Bank Balance</span>
+                    <span>{isCard ? 'Actual Card Due' : 'Actual Bank Balance'}</span>
                     {isReconciling ? (
                       <div className="flex items-center gap-1">
                         <input
                           type="number"
                           step="0.01"
                           autoFocus
-                          placeholder={`Real ${getCurrencySymbol()}`}
+                          placeholder={isCard ? `Due ${getCurrencySymbol()}` : `Real ${getCurrencySymbol()}`}
                           value={actualBalInput}
                           onChange={(e) => setActualBalInput(e.target.value)}
                           onKeyDown={(e) => {
@@ -588,11 +794,11 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                         type="button"
                         onClick={() => {
                           setReconcilingAcc(acc.name);
-                          setActualBalInput(String(acc.balance));
+                          setActualBalInput(String(isCard && ccStats ? ccStats.used : acc.balance));
                         }}
                         className="flex items-center gap-1 text-emerald-400 hover:text-emerald-300 font-medium transition"
                       >
-                        <Scale className="w-3 h-3" /> Reconcile
+                        <Scale className="w-3 h-3" /> {isCard ? 'Reconcile Due' : 'Reconcile'}
                       </button>
                     )}
                   </div>
@@ -653,7 +859,11 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
               {/* Compact Bento Cards Grid — Name, Icon & Balance Amount Alone */}
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
                 {filteredAccounts.map((acc) => {
-                  const badge = getAccountBadge(acc.name, 'w-4 h-4', customAccountIcons);
+                  const isCard = isCreditCardAccount(acc);
+                  const ccStats = isCard ? computeCreditCardStats(acc) : null;
+                  const badge = isCard && !customAccountIcons?.[acc.name]
+                    ? { icon: <CreditCard className="w-4 h-4" />, code: 'CARD', color: '#06B6D4', bg: 'rgba(6, 182, 212, 0.16)' }
+                    : getAccountBadge(acc.name, 'w-4 h-4', customAccountIcons);
                   const isSelected = activeBentoAccount?.name === acc.name;
                   return (
                     <button
@@ -665,6 +875,8 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                       className={`group text-left rounded-2xl p-4 border transition-all duration-200 flex flex-col justify-between gap-3 ${
                         isSelected
                           ? 'bg-orbit-card border-emerald-500/60 ring-2 ring-emerald-500/20 shadow-lg shadow-emerald-500/10 -translate-y-0.5'
+                          : isCard
+                          ? 'bg-orbit-card border-cyan-500/20 hover:border-cyan-400/40 hover:-translate-y-0.5'
                           : 'bg-orbit-card border-white/8 hover:border-white/20 hover:-translate-y-0.5'
                       }`}
                     >
@@ -675,24 +887,69 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                         >
                           {badge.icon}
                         </span>
-                        <ChevronDown
-                          className={`w-4 h-4 transition-transform duration-300 shrink-0 ${
-                            isSelected ? 'rotate-180 text-emerald-400' : 'text-slate-500 group-hover:text-slate-300'
-                          }`}
-                        />
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {isCard && acc.last4 && (
+                            <span className="text-[10px] font-mono-num text-cyan-400/80">••{acc.last4}</span>
+                          )}
+                          <ChevronDown
+                            className={`w-4 h-4 transition-transform duration-300 shrink-0 ${
+                              isSelected ? 'rotate-180 text-emerald-400' : 'text-slate-500 group-hover:text-slate-300'
+                            }`}
+                          />
+                        </div>
                       </div>
 
-                      <div className="min-w-0 w-full space-y-0.5">
+                      <div className="min-w-0 w-full space-y-1">
                         <div className="text-xs font-semibold text-slate-300 truncate">
                           {acc.name}
                         </div>
                         <div
                           className={`text-lg sm:text-xl font-extrabold font-mono-num tracking-tight truncate ${
-                            acc.balance >= 0 ? 'text-white' : 'text-rose-400'
+                            isCard && ccStats
+                              ? ccStats.used > 0
+                                ? 'text-rose-400'
+                                : 'text-emerald-400'
+                              : acc.balance >= 0
+                              ? 'text-white'
+                              : 'text-rose-400'
                           }`}
                         >
-                          {formatINR(acc.balance)}
+                          {isCard && ccStats
+                            ? ccStats.used > 0
+                              ? formatINR(acc.balance)
+                              : `${getCurrencySymbol()}0 Clear`
+                            : formatINR(acc.balance)}
                         </div>
+                        {isCard && ccStats && ccStats.limit > 0 && (
+                          <div className="space-y-1 pt-0.5">
+                            <div className="h-1.5 rounded-full bg-white/8 overflow-hidden">
+                              <div
+                                className={`h-full rounded-full transition-all duration-500 ${
+                                  ccStats.health === 'healthy'
+                                    ? 'bg-emerald-400'
+                                    : ccStats.health === 'moderate'
+                                    ? 'bg-amber-400'
+                                    : 'bg-rose-500'
+                                }`}
+                                style={{ width: `${Math.min(100, ccStats.utilizationPct)}%` }}
+                              />
+                            </div>
+                            <div className="flex items-center justify-between text-[10px] font-mono-num text-slate-400">
+                              <span className="truncate">Avail {formatINR(ccStats.available, true)}</span>
+                              <span
+                                className={
+                                  ccStats.health === 'healthy'
+                                    ? 'text-emerald-400 font-semibold'
+                                    : ccStats.health === 'moderate'
+                                    ? 'text-amber-400 font-semibold'
+                                    : 'text-rose-400 font-semibold'
+                                }
+                              >
+                                {ccStats.utilizationPct}%
+                              </span>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </button>
                   );

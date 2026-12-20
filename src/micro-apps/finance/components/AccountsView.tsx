@@ -1,17 +1,18 @@
 import React from 'react';
 import { getCurrencySymbol } from '../../../core/currency';
-import { Plus, ArrowLeftRight, X, LayoutGrid, LayoutDashboard, List, Wallet, PiggyBank, Building2, Send, Layers, BarChart3, PieChart as PieChartIcon } from 'lucide-react';
+import { Plus, ArrowLeftRight, X, LayoutGrid, LayoutDashboard, List, Wallet, PiggyBank, Building2, Send, Layers, BarChart3, PieChart as PieChartIcon, CreditCard } from 'lucide-react';
 import { formatINR } from '../store';
 import { getAccountBadge } from '../icons';
 import { PaydayPlanView } from './PaydayPlanView';
-import type { AccountMeta } from '../types';
+import type { AccountMeta, CreditCardNetwork } from '../types';
 import { useAccountsView, type AccountsViewProps } from './accounts/useAccountsView';
 import { AccountsTableView } from './accounts/AccountsTableView';
 import { AccountsCardsView } from './accounts/AccountsCardsView';
+import { PayCardBillModal } from './accounts/PayCardBillModal';
 
 export const AccountsView: React.FC<AccountsViewProps> = (props) => {
   const ctx = useAccountsView(props);
-  const { accountInsights, accounts, activeMonth, allTransactions, categories, customAccountIcons, customCategoryIcons, groupFilter, handleCreate, liquidTotal, microChartMode, newGroup, newName, newNote, newOpening, onExecuteDirectPayout, onExecutePaydayTransfer, onLogSalaryIncome, onOpenCategoryLedger, onOpenPaydayInBills, onQuickTransfer, onSavePaydayPlan, onSelectAccount, paydayOpen, plan, positiveTotal, savingsTotal, setGroupFilter, setMicroChartMode, setNewGroup, setNewName, setNewNote, setNewOpening, setPaydayOpen, setShowAdd, setShowTileBucketsGlobal, setTileBucketOverrides, setViewMode, showAdd, showTileBucketsGlobal, subCategoriesMap, totalBalance, viewMode } = ctx;
+  const { accountInsights, accounts, activeMonth, allTransactions, categories, creditSummary, customAccountIcons, customCategoryIcons, groupFilter, handleCreate, liquidTotal, microChartMode, newCreditLimit, newDueDay, newGroup, newLast4, newName, newNetwork, newNote, newOpening, newStatementDay, onExecuteDirectPayout, onExecutePaydayTransfer, onLogSalaryIncome, onOpenCategoryLedger, onOpenPaydayInBills, onPayCreditCard, onQuickTransfer, onSavePaydayPlan, onSelectAccount, paydayOpen, payingCard, plan, positiveTotal, savingsTotal, setGroupFilter, setMicroChartMode, setNewCreditLimit, setNewDueDay, setNewGroup, setNewLast4, setNewName, setNewNetwork, setNewNote, setNewOpening, setNewStatementDay, setPaydayOpen, setPayingCard, setShowAdd, setShowTileBucketsGlobal, setTileBucketOverrides, setViewMode, showAdd, showTileBucketsGlobal, subCategoriesMap, totalBalance, viewMode } = ctx;
   if (paydayOpen) {
     return (
       <PaydayPlanView
@@ -71,7 +72,7 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
         </div>
       </div>
       <div className="rounded-2xl bg-gradient-to-br from-[#151B28] to-orbit-card border border-white/8 p-5 space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className={`grid grid-cols-1 gap-4 ${creditSummary.cards.length > 0 ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'}`}>
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
               <Wallet className="w-5 h-5" />
@@ -101,6 +102,31 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
               <span className="text-xl font-bold font-mono-num text-emerald-400">{formatINR(savingsTotal)}</span>
             </div>
           </div>
+
+          {creditSummary.cards.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setGroupFilter('credit_card')}
+              className="flex items-center gap-3 text-left cursor-pointer group"
+            >
+              <div className="w-10 h-10 rounded-xl bg-cyan-500/15 text-cyan-300 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+                <CreditCard className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <span className="text-[11px] text-slate-400 block">
+                  Card Dues ({creditSummary.cards.length})
+                </span>
+                <span className={`text-xl font-bold font-mono-num ${creditSummary.totalUsed > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+                  {creditSummary.totalUsed > 0 ? `-${formatINR(creditSummary.totalUsed)}` : `${getCurrencySymbol()}0`}
+                </span>
+                {creditSummary.totalLimit > 0 && (
+                  <span className="block text-[10px] font-mono-num text-cyan-300 truncate">
+                    {creditSummary.overallUtilizationPct}% used · Avail {formatINR(creditSummary.totalAvailable, true)}
+                  </span>
+                )}
+              </div>
+            </button>
+          )}
         </div>
 
         {/* Stacked Bank Distribution Bar */}
@@ -148,17 +174,26 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
         )}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-orbit-card border border-white/8">
-          {(['all', 'bank', 'savings', 'loan', 'wallet'] as const).map((g) => (
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-orbit-card border border-white/8 overflow-x-auto no-scrollbar max-w-full">
+          {(
+            [
+              ['all', 'All'],
+              ['bank', 'Bank'],
+              ['savings', 'Savings'],
+              ['credit_card', 'Cards'],
+              ['loan', 'Loan'],
+              ['wallet', 'Wallet'],
+            ] as const
+          ).map(([g, label]) => (
             <button
               key={g}
               type="button"
               onClick={() => setGroupFilter(g)}
-              className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize transition ${
+              className={`px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                 groupFilter === g ? 'bg-emerald-500/20 text-emerald-400' : 'text-slate-400 hover:text-white'
               }`}
             >
-              {g}
+              {label}
             </button>
           ))}
         </div>
@@ -243,77 +278,168 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
       {showAdd && (
         <form
           onSubmit={handleCreate}
-          className="rounded-2xl bg-orbit-card border border-emerald-500/30 p-4 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end"
+          className="rounded-2xl bg-orbit-card border border-emerald-500/30 p-4 space-y-3"
         >
-          <div className="sm:col-span-2">
-            <label className="block text-[11px] text-slate-400 mb-1">Account Name</label>
-            <input
-              type="text"
-              required
-              autoFocus
-              placeholder="e.g. SBI Savings or UPI Wallet"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-sm text-white focus:border-emerald-500 focus:outline-none"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] text-slate-400 mb-1">Type</label>
-            <select
-              value={newGroup}
-              onChange={(e) => setNewGroup(e.target.value as AccountMeta['group'])}
-              className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-sm text-white focus:outline-none"
-            >
-              <option value="bank" className="bg-orbit-card">Bank Account</option>
-              <option value="savings" className="bg-orbit-card">Savings / Emergency</option>
-              <option value="loan" className="bg-orbit-card">Loan / EMI Account</option>
-              <option value="wallet" className="bg-orbit-card">Wallet / Cash</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-[11px] text-slate-400 mb-1">Note / Tag (Optional)</label>
-            <input
-              type="text"
-              placeholder="e.g. Auto-debit 5th"
-              value={newNote}
-              onChange={(e) => setNewNote(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
-            />
-          </div>
-          <div className="flex gap-1.5">
-            <div className="flex-1 min-w-0">
-              <label className="block text-[11px] text-slate-400 mb-1">{`Opening ${getCurrencySymbol()}`}</label>
+          <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
+            <div className="sm:col-span-2">
+              <label className="block text-[11px] text-slate-400 mb-1">
+                {newGroup === 'credit_card' ? 'Credit Card Name' : 'Account Name'}
+              </label>
               <input
-                type="number"
-                step="0.01"
-                value={newOpening}
-                onChange={(e) => setNewOpening(e.target.value)}
-                className="w-full px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-sm font-mono-num text-white focus:outline-none"
+                type="text"
+                required
+                autoFocus
+                placeholder={newGroup === 'credit_card' ? 'e.g. HDFC Regalia, ICICI Amazon Pay' : 'e.g. SBI Savings or UPI Wallet'}
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-sm text-white focus:border-emerald-500 focus:outline-none"
               />
             </div>
-            <button
-              type="submit"
-              className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs h-[38px] self-end transition"
-            >
-              Save
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setShowAdd(false);
-                setNewName('');
-                setNewOpening('0');
-                setNewNote('');
-              }}
-              title="Close without saving"
-              className="px-2.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white text-xs h-[38px] self-end flex items-center justify-center transition"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <div>
+              <label className="block text-[11px] text-slate-400 mb-1">Type</label>
+              <select
+                value={newGroup}
+                onChange={(e) => setNewGroup(e.target.value as AccountMeta['group'])}
+                className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-sm text-white focus:outline-none"
+              >
+                <option value="bank" className="bg-orbit-card">Bank Account</option>
+                <option value="savings" className="bg-orbit-card">Savings / Emergency</option>
+                <option value="credit_card" className="bg-orbit-card">Credit Card</option>
+                <option value="loan" className="bg-orbit-card">Loan / EMI Account</option>
+                <option value="wallet" className="bg-orbit-card">Wallet / Cash</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] text-slate-400 mb-1">Note / Tag (Optional)</label>
+              <input
+                type="text"
+                placeholder={newGroup === 'credit_card' ? 'e.g. 5% cashback on online' : 'e.g. Auto-debit 5th'}
+                value={newNote}
+                onChange={(e) => setNewNote(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
+              />
+            </div>
+            <div className="flex gap-1.5">
+              <div className="flex-1 min-w-0">
+                <label className="block text-[11px] text-slate-400 mb-1">
+                  {newGroup === 'credit_card' ? `Current Due ${getCurrencySymbol()}` : `Opening ${getCurrencySymbol()}`}
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={newOpening}
+                  onChange={(e) => setNewOpening(e.target.value)}
+                  className="w-full px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-sm font-mono-num text-white focus:outline-none"
+                />
+              </div>
+              <button
+                type="submit"
+                className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs h-[38px] self-end transition cursor-pointer"
+              >
+                Save
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAdd(false);
+                  setNewName('');
+                  setNewOpening('0');
+                  setNewNote('');
+                }}
+                title="Close without saving"
+                className="px-2.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white text-xs h-[38px] self-end flex items-center justify-center transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
+
+          {newGroup === 'credit_card' && (
+            <div className="p-3 rounded-xl bg-orbit-bg border border-cyan-500/25 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <span className="font-bold text-cyan-300 inline-flex items-center gap-1.5">
+                  <CreditCard className="w-3.5 h-3.5" /> Credit Card Rules &amp; Limits
+                </span>
+                <span className="text-slate-400">
+                  Spends go in minus (−); paying from Bank nullifies to {getCurrencySymbol()}0 with zero double-counting.
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                <div>
+                  <label className="block text-[10px] text-slate-400 mb-1">{`Credit Limit (${getCurrencySymbol()})`}</label>
+                  <input
+                    type="number"
+                    required
+                    min="1"
+                    step="1"
+                    placeholder="e.g. 150000"
+                    value={newCreditLimit}
+                    onChange={(e) => setNewCreditLimit(e.target.value)}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:border-cyan-400 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] text-slate-400 mb-1">Bill Gen Day (1–31)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="31"
+                    placeholder="e.g. 15"
+                    value={newStatementDay}
+                    onChange={(e) => setNewStatementDay(e.target.value)}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:border-cyan-400 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] text-slate-400 mb-1">Due Day (1–31)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="31"
+                    placeholder="e.g. 5"
+                    value={newDueDay}
+                    onChange={(e) => setNewDueDay(e.target.value)}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:border-cyan-400 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] text-slate-400 mb-1">Last 4 Digits</label>
+                  <input
+                    type="text"
+                    maxLength={4}
+                    placeholder="e.g. 4821"
+                    value={newLast4}
+                    onChange={(e) => setNewLast4(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-mono-num text-white focus:border-cyan-400 focus:outline-none"
+                  />
+                </div>
+                <div className="col-span-2 sm:col-span-1">
+                  <label className="block text-[10px] text-slate-400 mb-1">Network</label>
+                  <select
+                    value={newNetwork}
+                    onChange={(e) => setNewNetwork(e.target.value as CreditCardNetwork)}
+                    className="w-full px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
+                  >
+                    {(['Visa', 'Mastercard', 'RuPay', 'Amex', 'Other'] as const).map((net) => (
+                      <option key={net} value={net} className="bg-orbit-card">{net}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+          )}
         </form>
       )}
       {viewMode === 'table' ? <AccountsTableView ctx={ctx} /> : <AccountsCardsView ctx={ctx} />}
+      <PayCardBillModal
+        card={payingCard}
+        accounts={accounts}
+        defaultFromAccount={plan.hubAccount}
+        onClose={() => setPayingCard(null)}
+        onConfirmPay={(fromAcc, cardName, amt, dateStr, notes) => {
+          onPayCreditCard?.(fromAcc, cardName, amt, dateStr, notes);
+        }}
+      />
     </div>
   );
 };

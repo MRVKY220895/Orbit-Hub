@@ -341,8 +341,20 @@ export function computeEnvelopeMonthStatus(
   return { allocated, carryIn, spent, remaining, pct };
 }
 
-function inferAccountGroup(name: string): AccountMeta['group'] {
+export function inferAccountGroup(name: string): AccountMeta['group'] {
   const lower = name.toLowerCase();
+  if (
+    !lower.includes('debit') &&
+    (lower.includes('credit') ||
+      lower.includes('rupay') ||
+      lower.includes('visa') ||
+      lower.includes('mastercard') ||
+      lower.includes('amex') ||
+      /\bcc\b/.test(lower) ||
+      lower.includes('card'))
+  ) {
+    return 'credit_card';
+  }
   if (lower.includes('loan')) return 'loan';
   if (lower.includes('saving') || lower.includes('emergency')) return 'savings';
   if (lower.includes('wallet') || lower.includes('paytm') || lower.includes('cash')) return 'wallet';

@@ -3,6 +3,7 @@ import { getCurrencySymbol } from '../../../core/currency';
 import type { MicroAppProps, TabOrderPreferences } from '../../../core/types';
 import { DEFAULT_FINANCE_TAB_ORDER, loadTabOrderPreferences, TAB_ORDER_EVENT } from '../../../core/tabOrder';
 import { exportFinanceCSV, formatDisplayTime, parseFinanceCSV } from '../csvCodec';
+import { buildCardBillPaymentTxn } from '../creditCardEngine';
 import { computeAccountBalances, doesTransactionMatchEnvelope, extractAccountsFromTransactions, formatMonthLabel, getEffectiveSubCategories, getMonthKey, loadFinanceDB, saveFinanceDB } from '../store';
 import type { AccountMeta, FinanceDatabase, RecurringBillConfig, SavingsGoal, SplitContact, SplitExpense, SplitGroup, SplitSettlement, Transaction, TransactionType } from '../types';
 import { filterTransactionsByDateRange } from '../components/DateRangeBar';
@@ -351,6 +352,36 @@ export function useFinanceApp({ profile, onDataMutated, syncVersion, theme, font
     );
     await persist({ ...db, accounts });
     showToast('Account note saved');
+  };
+
+  const handleUpdateAccountMeta = async (name: string, patch: Partial<AccountMeta>) => {
+    await persistPatch((curr) => {
+      const now = new Date().toISOString();
+      const accounts = curr.accounts.map((a) =>
+        a.name === name ? { ...a, ...patch, name: a.name, updatedAt: now } : a
+      );
+      return { ...curr, accounts };
+    });
+    showToast(`Updated ${name}`);
+  };
+
+  const handlePayCreditCard = async (
+    fromAccount: string,
+    cardName: string,
+    amount: number,
+    dateStr: string,
+    notes: string
+  ) => {
+    if (!fromAccount || !cardName || amount <= 0) return;
+    const txn = buildCardBillPaymentTxn({
+      fromAccount,
+      cardAccount: cardName,
+      amount,
+      dateStr,
+      notes,
+    });
+    await handleSaveTransactions([txn]);
+    showToast(`Paid ${getCurrencySymbol()}${amount.toLocaleString('en-IN')} from ${fromAccount} → ${cardName}`);
   };
 
   const handleSaveBudget = async (category: string, monthlyLimit: number) => {
@@ -779,6 +810,8 @@ export function useFinanceApp({ profile, onDataMutated, syncVersion, theme, font
     handleSaveSplitGroups,
     handleSaveTransactions,
     handleSyncSplitReimbursement,
+    handlePayCreditCard,
+    handleUpdateAccountMeta,
     handleUpdateAccountNote,
     handleUpdateOpeningBalance,
     iconPicker,

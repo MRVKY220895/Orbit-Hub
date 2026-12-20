@@ -1,6 +1,7 @@
 import React from 'react';
 import { getCurrencySymbol } from '../../../core/currency';
-import { X, ArrowRight, Trash2, Plus, Search, Calendar, Clock, Split, Wallet, Layers, AlertTriangle, Calculator, Delete, ChevronDown } from 'lucide-react';
+import { X, ArrowRight, Trash2, Plus, Search, Calendar, Clock, Split, Wallet, Layers, AlertTriangle, Calculator, Delete, ChevronDown, CreditCard } from 'lucide-react';
+import { computeCreditCardStats, isCreditCardAccount } from '../creditCardEngine';
 import { getCategoryIcon } from '../icons';
 import { formatINR } from '../store';
 import type { TransactionType } from '../types';
@@ -9,8 +10,31 @@ import { safeEvalCalc } from './txmodal/txModalMeta';
 
 export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
   const ctx = useTransactionModal(props);
-  const { account, accountBalanceMap, accounts, addingCategory, addingSubCategory, amount, amountIsExpr, calcExpr, catDropdownOpen, catSearch, categories, category, computedAccounts, customCategory, customCategoryIcons, customSubCategory, dateStr, editing, enableSplitMode, evaluatedAmount, filteredCategories, handleSetNow, handleSubmit, livePreview, notes, onClose, onDelete, setAccount, setAddingCategory, setAddingSubCategory, setAmount, setCalcExpr, setCatDropdownOpen, setCatSearch, setCategory, setCustomCategory, setCustomSubCategory, setDateStr, setNotes, setShowCalc, setSplitMode, setSplits, setSubCategory, setSubDropdownOpen, setTimeStr, setToAccount, setType, showCalc, splitMode, splitTotal, splits, subCategoriesMap, subCategory, subDropdownOpen, timeStr, toAccount, type } = ctx;
+  const { account, accountBalanceMap, accountMetaMap, accounts, addingCategory, addingSubCategory, amount, amountIsExpr, calcExpr, catDropdownOpen, catSearch, categories, category, computedAccounts, customCategory, customCategoryIcons, customSubCategory, dateStr, editing, enableSplitMode, evaluatedAmount, filteredCategories, handleSetNow, handleSubmit, livePreview, notes, onClose, onDelete, setAccount, setAddingCategory, setAddingSubCategory, setAmount, setCalcExpr, setCatDropdownOpen, setCatSearch, setCategory, setCustomCategory, setCustomSubCategory, setDateStr, setNotes, setShowCalc, setSplitMode, setSplits, setSubCategory, setSubDropdownOpen, setTimeStr, setToAccount, setType, showCalc, splitMode, splitTotal, splits, subCategoriesMap, subCategory, subDropdownOpen, timeStr, toAccount, type } = ctx;
   if (!ctx.isOpen) return null;
+  const formatAccountOption = (a: string) => {
+    const meta = accountMetaMap.get(a);
+    const bal = accountBalanceMap.get(a);
+    if (meta && isCreditCardAccount(meta)) {
+      const st = computeCreditCardStats(meta);
+      const dueLabel = st.used > 0 ? `Due ${formatINR(st.used, true)}` : `${getCurrencySymbol()}0 Clear`;
+      return st.limit > 0 ? `${a} (${dueLabel} · Avail ${formatINR(st.available, true)})` : `${a} (${dueLabel})`;
+    }
+    return bal !== undefined ? `${a} (${formatINR(bal)})` : a;
+  };
+  const fromMeta = accountMetaMap.get(account);
+  const toMeta = accountMetaMap.get(toAccount);
+  const isFromCard = Boolean(fromMeta && isCreditCardAccount(fromMeta));
+  const isToCard = Boolean(toMeta && isCreditCardAccount(toMeta));
+  const fromCardPreview = isFromCard && fromMeta
+    ? computeCreditCardStats({ ...fromMeta, balance: livePreview.fromAfter })
+    : null;
+  const toCardBefore = isToCard && toMeta
+    ? computeCreditCardStats({ ...toMeta, balance: livePreview.toBase })
+    : null;
+  const toCardAfter = isToCard && toMeta
+    ? computeCreditCardStats({ ...toMeta, balance: livePreview.toAfter })
+    : null;
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4">
       <div className="w-full sm:max-w-xl rounded-t-2xl sm:rounded-2xl bg-orbit-card border border-white/10 shadow-2xl overflow-hidden">
@@ -171,14 +195,11 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                   <option value="" disabled className="bg-orbit-card text-slate-400">
                     Select account...
                   </option>
-                  {accounts.map((a) => {
-                    const bal = accountBalanceMap.get(a);
-                    return (
-                      <option key={a} value={a} className="bg-orbit-card text-white">
-                        {bal !== undefined ? `${a} (${formatINR(bal)})` : a}
-                      </option>
-                    );
-                  })}
+                  {accounts.map((a) => (
+                    <option key={a} value={a} className="bg-orbit-card text-white">
+                      {formatAccountOption(a)}
+                    </option>
+                  ))}
                 </select>
               </div>
             ) : (
@@ -281,14 +302,11 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                   <option value="" disabled className="bg-orbit-card text-slate-400">
                     Select source account...
                   </option>
-                  {accounts.map((a) => {
-                    const bal = accountBalanceMap.get(a);
-                    return (
-                      <option key={a} value={a} className="bg-orbit-card text-white">
-                        {bal !== undefined ? `${a} (${formatINR(bal)})` : a}
-                      </option>
-                    );
-                  })}
+                  {accounts.map((a) => (
+                    <option key={a} value={a} className="bg-orbit-card text-white">
+                      {formatAccountOption(a)}
+                    </option>
+                  ))}
                 </select>
               </div>
               <div className="hidden sm:flex justify-center pt-5 text-slate-500">
@@ -309,14 +327,11 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                   <option value="" disabled className="bg-orbit-card text-slate-400">
                     Select destination account...
                   </option>
-                  {accounts.map((a) => {
-                    const bal = accountBalanceMap.get(a);
-                    return (
-                      <option key={a} value={a} className="bg-orbit-card text-white">
-                        {bal !== undefined ? `${a} (${formatINR(bal)})` : a}
-                      </option>
-                    );
-                  })}
+                  {accounts.map((a) => (
+                    <option key={a} value={a} className="bg-orbit-card text-white">
+                      {formatAccountOption(a)}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
@@ -343,13 +358,65 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                   {toAccount && (
                     <>
                       <span className="text-slate-600">|</span>
-                      <span className="inline-flex items-center gap-1">
-                        <span className="font-sans text-slate-400 max-w-[95px] truncate">{toAccount}</span>
-                        <span className="text-slate-500">{formatINR(livePreview.toBase, true)}</span>
-                        <ArrowRight className="w-3 h-3 text-slate-500 shrink-0" />
-                        <span className="font-bold text-emerald-400">{formatINR(livePreview.toAfter, true)}</span>
+                      {isToCard && toCardBefore && toCardAfter ? (
+                        <span className="inline-flex flex-wrap items-center gap-1">
+                          <CreditCard className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                          <span className="font-sans text-cyan-300 font-semibold">Bill Pay:</span>
+                          <span className="text-slate-400">Due {formatINR(toCardBefore.used, true)}</span>
+                          <ArrowRight className="w-3 h-3 text-slate-500 shrink-0" />
+                          <span className={`font-bold ${toCardAfter.used === 0 ? 'text-emerald-400' : 'text-amber-300'}`}>
+                            {toCardAfter.used === 0
+                              ? toCardAfter.surplus > 0
+                                ? `+${formatINR(toCardAfter.surplus, true)} Surplus`
+                                : `${getCurrencySymbol()}0 Cleared!`
+                              : `Due ${formatINR(toCardAfter.used, true)}`}
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1">
+                          <span className="font-sans text-slate-400 max-w-[95px] truncate">{toAccount}</span>
+                          <span className="text-slate-500">{formatINR(livePreview.toBase, true)}</span>
+                          <ArrowRight className="w-3 h-3 text-slate-500 shrink-0" />
+                          <span className="font-bold text-emerald-400">{formatINR(livePreview.toAfter, true)}</span>
+                        </span>
+                      )}
+                    </>
+                  )}
+                </div>
+              ) : isFromCard && fromCardPreview ? (
+                <div className="flex flex-wrap items-center gap-1.5 font-mono-num min-w-0">
+                  <CreditCard className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                  <span className="font-sans text-slate-400">
+                    {type === 'income' ? 'Card Refund:' : 'Card Used:'}
+                  </span>
+                  <span className="text-slate-500">{formatINR(Math.max(0, -livePreview.fromBase), true)}</span>
+                  <ArrowRight className="w-3 h-3 text-slate-500 shrink-0" />
+                  <span
+                    className={`font-bold ${
+                      fromCardPreview.isOverLimit
+                        ? 'text-rose-400'
+                        : fromCardPreview.used === 0
+                        ? 'text-emerald-400'
+                        : fromCardPreview.health === 'moderate'
+                        ? 'text-amber-300'
+                        : 'text-white'
+                    }`}
+                  >
+                    {fromCardPreview.used > 0 ? formatINR(fromCardPreview.used, true) : `${getCurrencySymbol()}0`}
+                  </span>
+                  {fromCardPreview.limit > 0 && (
+                    <>
+                      <span className="text-slate-500">/ {formatINR(fromCardPreview.limit, true)}</span>
+                      <span className="text-slate-600">·</span>
+                      <span className="text-emerald-400 font-semibold">
+                        Avail {formatINR(fromCardPreview.available, true)} ({fromCardPreview.utilizationPct}%)
                       </span>
                     </>
+                  )}
+                  {fromCardPreview.isOverLimit && (
+                    <span className="inline-flex items-center gap-0.5 text-[10px] font-sans font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-400">
+                      <AlertTriangle className="w-3 h-3" /> Over Limit!
+                    </span>
                   )}
                 </div>
               ) : (

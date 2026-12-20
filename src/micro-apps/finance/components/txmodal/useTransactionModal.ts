@@ -113,6 +113,11 @@ export function useTransactionModal({ isOpen, editing, accounts, computedAccount
     [computedAccounts]
   );
 
+  const accountMetaMap = useMemo(
+    () => new Map(computedAccounts.map((a) => [a.name, a])),
+    [computedAccounts]
+  );
+
   const amountIsExpr = /[+\-*/×÷−]/.test(amount.trim());
   const evaluatedAmount = useMemo(() => {
     const trimmed = amount.trim();
@@ -356,6 +361,7 @@ export function useTransactionModal({ isOpen, editing, accounts, computedAccount
   return {
     account,
     accountBalanceMap,
+    accountMetaMap,
     accounts,
     addingCategory,
     addingSubCategory,

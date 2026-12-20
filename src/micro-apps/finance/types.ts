@@ -22,12 +22,20 @@ export interface Transaction {
   deletedAt?: string;
 }
 
+export type CreditCardNetwork = 'Visa' | 'Mastercard' | 'RuPay' | 'Amex' | 'Other';
+
 export interface AccountMeta {
   name: string;
   openingBalance: number;
   color: string;
-  group: 'bank' | 'savings' | 'loan' | 'wallet';
+  group: 'bank' | 'savings' | 'credit_card' | 'loan' | 'wallet';
   note?: string;
+  /** Credit Card specific settings (used when group === 'credit_card') */
+  creditLimit?: number;
+  statementDay?: number; // 1..31
+  dueDay?: number; // 1..31
+  last4?: string;
+  network?: CreditCardNetwork;
   updatedAt: string;
 }
 

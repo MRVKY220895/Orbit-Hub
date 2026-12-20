@@ -1,12 +1,13 @@
 import React from 'react';
 import { getCurrencySymbol } from '../../../../core/currency';
-import { Plus, X, RefreshCw, Trash2, ChevronDown, ChevronRight } from 'lucide-react';
+import { Plus, X, RefreshCw, Trash2, ChevronDown, ChevronRight, CreditCard } from 'lucide-react';
+import { computeCreditCardStats, isCreditCardAccount } from '../../creditCardEngine';
 import { formatINR } from '../../store';
 import { getAccountBadge, getCategoryIcon } from '../../icons';
 import type { AccountsViewController } from './useAccountsView';
 
 export const AccountsTableView: React.FC<{ ctx: AccountsViewController }> = ({ ctx }) => {
-  const { accountInsights, accounts, addingBucketForAccount, bucketAmount, bucketCategory, bucketLabel, bucketSubCategory, categories, customAccountIcons, customCategoryIcons, expandedTableRows, filteredAccounts, handleBucketAmountChange, handleCreateBucket, handleDeleteBucket, handleMoveBucketAccount, handleToggleBucketRollover, onOpenCategoryLedger, onSelectAccount, setAddingBucketForAccount, setBucketAmount, setBucketCategory, setBucketLabel, setBucketSubCategory, setExpandedTableRows, subCategoriesMap } = ctx;
+  const { accountInsights, accounts, addingBucketForAccount, bucketAmount, bucketCategory, bucketLabel, bucketSubCategory, categories, customAccountIcons, customCategoryIcons, expandedTableRows, filteredAccounts, handleBucketAmountChange, handleCreateBucket, handleDeleteBucket, handleMoveBucketAccount, handleToggleBucketRollover, onOpenCategoryLedger, onSelectAccount, setAddingBucketForAccount, setBucketAmount, setBucketCategory, setBucketLabel, setBucketSubCategory, setExpandedTableRows, setPayingCard, subCategoriesMap } = ctx;
   return (
         <div className="rounded-2xl bg-orbit-card border border-white/8 overflow-hidden">
           <div className="overflow-x-auto">
@@ -23,7 +24,11 @@ export const AccountsTableView: React.FC<{ ctx: AccountsViewController }> = ({ c
               </thead>
               <tbody className="divide-y divide-white/5 font-mono-num">
                 {filteredAccounts.map((acc) => {
-                  const badge = getAccountBadge(acc.name, 'w-3.5 h-3.5', customAccountIcons);
+                  const isCard = isCreditCardAccount(acc);
+                  const ccStats = isCard ? computeCreditCardStats(acc) : null;
+                  const badge = isCard && !customAccountIcons?.[acc.name]
+                    ? { icon: <CreditCard className="w-3.5 h-3.5" />, code: 'CARD', color: '#06B6D4', bg: 'rgba(6, 182, 212, 0.16)' }
+                    : getAccountBadge(acc.name, 'w-3.5 h-3.5', customAccountIcons);
                   const mf = accountInsights.monthFlow.get(acc.name) || { in: 0, out: 0 };
                   const res = accountInsights.reserved.get(acc.name) || 0;
                   const buckets = accountInsights.bucketsByAcc.get(acc.name) || [];
@@ -83,12 +88,35 @@ export const AccountsTableView: React.FC<{ ctx: AccountsViewController }> = ({ c
                             </div>
                           </div>
                         </td>
-                        <td className="py-3 px-3 font-sans uppercase text-[10px] text-slate-400">{acc.group}</td>
+                        <td className="py-3 px-3 font-sans uppercase text-[10px] text-slate-400">
+                          {isCard ? (
+                            <span className="text-cyan-300 font-bold">
+                              Credit Card{acc.last4 ? ` · ${acc.last4}` : ''}
+                            </span>
+                          ) : (
+                            acc.group
+                          )}
+                        </td>
                         <td className="py-3 px-3 text-right text-emerald-400">+{formatINR(mf.in, true)}</td>
                         <td className="py-3 px-3 text-right text-rose-400">-{formatINR(mf.out, true)}</td>
-                        <td className="py-3 px-3 text-right text-indigo-300">{formatINR(res, true)}</td>
+                        <td className="py-3 px-3 text-right text-indigo-300">
+                          {isCard && ccStats && ccStats.limit > 0
+                            ? `${ccStats.utilizationPct}% / ${formatINR(ccStats.limit, true)}`
+                            : formatINR(res, true)}
+                        </td>
                         <td className={`py-3 px-4 text-right font-bold ${acc.balance >= 0 ? 'text-white' : 'text-rose-400'}`}>
-                          {formatINR(acc.balance)}
+                          <div className="inline-flex items-center gap-2 justify-end">
+                            <span>{formatINR(acc.balance)}</span>
+                            {isCard && (
+                              <button
+                                type="button"
+                                onClick={() => setPayingCard(acc)}
+                                className="font-sans px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30 text-[10px] font-bold cursor-pointer"
+                              >
+                                Pay
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
 

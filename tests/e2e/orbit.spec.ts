@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile
-    await expect(page.getByText('v3.46.0')).toBeVisible();
+    await expect(page.getByText('v3.47.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
 
     expect(cspViolations).toEqual([]);
@@ -490,6 +490,103 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.goto('/shop.html', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('link', { name: 'WhatsApp' })).toBeVisible();
     await expect(page.getByText(/Track home pantry & groceries free with Orbit Hub/i)).toBeVisible();
+
+    expect(cspViolations).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test('Finances credit cards: multiple cards, spend goes minus, live limit preview, Pay Bill nullifies to ₹0 (desktop & mobile)', async ({
+    page,
+  }) => {
+    const { errors, cspViolations } = attachErrorGuards(page);
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await createFirstWorkspace(page, 'Card Tester');
+    await dismissWalkthroughIfOpen(page);
+
+    // Navigate to Finances -> Accounts
+    await page.locator('aside').getByRole('button', { name: /^Finances/i }).first().click();
+    await page.waitForTimeout(350);
+    await page.getByRole('button', { name: /Accounts/i }).first().click();
+    await page.waitForTimeout(250);
+
+    // 1. Add a Bank Account ("HDFC Bank", Opening ₹50,000)
+    await page.getByRole('button', { name: 'Add Account' }).click();
+    await page.getByPlaceholder(/SBI Savings/i).fill('HDFC Bank');
+    const addForm = page.locator('form').filter({ hasText: 'Opening' });
+    await addForm.locator('input[type="number"]').first().fill('50000');
+    await addForm.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText('HDFC Bank').first()).toBeVisible();
+
+    // 2. Add first Credit Card ("HDFC Regalia", Limit ₹1,00,000, Current Due ₹0)
+    await page.getByRole('button', { name: 'Add Account' }).click();
+    const cardForm = page.locator('form').filter({ hasText: 'Note / Tag' });
+    await cardForm.locator('select').first().selectOption('credit_card');
+    await expect(page.getByText(/Credit Card Rules & Limits/i)).toBeVisible();
+    await cardForm.getByPlaceholder(/HDFC Regalia/i).fill('HDFC Regalia');
+    await cardForm.getByPlaceholder('e.g. 150000', { exact: true }).fill('100000');
+    await cardForm.getByPlaceholder('e.g. 15', { exact: true }).fill('15');
+    await cardForm.getByPlaceholder('e.g. 5', { exact: true }).fill('5');
+    await cardForm.getByPlaceholder('e.g. 4821', { exact: true }).fill('4821');
+    await cardForm.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText('HDFC Regalia').first()).toBeVisible();
+
+    // 3. Add second Credit Card ("Axis Ace", Limit ₹50,000, Current Due ₹2,000 -> stored as -₹2,000)
+    await page.getByRole('button', { name: 'Add Account' }).click();
+    const cardForm2 = page.locator('form').filter({ hasText: 'Note / Tag' });
+    await cardForm2.locator('select').first().selectOption('credit_card');
+    await cardForm2.getByPlaceholder(/HDFC Regalia/i).fill('Axis Ace');
+    await cardForm2.locator('input[step="0.01"]').first().fill('2000');
+    await cardForm2.getByPlaceholder('e.g. 150000').fill('50000');
+    await cardForm2.getByPlaceholder('e.g. 4821').fill('9012');
+    await cardForm2.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText('Axis Ace').first()).toBeVisible();
+
+    // 4. Log ₹5,000 expense on HDFC Regalia -> verify live Card Used preview (no misleading "Low" badge!)
+    await page.getByRole('button', { name: /New Entry/i }).click();
+    const txForm = page.locator('form').filter({ hasText: /Add Transaction/i });
+    await txForm.getByPlaceholder('0.00 or 90+58').fill('5000');
+    await txForm.locator('select').first().selectOption('HDFC Regalia');
+    await expect(txForm.getByText(/Card Used:/i)).toBeVisible();
+    await expect(txForm.getByText('Avail ₹95.0k (5%)')).toBeVisible();
+    await expect(txForm.getByText('Low', { exact: true })).toHaveCount(0);
+    await txForm.getByRole('button', { name: 'Add Transaction' }).click();
+    await expect(txForm).toBeHidden();
+
+    // 5. Filter to Cards -> verify KPIs & unfold HDFC Regalia bento card
+    await page.getByRole('button', { name: 'Cards', exact: true }).click();
+    await page.waitForTimeout(200);
+    await expect(page.getByText(/Card Dues \(2\)/i)).toBeVisible();
+    await page.getByRole('button', { name: /HDFC Regalia/i }).first().click();
+    await page.waitForTimeout(250);
+    await expect(page.getByText(/Outstanding Due/i)).toBeVisible();
+    await expect(page.getByText('5% used', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Available:/i)).toBeVisible();
+    await page.screenshot({ path: 'test-results/finance-credit-cards.png' });
+
+    // 6. Check mobile 390x844 overflow on Accounts Cards + Pay Bill modal
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(200);
+    const mobileOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth
+    );
+    expect(mobileOverflow, 'Credit cards mobile docOverflow').toBeLessThanOrEqual(2);
+
+    await page.getByRole('button', { name: 'Pay Bill' }).click();
+    const payModal = page.getByRole('dialog', { name: /Pay HDFC Regalia Bill/i });
+    await expect(payModal).toBeVisible();
+    await expect(payModal.getByText(/zero double-counting/i)).toBeVisible();
+    await page.screenshot({ path: 'test-results/finance-credit-cards-mobile.png' });
+
+    // 7. Pay & Clear Card in full -> returns to ₹0 Clear, HDFC Bank drops from ₹50,000 to ₹45,000
+    await payModal.getByRole('button', { name: /Pay & Clear Card/i }).click();
+    await expect(payModal).toBeHidden();
+    await page.waitForTimeout(250);
+    await expect(page.getByText(/₹0 Clear/i).first()).toBeVisible();
+
+    await page.getByRole('button', { name: 'All', exact: true }).click();
+    await page.waitForTimeout(200);
+    const bankBtn = page.getByRole('button', { name: /HDFC Bank/i }).filter({ hasText: '45,000' }).first();
+    await expect(bankBtn).toBeVisible();
 
     expect(cspViolations).toEqual([]);
     expect(errors).toEqual([]);

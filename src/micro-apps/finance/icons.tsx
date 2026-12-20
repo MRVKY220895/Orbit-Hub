@@ -211,6 +211,17 @@ export function getAccountBadge(
   if (lower.includes('airtel')) {
     return { icon: <Smartphone className={size} />, code: 'AIRTEL', color: '#F43F5E', bg: 'rgba(244, 63, 94, 0.16)' };
   }
+  if (
+    lower.includes('credit') ||
+    lower.includes('rupay') ||
+    lower.includes('visa') ||
+    lower.includes('mastercard') ||
+    lower.includes('amex') ||
+    /\bcc\b/.test(lower) ||
+    (lower.includes('card') && !lower.includes('debit'))
+  ) {
+    return { icon: <CreditCard className={size} />, code: 'CARD', color: '#06B6D4', bg: 'rgba(6, 182, 212, 0.16)' };
+  }
   if (lower.includes('emergency')) {
     return { icon: <Shield className={size} />, code: 'KOTAK', color: '#10B981', bg: 'rgba(16, 185, 129, 0.16)' };
   }

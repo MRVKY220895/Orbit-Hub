@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { computeEnvelopeMonthStatus, createDefaultPaydayPlan, getMonthKey } from '../../store';
+import { summarizeCreditCards } from '../../creditCardEngine';
 import type { ComputedAccount } from '../../store';
-import type { AccountMeta, BudgetEnvelopeItem, CustomIconConfig, PaydayPlan, Transaction } from '../../types';
+import type { AccountMeta, BudgetEnvelopeItem, CreditCardNetwork, CustomIconConfig, PaydayPlan, Transaction } from '../../types';
 
 export interface AccountsViewProps {
   accounts: ComputedAccount[];
@@ -17,6 +18,8 @@ export interface AccountsViewProps {
   onAddAccount: (acc: AccountMeta) => void;
   onUpdateOpeningBalance: (name: string, openingBalance: number) => void;
   onUpdateAccountNote: (name: string, note: string) => void;
+  onUpdateAccountMeta?: (name: string, patch: Partial<AccountMeta>) => void;
+  onPayCreditCard?: (fromAccount: string, cardName: string, amount: number, dateStr: string, notes: string) => void;
   onQuickTransfer: () => void;
   onSelectAccount: (accountName: string) => void;
   onOpenCategoryLedger: (account: string, category: string) => void;
@@ -27,7 +30,7 @@ export interface AccountsViewProps {
   onLogSalaryIncome: (account: string, amount: number, contributorName: string) => void;
 }
 
-export function useAccountsView({ accounts, allTransactions, categories, subCategoriesMap = {}, paydayPlan: incomingPlan, activeMonth, customAccountIcons, customCategoryIcons, openPaydaySignal = 0, onOpenPaydayInBills, onAddAccount, onUpdateOpeningBalance, onUpdateAccountNote, onQuickTransfer, onSelectAccount, onOpenCategoryLedger, onCustomizeAccountIcon, onSavePaydayPlan, onExecutePaydayTransfer, onExecuteDirectPayout, onLogSalaryIncome }: AccountsViewProps) {
+export function useAccountsView({ accounts, allTransactions, categories, subCategoriesMap = {}, paydayPlan: incomingPlan, activeMonth, customAccountIcons, customCategoryIcons, openPaydaySignal = 0, onOpenPaydayInBills, onAddAccount, onUpdateOpeningBalance, onUpdateAccountNote, onUpdateAccountMeta, onPayCreditCard, onQuickTransfer, onSelectAccount, onOpenCategoryLedger, onCustomizeAccountIcon, onSavePaydayPlan, onExecutePaydayTransfer, onExecuteDirectPayout, onLogSalaryIncome }: AccountsViewProps) {
   const plan = incomingPlan || createDefaultPaydayPlan();
   const [paydayOpen, setPaydayOpen] = useState(false);
   const [groupFilter, setGroupFilter] = useState<'all' | AccountMeta['group']>('all');
@@ -39,6 +42,20 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
   const [newGroup, setNewGroup] = useState<AccountMeta['group']>('bank');
   const [newOpening, setNewOpening] = useState('0');
   const [newNote, setNewNote] = useState('');
+  const [newCreditLimit, setNewCreditLimit] = useState('');
+  const [newStatementDay, setNewStatementDay] = useState('');
+  const [newDueDay, setNewDueDay] = useState('');
+  const [newLast4, setNewLast4] = useState('');
+  const [newNetwork, setNewNetwork] = useState<CreditCardNetwork>('Visa');
+  const [payingCard, setPayingCard] = useState<ComputedAccount | null>(null);
+  const [editingCardAcc, setEditingCardAcc] = useState<string | null>(null);
+  const [cardDraft, setCardDraft] = useState<{
+    creditLimit: string;
+    statementDay: string;
+    dueDay: string;
+    last4: string;
+    network: CreditCardNetwork;
+  }>({ creditLimit: '', statementDay: '', dueDay: '', last4: '', network: 'Visa' });
 
   // Quick Add Category Bucket form
   const [addingBucketForAccount, setAddingBucketForAccount] = useState<string | null>(null);
@@ -159,8 +176,11 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
 
   const totalBalance = accounts.reduce((s, a) => s + a.balance, 0);
   const savingsTotal = accounts.filter((a) => a.group === 'savings').reduce((s, a) => s + a.balance, 0);
-  const liquidTotal = totalBalance - savingsTotal;
+  const liquidTotal = accounts
+    .filter((a) => a.group === 'bank' || a.group === 'wallet')
+    .reduce((s, a) => s + a.balance, 0);
   const positiveTotal = accounts.reduce((s, a) => s + Math.max(0, a.balance), 0);
+  const creditSummary = useMemo(() => summarizeCreditCards(accounts), [accounts]);
 
   // Enriched accumulated category buckets per account + monthly inflow/outflow + latest transaction
   const accountInsights = useMemo(() => {
@@ -247,23 +267,65 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim()) return;
+    const isCard = newGroup === 'credit_card';
+    // For Credit Cards, users enter positive "Current Due" and we store openingBalance as negative (-due)!
+    const rawOpening = parseFloat(newOpening) || 0;
+    const openingBalance = isCard ? (rawOpening > 0 ? -Math.abs(rawOpening) : rawOpening) : rawOpening;
+    const stmt = parseInt(newStatementDay, 10);
+    const due = parseInt(newDueDay, 10);
     onAddAccount({
       name: newName.trim(),
       group: newGroup,
-      openingBalance: parseFloat(newOpening) || 0,
+      openingBalance,
       note: newNote.trim() || undefined,
-      color: '#10B981',
+      color: isCard ? '#06B6D4' : '#10B981',
+      creditLimit: isCard ? Math.max(0, parseFloat(newCreditLimit) || 0) : undefined,
+      statementDay: isCard && stmt >= 1 && stmt <= 31 ? stmt : undefined,
+      dueDay: isCard && due >= 1 && due <= 31 ? due : undefined,
+      last4: isCard && newLast4.trim() ? newLast4.replace(/\D/g, '').slice(-4) : undefined,
+      network: isCard ? newNetwork : undefined,
       updatedAt: new Date().toISOString(),
     });
     setNewName('');
     setNewOpening('0');
     setNewNote('');
+    setNewCreditLimit('');
+    setNewStatementDay('');
+    setNewDueDay('');
+    setNewLast4('');
     setShowAdd(false);
   };
 
+  const startEditCard = (acc: ComputedAccount) => {
+    setEditingCardAcc(acc.name);
+    setCardDraft({
+      creditLimit: acc.creditLimit ? String(acc.creditLimit) : '',
+      statementDay: acc.statementDay ? String(acc.statementDay) : '',
+      dueDay: acc.dueDay ? String(acc.dueDay) : '',
+      last4: acc.last4 || '',
+      network: acc.network || 'Visa',
+    });
+  };
+
+  const saveEditCard = (accName: string) => {
+    if (!onUpdateAccountMeta) return;
+    const stmt = parseInt(cardDraft.statementDay, 10);
+    const due = parseInt(cardDraft.dueDay, 10);
+    onUpdateAccountMeta(accName, {
+      creditLimit: Math.max(0, parseFloat(cardDraft.creditLimit) || 0),
+      statementDay: stmt >= 1 && stmt <= 31 ? stmt : undefined,
+      dueDay: due >= 1 && due <= 31 ? due : undefined,
+      last4: cardDraft.last4.replace(/\D/g, '').slice(-4) || undefined,
+      network: cardDraft.network,
+    });
+    setEditingCardAcc(null);
+  };
+
   const handleApplyReconcile = (acc: ComputedAccount) => {
-    const target = parseFloat(actualBalInput);
-    if (Number.isNaN(target)) return;
+    const rawTarget = parseFloat(actualBalInput);
+    if (Number.isNaN(rawTarget)) return;
+    // For Credit Cards, entering positive actual due (e.g. 12000) maps cleanly to -12000!
+    const target = acc.group === 'credit_card' ? -Math.abs(rawTarget) : rawTarget;
     const diff = target - acc.balance;
     const nextOpening = Math.round(((acc.openingBalance || 0) + diff) * 100) / 100;
     onUpdateOpeningBalance(acc.name, nextOpening);
@@ -281,10 +343,13 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
     bucketEditDraft,
     bucketLabel,
     bucketSubCategory,
+    cardDraft,
     categories,
+    creditSummary,
     customAccountIcons,
     customCategoryIcons,
     editingBucketId,
+    editingCardAcc,
     editingNoteAcc,
     expandedTableRows,
     filteredAccounts,
@@ -298,10 +363,15 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
     handleToggleBucketRollover,
     liquidTotal,
     microChartMode,
+    newCreditLimit,
+    newDueDay,
     newGroup,
+    newLast4,
     newName,
+    newNetwork,
     newNote,
     newOpening,
+    newStatementDay,
     noteInput,
     onAddAccount,
     onCustomizeAccountIcon,
@@ -310,16 +380,20 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
     onLogSalaryIncome,
     onOpenCategoryLedger,
     onOpenPaydayInBills,
+    onPayCreditCard,
     onQuickTransfer,
     onSavePaydayPlan,
     onSelectAccount,
+    onUpdateAccountMeta,
     onUpdateAccountNote,
     onUpdateOpeningBalance,
     paydayOpen,
+    payingCard,
     plan,
     positiveTotal,
     reconcilingAcc,
     saveEditBucket,
+    saveEditCard,
     savingsTotal,
     selectedBentoAcc,
     setActualBalInput,
@@ -329,17 +403,25 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
     setBucketEditDraft,
     setBucketLabel,
     setBucketSubCategory,
+    setCardDraft,
     setEditingBucketId,
+    setEditingCardAcc,
     setEditingNoteAcc,
     setExpandedTableRows,
     setGroupFilter,
     setMicroChartMode,
+    setNewCreditLimit,
+    setNewDueDay,
     setNewGroup,
+    setNewLast4,
     setNewName,
+    setNewNetwork,
     setNewNote,
     setNewOpening,
+    setNewStatementDay,
     setNoteInput,
     setPaydayOpen,
+    setPayingCard,
     setReconcilingAcc,
     setSelectedBentoAcc,
     setShowAdd,
@@ -349,6 +431,7 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
     showAdd,
     showTileBucketsGlobal,
     startEditBucket,
+    startEditCard,
     subCategoriesMap,
     tileBucketOverrides,
     totalBalance,
