@@ -24,6 +24,7 @@ import {
   PanelLeftClose,
   MoreHorizontal,
   Settings,
+  Cpu,
 } from 'lucide-react';
 import { MobileSheet } from './MobileSheet';
 import { MICRO_APPS } from '../core/registry';
@@ -292,11 +293,23 @@ export const AppShell: React.FC<AppShellProps> = ({
 
           <button
             onClick={onToggleTheme}
-            title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            className="hidden sm:inline-flex p-1.5 rounded-lg border border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-amber-500/40 transition cursor-pointer"
+            title={
+              theme === 'dark'
+                ? 'Switch to Light Mode'
+                : theme === 'light'
+                ? 'Switch to JARVIS HUD Theme'
+                : 'Switch to Dark Mode'
+            }
+            className="hidden sm:inline-flex p-1.5 rounded-lg border border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-cyan-400/45 transition cursor-pointer"
             aria-label="Toggle Theme"
           >
-            {theme === 'dark' ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-indigo-500" />}
+            {theme === 'dark' ? (
+              <Sun className="w-3.5 h-3.5 text-amber-400" />
+            ) : theme === 'light' ? (
+              <Cpu className="w-3.5 h-3.5 text-cyan-500" />
+            ) : (
+              <Moon className="w-3.5 h-3.5 text-cyan-300" />
+            )}
           </button>
 
           {/* Cloud Sync — Compact Green Cloud Icon with Online Corner Dot on Mobile */}
@@ -630,10 +643,18 @@ export const AppShell: React.FC<AppShellProps> = ({
                 className="orbit-tap w-full min-h-[48px] px-3.5 rounded-2xl bg-orbit-bg border border-white/8 flex items-center justify-between text-xs font-semibold text-slate-200 cursor-pointer"
               >
                 <span className="inline-flex items-center gap-2.5">
-                  {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-400" />}
+                  {theme === 'dark' ? (
+                    <Sun className="w-4 h-4 text-amber-400" />
+                  ) : theme === 'light' ? (
+                    <Cpu className="w-4 h-4 text-cyan-500" />
+                  ) : (
+                    <Moon className="w-4 h-4 text-cyan-300" />
+                  )}
                   Appearance
                 </span>
-                <span className="text-emerald-400 font-bold">{theme === 'dark' ? 'Dark' : 'Light'}</span>
+                <span className="text-emerald-400 font-bold">
+                  {theme === 'dark' ? 'Dark' : theme === 'light' ? 'Light' : 'JARVIS HUD'}
+                </span>
               </button>
 
               <button

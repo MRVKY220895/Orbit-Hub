@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, Camera, Sun, Moon, Type, Volume2, Upload, Trash2, Home, ArrowUp, ArrowDown, RotateCcw, Layers, Info, Coffee, ExternalLink, ShieldCheck, Sparkles } from 'lucide-react';
+import { X, Camera, Sun, Moon, Type, Volume2, Upload, Trash2, Home, ArrowUp, ArrowDown, RotateCcw, Layers, Info, Coffee, ExternalLink, ShieldCheck, Sparkles, Cpu } from 'lucide-react';
 import { OrbisSettingsTab } from './OrbisSettingsTab';
 import { APP_VERSION } from '../core/version';
 import { loadSetting, saveSetting } from '../core/db';
@@ -31,6 +31,7 @@ interface AppSettingsModalProps {
   textSize: TextSizeMode;
   onClose: () => void;
   onToggleTheme: () => void;
+  onSetTheme?: (mode: ThemeMode) => void;
   onChangeFontStyle: (mode: FontStyleMode) => void;
   onChangeTextSize: (size: TextSizeMode) => void;
   onUpdateProfilePhoto: (dataUrl: string | undefined) => Promise<void>;
@@ -73,6 +74,7 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
   textSize,
   onClose,
   onToggleTheme,
+  onSetTheme,
   onChangeFontStyle,
   onChangeTextSize,
   onUpdateProfilePhoto,
@@ -273,31 +275,42 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
             </div>
           )}
 
-          {/* Theme */}
+          {/* Theme (Dark / Light / JARVIS HUD) */}
           <div className="space-y-2">
             <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Theme</div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
-                onClick={() => theme !== 'dark' && onToggleTheme()}
-                className={`flex items-center justify-center gap-2 py-2.5 rounded-xl border text-xs font-bold transition ${
+                onClick={() => (onSetTheme ? onSetTheme('dark') : theme !== 'dark' && onToggleTheme())}
+                className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl border text-xs font-bold transition cursor-pointer ${
                   theme === 'dark'
                     ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
                     : 'bg-orbit-bg border-white/8 text-slate-400'
                 }`}
               >
-                <Moon className="w-4 h-4" /> Dark Mode
+                <Moon className="w-3.5 h-3.5" /> Dark
               </button>
               <button
                 type="button"
-                onClick={() => theme !== 'light' && onToggleTheme()}
-                className={`flex items-center justify-center gap-2 py-2.5 rounded-xl border text-xs font-bold transition ${
+                onClick={() => (onSetTheme ? onSetTheme('light') : theme !== 'light' && onToggleTheme())}
+                className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl border text-xs font-bold transition cursor-pointer ${
                   theme === 'light'
                     ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
                     : 'bg-orbit-bg border-white/8 text-slate-400'
                 }`}
               >
-                <Sun className="w-4 h-4" /> Light Mode
+                <Sun className="w-3.5 h-3.5" /> Light
+              </button>
+              <button
+                type="button"
+                onClick={() => (onSetTheme ? onSetTheme('jarvis') : theme !== 'jarvis' && onToggleTheme())}
+                className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                  theme === 'jarvis'
+                    ? 'bg-cyan-500/18 border-cyan-400/55 text-cyan-300'
+                    : 'bg-orbit-bg border-white/8 text-slate-400'
+                }`}
+              >
+                <Cpu className="w-3.5 h-3.5" /> JARVIS
               </button>
             </div>
           </div>

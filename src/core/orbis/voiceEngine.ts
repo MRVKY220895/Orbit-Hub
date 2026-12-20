@@ -2,6 +2,7 @@
  * Browser Speech Recognition (voice input + optional "Hey Orbis" wake listener)
  * and OS-native Speech Synthesis (local TTS with selectable voices, rate & pitch).
  */
+import { setSimulatedSpeakingEnergy, stopGeminiAudio } from './geminiTts';
 
 interface SpeechRecognitionAlt {
   transcript: string;
@@ -375,16 +376,28 @@ export function speakOrbisText(
       voices.find((v) => /^en/i.test(v.lang));
     if (preferred) utter.voice = preferred;
 
-    utter.onstart = () => onStateChange?.(true);
-    utter.onend = () => onStateChange?.(false);
-    utter.onerror = () => onStateChange?.(false);
+    utter.onstart = () => {
+      setSimulatedSpeakingEnergy(true);
+      onStateChange?.(true);
+    };
+    utter.onend = () => {
+      setSimulatedSpeakingEnergy(false);
+      onStateChange?.(false);
+    };
+    utter.onerror = () => {
+      setSimulatedSpeakingEnergy(false);
+      onStateChange?.(false);
+    };
     window.speechSynthesis.speak(utter);
   } catch {
+    setSimulatedSpeakingEnergy(false);
     onStateChange?.(false);
   }
 }
 
 export function stopOrbisSpeech(): void {
+  stopGeminiAudio();
+  setSimulatedSpeakingEnergy(false);
   if (!isVoiceOutputSupported()) return;
   try {
     window.speechSynthesis.cancel();

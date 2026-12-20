@@ -30,6 +30,16 @@
     --orbit-muted: #475569;
   }
 
+  /* Stark-inspired JARVIS holographic HUD theme */
+  html.jarvis {
+    --orbit-bg: #020813;
+    --orbit-sidebar: #040E1F;
+    --orbit-card: #061326;
+    --orbit-border: rgba(34, 211, 238, 0.22);
+    --orbit-text: #E0F2FE;
+    --orbit-muted: #7DD3FC;
+  }
+
   html[data-font='jakarta'] {
     --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     --font-heading: 'Plus Jakarta Sans', sans-serif;
@@ -669,4 +679,60 @@ html.light .orbit-walkthrough-subglass {
   .orbis-eq-bar {
     animation: none !important;
   }
+}
+
+/* Global Stark-inspired JARVIS holographic HUD theme */
+html.jarvis body {
+  background-color: #020813;
+  background-image:
+    radial-gradient(circle at 82% 8%, rgba(34, 211, 238, 0.09), transparent 38%),
+    linear-gradient(rgba(34, 211, 238, 0.032) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(34, 211, 238, 0.032) 1px, transparent 1px);
+  background-size: 100% 100%, 42px 42px, 42px 42px;
+  color: #E0F2FE;
+}
+html.jarvis .orbit-bezel {
+  background: rgba(34, 211, 238, 0.05);
+  box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.26), 0 0 26px rgba(6, 182, 212, 0.10);
+}
+html.jarvis .orbit-bezel-inner {
+  background: linear-gradient(145deg, rgba(6, 20, 40, 0.94), rgba(3, 12, 26, 0.96)) !important;
+  box-shadow: inset 0 1px 0 rgba(34, 211, 238, 0.24);
+}
+html.jarvis .bg-orbit-card {
+  background-color: rgba(6, 19, 38, 0.92);
+  border-color: rgba(34, 211, 238, 0.22) !important;
+}
+html.jarvis .bg-orbit-sidebar {
+  background-color: rgba(4, 14, 31, 0.94);
+  border-color: rgba(34, 211, 238, 0.18) !important;
+}
+html.jarvis header {
+  box-shadow: 0 1px 0 rgba(34, 211, 238, 0.20), 0 4px 20px rgba(6, 182, 212, 0.08);
+}
+html.jarvis .text-emerald-300,
+html.jarvis .text-emerald-400 {
+  color: #22D3EE !important;
+}
+html.jarvis .border-emerald-500\/30,
+html.jarvis .border-emerald-500\/35,
+html.jarvis .border-emerald-500\/40,
+html.jarvis .border-emerald-500\/45,
+html.jarvis .hover\:border-emerald-500\/50:hover {
+  border-color: rgba(34, 211, 238, 0.48) !important;
+}
+html.jarvis .bg-emerald-500 {
+  background-color: #06B6D4 !important;
+}
+html.jarvis .bg-emerald-500\/10,
+html.jarvis .bg-emerald-500\/12,
+html.jarvis .bg-emerald-500\/15,
+html.jarvis .bg-emerald-500\/18 {
+  background-color: rgba(34, 211, 238, 0.12) !important;
+}
+html.jarvis .text-amber-300 {
+  color: #FCD34D !important;
+}
+html.jarvis .font-mono-num {
+  letter-spacing: 0.025em;
 }

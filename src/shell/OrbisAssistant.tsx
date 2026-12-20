@@ -13,6 +13,8 @@ import {
   Volume2,
   VolumeX,
   Sun,
+  MessageSquare,
+  AudioWaveform,
 } from 'lucide-react';
 import { parseOrbisInput, todayIso } from '../core/orbis/parser';
 import {
@@ -39,6 +41,7 @@ import {
   loadOrbisAiConfig,
   subscribeOrbisAiConfig,
 } from '../core/orbis/geminiEngine';
+import { speakWithGeminiTts } from '../core/orbis/geminiTts';
 import {
   isVoiceInputSupported,
   isVoiceOutputSupported,
@@ -59,13 +62,15 @@ import type {
   OrbisChatMessage,
   OrbisTransactionAction,
 } from '../core/orbis/types';
-import type { UserProfile } from '../core/types';
+import type { UserProfile, ThemeMode } from '../core/types';
 import type { TransactionType } from '../micro-apps/finance/types';
 import { OrbisCoreOrb, type OrbisOrbMode } from './OrbisCoreOrb';
+import { OrbisVoiceStage } from './OrbisVoiceStage';
 
 interface OrbisAssistantProps {
   isOpen: boolean;
   profile: UserProfile | null;
+  theme?: ThemeMode;
   syncVersion: number;
   autoListenNonce?: number;
   pendingVoiceCommand?: string | null;
@@ -98,6 +103,7 @@ const makeMsgId = (prefix: string) =>
 export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
   isOpen,
   profile,
+  theme = 'dark',
   syncVersion,
   autoListenNonce = 0,
   pendingVoiceCommand = null,
@@ -122,6 +128,10 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const [speaking, setSpeaking] = useState(false);
   const [voicePrefs, setVoicePrefs] = useState<OrbisVoicePrefs>(() => loadOrbisVoicePrefs());
+  const [displayMode, setDisplayMode] = useState<'chat' | 'orb'>(() =>
+    theme === 'jarvis' ? 'orb' : 'chat'
+  );
+  const [lastCaption, setLastCaption] = useState('');
 
   const voiceSupported = isVoiceInputSupported();
   const ttsSupported = isVoiceOutputSupported();
@@ -203,6 +213,7 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
     const freshVoice = loadOrbisVoicePrefs();
     setVoicePrefs(freshVoice);
     setAiCfg(loadOrbisAiConfig());
+    if (theme === 'jarvis') setDisplayMode('orb');
     refreshContext().catch(() => {});
     playOrbisCue('wake', freshVoice.soundCues);
     const t = window.setTimeout(() => inputRef.current?.focus(), 80);
@@ -229,10 +240,23 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
 
   const maybeSpeak = useCallback(
     (text: string) => {
-      if (!voicePrefs.speakReplies || !ttsSupported) return;
-      speakOrbisText(text, setSpeaking, voicePrefs);
+      setLastCaption(text);
+      if (!voicePrefs.speakReplies) return;
+      if (aiCfg.useGeminiVoice && aiCfg.geminiApiKey.trim()) {
+        speakWithGeminiTts({
+          text,
+          apiKey: aiCfg.geminiApiKey,
+          voiceName: aiCfg.geminiVoiceName,
+          ttsModel: aiCfg.geminiTtsModel,
+          onStateChange: setSpeaking,
+        }).catch(() => {
+          if (ttsSupported) speakOrbisText(text, setSpeaking, voicePrefs);
+        });
+        return;
+      }
+      if (ttsSupported) speakOrbisText(text, setSpeaking, voicePrefs);
     },
-    [ttsSupported, voicePrefs]
+    [aiCfg, ttsSupported, voicePrefs]
   );
 
   const handleSend = useCallback(
@@ -301,6 +325,8 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
               createdAt: new Date().toISOString(),
             },
           ]);
+          // Show editable preview cards automatically even when in Voice Stage mode
+          setDisplayMode('chat');
           playOrbisCue('reply', voicePrefs.soundCues);
           maybeSpeak('Ready for your confirmation.');
           return;
@@ -391,6 +417,7 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
       return;
     }
     playOrbisCue('listen', voicePrefs.soundCues);
+    setDisplayMode('orb');
     setListening(true);
     setInterimText('Listening...');
     voiceRef.current = startVoiceCapture({
@@ -587,6 +614,20 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setDisplayMode((m) => (m === 'orb' ? 'chat' : 'orb'))}
+              aria-label={displayMode === 'orb' ? 'Switch to Chat View' : 'Switch to Voice Orb View'}
+              title={displayMode === 'orb' ? 'Show text chat' : 'Show voice animation stage'}
+              className={`orbit-tap px-2 h-8 rounded-xl border inline-flex items-center gap-1 text-[10.5px] font-bold cursor-pointer ${
+                displayMode === 'orb'
+                  ? 'border-cyan-400/50 bg-cyan-500/18 text-cyan-300'
+                  : 'border-white/10 bg-white/[0.04] text-slate-300 hover:text-cyan-300'
+              }`}
+            >
+              {displayMode === 'orb' ? <MessageSquare className="w-3.5 h-3.5" /> : <AudioWaveform className="w-3.5 h-3.5" />}
+              <span className="hidden sm:inline">{displayMode === 'orb' ? 'Chat' : 'Orb'}</span>
+            </button>
             {ttsSupported && (
               <button
                 type="button"
@@ -646,7 +687,43 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
           </div>
         </div>
 
-        {/* Chat Stream */}
+        {/* Main Body: Audio-Reactive Voice Stage OR Minimal Chat Stream */}
+        {displayMode === 'orb' ? (
+          <OrbisVoiceStage
+            theme={theme}
+            mode={
+              busy || neural.phase === 'downloading' || neural.phase === 'generating'
+                ? 'thinking'
+                : listening
+                ? 'listening'
+                : speaking
+                ? 'speaking'
+                : 'idle'
+            }
+            statusLabel={
+              listening
+                ? 'Listening...'
+                : speaking
+                ? aiCfg.useGeminiVoice && aiCfg.geminiApiKey.trim()
+                  ? `Speaking · ${aiCfg.geminiVoiceName || 'Charon'}`
+                  : 'Speaking'
+                : busy
+                ? 'Processing'
+                : theme === 'jarvis'
+                ? 'Awaiting Command'
+                : 'Tap Orb to Speak'
+            }
+            caption={listening ? interimText : lastCaption}
+            onOrbClick={() => {
+              if (speaking) {
+                stopOrbisSpeech();
+                setSpeaking(false);
+              } else {
+                toggleVoiceListen();
+              }
+            }}
+          />
+        ) : (
         <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-5 space-y-3 min-h-[280px]">
           {messages.length === 0 && (
             <div className="py-6 text-center space-y-4">
@@ -932,6 +1009,7 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
             </div>
           )}
         </div>
+        )}
 
         {/* Composer */}
         <form

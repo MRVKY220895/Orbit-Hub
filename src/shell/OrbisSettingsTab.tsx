@@ -24,6 +24,13 @@ import {
   testGeminiConnection,
 } from '../core/orbis/geminiEngine';
 import {
+  DEFAULT_GEMINI_TTS_MODEL,
+  DEFAULT_GEMINI_VOICE,
+  GEMINI_TTS_MODELS,
+  GEMINI_VOICES,
+  speakWithGeminiTts,
+} from '../core/orbis/geminiTts';
+import {
   getNeuralStatus,
   loadNeuralModel,
   NEURAL_MODELS,
@@ -80,6 +87,7 @@ export const OrbisSettingsTab: React.FC<OrbisSettingsTabProps> = ({
     kind: 'idle',
     msg: '',
   });
+  const [ttsPreviewMsg, setTtsPreviewMsg] = useState('');
   const [geminiModels, setGeminiModels] = useState(GEMINI_MODELS);
   const [aliasCount, setAliasCount] = useState(0);
 
@@ -363,6 +371,80 @@ export const OrbisSettingsTab: React.FC<OrbisSettingsTabProps> = ({
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
                 Stored only on this device. When Gemini mode is active, prompts and a non-Vault summary are sent to Google Gemini. Personal Vault is never included.
               </p>
+
+              {/* Real Gemini Native Neural Voice (TTS) */}
+              <div className="p-2.5 rounded-lg border border-indigo-400/25 bg-indigo-500/6 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold text-indigo-200">
+                    Use Real Gemini Voice (Neural TTS)
+                  </span>
+                  <button
+                    type="button"
+                    aria-pressed={Boolean(aiCfg.useGeminiVoice)}
+                    onClick={() => updateAi({ useGeminiVoice: !aiCfg.useGeminiVoice })}
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border cursor-pointer ${
+                      aiCfg.useGeminiVoice
+                        ? 'border-indigo-400/60 bg-indigo-500/25 text-indigo-200'
+                        : 'border-white/10 bg-white/5 text-slate-400'
+                    }`}
+                  >
+                    {aiCfg.useGeminiVoice ? 'ON' : 'OFF'}
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <select
+                    aria-label="Gemini voice"
+                    value={aiCfg.geminiVoiceName || DEFAULT_GEMINI_VOICE}
+                    onChange={(e) => updateAi({ geminiVoiceName: e.target.value })}
+                    className="flex-1 min-w-[130px] px-2 py-1 rounded-lg bg-orbit-card border border-white/12 text-[11px] text-white"
+                  >
+                    {GEMINI_VOICES.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.label} — {v.note}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Gemini TTS model"
+                    value={aiCfg.geminiTtsModel || DEFAULT_GEMINI_TTS_MODEL}
+                    onChange={(e) => updateAi({ geminiTtsModel: e.target.value })}
+                    className="flex-1 min-w-[140px] px-2 py-1 rounded-lg bg-orbit-card border border-white/12 text-[11px] text-white"
+                  >
+                    {GEMINI_TTS_MODELS.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.label}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!aiCfg.geminiApiKey.trim()) {
+                        setTtsPreviewMsg('Add your Gemini API key above first.');
+                        return;
+                      }
+                      setTtsPreviewMsg('Generating voice sample...');
+                      try {
+                        await speakWithGeminiTts({
+                          text: 'All systems online. I am Orbis, ready whenever you need me.',
+                          apiKey: aiCfg.geminiApiKey,
+                          voiceName: aiCfg.geminiVoiceName,
+                          ttsModel: aiCfg.geminiTtsModel,
+                        });
+                        setTtsPreviewMsg('Playing real Gemini voice!');
+                      } catch (err) {
+                        setTtsPreviewMsg(err instanceof Error ? err.message : 'TTS preview failed.');
+                      }
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-indigo-500/25 border border-indigo-400/40 text-indigo-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Play className="w-2.5 h-2.5" /> Hear
+                  </button>
+                </div>
+                {ttsPreviewMsg && (
+                  <p className="text-[10px] text-slate-300">{ttsPreviewMsg}</p>
+                )}
+              </div>
             </div>
 
             <div className="h-px bg-white/8" />

@@ -1,4 +1,5 @@
 import type { OrbisAiConfig } from './types';
+import { DEFAULT_GEMINI_TTS_MODEL, DEFAULT_GEMINI_VOICE } from './geminiTts';
 
 export const AI_CONFIG_KEY = 'orbisAiConfig_v1';
 
@@ -19,6 +20,9 @@ const DEFAULT_AI_CONFIG: OrbisAiConfig = {
   provider: 'core',
   geminiApiKey: '',
   geminiModel: DEFAULT_GEMINI_MODEL,
+  useGeminiVoice: false,
+  geminiVoiceName: DEFAULT_GEMINI_VOICE,
+  geminiTtsModel: DEFAULT_GEMINI_TTS_MODEL,
 };
 
 const listeners = new Set<(cfg: OrbisAiConfig) => void>();
@@ -39,6 +43,15 @@ export function loadOrbisAiConfig(): OrbisAiConfig {
       provider: validProvider,
       geminiApiKey: typeof parsed.geminiApiKey === 'string' ? parsed.geminiApiKey.trim() : '',
       geminiModel,
+      useGeminiVoice: Boolean(parsed.useGeminiVoice),
+      geminiVoiceName:
+        typeof parsed.geminiVoiceName === 'string' && parsed.geminiVoiceName.trim()
+          ? parsed.geminiVoiceName.trim()
+          : DEFAULT_GEMINI_VOICE,
+      geminiTtsModel:
+        typeof parsed.geminiTtsModel === 'string' && parsed.geminiTtsModel.trim()
+          ? parsed.geminiTtsModel.trim()
+          : DEFAULT_GEMINI_TTS_MODEL,
     };
   } catch {
     return { ...DEFAULT_AI_CONFIG };
@@ -50,6 +63,9 @@ export function saveOrbisAiConfig(next: OrbisAiConfig): void {
     provider: next.provider,
     geminiApiKey: next.geminiApiKey.trim(),
     geminiModel: next.geminiModel,
+    useGeminiVoice: Boolean(next.useGeminiVoice),
+    geminiVoiceName: next.geminiVoiceName || DEFAULT_GEMINI_VOICE,
+    geminiTtsModel: next.geminiTtsModel || DEFAULT_GEMINI_TTS_MODEL,
   };
   try {
     localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(clean));

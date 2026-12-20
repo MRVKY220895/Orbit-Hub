@@ -14,6 +14,7 @@ import {
 } from '../conversation';
 import { extractWakeCommand } from '../voiceEngine';
 import { askGeminiOrbis, GEMINI_MODELS } from '../geminiEngine';
+import { GEMINI_VOICES, sampleOrbisAudio, setSimulatedSpeakingEnergy } from '../geminiTts';
 import type { FinanceDatabase } from '../../../micro-apps/finance/types';
 import type { TasksDatabase } from '../../../micro-apps/tasks/types';
 import type { HabitsDatabase } from '../../../micro-apps/habits/types';
@@ -388,5 +389,17 @@ describe('ORBIS Local AI parser & query engine', () => {
         geminiModel: 'gemini-3.5-flash-lite',
       })
     ).rejects.toThrow(/No Gemini API key/i);
+  });
+
+  it('produces reactive audio band energy values for the JARVIS/Aurora visualizer', () => {
+    expect(GEMINI_VOICES.map((v) => v.id)).toContain('Charon');
+    const idleBands = new Float32Array(32);
+    const idleEnergy = sampleOrbisAudio(idleBands, false);
+    setSimulatedSpeakingEnergy(true);
+    const speakBands = new Float32Array(32);
+    const speakEnergy = sampleOrbisAudio(speakBands, false);
+    setSimulatedSpeakingEnergy(false);
+    expect(idleEnergy).toBeLessThan(0.2);
+    expect(speakEnergy).toBeGreaterThan(idleEnergy);
   });
 });

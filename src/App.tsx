@@ -122,13 +122,18 @@ export default function App() {
 
   useEffect(() => {
     const root = document.documentElement;
-    root.classList.remove('dark', 'light');
+    root.classList.remove('dark', 'light', 'jarvis');
     root.classList.add(theme);
     root.classList.toggle('privacy-blur', privacyBlur);
     root.setAttribute('data-font', fontStyle);
     root.setAttribute('data-text-size', textSize);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', theme === 'dark' ? '#0B0D12' : '#F4F6FA');
+    if (meta) {
+      meta.setAttribute(
+        'content',
+        theme === 'light' ? '#F4F6FA' : theme === 'jarvis' ? '#020813' : '#0B0D12'
+      );
+    }
   }, [theme, fontStyle, textSize, privacyBlur]);
 
   // Initialize optional Orbit Cloud (Firebase) real-time E2EE listener + local mutation auto-push
@@ -266,7 +271,13 @@ export default function App() {
   }, [activeProfileId, syncVersion]);
 
   const handleToggleTheme = () => {
-    const next: ThemeMode = theme === 'dark' ? 'light' : 'dark';
+    const next: ThemeMode =
+      theme === 'dark' ? 'light' : theme === 'light' ? 'jarvis' : 'dark';
+    setTheme(next);
+    saveSetting('themeMode', next);
+  };
+
+  const handleSetTheme = (next: ThemeMode) => {
     setTheme(next);
     saveSetting('themeMode', next);
   };
@@ -515,6 +526,7 @@ export default function App() {
       <OrbisAssistant
         isOpen={orbisOpen}
         profile={activeProfile}
+        theme={theme}
         syncVersion={syncVersion}
         autoListenNonce={orbisAutoListenNonce}
         pendingVoiceCommand={orbisPendingVoiceCmd}
@@ -573,6 +585,7 @@ export default function App() {
         textSize={textSize}
         onClose={() => setSettingsModalOpen(false)}
         onToggleTheme={handleToggleTheme}
+        onSetTheme={handleSetTheme}
         onChangeFontStyle={handleChangeFontStyle}
         onChangeTextSize={handleChangeTextSize}
         onUpdateProfilePhoto={async (dataUrl) => {

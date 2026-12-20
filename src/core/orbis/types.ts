@@ -148,6 +148,9 @@ export interface OrbisAiConfig {
   provider: OrbisAiProvider;
   geminiApiKey: string;
   geminiModel: string;
+  useGeminiVoice?: boolean;
+  geminiVoiceName?: string;
+  geminiTtsModel?: string;
 }
 
 export interface OrbisChatMessage {

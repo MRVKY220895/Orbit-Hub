@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile
-    await expect(page.getByText('v3.41.2')).toBeVisible();
+    await expect(page.getByText('v3.42.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
 
     expect(cspViolations).toEqual([]);
@@ -275,18 +275,40 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(page.getByRole('button', { name: 'Talk to ORBIS' })).toHaveCount(0);
     await page.screenshot({ path: 'test-results/hub-orbis-dark.png' });
 
-    // Capture Light Mode Hub readability check
+    // Capture Light Mode Hub readability check, then cycle to JARVIS HUD theme!
     await page.getByRole('button', { name: 'Toggle Theme' }).click();
     await page.waitForTimeout(200);
     await page.screenshot({ path: 'test-results/hub-orbis-light.png' });
-    await page.getByRole('button', { name: 'Toggle Theme' }).click();
-    await page.waitForTimeout(200);
 
+    // Cycle Light -> JARVIS HUD
+    await page.getByRole('button', { name: 'Toggle Theme' }).click();
+    await page.waitForTimeout(250);
+    await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('jarvis'))).toBe(true);
+    await page.screenshot({ path: 'test-results/hub-jarvis.png' });
+
+    // Open ORBIS in JARVIS theme -> auto-opens Stark Arc-Reactor audio-reactive Canvas stage!
     await orbisBtn.click();
     const dialog = page.getByRole('dialog', { name: 'ORBIS Local AI Assistant' });
     await expect(dialog).toBeVisible();
+    await expect(dialog.locator('canvas')).toBeVisible();
+    await expect(dialog.getByText(/Awaiting Command/i)).toBeVisible();
+    await page.waitForTimeout(350);
+    await page.screenshot({ path: 'test-results/orbis-voice-stage-jarvis.png' });
+
+    // Switch back to Dark via close -> Toggle Theme -> reopen Orb view (Gemini Aurora)
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Toggle Theme' }).click();
+    await page.waitForTimeout(200);
+    await orbisBtn.click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('canvas')).toBeVisible();
+    await page.waitForTimeout(350);
+    await page.screenshot({ path: 'test-results/orbis-voice-stage-aurora.png' });
+
+    // Switch to Chat view to test Daily Brief, "50rs for Snack", Confirm & Undo
+    await dialog.getByRole('button', { name: 'Switch to Chat View' }).click();
     await expect(dialog.getByText('Core Ready')).toBeVisible();
-    await page.waitForTimeout(320);
+    await page.waitForTimeout(250);
     await page.screenshot({ path: 'test-results/orbis-hud-empty.png' });
 
     // Conversational Daily Brief (natural prose, first-name greeting, no bullet dumps)
@@ -314,13 +336,13 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     // Advanced Settings collapsed by default (clean non-confusing UI)
     const advBtn = page.getByRole('button', { name: /Advanced Settings/i });
     await expect(advBtn).toHaveAttribute('aria-expanded', 'false');
-    await page.screenshot({ path: 'test-results/orbis-settings-basic.png' });
 
-    // Expand Advanced Settings -> Gemini key, Local GPU, Wake Word, Speed/Pitch
+    // Expand Advanced Settings -> Gemini key + Real Gemini Voice (Neural TTS) + Local GPU
     await advBtn.click();
     await expect(advBtn).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByLabel('Gemini API key')).toBeVisible();
-    await expect(page.getByText('Qwen2.5 0.5B (Fast)')).toBeVisible();
+    await expect(page.getByText(/Use Real Gemini Voice/i)).toBeVisible();
+    await expect(page.getByLabel('Gemini voice')).toHaveValue('Charon');
     await page.screenshot({ path: 'test-results/orbis-settings-advanced.png' });
 
     // Light Mode check on ORBIS Settings + Advanced
