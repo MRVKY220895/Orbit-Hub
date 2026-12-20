@@ -13,11 +13,13 @@ import {
   Bell,
   Calendar,
   MessageSquareHeart,
+  ReceiptText,
 } from 'lucide-react';
 import { loadMicroAppData } from '../core/db';
 import { MICRO_APPS } from '../core/registry';
 import { OrbisCoreOrb } from './OrbisCoreOrb';
 import { WeatherPill } from './WeatherPill';
+import { MonthlyReceiptModal } from './MonthlyReceiptModal';
 import type { MicroAppDefinition, UserProfile } from '../core/types';
 import type { FinanceDatabase } from '../micro-apps/finance/types';
 import type { TasksDatabase } from '../micro-apps/tasks/types';
@@ -84,6 +86,7 @@ export const HubHome: React.FC<HubHomeProps> = ({
   onOpenOrbis,
 }) => {
   const [snap, setSnap] = useState<TodaySnapshot | null>(null);
+  const [receiptOpen, setReceiptOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -241,16 +244,26 @@ export const HubHome: React.FC<HubHomeProps> = ({
               Synced across all accounts &amp; savings buckets
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => onSelectApp('finance')}
-            className="orbit-tap inline-flex items-center gap-2.5 pl-4 pr-1.5 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs cursor-pointer shadow-lg shadow-emerald-500/20"
-          >
-            <span>Open Finances</span>
-            <span className="w-7 h-7 rounded-full bg-slate-950/15 flex items-center justify-center">
-              <ArrowRight className="w-3.5 h-3.5" />
-            </span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setReceiptOpen(true)}
+              className="orbit-tap inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-cyan-400/35 bg-cyan-500/12 hover:bg-cyan-500/20 text-cyan-200 font-bold text-xs cursor-pointer"
+            >
+              <ReceiptText className="w-3.5 h-3.5" />
+              Monthly Receipt
+            </button>
+            <button
+              type="button"
+              onClick={() => onSelectApp('finance')}
+              className="orbit-tap inline-flex items-center gap-2.5 pl-4 pr-1.5 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs cursor-pointer shadow-lg shadow-emerald-500/20"
+            >
+              <span>Open Finances</span>
+              <span className="w-7 h-7 rounded-full bg-slate-950/15 flex items-center justify-center">
+                <ArrowRight className="w-3.5 h-3.5" />
+              </span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -363,6 +376,11 @@ export const HubHome: React.FC<HubHomeProps> = ({
           ))}
         </div>
       </div>
+      <MonthlyReceiptModal
+        isOpen={receiptOpen}
+        profile={profile}
+        onClose={() => setReceiptOpen(false)}
+      />
     </div>
   );
 };

@@ -75,6 +75,7 @@ import {
   formatPlanWalkthrough,
   type OrbisPlanDraft,
 } from '../core/orbis/agentPlanner';
+import { buildTripWhatsAppUrl, publishSharedTrip } from '../core/sharedTrip';
 
 interface OrbisAssistantProps {
   isOpen: boolean;
@@ -637,6 +638,36 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
     }
   };
 
+  const handleShareTripPlan = async (plan: OrbisPlanDraft) => {
+    if (!plan.trip) return;
+    setBusy(true);
+    try {
+      const res = await publishSharedTrip(plan.trip);
+      try {
+        await navigator.clipboard.writeText(res.url);
+      } catch {
+        // clipboard may be blocked in background tabs
+      }
+      const wa = buildTripWhatsAppUrl(plan.trip, res.url);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: makeMsgId('orb'),
+          role: 'orbis',
+          text:
+            res.mode === 'cloud'
+              ? `Live shareable link created & copied! Friends can view routes, open/close hours, and tick packing items with zero login:\n${res.url}\n\nWhatsApp: ${wa}`
+              : `Offline shareable link ready & copied:\n${res.url}`,
+          engine: 'core',
+          createdAt: new Date().toISOString(),
+        },
+      ]);
+      playOrbisCue('confirm', voicePrefs.soundCues);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleWalkthrough = (plan: OrbisPlanDraft) => {
     const text = formatPlanWalkthrough(plan);
     setMessages((prev) => [
@@ -951,11 +982,17 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
                 {msg.followUpPlan && (
                   <OrbisFollowUpBar
                     targetAppLabel={msg.followUpPlan.targetAppLabel}
+                    shareBusy={busy}
                     onOpen={() => {
                       onSelectApp(msg.followUpPlan!.targetAppId);
                       onClose();
                     }}
                     onWalkthrough={() => handleWalkthrough(msg.followUpPlan!.plan)}
+                    onShareTrip={
+                      msg.followUpPlan.plan.trip
+                        ? () => handleShareTripPlan(msg.followUpPlan!.plan)
+                        : undefined
+                    }
                   />
                 )}
 

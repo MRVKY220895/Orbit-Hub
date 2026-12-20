@@ -9,6 +9,7 @@ import {
   Footprints,
   MapPin,
   Route,
+  Share2,
   Sparkles,
 } from 'lucide-react';
 import type { OrbisPlanDraft } from '../core/orbis/agentPlanner';
@@ -197,12 +198,16 @@ interface OrbisFollowUpBarProps {
   targetAppLabel: string;
   onOpen: () => void;
   onWalkthrough: () => void;
+  onShareTrip?: () => void;
+  shareBusy?: boolean;
 }
 
 export const OrbisFollowUpBar: React.FC<OrbisFollowUpBarProps> = ({
   targetAppLabel,
   onOpen,
   onWalkthrough,
+  onShareTrip,
+  shareBusy,
 }) => (
   <div className="flex flex-wrap gap-2 pt-0.5">
     <button
@@ -219,5 +224,15 @@ export const OrbisFollowUpBar: React.FC<OrbisFollowUpBarProps> = ({
     >
       <Footprints className="w-3.5 h-3.5" /> Walk Me Through It
     </button>
+    {onShareTrip && (
+      <button
+        type="button"
+        disabled={shareBusy}
+        onClick={onShareTrip}
+        className="orbit-tap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-200 text-[11px] font-bold cursor-pointer disabled:opacity-50"
+      >
+        <Share2 className="w-3.5 h-3.5" /> {shareBusy ? 'Sharing...' : 'Share Link'}
+      </button>
+    )}
   </div>
 );

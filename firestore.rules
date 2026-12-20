@@ -214,5 +214,45 @@ service cloud.firestore {
         && request.resource.data.score >= resource.data.score;
       allow delete: if isModerator() || (isVerifiedUser() && resource.data.uid == request.auth.uid);
     }
+
+    // 7. Short-link Shareable Trip Itineraries (/sharedTrips/{shortId})
+    // Unguessable random capability link — zero login for friends to view or tick packing items.
+    match /sharedTrips/{shortId} {
+      allow get: if shortId.matches('^[a-zA-Z0-9_-]{8,16}$');
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && shortId.matches('^[a-zA-Z0-9_-]{8,16}$')
+        && request.resource.data.keys().hasOnly([
+          'ownerUid', 'title', 'destination', 'startDate', 'endDate',
+          'numDays', 'travelers', 'budgetTarget', 'currency',
+          'stops', 'stays', 'transports', 'checklist', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.title is string && request.resource.data.title.size() <= 100
+        && request.resource.data.destination is string && request.resource.data.destination.size() <= 80
+        && request.resource.data.currency is string && request.resource.data.currency.size() <= 8
+        && request.resource.data.stops is list && request.resource.data.stops.size() <= 60
+        && request.resource.data.stays is list && request.resource.data.stays.size() <= 10
+        && request.resource.data.transports is list && request.resource.data.transports.size() <= 10
+        && request.resource.data.checklist is list && request.resource.data.checklist.size() <= 60;
+      allow update: if shortId.matches('^[a-zA-Z0-9_-]{8,16}$')
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.checklist is list && request.resource.data.checklist.size() <= 60
+        && request.resource.data.updatedAt is string && request.resource.data.updatedAt.size() <= 64
+        && (
+          (
+            isVerifiedUser()
+            && resource.data.ownerUid == request.auth.uid
+            && request.resource.data.keys().hasOnly([
+              'ownerUid', 'title', 'destination', 'startDate', 'endDate',
+              'numDays', 'travelers', 'budgetTarget', 'currency',
+              'stops', 'stays', 'transports', 'checklist', 'createdAt', 'updatedAt'
+            ])
+            && request.resource.data.stops is list && request.resource.data.stops.size() <= 60
+          )
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['checklist', 'updatedAt'])
+        );
+      allow delete: if isVerifiedUser() && resource.data.ownerUid == request.auth.uid;
+    }
   }
 }

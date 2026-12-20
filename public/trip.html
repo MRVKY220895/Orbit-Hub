@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0B0D12" />
+    <meta name="description" content="Shared trip itinerary with timed routes, opening/closing hours, stays & live packing checklist — powered free by Orbit Hub." />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <title>Orbit Trip Plan</title>
+    <style>
+      :root {
+        --bg: #0b0d12;
+        --card: #12151e;
+        --surface: #0e1118;
+        --border: rgba(255, 255, 255, 0.1);
+        --text: #f8fafc;
+        --muted: #94a3b8;
+        --accent: #22d3ee;
+        --green: #10b981;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        min-height: 100vh;
+        padding: 16px 12px 72px;
+      }
+      .wrap { max-width: 720px; margin: 0 auto; }
+      .header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+      .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+      .brand img { width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0; }
+      h1 { font-size: 19px; margin: 0; font-weight: 800; letter-spacing: -0.02em; }
+      .sub { font-size: 11px; color: var(--muted); margin-top: 3px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+      .badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 10px;
+        font-weight: 700;
+        background: rgba(34, 211, 238, 0.14);
+        color: #67e8f9;
+        border: 1px solid rgba(34, 211, 238, 0.35);
+      }
+      .dot { width: 7px; height: 7px; border-radius: 999px; background: #64748b; display: inline-block; }
+      .dot.ok { background: #10b981; }
+      .dot.busy { background: #f59e0b; }
+      .dot.err { background: #f43f5e; }
+      .actions { display: flex; gap: 6px; flex-wrap: wrap; flex-shrink: 0; }
+      .btn {
+        background: var(--card);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 7px 11px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .btn.wa { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.42); }
+      .btn.primary { background: var(--accent); color: #082f49; border-color: var(--accent); }
+      .kpis {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+      .kpi {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 10px 12px;
+      }
+      .kpi-lbl { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 700; }
+      .kpi-val { font-size: 15px; font-weight: 800; font-family: ui-monospace, SFMono-Regular, monospace; margin-top: 3px; color: #f8fafc; }
+      .day-card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 13px 14px;
+        margin-bottom: 12px;
+      }
+      .day-title {
+        font-size: 12px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #67e8f9;
+        margin-bottom: 10px;
+      }
+      .stop {
+        border-left: 2px solid rgba(34, 211, 238, 0.4);
+        padding: 2px 0 10px 12px;
+        margin-bottom: 8px;
+      }
+      .stop:last-child { padding-bottom: 0; margin-bottom: 0; }
+      .stop-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+      .stop-time { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 11.5px; font-weight: 700; color: #fcd34d; }
+      .stop-name { font-size: 14px; font-weight: 700; color: #f8fafc; }
+      .stop-route { font-size: 11px; color: var(--muted); margin-top: 2px; }
+      .stop-hours { font-size: 11px; color: #6ee7b7; margin-top: 3px; }
+      .stop-link { font-size: 10.5px; color: #67e8f9; text-decoration: none; font-weight: 700; }
+      .meta-grid { display: grid; grid-template-columns: 1fr; gap: 8px; margin-bottom: 12px; }
+      @media (min-width: 560px) { .meta-grid { grid-template-columns: 1fr 1fr; } }
+      .meta-item {
+        background: var(--surface);
+        border: 1px solid rgba(255, 255, 255, 0.07);
+        border-radius: 12px;
+        padding: 10px 12px;
+        font-size: 12px;
+      }
+      .meta-item strong { display: block; color: #f8fafc; margin-bottom: 2px; }
+      .meta-item span { color: var(--muted); font-size: 11px; }
+      .chk-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 10px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        cursor: pointer;
+      }
+      .chk-row:last-child { border-bottom: none; }
+      .chk-box {
+        width: 22px;
+        height: 22px;
+        border-radius: 7px;
+        border: 2px solid #475569;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 13px;
+        font-weight: 900;
+        color: #052e16;
+        flex-shrink: 0;
+        background: transparent;
+      }
+      .chk-row.done .chk-box { background: var(--green); border-color: var(--green); }
+      .chk-row.done .chk-txt { text-decoration: line-through; color: var(--muted); }
+      .chk-txt { font-size: 13px; font-weight: 600; }
+      .empty { text-align: center; padding: 36px 16px; color: var(--muted); font-size: 13px; }
+      .cta {
+        margin-top: 22px;
+        padding: 16px;
+        border-radius: 16px;
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(34, 211, 238, 0.1));
+        border: 1px solid rgba(34, 211, 238, 0.3);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .cta-txt strong { display: block; font-size: 13px; color: #f8fafc; }
+      .cta-txt span { font-size: 11px; color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="header">
+        <div class="brand">
+          <img src="./icon.svg" alt="Orbit Hub" />
+          <div style="min-width:0">
+            <h1 id="trip-title">Trip Plan</h1>
+            <div class="sub">
+              <span class="badge" id="trip-dest" style="display:none"></span>
+              <span class="dot" id="sync-dot"></span>
+              <span id="sync-status">Loading itinerary...</span>
+            </div>
+          </div>
+        </div>
+        <div class="actions">
+          <a class="btn wa" id="wa-btn" href="#" target="_blank" rel="noreferrer">WhatsApp</a>
+          <button class="btn" id="copy-btn" type="button">Copy Link</button>
+        </div>
+      </div>
+
+      <div class="kpis" id="kpis" style="display:none">
+        <div class="kpi"><div class="kpi-lbl">Duration</div><div class="kpi-val" id="kpi-days">-</div></div>
+        <div class="kpi"><div class="kpi-lbl">Travelers</div><div class="kpi-val" id="kpi-pax">-</div></div>
+        <div class="kpi"><div class="kpi-lbl">Target Budget</div><div class="kpi-val" id="kpi-budget" style="color:#6ee7b7">-</div></div>
+      </div>
+
+      <div id="itinerary-root"></div>
+      <div id="meta-root"></div>
+      <div id="checklist-root"></div>
+
+      <div class="cta">
+        <div class="cta-txt">
+          <strong>Planned free in 10 seconds with Orbit Hub</strong>
+          <span>Zero subscriptions · Private on-device AI · No signup to view shared trips</span>
+        </div>
+        <a class="btn primary" href="./">Plan Your Own Trip →</a>
+      </div>
+    </div>
+    <script src="./trip.js?v=1" defer></script>
+  </body>
+</html>

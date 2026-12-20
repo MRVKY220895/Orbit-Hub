@@ -75,6 +75,7 @@
   var catEl = document.getElementById('cat-filter');
   var resetBtn = document.getElementById('reset-checks-btn');
   var refreshBtn = document.getElementById('refresh-btn');
+  var waBtn = document.getElementById('wa-btn');
   var copyBtn = document.getElementById('copy-btn');
   var addForm = document.getElementById('add-form');
   var newNameEl = document.getElementById('new-name');
@@ -461,6 +462,14 @@
 
   function render() {
     titleEl.textContent = state.title;
+    if (waBtn) {
+      var remaining = state.items.filter(function (i) { return !i.d; }).length;
+      waBtn.href =
+        'https://wa.me/?text=' +
+        encodeURIComponent(
+          '🛒 *' + state.title + '* (' + remaining + ' items left to buy) — tick items live with no signup:\n' + window.location.href
+        );
+    }
     updateStatsOnly();
 
     var q = (state.search || '').trim().toLowerCase();

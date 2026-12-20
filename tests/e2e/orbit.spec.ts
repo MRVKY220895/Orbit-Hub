@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile
-    await expect(page.getByText('v3.44.0')).toBeVisible();
+    await expect(page.getByText('v3.45.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
 
     expect(cspViolations).toEqual([]);
@@ -376,6 +376,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await dialog.getByRole('button', { name: /Save to Planner/i }).click();
     await expect(dialog.getByRole('button', { name: /Open in Planner/i })).toBeVisible();
     await expect(dialog.getByRole('button', { name: /Walk Me Through It/i })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: /Share Link/i })).toBeVisible();
     await dialog.getByRole('button', { name: /Walk Me Through It/i }).click();
     await expect(dialog.getByText(/Here is your 3-Day Ooty Getaway walkthrough:/i)).toBeVisible();
 
@@ -408,6 +409,60 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
+
+    expect(cspViolations).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test('viral growth surfaces: Monthly Receipt 9:16 card, zero-login trip.html, and shop.html WhatsApp CTA', async ({
+    page,
+  }) => {
+    const { errors, cspViolations } = attachErrorGuards(page);
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await createFirstWorkspace(page, 'Viral Tester');
+    await dismissWalkthroughIfOpen(page);
+
+    // Open Monthly Receipt & Roast modal from Hub Home
+    await page.getByRole('button', { name: 'Monthly Receipt' }).click();
+    const receiptDialog = page.getByRole('dialog', { name: 'Orbit Monthly Receipt Card' });
+    await expect(receiptDialog).toBeVisible();
+    await expect(receiptDialog.getByText('Amounts Hidden')).toBeVisible();
+    await expect(receiptDialog.locator('canvas')).toBeVisible();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: 'test-results/monthly-receipt.png' });
+    await receiptDialog.getByRole('button', { name: 'Close Monthly Receipt' }).click();
+    await expect(receiptDialog).toBeHidden();
+
+    // Standalone zero-login trip.html with compact inline payload
+    const sampleTripPayload = Buffer.from(
+      JSON.stringify({
+        title: '3-Day Ooty Getaway',
+        destination: 'Ooty',
+        numDays: 3,
+        travelers: 2,
+        budgetTarget: 15000,
+        currency: 'INR',
+        stops: [{ d: 1, f: 'Ooty Center', p: 'Botanical Garden', t: '08:30', h: 2, km: 3, m: 15, c: 200, n: 'Open 7:00 AM – 6:30 PM' }],
+        stays: [{ n: 'Sterling Fern Hill', ci: '2026-12-26', co: '2026-12-28', c: 6000, nt: 'Check-in 12 PM' }],
+        transports: [],
+        checklist: [{ id: 'c1', t: 'Warm Jacket', p: false }],
+      })
+    )
+      .toString('base64')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+    await page.goto(`/trip.html#t=${sampleTripPayload}`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByText('3-Day Ooty Getaway')).toBeVisible();
+    await expect(page.getByText('Botanical Garden').first()).toBeVisible();
+    await expect(page.getByText('Open 7:00 AM – 6:30 PM')).toBeVisible();
+    await expect(page.getByText(/Planned free in 10 seconds with Orbit Hub/i)).toBeVisible();
+    await page.screenshot({ path: 'test-results/trip-share-page.png' });
+
+    // Standalone shop.html WhatsApp button + growth footer CTA
+    await page.goto('/shop.html', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('link', { name: 'WhatsApp' })).toBeVisible();
+    await expect(page.getByText(/Track home pantry & groceries free with Orbit Hub/i)).toBeVisible();
 
     expect(cspViolations).toEqual([]);
     expect(errors).toEqual([]);

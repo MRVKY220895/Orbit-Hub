@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { getCurrencySymbol } from '../../core/currency';
-import { Compass, MapPin, Navigation, Hotel, Plane, CheckSquare, Plus, Trash2, ExternalLink, Calendar, Users, Wallet, FileSpreadsheet, FileText, Split, LayoutGrid, Bell, ChevronLeft, PartyPopper } from 'lucide-react';
+import { buildTripWhatsAppUrl, publishSharedTrip } from '../../core/sharedTrip';
+import { Compass, MapPin, Navigation, Hotel, Plane, CheckSquare, Plus, Trash2, ExternalLink, Calendar, Users, Wallet, FileSpreadsheet, FileText, Split, LayoutGrid, Bell, ChevronLeft, PartyPopper, Share2, Copy, X } from 'lucide-react';
 import type { MicroAppProps } from '../../core/types';
 import { buildGoogleMapsPlaceUrl, removeEventFromCalendar, syncEventToCalendar } from './store';
 import { exportTripToExcel, exportTripToPDF } from './exportTrip';
@@ -15,7 +16,25 @@ import { TravelBudgetSplitsChecklistTabs } from './parts/TravelBudgetSplitsCheck
 
 export const TravelApp: React.FC<MicroAppProps> = (props) => {
   const ctx = useTravelApp(props);
+  const [shareBusy, setShareBusy] = useState(false);
+  const [shareBanner, setShareBanner] = useState<{ tripId: string; url: string; mode: 'cloud' | 'offline' } | null>(null);
   const { activeTrip, budgetSummary, creatingTrip, db, handleAddTravelerName, handleDeleteTrip, handleRemoveTravelerName, handleSaveEvents, handleSyncToCalendar, onDataMutated, plannerMode, profile, quickTravelerName, selectedTripId, setCreatingTrip, setPlannerMode, setQuickTravelerName, setSelectedDay, setSelectedTripId, setTripTab, showToast, splitMembers, toast, tripTab, updateActiveTrip } = ctx;
+
+  const handleShareTrip = async (trip: TravelTrip) => {
+    setShareBusy(true);
+    try {
+      const res = await publishSharedTrip(trip);
+      setShareBanner({ tripId: trip.id, url: res.url, mode: res.mode });
+      try {
+        await navigator.clipboard.writeText(res.url);
+        showToast(res.mode === 'cloud' ? 'Live Trip Link copied!' : 'Offline Trip Link copied!');
+      } catch {
+        showToast('Trip Link ready below!');
+      }
+    } finally {
+      setShareBusy(false);
+    }
+  };
   if (!db) {
     return (
       <div className="h-full flex items-center justify-center text-sm text-slate-400">
@@ -188,6 +207,14 @@ export const TravelApp: React.FC<MicroAppProps> = (props) => {
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
+                    disabled={shareBusy}
+                    onClick={() => handleShareTrip(activeTrip)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-xs font-bold text-cyan-200 cursor-pointer disabled:opacity-50"
+                  >
+                    <Share2 className="w-3.5 h-3.5" /> {shareBusy ? 'Creating...' : 'Share Link'}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => handleSyncToCalendar(activeTrip)}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-xs font-semibold text-amber-300"
                   >
@@ -232,6 +259,46 @@ export const TravelApp: React.FC<MicroAppProps> = (props) => {
                   </button>
                 </div>
               </div>
+
+              {/* Shareable Zero-Login Trip Link Bar */}
+              {shareBanner && shareBanner.tripId === activeTrip.id && (
+                <div className="p-2.5 rounded-xl bg-cyan-500/10 border border-cyan-400/35 flex flex-wrap items-center gap-2 text-xs">
+                  <span className="text-[11px] font-bold text-cyan-200 shrink-0">
+                    {shareBanner.mode === 'cloud' ? 'Live link ready (no login to view):' : 'Offline share link:'}
+                  </span>
+                  <input
+                    readOnly
+                    value={shareBanner.url}
+                    aria-label="Shareable trip link"
+                    className="flex-1 min-w-[160px] px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-[11px] font-mono text-slate-200"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(shareBanner.url).then(() => showToast('Link copied!'));
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    <Copy className="w-3 h-3" /> Copy
+                  </button>
+                  <a
+                    href={buildTripWhatsAppUrl(activeTrip, shareBanner.url)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-extrabold"
+                  >
+                    WhatsApp
+                  </a>
+                  <button
+                    type="button"
+                    aria-label="Close share link bar"
+                    onClick={() => setShareBanner(null)}
+                    className="p-1 text-slate-400 hover:text-white cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
 
               {/* Traveler Names Strip */}
               <div className="pt-2.5 border-t border-white/6 flex flex-wrap items-center gap-2">
