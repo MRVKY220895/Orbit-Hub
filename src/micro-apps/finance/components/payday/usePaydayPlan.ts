@@ -245,7 +245,7 @@ export function usePaydayPlan({ plan: incomingPlan, transactions, accounts, cate
     return Array.from(map.entries()).map(([accountName, items]) => {
       const acc = accountMap.get(accountName);
       const enriched = items.map((item) => {
-        const st = computeEnvelopeMonthStatus(plan, item.id, activeMonth, transactions);
+        const st = computeEnvelopeMonthStatus(plan, item.id, activeMonth, transactions, accounts);
         return {
           ...item,
           amount: st.allocated,
@@ -270,7 +270,7 @@ export function usePaydayPlan({ plan: incomingPlan, transactions, accounts, cate
         buffer,
       };
     });
-  }, [plan, accountMap, activeMonth, transactions]);
+  }, [plan, accountMap, activeMonth, transactions, accounts]);
 
   const markKeyDone = (key: string) => {
     const nowIso = new Date().toISOString();

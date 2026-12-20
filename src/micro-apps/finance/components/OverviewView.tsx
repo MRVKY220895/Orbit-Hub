@@ -528,7 +528,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
                   .filter((e) => e.account === acc.name)
                   .map((e) => ({
                     ...e,
-                    ...computeEnvelopeMonthStatus(plan, e.id, activeMonth, allTransactions),
+                    ...computeEnvelopeMonthStatus(plan, e.id, activeMonth, allTransactions, accounts),
                   }));
                 const isExpanded = Boolean(expandedOverviewAccounts[acc.name]);
 
@@ -765,7 +765,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
                     );
 
                   if (env) {
-                    const st = computeEnvelopeMonthStatus(plan, env.id, tMonth, allTransactions);
+                    const st = computeEnvelopeMonthStatus(plan, env.id, tMonth, allTransactions, accounts);
                     const totalAvail = st.allocated + st.carryIn;
                     const spentPct = totalAvail > 0 ? Math.round((st.spent / totalAvail) * 100) : 0;
                     const remPct = Math.max(0, 100 - spentPct);

@@ -20,8 +20,10 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
             ? { icon: <CreditCard className="w-4 h-4" />, code: 'CARD', color: '#06B6D4', bg: 'rgba(6, 182, 212, 0.16)' }
             : getAccountBadge(acc.name, 'w-4 h-4', customAccountIcons);
           const reserved = accountInsights.reserved.get(acc.name) || 0;
+          const ccHold = isCard ? 0 : accountInsights.ccHolds.holdByBank.get(acc.name) || 0;
+          const totalReserved = Math.round((reserved + ccHold) * 100) / 100;
           const buckets = accountInsights.bucketsByAcc.get(acc.name) || [];
-          const freeBuffer = acc.balance - reserved;
+          const freeBuffer = Math.round((acc.balance - totalReserved) * 100) / 100;
           const reservedPct = acc.balance > 0 ? Math.min(100, (reserved / acc.balance) * 100) : 0;
           const mf = accountInsights.monthFlow.get(acc.name) || { in: 0, out: 0 };
           const recent = accountInsights.lastTxn.get(acc.name);
@@ -384,10 +386,20 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                             </>
                           )}
                           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-num">
-                            <span className="text-indigo-300">
-                              Reserved: <strong>{formatINR(reserved)}</strong>
+                            <span className="text-indigo-300 flex flex-wrap items-center gap-1.5">
+                              <span>
+                                Reserved: <strong>{formatINR(totalReserved)}</strong>
+                              </span>
+                              {ccHold > 0 && (
+                                <span
+                                  title="Cash held inside this bank from buckets spent on Credit Cards — released automatically when you pay the card bill."
+                                  className="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 text-[10px] font-sans font-semibold"
+                                >
+                                  incl. {formatINR(ccHold, true)} CC Hold
+                                </span>
+                              )}
                               {overCount > 0 && (
-                                <span className="ml-2 px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-400 text-[10px] font-sans font-semibold">
+                                <span className="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-400 text-[10px] font-sans font-semibold">
                                   {overCount} over budget
                                 </span>
                               )}
@@ -654,6 +666,11 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                                         Budget {formatINR(item.allocated, true)}
                                       </span>
                                       <span className="text-rose-400/90">Spent {formatINR(item.spent, true)}</span>
+                                      {item.viaCardSpent > 0 && (
+                                        <span className="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 text-[9px] font-sans font-semibold">
+                                          {formatINR(item.viaCardSpent, true)} via CC
+                                        </span>
+                                      )}
                                       {safeDaily > 0 && (
                                         <span className="text-emerald-400/80 hidden sm:inline">
                                           · {formatINR(safeDaily, true)}/day left

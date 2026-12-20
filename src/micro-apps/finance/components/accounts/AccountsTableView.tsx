@@ -31,6 +31,7 @@ export const AccountsTableView: React.FC<{ ctx: AccountsViewController }> = ({ c
                     : getAccountBadge(acc.name, 'w-3.5 h-3.5', customAccountIcons);
                   const mf = accountInsights.monthFlow.get(acc.name) || { in: 0, out: 0 };
                   const res = accountInsights.reserved.get(acc.name) || 0;
+                  const ccHold = isCard ? 0 : accountInsights.ccHolds.holdByBank.get(acc.name) || 0;
                   const buckets = accountInsights.bucketsByAcc.get(acc.name) || [];
                   const isOpen = Boolean(expandedTableRows[acc.name]);
 
@@ -102,7 +103,16 @@ export const AccountsTableView: React.FC<{ ctx: AccountsViewController }> = ({ c
                         <td className="py-3 px-3 text-right text-indigo-300">
                           {isCard && ccStats && ccStats.limit > 0
                             ? `${ccStats.utilizationPct}% / ${formatINR(ccStats.limit, true)}`
-                            : formatINR(res, true)}
+                            : (
+                              <span>
+                                {formatINR(res + ccHold, true)}
+                                {ccHold > 0 && (
+                                  <span className="block text-[9px] font-sans text-cyan-300">
+                                    +{formatINR(ccHold, true)} CC Hold
+                                  </span>
+                                )}
+                              </span>
+                            )}
                         </td>
                         <td className={`py-3 px-4 text-right font-bold ${acc.balance >= 0 ? 'text-white' : 'text-rose-400'}`}>
                           <div className="inline-flex items-center gap-2 justify-end">

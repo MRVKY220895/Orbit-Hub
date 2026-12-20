@@ -16,6 +16,8 @@ export interface Transaction {
   account: string;
   /** Destination account (only for transfer) */
   toAccount?: string;
+  /** Optional Bank/Wallet account whose budget bucket funds this Credit Card expense (use '__none__' for Card Only) */
+  bucketAccount?: string;
   notes: string;
   /** Sync metadata for conflict-free multi-device merge */
   updatedAt: string;

@@ -614,7 +614,12 @@ export function useFinanceApp({ profile, onDataMutated, syncVersion, theme, font
         const matchedDirect = nextPaydayPlan.envelopes.find(
           (env) =>
             env.mode === 'direct' &&
-            (bill.id === `envbill_${env.id}` || doesTransactionMatchEnvelope(txn, env))
+            (bill.id === `envbill_${env.id}` ||
+              doesTransactionMatchEnvelope(txn, env, {
+                creditCardNames: new Set(accounts.filter((a) => a.group === 'credit_card').map((a) => a.name)),
+                allEnvelopes: nextPaydayPlan?.envelopes,
+                hubAccount: nextPaydayPlan?.hubAccount,
+              }))
         );
         if (matchedDirect) {
           const directKey = `direct::${matchedDirect.id}`;

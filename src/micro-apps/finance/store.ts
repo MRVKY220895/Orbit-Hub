@@ -2,6 +2,7 @@ import { loadMicroAppData, saveMicroAppData } from '../../core/db';
 import { formatMoney, getActiveCurrency } from '../../core/currency';
 import type {
   AccountMeta,
+  BudgetEnvelopeItem,
   CategoryBudget,
   CategoryKind,
   FinanceDatabase,
@@ -172,26 +173,36 @@ export function getEnvelopeMonthAmount(plan: PaydayPlan, envId: string, monthKey
   return env?.amount ?? 0;
 }
 
-/**
- * Unified Category + Sub-Category + Budget Bucket matcher.
- * Strict on Sub-Category so unrelated buckets under the same parent category
- * (e.g. Bills › Rent vs Bills › Gas, or Food › Milk vs Food › Veggies & Meat)
- * NEVER collide or bleed into each other.
- */
-export function doesTransactionMatchEnvelope(
+export interface EnvelopeMatchOptions {
+  /** Set of account names whose group === 'credit_card' (from db.accounts) */
+  creditCardNames?: Set<string>;
+  /** Full list of envelopes so an unlinked CC expense matches AT MOST ONE bank envelope */
+  allEnvelopes?: BudgetEnvelopeItem[];
+  /** Primary hub account (tie-breaker when multiple bank accounts hold matching buckets) */
+  hubAccount?: string;
+}
+
+export function buildCreditCardNameSet(
+  accounts?: Array<Pick<AccountMeta, 'name' | 'group'>>
+): Set<string> | undefined {
+  if (!accounts) return undefined;
+  return new Set(accounts.filter((a) => a.group === 'credit_card').map((a) => a.name));
+}
+
+export function isCreditCardName(name: string, creditCardNames?: Set<string>): boolean {
+  if (!name) return false;
+  if (creditCardNames) return creditCardNames.has(name);
+  return inferAccountGroup(name) === 'credit_card';
+}
+
+function matchesEnvelopeCategory(
   t: {
-    account: string;
-    type: string;
     category: string;
     subCategory?: string;
     notes?: string;
-    deletedAt?: string;
   },
-  env: { account: string; category: string; subCategory?: string; label: string }
+  env: { category: string; subCategory?: string; label: string }
 ): boolean {
-  if (t.deletedAt || t.type !== 'expense') return false;
-  if (t.account !== env.account) return false;
-
   const tCat = t.category.trim().toLowerCase();
   const tSub = (t.subCategory || '').trim().toLowerCase();
   const tNotes = (t.notes || '').trim().toLowerCase();
@@ -201,11 +212,8 @@ export function doesTransactionMatchEnvelope(
 
   // Case 1: Bucket is bound to a specific Sub-Category (e.g. Food › Milk, Bills › Gas)
   if (eSub) {
-    // Exact Category + Sub-Category match
     if (tCat === eCat && tSub === eSub) return true;
-    // Legacy transaction that used the sub-category name as a top-level category (no subCategory set)
     if (!tSub && (tCat === eSub || (eLabel && tCat === eLabel))) return true;
-    // Legacy transaction under the same parent category with no subCategory, whose note names this exact bucket
     if (!tSub && tCat === eCat && tNotes && (tNotes.includes(eSub) || (eLabel.length >= 3 && tNotes.includes(eLabel)))) {
       return true;
     }
@@ -219,11 +227,118 @@ export function doesTransactionMatchEnvelope(
 
   // Case 3: Unaligned bucket where label differs from category (e.g. label "Milk", category "Food", no subCategory)
   if (tSub) {
-    // Never match a different sub-category like Veggies & Meat to Milk!
     return tSub === eLabel || eLabel.includes(tSub) || tSub.includes(eLabel);
   }
   if (tCat === eLabel) return true;
   if (tCat === eCat && tNotes && eLabel.length >= 3 && tNotes.includes(eLabel)) return true;
+  return false;
+}
+
+/**
+ * Resolves the SINGLE envelope (if any) funded by a transaction.
+ * - Normal (Bank/Wallet/etc.) expense: strictly matches envelopes inside `t.account`.
+ * - Credit Card expense: consumes the user's chosen `t.bucketAccount` (or '__none__' for Card Only),
+ *   or automatically matches the best envelope directly on the card -> else across Bank/Wallet accounts
+ *   (sub-category > hubAccount > label match). Guarantees zero double-counting across buckets!
+ */
+export function resolveEnvelopeForTransaction(
+  t: {
+    account: string;
+    type: string;
+    category: string;
+    subCategory?: string;
+    bucketAccount?: string;
+    notes?: string;
+    deletedAt?: string;
+  },
+  envelopes: BudgetEnvelopeItem[],
+  options?: EnvelopeMatchOptions
+): BudgetEnvelopeItem | null {
+  if (t.deletedAt || t.type !== 'expense' || !envelopes.length) return null;
+  if (t.bucketAccount === '__none__') return null;
+
+  const onCard = isCreditCardName(t.account, options?.creditCardNames);
+  const pickBest = (candidates: BudgetEnvelopeItem[]) => {
+    if (candidates.length === 0) return null;
+    if (candidates.length === 1) return candidates[0];
+    const tCat = t.category.trim().toLowerCase();
+    const tSub = (t.subCategory || '').trim().toLowerCase();
+    return [...candidates].sort((a, b) => {
+      const score = (e: BudgetEnvelopeItem) => {
+        let s = 0;
+        if (e.subCategory) s += 4;
+        if (options?.hubAccount && e.account === options.hubAccount) s += 2;
+        const lbl = e.label.trim().toLowerCase();
+        if (lbl && (lbl === tCat || (tSub && lbl === tSub))) s += 1;
+        return s;
+      };
+      return score(b) - score(a);
+    })[0];
+  };
+
+  if (!onCard) {
+    return pickBest(envelopes.filter((e) => e.account === t.account && matchesEnvelopeCategory(t, e)));
+  }
+
+  // Credit Card expense with explicit funding bucket account chosen
+  if (t.bucketAccount) {
+    return pickBest(
+      envelopes.filter((e) => e.account === t.bucketAccount && matchesEnvelopeCategory(t, e))
+    );
+  }
+
+  // Auto mode on Credit Card: prefer card's own bucket first, else best matching non-card bucket
+  const onSameCard = pickBest(
+    envelopes.filter((e) => e.account === t.account && matchesEnvelopeCategory(t, e))
+  );
+  if (onSameCard) return onSameCard;
+
+  return pickBest(
+    envelopes.filter(
+      (e) =>
+        !isCreditCardName(e.account, options?.creditCardNames) && matchesEnvelopeCategory(t, e)
+    )
+  );
+}
+
+/**
+ * Unified Category + Sub-Category + Budget Bucket matcher (Credit-Card aware).
+ * Strict on Sub-Category so unrelated buckets under the same parent category NEVER collide.
+ */
+export function doesTransactionMatchEnvelope(
+  t: {
+    account: string;
+    type: string;
+    category: string;
+    subCategory?: string;
+    bucketAccount?: string;
+    notes?: string;
+    deletedAt?: string;
+  },
+  env: { id?: string; account: string; category: string; subCategory?: string; label: string },
+  options?: EnvelopeMatchOptions
+): boolean {
+  if (t.deletedAt || t.type !== 'expense') return false;
+  if (t.bucketAccount === '__none__') return false;
+
+  if (options?.allEnvelopes?.length) {
+    const resolved = resolveEnvelopeForTransaction(t, options.allEnvelopes, options);
+    if (!resolved) return false;
+    if (env.id && resolved.id) return resolved.id === env.id;
+    return (
+      resolved.account === env.account &&
+      resolved.category === env.category &&
+      resolved.label === env.label &&
+      (resolved.subCategory || '') === (env.subCategory || '')
+    );
+  }
+
+  if (!matchesEnvelopeCategory(t, env)) return false;
+  if (t.account === env.account) return true;
+  if (isCreditCardName(t.account, options?.creditCardNames)) {
+    if (t.bucketAccount) return env.account === t.bucketAccount;
+    return !isCreditCardName(env.account, options?.creditCardNames);
+  }
   return false;
 }
 
@@ -296,19 +411,33 @@ export function computeEnvelopeMonthStatus(
   plan: PaydayPlan,
   envId: string,
   monthKey: string,
-  allTransactions: Transaction[]
-): { allocated: number; carryIn: number; spent: number; remaining: number; pct: number } {
+  allTransactions: Transaction[],
+  accounts?: Array<Pick<AccountMeta, 'name' | 'group'>>
+): { allocated: number; carryIn: number; spent: number; viaCardSpent: number; remaining: number; pct: number } {
   const env = plan.envelopes.find((e) => e.id === envId);
-  if (!env) return { allocated: 0, carryIn: 0, spent: 0, remaining: 0, pct: 0 };
+  if (!env) return { allocated: 0, carryIn: 0, spent: 0, viaCardSpent: 0, remaining: 0, pct: 0 };
 
+  const creditCardNames = buildCreditCardNameSet(accounts);
+  const matchOpts: EnvelopeMatchOptions = {
+    creditCardNames,
+    allEnvelopes: plan.envelopes,
+    hubAccount: plan.hubAccount,
+  };
   const allocated = getEnvelopeMonthAmount(plan, envId, monthKey);
-  const matchesEnv = (t: Transaction) => doesTransactionMatchEnvelope(t, env);
+  const matchesEnv = (t: Transaction) => doesTransactionMatchEnvelope(t, env, matchOpts);
 
   let spent = 0;
+  let viaCardSpent = 0;
   for (const t of allTransactions) {
     if (!matchesEnv(t)) continue;
-    if (getMonthKey(t.timestamp) === monthKey) spent += t.amount;
+    if (getMonthKey(t.timestamp) === monthKey) {
+      spent += t.amount;
+      if (t.account !== env.account && isCreditCardName(t.account, creditCardNames)) {
+        viaCardSpent += t.amount;
+      }
+    }
   }
+  viaCardSpent = Math.round(viaCardSpent * 100) / 100;
 
   let carryIn = env.startingBalance || 0;
   if (env.rollover !== false) {
@@ -338,7 +467,7 @@ export function computeEnvelopeMonthStatus(
   const totalAvailable = allocated + carryIn;
   const remaining = Math.round((totalAvailable - spent) * 100) / 100;
   const pct = totalAvailable > 0 ? (spent / totalAvailable) * 100 : 0;
-  return { allocated, carryIn, spent, remaining, pct };
+  return { allocated, carryIn, spent, viaCardSpent, remaining, pct };
 }
 
 export function inferAccountGroup(name: string): AccountMeta['group'] {

@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile
-    await expect(page.getByText('v3.47.0')).toBeVisible();
+    await expect(page.getByText('v3.48.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
 
     expect(cspViolations).toEqual([]);
@@ -587,6 +587,62 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.waitForTimeout(200);
     const bankBtn = page.getByRole('button', { name: /HDFC Bank/i }).filter({ hasText: '45,000' }).first();
     await expect(bankBtn).toBeVisible();
+
+    // 8. Credit Card -> Bank Bucket Flow (Grocery ₹5,000 bucket in HDFC Bank, spend ₹1,040 on HDFC Regalia)
+    await page.getByRole('button', { name: 'Bank', exact: true }).click();
+    await page.waitForTimeout(200);
+    await page.getByRole('button', { name: /HDFC Bank/i }).filter({ hasText: '45,000' }).first().click();
+    await page.waitForTimeout(200);
+    await page.getByRole('button', { name: /Add Bucket/i }).click();
+    const bucketForm = page.locator('form').filter({ has: page.getByPlaceholder(/Internet, Sewage, Current/i) });
+    await bucketForm.getByPlaceholder(/Internet, Sewage, Current/i).fill('Grocery');
+    await bucketForm.locator('select').first().selectOption('Grocery');
+    await bucketForm.locator('input[type="number"]').first().fill('5000');
+    await bucketForm.getByRole('button', { name: /Add Bucket|Save/i }).click();
+    await expect(page.getByText('Grocery').first()).toBeVisible();
+
+    // Log ₹1,040 Grocery expense on HDFC Regalia (switch to desktop for wide TransactionModal check)
+    await page.setViewportSize({ width: 1280, height: 840 });
+    await page.waitForTimeout(200);
+    await page.getByRole('button', { name: /New Entry/i }).click();
+    const ccBucketForm = page.locator('form').filter({ hasText: /Add Transaction/i });
+    await ccBucketForm.getByPlaceholder('0.00 or 90+58').fill('1040');
+    await ccBucketForm.locator('select').first().selectOption('HDFC Regalia');
+    // Select Grocery category from custom dropdown
+    await ccBucketForm.locator('button').filter({ hasText: /Salary|Food|Bills|Grocery|Others|Select/i }).first().click();
+    await ccBucketForm.getByRole('button', { name: 'Grocery', exact: true }).first().click();
+
+    await expect(ccBucketForm.getByLabel('Fund credit card spend from bucket')).toBeVisible();
+    await expect(ccBucketForm.getByText('(via HDFC Bank)')).toBeVisible();
+    await page.screenshot({ path: 'test-results/finance-cc-bucket-modal.png' });
+    await ccBucketForm.getByRole('button', { name: 'Add Transaction' }).click();
+    await expect(ccBucketForm).toBeHidden();
+    await page.waitForTimeout(250);
+
+    // Assert HDFC Bank shows CC Hold + Grocery bucket shows "via CC"
+    await expect(page.getByText(/incl\. ₹1\.0k CC Hold/i)).toBeVisible();
+    await expect(page.getByText(/₹1\.0k via CC/i)).toBeVisible();
+    await page.screenshot({ path: 'test-results/finance-cc-bucket-hold.png' });
+
+    // Open Pay Bill on HDFC Regalia -> verify Grocery reserve notice!
+    await page.getByRole('button', { name: 'Cards', exact: true }).click();
+    await page.waitForTimeout(200);
+    await page.getByRole('button', { name: /HDFC Regalia/i }).first().click();
+    await page.waitForTimeout(200);
+    await page.getByRole('button', { name: 'Pay Bill' }).click();
+    const payModal2 = page.getByRole('dialog', { name: /Pay HDFC Regalia Bill/i });
+    await expect(payModal2.getByText(/already reserved from/i)).toBeVisible();
+    await expect(payModal2.getByText(/Grocery/i)).toBeVisible();
+    await payModal2.getByRole('button', { name: /Pay & Clear Card/i }).click();
+    await expect(payModal2).toBeHidden();
+
+    // Return to HDFC Bank -> CC Hold cleared, Grocery STILL ₹3,960 left (zero double-deduction!)
+    await page.getByRole('button', { name: 'Bank', exact: true }).click();
+    await page.waitForTimeout(200);
+    await page.getByRole('button', { name: /HDFC Bank/i }).filter({ hasText: '43,960' }).first().click();
+    await page.waitForTimeout(200);
+    await expect(page.getByText(/CC Hold/i)).toHaveCount(0);
+    await expect(page.getByText('₹3,960.00').first()).toBeVisible();
 
     expect(cspViolations).toEqual([]);
     expect(errors).toEqual([]);

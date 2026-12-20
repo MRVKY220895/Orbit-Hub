@@ -434,6 +434,7 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
       <PayCardBillModal
         card={payingCard}
         accounts={accounts}
+        billHolds={payingCard ? accountInsights.ccHolds.holdByCard.get(payingCard.name) || [] : []}
         defaultFromAccount={plan.hubAccount}
         onClose={() => setPayingCard(null)}
         onConfirmPay={(fromAcc, cardName, amt, dateStr, notes) => {

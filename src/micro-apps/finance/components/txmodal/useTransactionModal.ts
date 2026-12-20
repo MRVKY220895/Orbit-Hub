@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { formatDisplayTime } from '../../csvCodec';
-import { computeEnvelopeMonthStatus, doesTransactionMatchEnvelope, getMonthKey } from '../../store';
+import { buildCreditCardNameSet, computeEnvelopeMonthStatus, getMonthKey, isCreditCardName, resolveEnvelopeForTransaction } from '../../store';
 import type { ComputedAccount } from '../../store';
 import type { CategoryBudget, CustomIconConfig, PaydayPlan, Transaction, TransactionType } from '../../types';
 import { safeEvalCalc, toDatePart, toTimePart } from './txModalMeta';
@@ -36,6 +36,7 @@ export function useTransactionModal({ isOpen, editing, accounts, computedAccount
   const [amount, setAmount] = useState('');
   const [account, setAccount] = useState('');
   const [toAccount, setToAccount] = useState('');
+  const [bucketAccount, setBucketAccount] = useState('');
   const [category, setCategory] = useState(categories[0] || 'others');
   const [subCategory, setSubCategory] = useState('');
   const [addingSubCategory, setAddingSubCategory] = useState(false);
@@ -67,6 +68,7 @@ export function useTransactionModal({ isOpen, editing, accounts, computedAccount
       setAmount(String(editing.amount));
       setAccount(editing.account || accounts[0] || '');
       setToAccount(editing.toAccount || accounts[1] || accounts[0] || '');
+      setBucketAccount(editing.bucketAccount || '');
       setCategory(editing.category || categories[0] || 'others');
       setSubCategory(editing.subCategory || '');
       setAddingSubCategory(false);
@@ -83,6 +85,7 @@ export function useTransactionModal({ isOpen, editing, accounts, computedAccount
       setAmount('');
       setAccount('');
       setToAccount('');
+      setBucketAccount('');
       setCategory(
         defaultCategory && categories.includes(defaultCategory)
           ? defaultCategory
@@ -179,7 +182,13 @@ export function useTransactionModal({ isOpen, editing, accounts, computedAccount
       remainingBefore: number;
       remainingAfter: number;
       isCapFallback?: boolean;
+      isCrossCardBucket?: boolean;
     } | null = null;
+
+    const creditCardNames = buildCreditCardNameSet(computedAccounts);
+    const fromIsCard = isCreditCardName(account, creditCardNames);
+    let autoResolvedBucketAcc: string | null = null;
+    let cardFundingCandidates: Array<{ account: string; label: string }> = [];
 
     let monthCatSpentBefore = 0;
     if (type === 'expense' && !splitMode) {
@@ -194,18 +203,49 @@ export function useTransactionModal({ isOpen, editing, accounts, computedAccount
       }
       monthCatSpentBefore = Math.round(monthCatSpentBefore * 100) / 100;
 
-      const virtualTxn = {
+      const virtualBase = {
         account,
         type: 'expense',
         category: chosenCat,
         subCategory: chosenSub || undefined,
       };
-      const matchedEnv =
-        paydayPlan?.envelopes.find((e) => Boolean(e.subCategory) && doesTransactionMatchEnvelope(virtualTxn, e)) ||
-        paydayPlan?.envelopes.find((e) => doesTransactionMatchEnvelope(virtualTxn, e));
+      if (fromIsCard && paydayPlan?.envelopes?.length) {
+        const autoEnv = resolveEnvelopeForTransaction(virtualBase, paydayPlan.envelopes, {
+          creditCardNames,
+          allEnvelopes: paydayPlan.envelopes,
+          hubAccount: paydayPlan.hubAccount,
+        });
+        autoResolvedBucketAcc = autoEnv?.account || null;
+        // Collect unique candidate accounts that hold matching buckets (for user override)
+        const seen = new Set<string>();
+        for (const acc of computedAccounts) {
+          if (acc.group === 'credit_card') continue;
+          const m = resolveEnvelopeForTransaction(
+            { ...virtualBase, bucketAccount: acc.name },
+            paydayPlan.envelopes,
+            { creditCardNames, allEnvelopes: paydayPlan.envelopes, hubAccount: paydayPlan.hubAccount }
+          );
+          if (m && !seen.has(m.account)) {
+            seen.add(m.account);
+            cardFundingCandidates.push({ account: m.account, label: m.label });
+          }
+        }
+      }
+
+      const virtualTxn = {
+        ...virtualBase,
+        bucketAccount: fromIsCard && bucketAccount ? bucketAccount : undefined,
+      };
+      const matchedEnv = paydayPlan?.envelopes?.length
+        ? resolveEnvelopeForTransaction(virtualTxn, paydayPlan.envelopes, {
+            creditCardNames,
+            allEnvelopes: paydayPlan.envelopes,
+            hubAccount: paydayPlan.hubAccount,
+          })
+        : null;
 
       if (matchedEnv && paydayPlan) {
-        const st = computeEnvelopeMonthStatus(paydayPlan, matchedEnv.id, txnMonth, baselineTxns);
+        const st = computeEnvelopeMonthStatus(paydayPlan, matchedEnv.id, txnMonth, baselineTxns, computedAccounts);
         const totalBudget = Math.round((st.allocated + st.carryIn) * 100) / 100;
         const spentBefore = Math.round(st.spent * 100) / 100;
         const spentAfter = Math.round((spentBefore + enteredAmount) * 100) / 100;
@@ -217,8 +257,9 @@ export function useTransactionModal({ isOpen, editing, accounts, computedAccount
           spentAfter,
           remainingBefore: Math.round((totalBudget - spentBefore) * 100) / 100,
           remainingAfter: Math.round((totalBudget - spentAfter) * 100) / 100,
+          isCrossCardBucket: fromIsCard && matchedEnv.account !== account,
         };
-      } else {
+      } else if (bucketAccount !== '__none__') {
         const matchedCap = budgets.find(
           (b) => b.category.toLowerCase() === chosenCat.toLowerCase()
         );
@@ -250,6 +291,8 @@ export function useTransactionModal({ isOpen, editing, accounts, computedAccount
       monthCatSpentBefore,
       monthCatSpentAfter: Math.round((monthCatSpentBefore + enteredAmount) * 100) / 100,
       envelopeInfo,
+      autoResolvedBucketAcc,
+      cardFundingCandidates,
     };
   }, [
     evaluatedAmount,
@@ -259,6 +302,7 @@ export function useTransactionModal({ isOpen, editing, accounts, computedAccount
     editing,
     account,
     toAccount,
+    bucketAccount,
     category,
     subCategory,
     addingCategory,
@@ -267,6 +311,7 @@ export function useTransactionModal({ isOpen, editing, accounts, computedAccount
     customSubCategory,
     dateStr,
     accountBalanceMap,
+    computedAccounts,
     allTransactions,
     paydayPlan,
     budgets,
@@ -335,6 +380,8 @@ export function useTransactionModal({ isOpen, editing, accounts, computedAccount
         ? customSubCategory.trim()
         : subCategory.trim() || undefined;
 
+    const isCardExpense =
+      type === 'expense' && isCreditCardName(account, buildCreditCardNameSet(computedAccounts));
     const txn: Transaction = {
       id: editing?.id || `txn_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
       timestamp: safeDate.toISOString(),
@@ -345,6 +392,7 @@ export function useTransactionModal({ isOpen, editing, accounts, computedAccount
       subCategory: chosenSub,
       account,
       toAccount: type === 'transfer' ? toAccount : undefined,
+      bucketAccount: isCardExpense && bucketAccount ? bucketAccount : undefined,
       notes: notes.trim(),
       updatedAt: nowIso,
     };
@@ -368,6 +416,7 @@ export function useTransactionModal({ isOpen, editing, accounts, computedAccount
     allTransactions,
     amount,
     amountIsExpr,
+    bucketAccount,
     budgets,
     calcExpr,
     catDropdownOpen,
@@ -395,6 +444,7 @@ export function useTransactionModal({ isOpen, editing, accounts, computedAccount
     setAddingCategory,
     setAddingSubCategory,
     setAmount,
+    setBucketAccount,
     setCalcExpr,
     setCatDropdownOpen,
     setCatSearch,

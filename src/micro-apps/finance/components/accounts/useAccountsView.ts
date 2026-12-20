@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { computeEnvelopeMonthStatus, createDefaultPaydayPlan, getMonthKey } from '../../store';
-import { summarizeCreditCards } from '../../creditCardEngine';
+import { computeCreditCardBillHolds, summarizeCreditCards } from '../../creditCardEngine';
 import type { ComputedAccount } from '../../store';
 import type { AccountMeta, BudgetEnvelopeItem, CreditCardNetwork, CustomIconConfig, PaydayPlan, Transaction } from '../../types';
 
@@ -182,9 +182,10 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
   const positiveTotal = accounts.reduce((s, a) => s + Math.max(0, a.balance), 0);
   const creditSummary = useMemo(() => summarizeCreditCards(accounts), [accounts]);
 
-  // Enriched accumulated category buckets per account + monthly inflow/outflow + latest transaction
+  // Enriched accumulated category buckets per account + CC Bill Holds + monthly inflow/outflow + latest transaction
   const accountInsights = useMemo(() => {
     const reserved = new Map<string, number>();
+    const ccHolds = computeCreditCardBillHolds(allTransactions, accounts, plan.envelopes, plan.hubAccount);
     const bucketsByAcc = new Map<
       string,
       Array<
@@ -192,6 +193,7 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
           allocated: number;
           carryIn: number;
           spent: number;
+          viaCardSpent: number;
           remaining: number;
           pct: number;
         }
@@ -199,7 +201,7 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
     >();
 
     for (const env of plan.envelopes) {
-      const status = computeEnvelopeMonthStatus(plan, env.id, activeMonth, allTransactions);
+      const status = computeEnvelopeMonthStatus(plan, env.id, activeMonth, allTransactions, accounts);
       if (status.remaining > 0) {
         reserved.set(env.account, (reserved.get(env.account) || 0) + status.remaining);
       }
@@ -256,8 +258,8 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
       }
     }
 
-    return { reserved, bucketsByAcc, pendingPaydayCount, monthFlow, lastTxn };
-  }, [plan, activeMonth, allTransactions]);
+    return { reserved, ccHolds, bucketsByAcc, pendingPaydayCount, monthFlow, lastTxn };
+  }, [plan, activeMonth, allTransactions, accounts]);
 
   const filteredAccounts = useMemo(
     () => (groupFilter === 'all' ? accounts : accounts.filter((a) => a.group === groupFilter)),

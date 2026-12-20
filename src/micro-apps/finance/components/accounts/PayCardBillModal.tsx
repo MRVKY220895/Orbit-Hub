@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, CheckCircle2, CreditCard, ShieldCheck, X } from 'lucide-react';
 import { getCurrencySymbol } from '../../../../core/currency';
-import { computeCreditCardStats } from '../../creditCardEngine';
+import { computeCreditCardStats, type CreditCardBillHoldEntry } from '../../creditCardEngine';
 import { formatINR, type ComputedAccount } from '../../store';
 
 interface PayCardBillModalProps {
   card: ComputedAccount | null;
   accounts: ComputedAccount[];
+  billHolds?: CreditCardBillHoldEntry[];
   defaultFromAccount?: string;
   onClose: () => void;
   onConfirmPay: (fromAccount: string, cardName: string, amount: number, dateStr: string, notes: string) => void;
@@ -26,6 +27,7 @@ function todayDateStr(): string {
 export const PayCardBillModal: React.FC<PayCardBillModalProps> = ({
   card,
   accounts,
+  billHolds = [],
   defaultFromAccount,
   onClose,
   onConfirmPay,
@@ -44,7 +46,10 @@ export const PayCardBillModal: React.FC<PayCardBillModalProps> = ({
 
   useEffect(() => {
     if (!card || !stats) return;
+    const topFundedBank =
+      billHolds.find((h) => sourceAccounts.some((a) => a.name === h.bank))?.bank;
     const preferred =
+      topFundedBank ||
       (defaultFromAccount && sourceAccounts.some((a) => a.name === defaultFromAccount)
         ? defaultFromAccount
         : undefined) ||
@@ -54,7 +59,7 @@ export const PayCardBillModal: React.FC<PayCardBillModalProps> = ({
     setAmount(stats.used > 0 ? String(stats.used) : '');
     setDateStr(todayDateStr());
     setNotes(`${card.name} bill payment`);
-  }, [card, stats?.used, defaultFromAccount, sourceAccounts]);
+  }, [card, stats?.used, defaultFromAccount, sourceAccounts, billHolds]);
 
   if (!card || !stats) return null;
 
@@ -227,6 +232,15 @@ export const PayCardBillModal: React.FC<PayCardBillModalProps> = ({
                 <ShieldCheck className="w-3 h-3 text-emerald-400 shrink-0" />
                 Logged as a transfer — zero double-counting of monthly expenses.
               </p>
+              {billHolds.length > 0 && (
+                <div className="mt-1.5 rounded-lg bg-cyan-500/10 border border-cyan-500/20 px-2 py-1.5 text-[10px] text-cyan-200 space-y-0.5">
+                  {billHolds.map((h) => (
+                    <div key={h.bank}>
+                      <strong>{formatINR(h.amount, true)}</strong> already reserved from <strong>{h.bank}</strong> ({h.buckets.join(', ')}) — paying clears the hold with zero double-deduction.
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 

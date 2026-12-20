@@ -389,7 +389,7 @@ export const BudgetsRecurringBillsSection: React.FC<{ ctx: BudgetsViewController
               );
               const matchedBucketStatus =
                 matchedBucket && paydayPlan
-                  ? computeEnvelopeMonthStatus(paydayPlan, matchedBucket.id, activeMonth, transactions)
+                  ? computeEnvelopeMonthStatus(paydayPlan, matchedBucket.id, activeMonth, transactions, accounts)
                   : null;
               const billConfigPayload: RecurringBillConfig = {
                 id: bill.id,

@@ -94,7 +94,7 @@ export function useOverviewView({ transactions, allTransactions, accounts, payda
   const envelopeSummary = useMemo(() => {
     const items = plan.envelopes
       .map((e) => {
-        const status = computeEnvelopeMonthStatus(plan, e.id, activeMonth, allTransactions);
+        const status = computeEnvelopeMonthStatus(plan, e.id, activeMonth, allTransactions, accounts);
         return { ...e, ...status };
       })
       .filter((e) => e.allocated > 0 || e.carryIn > 0 || e.spent > 0);

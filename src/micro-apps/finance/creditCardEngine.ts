@@ -1,6 +1,7 @@
 import { formatDisplayTime } from './csvCodec';
+import { buildCreditCardNameSet, resolveEnvelopeForTransaction } from './store';
 import type { ComputedAccount } from './store';
-import type { AccountMeta, Transaction } from './types';
+import type { AccountMeta, BudgetEnvelopeItem, Transaction } from './types';
 
 export type CreditHealth = 'healthy' | 'moderate' | 'high';
 
@@ -157,4 +158,86 @@ export function buildCardBillPaymentTxn(params: {
     notes: params.notes?.trim() || `${params.cardAccount} bill payment`,
     updatedAt: nowIso,
   };
+}
+
+export interface CreditCardBillHoldEntry {
+  bank: string;
+  amount: number;
+  buckets: string[];
+}
+
+export interface CreditCardBillHoldSummary {
+  /** Cash currently inside each Bank/Wallet account that is ALREADY earmarked to pay unpaid Credit Card bills */
+  holdByBank: Map<string, number>;
+  /** Per-card breakdown of which Bank/Wallet buckets owe cash toward that card's unpaid balance */
+  holdByCard: Map<string, CreditCardBillHoldEntry[]>;
+  totalHold: number;
+}
+
+/**
+ * LIFO newest-first credit card bill hold tracker (YNAB-style envelope backing):
+ * - When you buy ₹1,040 Grocery on a Credit Card, the Grocery bucket in HDFC Bank immediately drops by ₹1,040.
+ * - That ₹1,040 cash stays inside HDFC Bank until you pay the card bill, so it is held as "CC Bill Hold".
+ * - Paying the card bill (Transfer: HDFC Bank -> Card) reduces card.used to ₹0, automatically releasing the hold
+ *   so Free Cash stays exact before AND after payment with zero double-deduction!
+ */
+export function computeCreditCardBillHolds(
+  transactions: Transaction[],
+  accounts: ComputedAccount[],
+  envelopes: BudgetEnvelopeItem[],
+  hubAccount?: string
+): CreditCardBillHoldSummary {
+  const holdByBank = new Map<string, number>();
+  const holdByCard = new Map<string, CreditCardBillHoldEntry[]>();
+  const creditCardNames = buildCreditCardNameSet(accounts);
+  if (!envelopes.length || !creditCardNames || creditCardNames.size === 0) {
+    return { holdByBank, holdByCard, totalHold: 0 };
+  }
+
+  let totalHold = 0;
+  for (const card of accounts) {
+    if (!isCreditCardAccount(card)) continue;
+    let remainingDue = Math.max(0, Math.round(-card.balance * 100) / 100);
+    if (remainingDue <= 0) continue;
+
+    const cardExpenses = transactions
+      .filter((t) => !t.deletedAt && t.type === 'expense' && t.account === card.name)
+      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+
+    const perBank = new Map<string, { amount: number; buckets: Set<string> }>();
+    for (const t of cardExpenses) {
+      if (remainingDue <= 0) break;
+      const env = resolveEnvelopeForTransaction(t, envelopes, {
+        creditCardNames,
+        allEnvelopes: envelopes,
+        hubAccount,
+      });
+      const slice = Math.min(Math.max(0, t.amount), remainingDue);
+      remainingDue = Math.round((remainingDue - slice) * 100) / 100;
+      if (!env || env.account === card.name || creditCardNames.has(env.account) || slice <= 0) {
+        continue;
+      }
+      const entry = perBank.get(env.account) || { amount: 0, buckets: new Set<string>() };
+      entry.amount = Math.round((entry.amount + slice) * 100) / 100;
+      entry.buckets.add(env.label);
+      perBank.set(env.account, entry);
+      holdByBank.set(env.account, Math.round(((holdByBank.get(env.account) || 0) + slice) * 100) / 100);
+      totalHold = Math.round((totalHold + slice) * 100) / 100;
+    }
+
+    if (perBank.size > 0) {
+      holdByCard.set(
+        card.name,
+        Array.from(perBank.entries())
+          .map(([bank, info]) => ({
+            bank,
+            amount: info.amount,
+            buckets: Array.from(info.buckets),
+          }))
+          .sort((a, b) => b.amount - a.amount)
+      );
+    }
+  }
+
+  return { holdByBank, holdByCard, totalHold };
 }

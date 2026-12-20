@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildCardBillPaymentTxn,
+  computeCreditCardBillHolds,
   computeCreditCardStats,
   isCreditCardAccount,
   summarizeCreditCards,
 } from '../creditCardEngine';
-import { computeAccountBalances, createEmptyFinanceDB, inferAccountGroup } from '../store';
-import type { AccountMeta, Transaction } from '../types';
+import {
+  computeAccountBalances,
+  computeEnvelopeMonthStatus,
+  createDefaultPaydayPlan,
+  createEmptyFinanceDB,
+  inferAccountGroup,
+} from '../store';
+import type { AccountMeta, PaydayPlan, Transaction } from '../types';
 
 function makeCard(overrides: Partial<AccountMeta> = {}): AccountMeta {
   return {
@@ -149,5 +156,196 @@ describe('creditCardEngine', () => {
     expect(summary.totalAvailable).toBe(85000); // Regalia: 85k, Axis Ace: 0 (over limit)
     expect(summary.overallUtilizationPct).toBe(50);
     expect(summary.overLimitCount).toBe(1);
+  });
+
+  it('debits Bank Grocery bucket immediately on Credit Card spend, holds cash for CC bill, and clears hold on Pay Bill with zero double-deduction', () => {
+    const accountsMeta: AccountMeta[] = [
+      makeBank({ name: 'HDFC Bank', openingBalance: 50000 }),
+      makeCard({ name: 'HDFC PIXEL CARD', creditLimit: 100000, openingBalance: 0 }),
+    ];
+    const paydayPlan: PaydayPlan = {
+      ...createDefaultPaydayPlan('Test', 'HDFC Bank'),
+      envelopes: [
+        {
+          id: 'env_grocery',
+          label: 'Grocery',
+          account: 'HDFC Bank',
+          category: 'Food',
+          subCategory: 'Grocery',
+          amount: 5000,
+          mode: 'stay',
+          rollover: false,
+        },
+      ],
+    };
+
+    // Spend ₹1,040 Grocery (top-level category 'Grocery' matching Food > Grocery bucket) on HDFC PIXEL CARD
+    const ccGroceryTxn: Transaction = {
+      id: 't_zepto_1',
+      timestamp: '2026-12-20T15:51:00.000Z',
+      displayTime: 'Dec 20, 2026 9:21 PM',
+      type: 'expense',
+      amount: 1040,
+      category: 'Grocery',
+      account: 'HDFC PIXEL CARD',
+      notes: 'Zepto, washing liquid and soap',
+      updatedAt: '2026-12-20T15:51:00.000Z',
+    };
+
+    // Step 1: After Credit Card spend (before paying card bill)
+    const afterSpendAccounts = computeAccountBalances({
+      ...createEmptyFinanceDB('Test'),
+      accounts: accountsMeta,
+      transactions: [ccGroceryTxn],
+    });
+    const bank1 = afterSpendAccounts.find((a) => a.name === 'HDFC Bank')!;
+    const card1 = afterSpendAccounts.find((a) => a.name === 'HDFC PIXEL CARD')!;
+    expect(bank1.balance).toBe(50000);
+    expect(card1.balance).toBe(-1040);
+
+    const envStatus1 = computeEnvelopeMonthStatus(
+      paydayPlan,
+      'env_grocery',
+      '2026-12',
+      [ccGroceryTxn],
+      afterSpendAccounts
+    );
+    expect(envStatus1.spent).toBe(1040);
+    expect(envStatus1.viaCardSpent).toBe(1040);
+    expect(envStatus1.remaining).toBe(3960);
+
+    const holds1 = computeCreditCardBillHolds(
+      [ccGroceryTxn],
+      afterSpendAccounts,
+      paydayPlan.envelopes,
+      paydayPlan.hubAccount
+    );
+    expect(holds1.holdByBank.get('HDFC Bank')).toBe(1040);
+    expect(holds1.holdByCard.get('HDFC PIXEL CARD')?.[0].buckets).toEqual(['Grocery']);
+    // Free Cash stays EXACT: 50000 - (3960 bucket remaining + 1040 CC Hold) = 45000
+    expect(bank1.balance - (envStatus1.remaining + (holds1.holdByBank.get('HDFC Bank') || 0))).toBe(45000);
+
+    // Step 2: Pay off HDFC PIXEL CARD from HDFC Bank (double-entry transfer)
+    const payTxn = buildCardBillPaymentTxn({
+      fromAccount: 'HDFC Bank',
+      cardAccount: 'HDFC PIXEL CARD',
+      amount: 1040,
+      dateStr: '2026-12-25',
+    });
+    const txnsAfterPay = [ccGroceryTxn, payTxn];
+    const afterPayAccounts = computeAccountBalances({
+      ...createEmptyFinanceDB('Test'),
+      accounts: accountsMeta,
+      transactions: txnsAfterPay,
+    });
+    const bank2 = afterPayAccounts.find((a) => a.name === 'HDFC Bank')!;
+    const card2 = afterPayAccounts.find((a) => a.name === 'HDFC PIXEL CARD')!;
+    expect(bank2.balance).toBe(48960);
+    expect(card2.balance).toBe(0);
+
+    const envStatus2 = computeEnvelopeMonthStatus(
+      paydayPlan,
+      'env_grocery',
+      '2026-12',
+      txnsAfterPay,
+      afterPayAccounts
+    );
+    expect(envStatus2.spent).toBe(1040); // ZERO double-deduction!
+    expect(envStatus2.remaining).toBe(3960);
+
+    const holds2 = computeCreditCardBillHolds(
+      txnsAfterPay,
+      afterPayAccounts,
+      paydayPlan.envelopes,
+      paydayPlan.hubAccount
+    );
+    expect(holds2.holdByBank.get('HDFC Bank') || 0).toBe(0); // Hold cleared!
+    // Free Cash stays EXACT: 48960 - (3960 bucket remaining + 0 hold) = 45000
+    expect(bank2.balance - (envStatus2.remaining + (holds2.holdByBank.get('HDFC Bank') || 0))).toBe(45000);
+  });
+
+  it('respects explicit Card Only (__none__) override and LIFO prevents ghost holds from paid prior-month spends', () => {
+    const accountsMeta: AccountMeta[] = [
+      makeBank({ name: 'HDFC Bank', openingBalance: 50000 }),
+      makeCard({ name: 'HDFC PIXEL CARD', creditLimit: 100000, openingBalance: 0 }),
+    ];
+    const paydayPlan: PaydayPlan = {
+      ...createDefaultPaydayPlan('Test', 'HDFC Bank'),
+      envelopes: [
+        {
+          id: 'env_grocery',
+          label: 'Grocery',
+          account: 'HDFC Bank',
+          category: 'Grocery',
+          amount: 5000,
+          mode: 'stay',
+          rollover: false,
+        },
+      ],
+    };
+
+    // Card Only spend does NOT touch HDFC Bank's Grocery bucket
+    const cardOnlyTxn: Transaction = {
+      id: 't_card_only',
+      timestamp: '2026-12-20T10:00:00.000Z',
+      displayTime: 'Dec 20, 2026 10:00 AM',
+      type: 'expense',
+      amount: 800,
+      category: 'Grocery',
+      account: 'HDFC PIXEL CARD',
+      bucketAccount: '__none__',
+      notes: 'Friend reimbursed',
+      updatedAt: '2026-12-20T10:00:00.000Z',
+    };
+    const comp1 = computeAccountBalances({
+      ...createEmptyFinanceDB('Test'),
+      accounts: accountsMeta,
+      transactions: [cardOnlyTxn],
+    });
+    expect(
+      computeEnvelopeMonthStatus(paydayPlan, 'env_grocery', '2026-12', [cardOnlyTxn], comp1).spent
+    ).toBe(0);
+    expect(
+      computeCreditCardBillHolds([cardOnlyTxn], comp1, paydayPlan.envelopes, 'HDFC Bank').totalHold
+    ).toBe(0);
+
+    // LIFO check: Dec Grocery ₹1,040 paid off, then Jan unbucketed Movie ₹500 -> NO ghost hold on HDFC Bank!
+    const decGrocery: Transaction = {
+      id: 't_dec_groc',
+      timestamp: '2026-12-10T10:00:00.000Z',
+      displayTime: 'Dec 10, 2026 10:00 AM',
+      type: 'expense',
+      amount: 1040,
+      category: 'Grocery',
+      account: 'HDFC PIXEL CARD',
+      notes: 'Old grocery',
+      updatedAt: '2026-12-10T10:00:00.000Z',
+    };
+    const decPay = buildCardBillPaymentTxn({
+      fromAccount: 'HDFC Bank',
+      cardAccount: 'HDFC PIXEL CARD',
+      amount: 1040,
+      dateStr: '2026-12-25',
+    });
+    const janMovie: Transaction = {
+      id: 't_jan_mov',
+      timestamp: '2027-01-05T10:00:00.000Z',
+      displayTime: 'Jan 05, 2027 10:00 AM',
+      type: 'expense',
+      amount: 500,
+      category: 'Entertainment',
+      account: 'HDFC PIXEL CARD',
+      notes: 'Cinema',
+      updatedAt: '2027-01-05T10:00:00.000Z',
+    };
+    const txns = [decGrocery, decPay, janMovie];
+    const comp2 = computeAccountBalances({
+      ...createEmptyFinanceDB('Test'),
+      accounts: accountsMeta,
+      transactions: txns,
+    });
+    expect(
+      computeCreditCardBillHolds(txns, comp2, paydayPlan.envelopes, 'HDFC Bank').totalHold
+    ).toBe(0);
   });
 });

@@ -10,7 +10,7 @@ import { safeEvalCalc } from './txmodal/txModalMeta';
 
 export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
   const ctx = useTransactionModal(props);
-  const { account, accountBalanceMap, accountMetaMap, accounts, addingCategory, addingSubCategory, amount, amountIsExpr, calcExpr, catDropdownOpen, catSearch, categories, category, computedAccounts, customCategory, customCategoryIcons, customSubCategory, dateStr, editing, enableSplitMode, evaluatedAmount, filteredCategories, handleSetNow, handleSubmit, livePreview, notes, onClose, onDelete, setAccount, setAddingCategory, setAddingSubCategory, setAmount, setCalcExpr, setCatDropdownOpen, setCatSearch, setCategory, setCustomCategory, setCustomSubCategory, setDateStr, setNotes, setShowCalc, setSplitMode, setSplits, setSubCategory, setSubDropdownOpen, setTimeStr, setToAccount, setType, showCalc, splitMode, splitTotal, splits, subCategoriesMap, subCategory, subDropdownOpen, timeStr, toAccount, type } = ctx;
+  const { account, accountBalanceMap, accountMetaMap, accounts, addingCategory, addingSubCategory, amount, amountIsExpr, bucketAccount, calcExpr, catDropdownOpen, catSearch, categories, category, computedAccounts, customCategory, customCategoryIcons, customSubCategory, dateStr, editing, enableSplitMode, evaluatedAmount, filteredCategories, handleSetNow, handleSubmit, livePreview, notes, onClose, onDelete, setAccount, setAddingCategory, setAddingSubCategory, setAmount, setBucketAccount, setCalcExpr, setCatDropdownOpen, setCatSearch, setCategory, setCustomCategory, setCustomSubCategory, setDateStr, setNotes, setShowCalc, setSplitMode, setSplits, setSubCategory, setSubDropdownOpen, setTimeStr, setToAccount, setType, showCalc, splitMode, splitTotal, splits, subCategoriesMap, subCategory, subDropdownOpen, timeStr, toAccount, type } = ctx;
   if (!ctx.isOpen) return null;
   const formatAccountOption = (a: string) => {
     const meta = accountMetaMap.get(a);
@@ -387,9 +387,15 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                 <div className="flex flex-wrap items-center gap-1.5 font-mono-num min-w-0">
                   <CreditCard className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
                   <span className="font-sans text-slate-400">
-                    {type === 'income' ? 'Card Refund:' : 'Card Used:'}
+                    {type === 'income' ? 'Card Refund:' : livePreview.fromBase > 0 ? 'Card Surplus:' : 'Card Used:'}
                   </span>
-                  <span className="text-slate-500">{formatINR(Math.max(0, -livePreview.fromBase), true)}</span>
+                  <span className="text-slate-500">
+                    {livePreview.fromBase > 0
+                      ? `+${formatINR(livePreview.fromBase, true)}`
+                      : livePreview.fromBase < 0
+                      ? formatINR(Math.abs(livePreview.fromBase), true)
+                      : `${getCurrencySymbol()}0`}
+                  </span>
                   <ArrowRight className="w-3 h-3 text-slate-500 shrink-0" />
                   <span
                     className={`font-bold ${
@@ -402,7 +408,11 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                         : 'text-white'
                     }`}
                   >
-                    {fromCardPreview.used > 0 ? formatINR(fromCardPreview.used, true) : `${getCurrencySymbol()}0`}
+                    {fromCardPreview.used > 0
+                      ? formatINR(fromCardPreview.used, true)
+                      : fromCardPreview.surplus > 0
+                      ? `+${formatINR(fromCardPreview.surplus, true)}`
+                      : `${getCurrencySymbol()}0 Clear`}
                   </span>
                   {fromCardPreview.limit > 0 && (
                     <>
@@ -504,8 +514,13 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                             />
                           )}
                         </svg>
-                        <span className="font-semibold text-slate-200 truncate max-w-[105px]">
+                        <span className="font-semibold text-slate-200 truncate max-w-[185px]">
                           {env.label}
+                          {env.isCrossCardBucket && (
+                            <span className="ml-1 text-[9.5px] font-normal text-cyan-400">
+                              (via {env.accountName})
+                            </span>
+                          )}
                         </span>
                         <span className="font-mono-num text-[10px] text-slate-400">
                           {formatINR(env.spentBefore, true)}→<strong className="text-white">{formatINR(env.spentAfter, true)}</strong>/{formatINR(env.budget, true)}
@@ -538,6 +553,39 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                   </div>
                 )
               )}
+            </div>
+          )}
+
+          {/* Credit Card -> Bank Bucket Funding Linker */}
+          {isFromCard && type === 'expense' && !splitMode && (livePreview.cardFundingCandidates.length > 0 || Boolean(bucketAccount)) && (
+            <div className="rounded-xl bg-cyan-500/8 border border-cyan-500/25 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div className="flex items-center gap-1.5 text-cyan-300 font-semibold min-w-0">
+                <Layers className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Fund From Bucket</span>
+              </div>
+              <select
+                aria-label="Fund credit card spend from bucket"
+                value={bucketAccount}
+                onChange={(e) => setBucketAccount(e.target.value)}
+                className="px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/10 text-xs text-white focus:border-cyan-400 focus:outline-none max-w-full sm:max-w-[260px]"
+              >
+                <option value="" className="bg-orbit-card text-white">
+                  {livePreview.autoResolvedBucketAcc
+                    ? `Auto (${livePreview.autoResolvedBucketAcc} bucket)`
+                    : 'Auto (match bank bucket)'}
+                </option>
+                {livePreview.cardFundingCandidates.map((cand) => (
+                  <option key={cand.account} value={cand.account} className="bg-orbit-card text-white">
+                    {cand.account} — {cand.label}
+                  </option>
+                ))}
+                <option value="__none__" className="bg-orbit-card text-white">
+                  Card Only (do not deduct bucket)
+                </option>
+              </select>
+              <span className="w-full text-[10px] text-slate-400">
+                Deducts your bucket now &amp; holds cash in that bank for the card bill — paying the card later clears the hold with zero double-deduction.
+              </span>
             </div>
           )}
 
