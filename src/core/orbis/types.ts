@@ -142,11 +142,19 @@ export interface OrbisUndoRecord {
   timestamp: string;
 }
 
+export type OrbisAiProvider = 'core' | 'neural' | 'gemini';
+
+export interface OrbisAiConfig {
+  provider: OrbisAiProvider;
+  geminiApiKey: string;
+  geminiModel: 'gemini-2.5-flash' | 'gemini-2.0-flash' | 'gemini-2.5-pro';
+}
+
 export interface OrbisChatMessage {
   id: string;
   role: 'user' | 'orbis';
   text: string;
-  engine?: 'core' | 'neural';
+  engine?: OrbisAiProvider;
   actions?: OrbisAction[];
   executedIds?: string[];
   undo?: OrbisUndoRecord;

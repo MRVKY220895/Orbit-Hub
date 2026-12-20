@@ -59,6 +59,7 @@ export default function App() {
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
   const [downloadsModalOpen, setDownloadsModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<'general' | 'orbis'>('general');
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [orbisOpen, setOrbisOpen] = useState(false);
   const [orbisThinking, setOrbisThinking] = useState(false);
@@ -447,7 +448,10 @@ export default function App() {
         onToggleTheme={handleToggleTheme}
         onTogglePrivacyBlur={() => setPrivacyBlur((v) => !v)}
         onOpenCommandPalette={() => setCommandPaletteOpen(true)}
-        onOpenSettings={() => setSettingsModalOpen(true)}
+        onOpenSettings={() => {
+          setSettingsSection('general');
+          setSettingsModalOpen(true);
+        }}
         onSelectApp={setActiveAppId}
         onOpenSync={() => setSyncModalOpen(true)}
         onOpenUpdates={() => setUpdateModalOpen(true)}
@@ -514,10 +518,12 @@ export default function App() {
         syncVersion={syncVersion}
         autoListenNonce={orbisAutoListenNonce}
         pendingVoiceCommand={orbisPendingVoiceCmd}
-        wakeEnabled={orbisWakeEnabled}
-        onToggleWake={setOrbisWakeEnabled}
         onConsumePendingCommand={() => setOrbisPendingVoiceCmd(null)}
         onClose={() => setOrbisOpen(false)}
+        onOpenSettings={() => {
+          setSettingsSection('orbis');
+          setSettingsModalOpen(true);
+        }}
         onDataMutated={() => {
           setSyncVersion((v) => v + 1);
           handleDataMutated();
@@ -558,6 +564,9 @@ export default function App() {
 
       <AppSettingsModal
         isOpen={settingsModalOpen}
+        initialSection={settingsSection}
+        orbisWakeEnabled={orbisWakeEnabled}
+        onToggleOrbisWake={setOrbisWakeEnabled}
         profile={activeProfile}
         theme={theme}
         fontStyle={fontStyle}
@@ -592,7 +601,10 @@ export default function App() {
           handleDataMutated();
         }}
         onOpenSyncForActive={() => setSyncModalOpen(true)}
-        onOpenSettings={() => setSettingsModalOpen(true)}
+        onOpenSettings={() => {
+          setSettingsSection('general');
+          setSettingsModalOpen(true);
+        }}
         onStartWalkthrough={() => setWalkthroughOpen(true)}
       />
 

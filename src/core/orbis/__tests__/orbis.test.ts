@@ -13,6 +13,7 @@ import {
   tryCoreConversation,
 } from '../conversation';
 import { extractWakeCommand } from '../voiceEngine';
+import { askGeminiOrbis, GEMINI_MODELS } from '../geminiEngine';
 import type { FinanceDatabase } from '../../../micro-apps/finance/types';
 import type { TasksDatabase } from '../../../micro-apps/tasks/types';
 import type { HabitsDatabase } from '../../../micro-apps/habits/types';
@@ -376,5 +377,16 @@ describe('ORBIS Local AI parser & query engine', () => {
 
     const nextReply = tryCoreConversation('what should I do next?', ctx, 'Vignesh');
     expect(nextReply).toContain('Pay water bill');
+  });
+
+  it('guards Gemini calls when no API key is configured and exposes valid Gemini models', async () => {
+    expect(GEMINI_MODELS.map((m) => m.id)).toContain('gemini-2.5-flash');
+    await expect(
+      askGeminiOrbis('hello', 'snapshot', [], {
+        provider: 'gemini',
+        geminiApiKey: '   ',
+        geminiModel: 'gemini-2.5-flash',
+      })
+    ).rejects.toThrow(/No Gemini API key/i);
   });
 });

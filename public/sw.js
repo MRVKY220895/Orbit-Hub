@@ -1,4 +1,4 @@
-const CACHE_NAME = 'orbit-hub-v12';
+const CACHE_NAME = 'orbit-hub-v13';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './keep-awake.html', './keep-awake.js', './shop.html', './shop.js'];
 
 self.addEventListener('install', (event) => {

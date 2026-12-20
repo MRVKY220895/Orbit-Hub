@@ -1,15 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Check,
-  Cpu,
   RotateCcw,
   Send,
-  ShieldCheck,
+  Settings,
   Sparkles,
   Trash2,
   X,
   ArrowRight,
-  Download,
   Mic,
   MicOff,
   Volume2,
@@ -19,7 +17,6 @@ import {
 import { parseOrbisInput, todayIso } from '../core/orbis/parser';
 import {
   buildGroundedPromptContext,
-  clearOrbisAliases,
   executeOrbisAction,
   learnOrbisAlias,
   loadOrbisContext,
@@ -35,11 +32,13 @@ import {
   askNeuralOrbis,
   getNeuralStatus,
   isNeuralReady,
-  loadNeuralModel,
-  NEURAL_MODELS,
   subscribeNeuralStatus,
-  unloadNeuralModel,
 } from '../core/orbis/neuralEngine';
+import {
+  askGeminiOrbis,
+  loadOrbisAiConfig,
+  subscribeOrbisAiConfig,
+} from '../core/orbis/geminiEngine';
 import {
   isVoiceInputSupported,
   isVoiceOutputSupported,
@@ -48,8 +47,6 @@ import {
   speakOrbisText,
   startVoiceCapture,
   stopOrbisSpeech,
-  subscribeOrbisVoices,
-  type OrbisVoiceOption,
   type OrbisVoicePrefs,
   type VoiceCaptureHandle,
 } from '../core/orbis/voiceEngine';
@@ -58,13 +55,13 @@ import { formatMoney } from '../core/currency';
 import type {
   NeuralStatus,
   OrbisAction,
+  OrbisAiConfig,
   OrbisChatMessage,
   OrbisTransactionAction,
 } from '../core/orbis/types';
 import type { UserProfile } from '../core/types';
 import type { TransactionType } from '../micro-apps/finance/types';
 import { OrbisCoreOrb, type OrbisOrbMode } from './OrbisCoreOrb';
-import { OrbisVoiceSettings } from './OrbisVoiceSettings';
 
 interface OrbisAssistantProps {
   isOpen: boolean;
@@ -72,10 +69,9 @@ interface OrbisAssistantProps {
   syncVersion: number;
   autoListenNonce?: number;
   pendingVoiceCommand?: string | null;
-  wakeEnabled: boolean;
-  onToggleWake: (next: boolean) => void;
   onConsumePendingCommand?: () => void;
   onClose: () => void;
+  onOpenSettings: () => void;
   onDataMutated: () => void;
   onSelectApp: (appId: string) => void;
   onThinkingChange?: (thinking: boolean) => void;
@@ -91,21 +87,23 @@ const STARTER_PROMPTS = [
 ];
 
 const chatKey = (profileId: string) => `orbisChatHistory::${profileId}`;
+const makeMsgId = (prefix: string) =>
+  `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 
-function makeMsgId(prefix: string): string {
-  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-}
-
+/**
+ * Focused, clutter-free ORBIS chat HUD.
+ * All AI provider, Gemini API key, Local GPU model, Voice, Wake-word, Chimes,
+ * and Daily Summary settings live cleanly inside App Settings → ORBIS AI.
+ */
 export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
   isOpen,
   profile,
   syncVersion,
   autoListenNonce = 0,
   pendingVoiceCommand = null,
-  wakeEnabled,
-  onToggleWake,
   onConsumePendingCommand,
   onClose,
+  onOpenSettings,
   onDataMutated,
   onSelectApp,
   onThinkingChange,
@@ -117,40 +115,21 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
   const [drafts, setDrafts] = useState<Record<string, OrbisAction>>({});
   const [originals, setOriginals] = useState<Record<string, OrbisAction>>({});
   const [busy, setBusy] = useState(false);
-  const [enginePanelOpen, setEnginePanelOpen] = useState(false);
   const [neural, setNeural] = useState<NeuralStatus>(() => getNeuralStatus());
-  const [selectedModelId, setSelectedModelId] = useState<string>(
-    () => getNeuralStatus().modelId || NEURAL_MODELS[0].id
-  );
+  const [aiCfg, setAiCfg] = useState<OrbisAiConfig>(() => loadOrbisAiConfig());
   const [listening, setListening] = useState(false);
   const [interimText, setInterimText] = useState('');
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const [speaking, setSpeaking] = useState(false);
   const [voicePrefs, setVoicePrefs] = useState<OrbisVoicePrefs>(() => loadOrbisVoicePrefs());
-  const [voices, setVoices] = useState<OrbisVoiceOption[]>([]);
-  const speakReplies = voicePrefs.speakReplies;
-  const soundCues = voicePrefs.soundCues;
-
-  const updateVoicePrefs = useCallback((patch: Partial<OrbisVoicePrefs>) => {
-    setVoicePrefs((prev) => {
-      const next = { ...prev, ...patch };
-      saveOrbisVoicePrefs(next);
-      return next;
-    });
-  }, []);
-
-  useEffect(() => {
-    return subscribeOrbisVoices(setVoices);
-  }, []);
 
   const voiceSupported = isVoiceInputSupported();
   const ttsSupported = isVoiceOutputSupported();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const voiceRef = useRef<VoiceCaptureHandle | null>(null);
-  const handledListenNonce = useRef<number>(0);
+  const handledListenNonce = useRef(0);
 
-  // Load persisted recent chat history per profile
   useEffect(() => {
     if (!profile) {
       setMessages([]);
@@ -171,26 +150,29 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
     setMessages([]);
   }, [profile?.id]);
 
-  // Persist last 20 messages (strip unconfirmed drafts cleanly on reload)
   useEffect(() => {
     if (!profile) return;
     try {
       const slim = messages.slice(-20).map((m) => ({
         ...m,
-        actions: m.actions && m.executedIds && m.executedIds.length === m.actions.length ? undefined : m.actions,
+        actions:
+          m.actions && m.executedIds && m.executedIds.length === m.actions.length
+            ? undefined
+            : m.actions,
       }));
       localStorage.setItem(chatKey(profile.id), JSON.stringify(slim));
     } catch {
-      // ignore quota errors
+      // ignore storage quota errors
     }
   }, [messages, profile?.id]);
 
+  useEffect(() => subscribeOrbisAiConfig(setAiCfg), []);
+
   useEffect(() => {
-    const unsub = subscribeNeuralStatus((s) => {
+    return subscribeNeuralStatus((s) => {
       setNeural(s);
       onNeuralActiveChange?.(s.phase === 'ready' || s.phase === 'generating');
     });
-    return unsub;
   }, [onNeuralActiveChange]);
 
   useEffect(() => {
@@ -218,8 +200,11 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
       setSpeaking(false);
       return;
     }
+    const freshVoice = loadOrbisVoicePrefs();
+    setVoicePrefs(freshVoice);
+    setAiCfg(loadOrbisAiConfig());
     refreshContext().catch(() => {});
-    playOrbisCue('wake', soundCues);
+    playOrbisCue('wake', freshVoice.soundCues);
     const t = window.setTimeout(() => inputRef.current?.focus(), 80);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -239,16 +224,15 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
   }, [isOpen, onClose, stopListening]);
 
   useEffect(() => {
-    if (!scrollRef.current) return;
-    scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [messages, busy, interimText]);
 
   const maybeSpeak = useCallback(
     (text: string) => {
-      if (!speakReplies || !ttsSupported) return;
+      if (!voicePrefs.speakReplies || !ttsSupported) return;
       speakOrbisText(text, setSpeaking, voicePrefs);
     },
-    [speakReplies, ttsSupported, voicePrefs]
+    [ttsSupported, voicePrefs]
   );
 
   const handleSend = useCallback(
@@ -267,37 +251,24 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
       };
       setMessages((prev) => [...prev, userMsg]);
 
+      const pushReply = (reply: string, engine: OrbisChatMessage['engine'] = 'core') => {
+        setMessages((prev) => [
+          ...prev,
+          { id: makeMsgId('orb'), role: 'orbis', text: reply, engine, createdAt: new Date().toISOString() },
+        ]);
+        playOrbisCue('reply', voicePrefs.soundCues);
+        maybeSpeak(reply);
+      };
+
       try {
         const activeCtx = (await refreshContext()) || ctx;
         if (!activeCtx) {
-          setMessages((prev) => [
-            ...prev,
-            {
-              id: makeMsgId('orb'),
-              role: 'orbis',
-              text: 'Workspace is still loading. Try again in a moment.',
-              engine: 'core',
-              createdAt: new Date().toISOString(),
-            },
-          ]);
+          pushReply('Your workspace is still loading — give me a second and try again.');
           return;
         }
 
-        // Daily / Morning Brief shortcut (fluent conversational prose)
         if (/\b(morning brief|daily brief|briefing|status report|summary)\b/i.test(text)) {
-          const brief = buildConversationalSummary(activeCtx, profile.name);
-          setMessages((prev) => [
-            ...prev,
-            {
-              id: makeMsgId('orb'),
-              role: 'orbis',
-              text: brief,
-              engine: 'core',
-              createdAt: new Date().toISOString(),
-            },
-          ]);
-          playOrbisCue('reply', soundCues);
-          maybeSpeak(brief);
+          pushReply(buildConversationalSummary(activeCtx, profile.name));
           return;
         }
 
@@ -330,88 +301,72 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
               createdAt: new Date().toISOString(),
             },
           ]);
-          playOrbisCue('reply', soundCues);
+          playOrbisCue('reply', voicePrefs.soundCues);
           maybeSpeak('Ready for your confirmation.');
           return;
         }
 
+        // In Gemini mode, let Gemini handle open-ended queries too when user has a key; Core handles instant structured queries!
         if (parsed.intent === 'query') {
-          const answer = buildConversationalQueryReply(parsed, activeCtx, profile.name);
-          setMessages((prev) => [
-            ...prev,
-            {
-              id: makeMsgId('orb'),
-              role: 'orbis',
-              text: answer,
-              engine: 'core',
-              createdAt: new Date().toISOString(),
-            },
-          ]);
-          playOrbisCue('reply', soundCues);
-          maybeSpeak(answer);
+          pushReply(buildConversationalQueryReply(parsed, activeCtx, profile.name));
           return;
         }
 
+        const recentTurns = messages.slice(-6).map((m) => ({
+          role: (m.role === 'user' ? 'user' : 'assistant') as 'user' | 'assistant',
+          content: m.text,
+        }));
+        const snapshot = buildGroundedPromptContext(activeCtx);
+
+        // 1. Gemini BYO-Key (if selected & key configured)
+        if (aiCfg.provider === 'gemini') {
+          if (aiCfg.geminiApiKey.trim()) {
+            try {
+              const reply = await askGeminiOrbis(text, snapshot, recentTurns, aiCfg, profile.name);
+              pushReply(reply, 'gemini');
+              return;
+            } catch (err) {
+              const msg = err instanceof Error ? err.message : 'Gemini request failed.';
+              const fallbackChat = tryCoreConversation(text, activeCtx, profile.name);
+              pushReply(
+                fallbackChat
+                  ? `${fallbackChat}\n(Gemini note: ${msg})`
+                  : `Could not reach Gemini right now (${msg}). You can check your key in Settings → ORBIS AI.`
+              );
+              return;
+            }
+          }
+          pushReply(
+            'Gemini is selected, but no API key is saved yet. Tap the gear icon above and add your key under Advanced Settings.'
+          );
+          return;
+        }
+
+        // 2. Local GPU WebLLM (if loaded)
         if (isNeuralReady()) {
-          const snapshot = buildGroundedPromptContext(activeCtx);
-          const recentTurns = messages.slice(-4).map((m) => ({
-            role: (m.role === 'user' ? 'user' : 'assistant') as 'user' | 'assistant',
-            content: m.text,
-          }));
           const reply = await askNeuralOrbis(text, snapshot, recentTurns);
-          setMessages((prev) => [
-            ...prev,
-            {
-              id: makeMsgId('orb'),
-              role: 'orbis',
-              text: reply,
-              engine: 'neural',
-              createdAt: new Date().toISOString(),
-            },
-          ]);
-          playOrbisCue('reply', soundCues);
-          maybeSpeak(reply);
+          pushReply(reply, 'neural');
           return;
         }
 
+        // 3. Built-in conversational Core fallback
         const chatReply = tryCoreConversation(text, activeCtx, profile.name);
         if (chatReply) {
-          setMessages((prev) => [
-            ...prev,
-            {
-              id: makeMsgId('orb'),
-              role: 'orbis',
-              text: chatReply,
-              engine: 'core',
-              createdAt: new Date().toISOString(),
-            },
-          ]);
-          playOrbisCue('reply', soundCues);
-          maybeSpeak(chatReply);
+          pushReply(chatReply);
           return;
         }
 
-        const fallback =
-          `I am listening right here locally! You can chat with me about your day, balance, or pantry, or say something like "50rs for Snack" to log an entry. If you want deeper open-ended conversation, turn on the on-device Qwen2.5 model inside Engine.`;
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: makeMsgId('orb'),
-            role: 'orbis',
-            text: fallback,
-            engine: 'core',
-            createdAt: new Date().toISOString(),
-          },
-        ]);
-        maybeSpeak(fallback);
+        pushReply(
+          'I am right here locally! You can ask about your day, balance, or pantry, or log entries like "50rs for Snack". For deeper open chat, pick Local GPU or Gemini inside Settings.'
+        );
       } catch (err) {
-        playOrbisCue('error', soundCues);
+        playOrbisCue('error', voicePrefs.soundCues);
         setMessages((prev) => [
           ...prev,
           {
             id: makeMsgId('orb'),
             role: 'orbis',
-            text: `Local error: ${err instanceof Error ? err.message : 'Something went wrong.'}`,
+            text: `Something tripped locally: ${err instanceof Error ? err.message : 'Unknown error.'}`,
             engine: 'core',
             createdAt: new Date().toISOString(),
           },
@@ -420,7 +375,7 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
         setBusy(false);
       }
     },
-    [busy, ctx, input, maybeSpeak, messages, profile, refreshContext, soundCues]
+    [aiCfg, busy, ctx, input, maybeSpeak, messages, profile, refreshContext, voicePrefs.soundCues]
   );
 
   const toggleVoiceListen = useCallback(() => {
@@ -431,11 +386,11 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
     setVoiceNotice(null);
     stopOrbisSpeech();
     if (!voiceSupported) {
-      setVoiceNotice('Voice input is not supported in this browser. Type your command anytime.');
-      playOrbisCue('error', soundCues);
+      setVoiceNotice('Voice input is unavailable in this browser. Type your command anytime.');
+      playOrbisCue('error', voicePrefs.soundCues);
       return;
     }
-    playOrbisCue('listen', soundCues);
+    playOrbisCue('listen', voicePrefs.soundCues);
     setListening(true);
     setInterimText('Listening...');
     voiceRef.current = startVoiceCapture({
@@ -452,7 +407,7 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
         setInterimText('');
         voiceRef.current = null;
         setVoiceNotice(reason);
-        playOrbisCue('error', soundCues);
+        playOrbisCue('error', voicePrefs.soundCues);
       },
       onEnd: () => {
         setListening(false);
@@ -460,9 +415,8 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
         voiceRef.current = null;
       },
     });
-  }, [handleSend, listening, soundCues, stopListening, voiceSupported]);
+  }, [handleSend, listening, stopListening, voicePrefs.soundCues, voiceSupported]);
 
-  // Trigger auto-listen when opened via Hub Mic button
   useEffect(() => {
     if (!isOpen || !autoListenNonce || handledListenNonce.current === autoListenNonce) return;
     handledListenNonce.current = autoListenNonce;
@@ -470,7 +424,6 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
     return () => window.clearTimeout(t);
   }, [isOpen, autoListenNonce, toggleVoiceListen]);
 
-  // Auto-submit wake-phrase command when "Hey Orbis, <cmd>" fires
   useEffect(() => {
     if (!isOpen || !pendingVoiceCommand) return;
     const cmd = pendingVoiceCommand;
@@ -484,8 +437,7 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
   const updateDraft = (actionId: string, patch: Partial<OrbisAction>) => {
     setDrafts((prev) => {
       const curr = prev[actionId];
-      if (!curr) return prev;
-      return { ...prev, [actionId]: { ...curr, ...patch } as OrbisAction };
+      return curr ? { ...prev, [actionId]: { ...curr, ...patch } as OrbisAction } : prev;
     });
   };
 
@@ -497,13 +449,7 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
 
     setBusy(true);
     try {
-      const res = await executeOrbisAction(
-        profile.id,
-        profile.name,
-        profile.currency || 'INR',
-        action
-      );
-
+      const res = await executeOrbisAction(profile.id, profile.name, profile.currency || 'INR', action);
       let learnedNote = '';
       if (action.kind === 'add_transaction' && original?.kind === 'add_transaction') {
         const changed =
@@ -520,7 +466,7 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
             txType: action.txType,
           });
           setCtx((prev) => (prev ? { ...prev, aliases: updatedAliases } : prev));
-          learnedNote = ` Learned "${token.toLowerCase()}" → ${action.category}${
+          learnedNote = ` I will remember "${token.toLowerCase()}" as ${action.category}${
             action.subCategory ? ` › ${action.subCategory}` : ''
           }.`;
         }
@@ -528,9 +474,7 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
 
       setMessages((prev) => [
         ...prev.map((m) =>
-          m.id === msgId
-            ? { ...m, executedIds: [...(m.executedIds || []), actionId] }
-            : m
+          m.id === msgId ? { ...m, executedIds: [...(m.executedIds || []), actionId] } : m
         ),
         {
           id: makeMsgId('orb'),
@@ -541,8 +485,7 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
           createdAt: new Date().toISOString(),
         },
       ]);
-
-      playOrbisCue('confirm', soundCues);
+      playOrbisCue('confirm', voicePrefs.soundCues);
       maybeSpeak(res.message);
       onDataMutated();
       if (res.navigateTo) {
@@ -558,30 +501,17 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
 
   const handleConfirmAll = async (msg: OrbisChatMessage) => {
     const remaining = (msg.actions || []).filter((a) => !(msg.executedIds || []).includes(a.id));
-    for (const a of remaining) {
-      await handleConfirmAction(msg.id, a.id);
-    }
+    for (const a of remaining) await handleConfirmAction(msg.id, a.id);
   };
 
   const handleUndo = async (msg: OrbisChatMessage) => {
     if (!profile || !msg.undo) return;
     setBusy(true);
     try {
-      const text = await undoOrbisAction(
-        profile.id,
-        profile.name,
-        profile.currency || 'INR',
-        msg.undo
-      );
+      const text = await undoOrbisAction(profile.id, profile.name, profile.currency || 'INR', msg.undo);
       setMessages((prev) => [
         ...prev.map((m) => (m.id === msg.id ? { ...m, undo: undefined } : m)),
-        {
-          id: makeMsgId('orb'),
-          role: 'orbis',
-          text,
-          engine: 'core',
-          createdAt: new Date().toISOString(),
-        },
+        { id: makeMsgId('orb'), role: 'orbis', text, engine: 'core', createdAt: new Date().toISOString() },
       ]);
       onDataMutated();
       await refreshContext();
@@ -590,6 +520,8 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
     }
   };
 
+  const geminiActive = aiCfg.provider === 'gemini' && Boolean(aiCfg.geminiApiKey.trim());
+  const neuralActive = aiCfg.provider !== 'gemini' && (neural.phase === 'ready' || neural.phase === 'generating');
   const orbMode: OrbisOrbMode =
     busy || neural.phase === 'downloading' || neural.phase === 'generating'
       ? 'thinking'
@@ -599,27 +531,15 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
       ? 'speaking'
       : 'active';
 
-  const engineBadge = (() => {
-    if (listening) {
-      return { label: 'Listening', cls: 'bg-rose-500/18 text-rose-300 border-rose-400/45' };
-    }
-    if (speaking) {
-      return { label: 'Speaking', cls: 'bg-sky-500/18 text-sky-300 border-sky-400/45' };
-    }
-    if (neural.phase === 'downloading') {
-      return {
-        label: `Loading ${Math.round(neural.progress * 100)}%`,
-        cls: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/35',
-      };
-    }
-    if (neural.phase === 'generating') {
-      return { label: 'Neural Thinking', cls: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/45' };
-    }
-    if (neural.phase === 'ready') {
-      return { label: 'Neural Active', cls: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/35' };
-    }
-    return { label: 'Core Ready', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35' };
-  })();
+  const engineBadge = listening
+    ? { label: 'Listening', cls: 'bg-rose-500/18 text-rose-300 border-rose-400/45' }
+    : speaking
+    ? { label: 'Speaking', cls: 'bg-sky-500/18 text-sky-300 border-sky-400/45' }
+    : geminiActive
+    ? { label: 'Gemini', cls: 'bg-indigo-500/15 text-indigo-300 border-indigo-400/40' }
+    : neuralActive
+    ? { label: 'Local GPU', cls: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/35' }
+    : { label: 'Core Ready', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35' };
 
   const liveStatsLine = (() => {
     if (!ctx) return '';
@@ -635,7 +555,6 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
 
   const categories = ctx?.history.categories || ['Food', 'Grocery', 'Bills', 'Transport', 'Others'];
   const accounts = ctx?.history.accounts?.length ? ctx.history.accounts : ['Cash'];
-  const neuralActive = neural.phase === 'ready' || neural.phase === 'generating';
 
   return (
     <div
@@ -648,12 +567,12 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label="ORBIS Local AI Assistant"
-        className="orbit-enter-soft w-full sm:max-w-xl max-h-[88dvh] sm:max-h-[84dvh] flex flex-col rounded-t-[26px] sm:rounded-[26px] bg-orbit-card border border-white/12 shadow-[0_28px_80px_rgba(0,0,0,0.58)] overflow-hidden"
+        className="orbit-enter-soft w-full sm:max-w-xl max-h-[86dvh] sm:max-h-[80dvh] flex flex-col rounded-t-[26px] sm:rounded-[26px] bg-orbit-card border border-white/12 shadow-[0_28px_80px_rgba(0,0,0,0.58)] overflow-hidden"
       >
-        {/* Header */}
+        {/* Clean Minimal Header */}
         <div className="shrink-0 px-4 py-3 border-b border-white/8 flex items-center justify-between gap-2">
           <div className="flex items-center gap-3 min-w-0">
-            <OrbisCoreOrb size="sm" mode={orbMode} neuralActive={neuralActive} />
+            <OrbisCoreOrb size="sm" mode={orbMode} neuralActive={neuralActive || geminiActive} />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-extrabold tracking-[0.06em] text-white">ORBIS</h2>
@@ -662,8 +581,7 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 truncate">
-                100% Local AI · Zero Tokens
-                <span className="hidden sm:inline"> · Vault Excluded</span>
+                {geminiActive ? `${aiCfg.geminiModel} · Vault Excluded` : 'Private On-Device AI'}
               </p>
             </div>
           </div>
@@ -673,20 +591,20 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  const next = !speakReplies;
-                  updateVoicePrefs({ speakReplies: next });
-                  if (!next) stopOrbisSpeech();
+                  const next = { ...voicePrefs, speakReplies: !voicePrefs.speakReplies };
+                  setVoicePrefs(next);
+                  saveOrbisVoicePrefs(next);
+                  if (!next.speakReplies) stopOrbisSpeech();
                 }}
-                aria-label={speakReplies ? 'Mute ORBIS voice replies' : 'Enable ORBIS voice replies'}
-                aria-pressed={speakReplies}
-                title={speakReplies ? 'Voice replies ON (OS TTS)' : 'Voice replies OFF'}
+                aria-label={voicePrefs.speakReplies ? 'Mute ORBIS voice replies' : 'Enable ORBIS voice replies'}
+                aria-pressed={voicePrefs.speakReplies}
                 className={`orbit-tap w-8 h-8 rounded-xl border flex items-center justify-center cursor-pointer ${
-                  speakReplies
+                  voicePrefs.speakReplies
                     ? 'border-sky-400/50 bg-sky-500/15 text-sky-300'
                     : 'border-white/10 bg-white/[0.04] text-slate-400 hover:text-white'
                 }`}
               >
-                {speakReplies ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                {voicePrefs.speakReplies ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
               </button>
             )}
             {messages.length > 0 && (
@@ -703,7 +621,6 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
                   }
                 }}
                 aria-label="Clear ORBIS chat"
-                title="Clear recent chat"
                 className="orbit-tap w-8 h-8 rounded-xl border border-white/10 bg-white/[0.04] text-slate-400 hover:text-rose-300 flex items-center justify-center cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -711,17 +628,12 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
             )}
             <button
               type="button"
-              onClick={() => setEnginePanelOpen((v) => !v)}
-              aria-expanded={enginePanelOpen}
-              title="Local AI Engine, Voice & Memory"
-              className={`orbit-tap px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
-                enginePanelOpen
-                  ? 'border-cyan-400/50 bg-cyan-500/15 text-cyan-200'
-                  : 'border-white/10 bg-white/[0.04] text-slate-300 hover:text-white'
-              }`}
+              onClick={onOpenSettings}
+              aria-label="Open ORBIS Settings"
+              title="ORBIS AI & Voice Settings"
+              className="orbit-tap w-8 h-8 rounded-xl border border-white/10 bg-white/[0.04] text-slate-300 hover:text-cyan-300 flex items-center justify-center cursor-pointer"
             >
-              <Cpu className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Engine</span>
+              <Settings className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
@@ -734,123 +646,20 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
           </div>
         </div>
 
-        {/* Collapsible Local AI Engine / Voice / Wake-Word Manager */}
-        {enginePanelOpen && (
-          <div className="shrink-0 px-4 py-3.5 border-b border-white/8 bg-orbit-bg/75 space-y-3 text-xs max-h-[45dvh] overflow-y-auto">
-            <div className="flex items-start gap-2 text-[11px] text-slate-300">
-              <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-              <p>
-                <strong>Privacy honesty:</strong> Core parsing, Neural Qwen2.5 LLM (WebGPU), and OS voice replies run 100% locally.
-                Browser mic recognition uses your browser/OS speech engine — opt-in only.
-              </p>
-            </div>
-
-            {/* Voice Selection, Wake Word, Sound Chimes & Auto Summary on Open */}
-            <OrbisVoiceSettings
-              prefs={voicePrefs}
-              voices={voices}
-              wakeEnabled={wakeEnabled}
-              onToggleWake={onToggleWake}
-              onUpdatePrefs={updateVoicePrefs}
-              onSpeakingChange={setSpeaking}
-            />
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {NEURAL_MODELS.map((m) => {
-                const picked = selectedModelId === m.id;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setSelectedModelId(m.id)}
-                    className={`text-left p-2.5 rounded-xl border transition cursor-pointer ${
-                      picked
-                        ? 'border-cyan-400/50 bg-cyan-500/12'
-                        : 'border-white/10 bg-white/[0.03] hover:border-white/20'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-white text-[11px]">{m.label}</span>
-                      <span className="text-[10px] font-mono text-slate-400">{m.sizeLabel}</span>
-                    </div>
-                    <p className="text-[10px] text-slate-400 mt-0.5">{m.vramLabel} · {m.note}</p>
-                  </button>
-                );
-              })}
-            </div>
-
-            {neural.phase === 'downloading' && (
-              <div className="space-y-1">
-                <div className="flex justify-between text-[10px] text-cyan-300 font-mono">
-                  <span className="truncate pr-2">{neural.message}</span>
-                  <span>{Math.round(neural.progress * 100)}%</span>
-                </div>
-                <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-200"
-                    style={{ width: `${Math.max(3, Math.round(neural.progress * 100))}%` }}
-                  />
-                </div>
-              </div>
-            )}
-
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              {neural.phase === 'ready' || neural.phase === 'generating' ? (
-                <button
-                  type="button"
-                  onClick={() => unloadNeuralModel()}
-                  className="orbit-tap px-3 py-1.5 rounded-xl border border-amber-500/35 bg-amber-500/12 text-amber-200 text-[11px] font-semibold cursor-pointer"
-                >
-                  Unload GPU Model
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={!neural.webGpuAvailable || neural.phase === 'downloading'}
-                  onClick={() => loadNeuralModel(selectedModelId)}
-                  className="orbit-tap px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 text-[11px] font-bold inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  {neural.webGpuAvailable ? 'Enable Local Neural AI' : 'WebGPU Not Available'}
-                </button>
-              )}
-
-              {ctx && ctx.aliases.length > 0 && (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    if (!profile) return;
-                    await clearOrbisAliases(profile.id);
-                    await refreshContext();
-                  }}
-                  className="orbit-tap inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-white/10 text-[11px] text-slate-300 hover:text-rose-300 cursor-pointer"
-                >
-                  <Trash2 className="w-3 h-3" />
-                  Clear Learned ({ctx.aliases.length})
-                </button>
-              )}
-            </div>
-
-            {neural.phase === 'error' && (
-              <p className="text-[11px] text-rose-300">{neural.message}</p>
-            )}
-          </div>
-        )}
-
         {/* Chat Stream */}
-        <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-3 min-h-[240px]">
+        <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-5 space-y-3 min-h-[280px]">
           {messages.length === 0 && (
-            <div className="py-5 text-center space-y-4">
+            <div className="py-6 text-center space-y-4">
               <div className="flex justify-center">
-                <OrbisCoreOrb size="lg" mode={orbMode} neuralActive={neuralActive} />
+                <OrbisCoreOrb size="lg" mode={orbMode} neuralActive={neuralActive || geminiActive} />
               </div>
               <div className="space-y-1.5">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/12 border border-emerald-500/25 text-emerald-300 text-[11px] font-semibold">
                   <Sparkles className="w-3.5 h-3.5" />
-                  {liveStatsLine || 'ORBIS Core online locally'}
+                  {liveStatsLine || 'ORBIS online'}
                 </div>
                 <p className="text-xs text-slate-400 max-w-sm mx-auto leading-relaxed">
-                  Speak or type to log expenses, transfers, groceries, tasks, reminders, or runs — or ask about your workspace.
+                  Talk or type naturally — log expenses, check your day, or just ask how things look.
                 </p>
               </div>
               <div className="flex flex-wrap justify-center gap-2 pt-0.5">
@@ -859,8 +668,7 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
                   onClick={() => handleSend('Morning Brief')}
                   className="orbit-tap inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/12 hover:bg-cyan-500/20 text-[11px] font-semibold text-cyan-200 cursor-pointer"
                 >
-                  <Sun className="w-3 h-3" />
-                  Daily Brief
+                  <Sun className="w-3 h-3" /> Daily Brief
                 </button>
                 {STARTER_PROMPTS.map((chip) => (
                   <button
@@ -886,17 +694,13 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
                 </div>
               );
             }
-
-            const unconfirmed = (msg.actions || []).filter(
-              (a) => !(msg.executedIds || []).includes(a.id)
-            );
-
+            const unconfirmed = (msg.actions || []).filter((a) => !(msg.executedIds || []).includes(a.id));
             return (
               <div key={msg.id} className="space-y-2 max-w-[95%]">
                 <div className="px-3.5 py-2.5 rounded-2xl rounded-bl-md bg-white/[0.04] border border-white/10 text-xs text-slate-100 whitespace-pre-line leading-relaxed">
                   <div className="flex items-center justify-between gap-2 mb-1">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      ORBIS · {msg.engine === 'neural' ? 'Neural GPU' : 'Core'}
+                      ORBIS · {msg.engine === 'gemini' ? 'Gemini' : msg.engine === 'neural' ? 'Local GPU' : 'Core'}
                     </span>
                     {msg.undo && (
                       <button
@@ -904,8 +708,7 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
                         onClick={() => handleUndo(msg)}
                         className="orbit-tap inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/8 hover:bg-white/14 text-[10px] font-semibold text-amber-300 cursor-pointer"
                       >
-                        <RotateCcw className="w-2.5 h-2.5" />
-                        Undo
+                        <RotateCcw className="w-2.5 h-2.5" /> Undo
                       </button>
                     )}
                   </div>
@@ -919,9 +722,7 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
                     <div
                       key={orig.id}
                       className={`p-3 rounded-2xl border space-y-2.5 text-xs ${
-                        done
-                          ? 'border-emerald-500/30 bg-emerald-500/8 opacity-75'
-                          : 'border-cyan-400/30 bg-orbit-bg/85'
+                        done ? 'border-emerald-500/30 bg-emerald-500/8 opacity-75' : 'border-cyan-400/30 bg-orbit-bg/85'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -939,16 +740,13 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
                             aria-label="Transaction Type"
                             disabled={done}
                             value={draft.txType}
-                            onChange={(e) =>
-                              updateDraft(orig.id, { txType: e.target.value as TransactionType })
-                            }
+                            onChange={(e) => updateDraft(orig.id, { txType: e.target.value as TransactionType })}
                             className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs text-white"
                           >
                             <option value="expense">Expense</option>
                             <option value="income">Income</option>
                             <option value="transfer">Transfer</option>
                           </select>
-
                           <input
                             aria-label="Amount"
                             type="number"
@@ -956,12 +754,9 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
                             min="0"
                             disabled={done}
                             value={draft.amount}
-                            onChange={(e) =>
-                              updateDraft(orig.id, { amount: Number(e.target.value) || 0 })
-                            }
+                            onChange={(e) => updateDraft(orig.id, { amount: Number(e.target.value) || 0 })}
                             className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs font-mono text-white"
                           />
-
                           {draft.txType !== 'transfer' ? (
                             <select
                               aria-label="Category"
@@ -971,9 +766,7 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
                               className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs text-white"
                             >
                               {Array.from(new Set([...categories, draft.category])).map((c) => (
-                                <option key={c} value={c}>
-                                  {c}
-                                </option>
+                                <option key={c} value={c}>{c}</option>
                               ))}
                             </select>
                           ) : (
@@ -984,16 +777,11 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
                               onChange={(e) => updateDraft(orig.id, { toAccount: e.target.value })}
                               className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs text-white"
                             >
-                              {Array.from(new Set([...accounts, draft.toAccount || 'Savings'])).map(
-                                (a) => (
-                                  <option key={a} value={a}>
-                                    → {a}
-                                  </option>
-                                )
-                              )}
+                              {Array.from(new Set([...accounts, draft.toAccount || 'Savings'])).map((a) => (
+                                <option key={a} value={a}>→ {a}</option>
+                              ))}
                             </select>
                           )}
-
                           <select
                             aria-label="Account"
                             disabled={done}
@@ -1002,12 +790,9 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
                             className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs text-white"
                           >
                             {Array.from(new Set([...accounts, draft.account])).map((a) => (
-                              <option key={a} value={a}>
-                                {a}
-                              </option>
+                              <option key={a} value={a}>{a}</option>
                             ))}
                           </select>
-
                           <input
                             aria-label="Notes"
                             disabled={done}
@@ -1016,7 +801,6 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
                             onChange={(e) => updateDraft(orig.id, { notes: e.target.value })}
                             className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs text-white"
                           />
-
                           <input
                             aria-label="Date"
                             type="date"
@@ -1025,7 +809,6 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
                             onChange={(e) => updateDraft(orig.id, { date: e.target.value })}
                             className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs text-white"
                           />
-
                           {draft.txType !== 'transfer' && (
                             <input
                               aria-label="Sub-category"
@@ -1041,32 +824,9 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
 
                       {draft.kind === 'add_grocery' && (
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                          <input
-                            aria-label="Item name"
-                            disabled={done}
-                            value={draft.name}
-                            onChange={(e) => updateDraft(orig.id, { name: e.target.value })}
-                            className="col-span-2 px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs text-white"
-                          />
-                          <input
-                            aria-label="Quantity"
-                            disabled={done}
-                            value={draft.qty}
-                            placeholder="Qty (e.g. 2 kg)"
-                            onChange={(e) => updateDraft(orig.id, { qty: e.target.value })}
-                            className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs text-white"
-                          />
-                          <select
-                            aria-label="Stock status"
-                            disabled={done}
-                            value={draft.stockStatus}
-                            onChange={(e) =>
-                              updateDraft(orig.id, {
-                                stockStatus: e.target.value as 'out_of_stock' | 'running_low',
-                              })
-                            }
-                            className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs text-white"
-                          >
+                          <input aria-label="Item name" disabled={done} value={draft.name} onChange={(e) => updateDraft(orig.id, { name: e.target.value })} className="col-span-2 px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs text-white" />
+                          <input aria-label="Quantity" disabled={done} value={draft.qty} placeholder="Qty" onChange={(e) => updateDraft(orig.id, { qty: e.target.value })} className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs text-white" />
+                          <select aria-label="Stock status" disabled={done} value={draft.stockStatus} onChange={(e) => updateDraft(orig.id, { stockStatus: e.target.value as 'out_of_stock' | 'running_low' })} className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs text-white">
                             <option value="out_of_stock">Need to Buy</option>
                             <option value="running_low">Running Low</option>
                           </select>
@@ -1075,99 +835,27 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
 
                       {draft.kind === 'add_task' && (
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                          <input
-                            aria-label="Task title"
-                            disabled={done}
-                            value={draft.title}
-                            onChange={(e) => updateDraft(orig.id, { title: e.target.value })}
-                            className="col-span-2 px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs text-white"
-                          />
-                          <input
-                            aria-label="Due date"
-                            type="date"
-                            disabled={done}
-                            value={draft.dueDate || ''}
-                            onChange={(e) => updateDraft(orig.id, { dueDate: e.target.value })}
-                            className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs text-white"
-                          />
-                          <select
-                            aria-label="Priority"
-                            disabled={done}
-                            value={draft.priority}
-                            onChange={(e) =>
-                              updateDraft(orig.id, {
-                                priority: e.target.value as 'low' | 'medium' | 'high' | 'urgent',
-                              })
-                            }
-                            className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs text-white"
-                          >
-                            <option value="low">Low</option>
-                            <option value="medium">Medium</option>
-                            <option value="high">High</option>
-                            <option value="urgent">Urgent</option>
+                          <input aria-label="Task title" disabled={done} value={draft.title} onChange={(e) => updateDraft(orig.id, { title: e.target.value })} className="col-span-2 px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs text-white" />
+                          <input aria-label="Due date" type="date" disabled={done} value={draft.dueDate || ''} onChange={(e) => updateDraft(orig.id, { dueDate: e.target.value })} className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs text-white" />
+                          <select aria-label="Priority" disabled={done} value={draft.priority} onChange={(e) => updateDraft(orig.id, { priority: e.target.value as 'low' | 'medium' | 'high' | 'urgent' })} className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs text-white">
+                            <option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="urgent">Urgent</option>
                           </select>
                         </div>
                       )}
 
                       {draft.kind === 'add_reminder' && (
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                          <input
-                            aria-label="Reminder title"
-                            disabled={done}
-                            value={draft.title}
-                            onChange={(e) => updateDraft(orig.id, { title: e.target.value })}
-                            className="col-span-2 px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs text-white"
-                          />
-                          <input
-                            aria-label="Reminder date"
-                            type="date"
-                            disabled={done}
-                            value={draft.date}
-                            onChange={(e) => updateDraft(orig.id, { date: e.target.value })}
-                            className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs text-white"
-                          />
-                          <input
-                            aria-label="Reminder time"
-                            type="time"
-                            disabled={done}
-                            value={draft.time || ''}
-                            onChange={(e) => updateDraft(orig.id, { time: e.target.value })}
-                            className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs text-white"
-                          />
+                          <input aria-label="Reminder title" disabled={done} value={draft.title} onChange={(e) => updateDraft(orig.id, { title: e.target.value })} className="col-span-2 px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs text-white" />
+                          <input aria-label="Reminder date" type="date" disabled={done} value={draft.date} onChange={(e) => updateDraft(orig.id, { date: e.target.value })} className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs text-white" />
+                          <input aria-label="Reminder time" type="time" disabled={done} value={draft.time || ''} onChange={(e) => updateDraft(orig.id, { time: e.target.value })} className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs text-white" />
                         </div>
                       )}
 
                       {draft.kind === 'log_run' && (
                         <div className="grid grid-cols-3 gap-2">
-                          <input
-                            aria-label="Distance km"
-                            type="number"
-                            step="0.1"
-                            disabled={done}
-                            value={draft.distanceKm}
-                            onChange={(e) =>
-                              updateDraft(orig.id, { distanceKm: Number(e.target.value) || 0 })
-                            }
-                            className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs font-mono text-white"
-                          />
-                          <input
-                            aria-label="Duration minutes"
-                            type="number"
-                            disabled={done}
-                            value={draft.durationMin}
-                            onChange={(e) =>
-                              updateDraft(orig.id, { durationMin: Number(e.target.value) || 0 })
-                            }
-                            className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs font-mono text-white"
-                          />
-                          <input
-                            aria-label="Run date"
-                            type="date"
-                            disabled={done}
-                            value={draft.date}
-                            onChange={(e) => updateDraft(orig.id, { date: e.target.value })}
-                            className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs text-white"
-                          />
+                          <input aria-label="Distance km" type="number" step="0.1" disabled={done} value={draft.distanceKm} onChange={(e) => updateDraft(orig.id, { distanceKm: Number(e.target.value) || 0 })} className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs font-mono text-white" />
+                          <input aria-label="Duration minutes" type="number" disabled={done} value={draft.durationMin} onChange={(e) => updateDraft(orig.id, { durationMin: Number(e.target.value) || 0 })} className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs font-mono text-white" />
+                          <input aria-label="Run date" type="date" disabled={done} value={draft.date} onChange={(e) => updateDraft(orig.id, { date: e.target.value })} className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs text-white" />
                         </div>
                       )}
 
@@ -1189,8 +877,7 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
                         </span>
                         {done ? (
                           <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-400">
-                            <Check className="w-3.5 h-3.5" />
-                            Saved
+                            <Check className="w-3.5 h-3.5" /> Saved
                           </span>
                         ) : (
                           <button
@@ -1200,14 +887,9 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
                             className="orbit-tap px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                           >
                             {draft.kind === 'navigate' ? (
-                              <>
-                                Open <ArrowRight className="w-3 h-3" />
-                              </>
+                              <>Open <ArrowRight className="w-3 h-3" /></>
                             ) : (
-                              <>
-                                <Check className="w-3.5 h-3.5" />
-                                Confirm
-                              </>
+                              <><Check className="w-3.5 h-3.5" /> Confirm</>
                             )}
                           </button>
                         )}
@@ -1246,7 +928,7 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
           {busy && (
             <div className="flex items-center gap-2 text-xs text-cyan-300 px-1">
               <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
-              ORBIS is processing locally...
+              {geminiActive ? 'Asking Gemini...' : 'Thinking...'}
             </div>
           )}
         </div>
@@ -1259,20 +941,15 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
           }}
           className="shrink-0 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] border-t border-white/8 bg-orbit-sidebar/70"
         >
-          {voiceNotice && (
-            <p className="text-[10.5px] text-amber-300 px-1 pb-1.5">{voiceNotice}</p>
-          )}
+          {voiceNotice && <p className="text-[10.5px] text-amber-300 px-1 pb-1.5">{voiceNotice}</p>}
           <div className="flex items-center gap-2 rounded-2xl bg-orbit-bg border border-white/12 px-2.5 py-1.5 focus-within:border-cyan-400/55 transition">
             <button
               type="button"
               onClick={toggleVoiceListen}
               aria-label={listening ? 'Stop voice listening' : 'Start voice command'}
               aria-pressed={listening}
-              title={voiceSupported ? 'Push-to-talk voice command' : 'Voice input unavailable in this browser'}
               className={`orbit-tap w-8 h-8 rounded-xl flex items-center justify-center shrink-0 cursor-pointer ${
-                listening
-                  ? 'bg-rose-500 text-white animate-pulse'
-                  : 'bg-white/[0.06] text-cyan-300 hover:bg-cyan-500/20'
+                listening ? 'bg-rose-500 text-white animate-pulse' : 'bg-white/[0.06] text-cyan-300 hover:bg-cyan-500/20'
               }`}
             >
               {listening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
@@ -1296,8 +973,8 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
           </div>
           <div className="flex items-center justify-between px-1 pt-1.5 text-[10px] text-slate-500">
             <span className="hidden sm:inline">Alt+O anywhere · Esc to close</span>
-            <span className="sm:hidden">On-device AI · Zero tokens</span>
-            <span>{ctx ? `${ctx.aliases.length} learned rules` : 'Loading local index...'}</span>
+            <span className="sm:hidden">ORBIS · Vault Excluded</span>
+            <span>{ctx ? `${ctx.aliases.length} learned rules` : 'Loading...'}</span>
           </div>
         </form>
       </div>

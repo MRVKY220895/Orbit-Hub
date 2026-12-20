@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile
-    await expect(page.getByText('v3.40.0')).toBeVisible();
+    await expect(page.getByText('v3.41.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
 
     expect(cspViolations).toEqual([]);
@@ -306,13 +306,25 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialog.getByText(/Logged Expense/i)).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Undo' })).toBeVisible();
 
-    // Open Engine settings panel (Voice picker + Speak Summary on Open + Wake Word + Qwen2.5 WebGPU)
-    await dialog.getByRole('button', { name: /Engine/i }).click();
-    await expect(dialog.getByText('Qwen2.5 0.5B (Fast)')).toBeVisible();
-    await expect(dialog.getByText(/Speak Daily Summary on App Open/i)).toBeVisible();
-    await expect(dialog.getByLabel('ORBIS voice selection')).toBeVisible();
-    await page.screenshot({ path: 'test-results/orbis-engine-panel.png' });
+    // Open consolidated ORBIS AI Settings via gear icon (Basic view has Advanced collapsed!)
+    await dialog.getByRole('button', { name: 'Open ORBIS Settings' }).click();
+    await expect(page.getByRole('button', { name: 'ORBIS AI' })).toBeVisible();
+    await expect(page.getByText('AI Brain')).toBeVisible();
+    await expect(page.getByText(/Speak Daily Summary on App Open/i)).toBeVisible();
+    // Advanced Settings collapsed by default (clean non-confusing UI)
+    const advBtn = page.getByRole('button', { name: /Advanced Settings/i });
+    await expect(advBtn).toHaveAttribute('aria-expanded', 'false');
+    await page.screenshot({ path: 'test-results/orbis-settings-basic.png' });
 
+    // Expand Advanced Settings -> Gemini key, Local GPU, Wake Word, Speed/Pitch
+    await advBtn.click();
+    await expect(advBtn).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByLabel('Gemini API key')).toBeVisible();
+    await expect(page.getByText('Qwen2.5 0.5B (Fast)')).toBeVisible();
+    await page.screenshot({ path: 'test-results/orbis-settings-advanced.png' });
+
+    // Light Mode check on ORBIS Settings + Advanced
+    await page.getByRole('button', { name: 'Close Settings' }).click();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
 

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { X, Camera, Sun, Moon, Type, Volume2, Upload, Trash2, Home, ArrowUp, ArrowDown, RotateCcw, Layers, Info, Coffee, ExternalLink, ShieldCheck } from 'lucide-react';
+import { X, Camera, Sun, Moon, Type, Volume2, Upload, Trash2, Home, ArrowUp, ArrowDown, RotateCcw, Layers, Info, Coffee, ExternalLink, ShieldCheck, Sparkles } from 'lucide-react';
+import { OrbisSettingsTab } from './OrbisSettingsTab';
 import { APP_VERSION } from '../core/version';
 import { loadSetting, saveSetting } from '../core/db';
 import { playReminderTone, REMINDER_TONES } from '../core/reminderNotifier';
@@ -34,6 +35,9 @@ interface AppSettingsModalProps {
   onChangeTextSize: (size: TextSizeMode) => void;
   onUpdateProfilePhoto: (dataUrl: string | undefined) => Promise<void>;
   onStartWalkthrough?: () => void;
+  initialSection?: 'general' | 'orbis';
+  orbisWakeEnabled?: boolean;
+  onToggleOrbisWake?: (next: boolean) => void;
 }
 
 function resizeAvatar(file: File, maxDim = 220): Promise<string> {
@@ -73,7 +77,11 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
   onChangeTextSize,
   onUpdateProfilePhoto,
   onStartWalkthrough,
+  initialSection = 'general',
+  orbisWakeEnabled = false,
+  onToggleOrbisWake,
 }) => {
+  const [activeTab, setActiveTab] = useState<'general' | 'orbis'>(initialSection);
   const [defaultTone, setDefaultTone] = useState<ReminderToneId>('chime');
   const [customToneName, setCustomToneName] = useState('');
   const [customToneUrl, setCustomToneUrl] = useState('');
@@ -87,6 +95,7 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
+    setActiveTab(initialSection);
     Promise.all([
       loadSetting<ReminderToneId>('reminderTone', 'chime'),
       loadSetting<string>('customReminderToneName', ''),
@@ -178,17 +187,52 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
         className="w-full max-w-lg rounded-2xl bg-orbit-card border border-white/12 shadow-2xl overflow-hidden max-h-[88vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-4 border-b border-white/8 flex items-center justify-between">
+        <div className="px-5 py-3.5 border-b border-white/8 flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-extrabold text-white">App Settings & Appearance</h2>
-            <p className="text-[11px] text-slate-400">Applies globally across all Orbit Hub micro-apps</p>
+            <h2 className="text-sm font-extrabold text-white">App Settings</h2>
+            <p className="text-[11px] text-slate-400">Applies globally across Orbit Hub</p>
           </div>
-          <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-white">
+          <button type="button" onClick={onClose} aria-label="Close Settings" className="p-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
 
+        {/* Clean 2-tab switch: General | ORBIS AI */}
+        <div className="px-5 pt-3 pb-1 border-b border-white/6 flex gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab('general')}
+            className={`pb-2 px-1 text-xs font-bold border-b-2 transition cursor-pointer ${
+              activeTab === 'general'
+                ? 'border-emerald-400 text-emerald-400'
+                : 'border-transparent text-slate-400 hover:text-white'
+            }`}
+          >
+            General
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('orbis')}
+            className={`pb-2 px-1 text-xs font-bold border-b-2 transition inline-flex items-center gap-1.5 cursor-pointer ${
+              activeTab === 'orbis'
+                ? 'border-cyan-400 text-cyan-400'
+                : 'border-transparent text-slate-400 hover:text-white'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            ORBIS AI
+          </button>
+        </div>
+
         <div className="p-5 space-y-5 overflow-y-auto">
+          {activeTab === 'orbis' ? (
+            <OrbisSettingsTab
+              profile={profile}
+              wakeEnabled={orbisWakeEnabled}
+              onToggleWake={(next) => onToggleOrbisWake?.(next)}
+            />
+          ) : (
+            <>
           {/* Profile Photo */}
           {profile && (
             <div className="space-y-2.5">
@@ -484,6 +528,8 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
               )}
             </div>
           </div>
+            </>
+          )}
         </div>
       </div>
     </div>
