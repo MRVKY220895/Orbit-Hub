@@ -17,6 +17,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import {
+  fetchAvailableGeminiModels,
   GEMINI_MODELS,
   loadOrbisAiConfig,
   saveOrbisAiConfig,
@@ -79,6 +80,7 @@ export const OrbisSettingsTab: React.FC<OrbisSettingsTabProps> = ({
     kind: 'idle',
     msg: '',
   });
+  const [geminiModels, setGeminiModels] = useState(GEMINI_MODELS);
   const [aliasCount, setAliasCount] = useState(0);
 
   const ttsSupported = isVoiceOutputSupported();
@@ -120,7 +122,11 @@ export const OrbisSettingsTab: React.FC<OrbisSettingsTabProps> = ({
 
   const handleTestGemini = async () => {
     setTestState({ kind: 'testing', msg: 'Checking connection...' });
-    const res = await testGeminiConnection(aiCfg);
+    const [res, live] = await Promise.all([
+      testGeminiConnection(aiCfg),
+      fetchAvailableGeminiModels(aiCfg.geminiApiKey).catch(() => GEMINI_MODELS),
+    ]);
+    setGeminiModels(live);
     setTestState({ kind: res.ok ? 'ok' : 'err', msg: res.message });
   };
 
@@ -304,11 +310,14 @@ export const OrbisSettingsTab: React.FC<OrbisSettingsTabProps> = ({
                   aria-label="Gemini model"
                   value={aiCfg.geminiModel}
                   onChange={(e) =>
-                    updateAi({ geminiModel: e.target.value as OrbisAiConfig['geminiModel'] })
+                    updateAi({ geminiModel: e.target.value })
                   }
                   className="flex-1 min-w-[160px] px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-[11px] text-white"
                 >
-                  {GEMINI_MODELS.map((m) => (
+                  {(geminiModels.some((m) => m.id === aiCfg.geminiModel)
+                    ? geminiModels
+                    : [{ id: aiCfg.geminiModel, label: aiCfg.geminiModel, note: 'Selected' }, ...geminiModels]
+                  ).map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.label} — {m.note}
                     </option>

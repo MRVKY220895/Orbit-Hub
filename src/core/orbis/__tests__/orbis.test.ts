@@ -379,13 +379,13 @@ describe('ORBIS Local AI parser & query engine', () => {
     expect(nextReply).toContain('Pay water bill');
   });
 
-  it('guards Gemini calls when no API key is configured and exposes valid Gemini models', async () => {
-    expect(GEMINI_MODELS.map((m) => m.id)).toContain('gemini-2.5-flash');
+  it('guards Gemini calls when no API key is configured and defaults to gemini-3.5-flash-lite', async () => {
+    expect(GEMINI_MODELS[0]?.id).toBe('gemini-3.5-flash-lite');
     await expect(
       askGeminiOrbis('hello', 'snapshot', [], {
         provider: 'gemini',
         geminiApiKey: '   ',
-        geminiModel: 'gemini-2.5-flash',
+        geminiModel: 'gemini-3.5-flash-lite',
       })
     ).rejects.toThrow(/No Gemini API key/i);
   });

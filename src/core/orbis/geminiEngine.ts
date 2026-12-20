@@ -2,20 +2,23 @@ import type { OrbisAiConfig } from './types';
 
 export const AI_CONFIG_KEY = 'orbisAiConfig_v1';
 
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+
 export const GEMINI_MODELS: Array<{
-  id: OrbisAiConfig['geminiModel'];
+  id: string;
   label: string;
   note: string;
 }> = [
-  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', note: 'Fastest · Recommended free-tier balance' },
-  { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash', note: 'Lightweight & widely available' },
-  { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', note: 'Deepest reasoning & planning' },
+  { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', note: 'Fastest · Recommended' },
+  { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', note: 'Legacy Pro (if enabled on key)' },
 ];
+
+const DEPRECATED_MODELS = new Set(['gemini-2.5-flash', 'gemini-2.0-flash']);
 
 const DEFAULT_AI_CONFIG: OrbisAiConfig = {
   provider: 'core',
   geminiApiKey: '',
-  geminiModel: 'gemini-2.5-flash',
+  geminiModel: DEFAULT_GEMINI_MODEL,
 };
 
 const listeners = new Set<(cfg: OrbisAiConfig) => void>();
@@ -29,16 +32,13 @@ export function loadOrbisAiConfig(): OrbisAiConfig {
       parsed.provider === 'core' || parsed.provider === 'neural' || parsed.provider === 'gemini'
         ? parsed.provider
         : 'core';
-    const validModel =
-      parsed.geminiModel === 'gemini-2.5-flash' ||
-      parsed.geminiModel === 'gemini-2.0-flash' ||
-      parsed.geminiModel === 'gemini-2.5-pro'
-        ? parsed.geminiModel
-        : 'gemini-2.5-flash';
+    const rawModel = typeof parsed.geminiModel === 'string' ? parsed.geminiModel.trim() : '';
+    const geminiModel =
+      !rawModel || DEPRECATED_MODELS.has(rawModel) ? DEFAULT_GEMINI_MODEL : rawModel;
     return {
       provider: validProvider,
       geminiApiKey: typeof parsed.geminiApiKey === 'string' ? parsed.geminiApiKey.trim() : '',
-      geminiModel: validModel,
+      geminiModel,
     };
   } catch {
     return { ...DEFAULT_AI_CONFIG };
@@ -123,6 +123,15 @@ export async function askGeminiOrbis(
     config.geminiModel
   )}:generateContent`;
 
+  const isGemini3 = /^gemini-3/i.test(config.geminiModel);
+  const generationConfig: Record<string, unknown> = {
+    maxOutputTokens: 320,
+  };
+  // Gemini 3 series rejects/ignores custom temperature parameters
+  if (!isGemini3) {
+    generationConfig.temperature = 0.55;
+  }
+
   const res = await fetch(endpoint, {
     method: 'POST',
     headers: {
@@ -132,10 +141,7 @@ export async function askGeminiOrbis(
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: systemText }] },
       contents,
-      generationConfig: {
-        temperature: 0.55,
-        maxOutputTokens: 320,
-      },
+      generationConfig,
     }),
   });
 
@@ -153,6 +159,34 @@ export async function askGeminiOrbis(
     throw new Error('Gemini returned an empty response. Try asking again.');
   }
   return text;
+}
+
+export async function fetchAvailableGeminiModels(
+  apiKey: string
+): Promise<Array<{ id: string; label: string; note: string }>> {
+  const cleanKey = apiKey.trim();
+  if (!cleanKey) return GEMINI_MODELS;
+  const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
+    headers: { 'x-goog-api-key': cleanKey },
+  });
+  if (!res.ok) return GEMINI_MODELS;
+  const data = (await res.json().catch(() => ({}))) as {
+    models?: Array<{ name?: string; displayName?: string; supportedGenerationMethods?: string[] }>;
+  };
+  const live = (data.models || [])
+    .filter(
+      (m) =>
+        m.name &&
+        /^models\/gemini-/i.test(m.name) &&
+        !/(embedding|tts|imagen|veo|audio|live)/i.test(m.name) &&
+        (m.supportedGenerationMethods || []).includes('generateContent')
+    )
+    .map((m) => {
+      const id = String(m.name).replace(/^models\//, '');
+      return { id, label: m.displayName || id, note: 'Available on your key' };
+    })
+    .slice(0, 12);
+  return live.length > 0 ? live : GEMINI_MODELS;
 }
 
 export async function testGeminiConnection(config: OrbisAiConfig): Promise<{ ok: boolean; message: string }> {
