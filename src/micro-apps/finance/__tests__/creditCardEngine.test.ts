@@ -12,6 +12,7 @@ import {
   createDefaultPaydayPlan,
   createEmptyFinanceDB,
   inferAccountGroup,
+  resolveEnvelopeForTransaction,
 } from '../store';
 import type { AccountMeta, PaydayPlan, Transaction } from '../types';
 
@@ -347,5 +348,56 @@ describe('creditCardEngine', () => {
     expect(
       computeCreditCardBillHolds(txns, comp2, paydayPlan.envelopes, 'HDFC Bank').totalHold
     ).toBe(0);
+  });
+
+  it('never falsely binds unrelated sub-category buckets (prevents fake 0% spent badges on Overview)', () => {
+    const envelopes: PaydayPlan['envelopes'] = [
+      {
+        id: 'env_others_vac',
+        label: 'Vacation',
+        account: 'HDFC Bank',
+        category: 'Others',
+        subCategory: 'Vacation',
+        amount: 10000,
+        mode: 'stay',
+      },
+      {
+        id: 'env_groc_all',
+        label: 'Grocery',
+        account: 'HDFC Bank',
+        category: 'Grocery',
+        amount: 5000,
+        mode: 'stay',
+      },
+    ];
+    const haircutTxn: Transaction = {
+      id: 't_haircut',
+      timestamp: '2026-12-20T15:50:00.000Z',
+      displayTime: 'Dec 20, 2026 9:20 PM',
+      type: 'expense',
+      amount: 349,
+      category: 'Others',
+      account: 'HDFC PIXEL CARD',
+      notes: 'hair cut',
+      updatedAt: '2026-12-20T15:50:00.000Z',
+    };
+    const grocTxn: Transaction = {
+      id: 't_groc',
+      timestamp: '2026-12-20T15:51:00.000Z',
+      displayTime: 'Dec 20, 2026 9:21 PM',
+      type: 'expense',
+      amount: 1040,
+      category: 'Grocery',
+      account: 'HDFC PIXEL CARD',
+      notes: 'Zepto',
+      updatedAt: '2026-12-20T15:51:00.000Z',
+    };
+    const opts = {
+      creditCardNames: new Set(['HDFC PIXEL CARD']),
+      allEnvelopes: envelopes,
+      hubAccount: 'HDFC Bank',
+    };
+    expect(resolveEnvelopeForTransaction(haircutTxn, envelopes, opts)).toBeNull();
+    expect(resolveEnvelopeForTransaction(grocTxn, envelopes, opts)?.id).toBe('env_groc_all');
   });
 });

@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile
-    await expect(page.getByText('v3.48.0')).toBeVisible();
+    await expect(page.getByText('v3.49.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
 
     expect(cspViolations).toEqual([]);
@@ -612,12 +612,26 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await ccBucketForm.locator('button').filter({ hasText: /Salary|Food|Bills|Grocery|Others|Select/i }).first().click();
     await ccBucketForm.getByRole('button', { name: 'Grocery', exact: true }).first().click();
 
-    await expect(ccBucketForm.getByLabel('Fund credit card spend from bucket')).toBeVisible();
+    // Only 1 matching bank bucket exists -> redundant dropdown box stays hidden; preview ring shows (via HDFC Bank) + Card only toggle!
+    await expect(ccBucketForm.getByLabel('Count credit card spend against bucket')).toHaveCount(0);
     await expect(ccBucketForm.getByText('(via HDFC Bank)')).toBeVisible();
+    await expect(ccBucketForm.getByRole('button', { name: 'Card only' })).toBeVisible();
     await page.screenshot({ path: 'test-results/finance-cc-bucket-modal.png' });
     await ccBucketForm.getByRole('button', { name: 'Add Transaction' }).click();
     await expect(ccBucketForm).toBeHidden();
     await page.waitForTimeout(250);
+
+    // Assert Overview Recent Activity shows accurate 21% spent (never fake 0% spent!)
+    await page.getByRole('button', { name: 'Overview', exact: true }).click();
+    await page.waitForTimeout(250);
+    await expect(page.getByText(/21% spent · 79% left/i)).toBeVisible();
+    await expect(page.getByText(/0% spent · 100% left/i)).toHaveCount(0);
+    await page.getByRole('button', { name: /Accounts/i }).first().click();
+    await page.waitForTimeout(200);
+    await page.getByRole('button', { name: 'Bank', exact: true }).click();
+    await page.waitForTimeout(200);
+    await page.getByRole('button', { name: /HDFC Bank/i }).filter({ hasText: '45,000' }).first().click();
+    await page.waitForTimeout(200);
 
     // Assert HDFC Bank shows CC Hold + Grocery bucket shows "via CC"
     await expect(page.getByText(/incl\. ₹1\.0k CC Hold/i)).toBeVisible();

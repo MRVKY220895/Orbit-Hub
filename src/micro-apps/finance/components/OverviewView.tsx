@@ -2,7 +2,7 @@ import React from 'react';
 import { getCurrencySymbol } from '../../../core/currency';
 import { ResponsiveContainer, AreaChart, Area, Tooltip, XAxis } from 'recharts';
 import { TrendingUp, TrendingDown, Wallet, Sparkles, Layers, ArrowRight, CheckCircle2, Clock, Zap, CalendarClock, LayoutGrid, List, PieChart, ChevronDown, ChevronRight, AlertCircle } from 'lucide-react';
-import { computeEnvelopeMonthStatus, formatINR, formatMonthLabel, getMonthKey } from '../store';
+import { buildCreditCardNameSet, computeEnvelopeMonthStatus, formatINR, formatMonthLabel, getMonthKey, resolveEnvelopeForTransaction } from '../store';
 import { getAccountBadge, getCategoryIcon } from '../icons';
 import { describeDateRange } from './DateRangeBar';
 import { useOverviewView, type OverviewViewProps } from './overview/useOverviewView';
@@ -756,13 +756,11 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
                 let budgetBadge: React.ReactNode = null;
                 if (showActivityBudgetBadges && t.type === 'expense') {
                   const tMonth = getMonthKey(t.timestamp);
-                  const env =
-                    plan.envelopes.find(
-                      (e) => e.account === t.account && e.category.toLowerCase() === t.category.toLowerCase()
-                    ) ||
-                    plan.envelopes.find(
-                      (e) => e.category.toLowerCase() === t.category.toLowerCase()
-                    );
+                  const env = resolveEnvelopeForTransaction(t, plan.envelopes, {
+                    creditCardNames: buildCreditCardNameSet(accounts),
+                    allEnvelopes: plan.envelopes,
+                    hubAccount: plan.hubAccount,
+                  });
 
                   if (env) {
                     const st = computeEnvelopeMonthStatus(plan, env.id, tMonth, allTransactions, accounts);

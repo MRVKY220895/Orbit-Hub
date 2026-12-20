@@ -514,7 +514,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                             />
                           )}
                         </svg>
-                        <span className="font-semibold text-slate-200 truncate max-w-[185px]">
+                        <span className="font-semibold text-slate-200 truncate max-w-[205px]">
                           {env.label}
                           {env.isCrossCardBucket && (
                             <span className="ml-1 text-[9.5px] font-normal text-cyan-400">
@@ -522,6 +522,16 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                             </span>
                           )}
                         </span>
+                        {env.isCrossCardBucket && !bucketAccount && (
+                          <button
+                            type="button"
+                            onClick={() => setBucketAccount('__none__')}
+                            title="Keep this spend on the card only without deducting any bucket"
+                            className="text-[9.5px] text-slate-400 hover:text-cyan-300 underline cursor-pointer shrink-0"
+                          >
+                            Card only
+                          </button>
+                        )}
                         <span className="font-mono-num text-[10px] text-slate-400">
                           {formatINR(env.spentBefore, true)}→<strong className="text-white">{formatINR(env.spentAfter, true)}</strong>/{formatINR(env.budget, true)}
                         </span>
@@ -556,36 +566,38 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
             </div>
           )}
 
-          {/* Credit Card -> Bank Bucket Funding Linker */}
-          {isFromCard && type === 'expense' && !splitMode && (livePreview.cardFundingCandidates.length > 0 || Boolean(bucketAccount)) && (
-            <div className="rounded-xl bg-cyan-500/8 border border-cyan-500/25 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-              <div className="flex items-center gap-1.5 text-cyan-300 font-semibold min-w-0">
-                <Layers className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">Fund From Bucket</span>
+          {/* Only show bucket override when 2+ banks have matching buckets, or user toggled Card Only / explicit override */}
+          {isFromCard && type === 'expense' && !splitMode && (livePreview.cardFundingCandidates.length >= 2 || Boolean(bucketAccount)) && (
+            <div className="rounded-xl bg-orbit-bg border border-white/10 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div className="min-w-0">
+                <span className="inline-flex items-center gap-1.5 text-cyan-300 font-semibold">
+                  <Layers className="w-3.5 h-3.5 shrink-0" />
+                  Count Against Bucket
+                </span>
+                <span className="block text-[10px] text-slate-400">
+                  Deducts bucket now · pick your bank when paying the card bill.
+                </span>
               </div>
               <select
-                aria-label="Fund credit card spend from bucket"
+                aria-label="Count credit card spend against bucket"
                 value={bucketAccount}
                 onChange={(e) => setBucketAccount(e.target.value)}
-                className="px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/10 text-xs text-white focus:border-cyan-400 focus:outline-none max-w-full sm:max-w-[260px]"
+                className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:border-cyan-400 focus:outline-none max-w-full sm:max-w-[230px]"
               >
                 <option value="" className="bg-orbit-card text-white">
                   {livePreview.autoResolvedBucketAcc
-                    ? `Auto (${livePreview.autoResolvedBucketAcc} bucket)`
-                    : 'Auto (match bank bucket)'}
+                    ? `Auto · ${livePreview.autoResolvedBucketAcc}`
+                    : 'Auto (match bucket)'}
                 </option>
                 {livePreview.cardFundingCandidates.map((cand) => (
                   <option key={cand.account} value={cand.account} className="bg-orbit-card text-white">
-                    {cand.account} — {cand.label}
+                    {cand.account} ({cand.label})
                   </option>
                 ))}
                 <option value="__none__" className="bg-orbit-card text-white">
-                  Card Only (do not deduct bucket)
+                  Card only (skip bucket)
                 </option>
               </select>
-              <span className="w-full text-[10px] text-slate-400">
-                Deducts your bucket now &amp; holds cash in that bank for the card bill — paying the card later clears the hold with zero double-deduction.
-              </span>
             </div>
           )}
 
