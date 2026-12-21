@@ -145,8 +145,10 @@ describe('Home Staff Salary & Calendar Math', () => {
 
 describe('Finance Merge & Zero Data-Loss Guards', () => {
   it('preserves homeStaff, subscriptions, and invoices during mergeFinanceDatabases', () => {
-    const now = new Date().toISOString();
+    const olderTs = '2026-12-20T10:00:00.000Z';
+    const newerTs = '2026-12-20T10:00:01.000Z';
     const local = makeMinimalDb({
+      updatedAt: olderTs,
       homeStaff: [
         {
           id: 's1',
@@ -156,7 +158,7 @@ describe('Finance Merge & Zero Data-Loss Guards', () => {
           payDay: 5,
           active: true,
           payments: [],
-          updatedAt: now,
+          updatedAt: olderTs,
         },
       ],
       subscriptions: [
@@ -168,7 +170,7 @@ describe('Finance Merge & Zero Data-Loss Guards', () => {
           nextRenewalDate: '2026-02-01',
           category: 'News & Music',
           status: 'active',
-          updatedAt: now,
+          updatedAt: olderTs,
         },
       ],
       invoices: [
@@ -180,12 +182,13 @@ describe('Finance Merge & Zero Data-Loss Guards', () => {
           amount: 5000,
           issueDate: '2026-01-31',
           status: 'paid',
-          updatedAt: now,
+          updatedAt: olderTs,
         },
       ],
     });
 
-    const remote = makeMinimalDb();
+    // Even when remote is a newer empty shell (same-ms or +1s race), populated local lists are preserved.
+    const remote = makeMinimalDb({ updatedAt: newerTs });
     const merged = mergeFinanceDatabases(local, remote);
     expect(merged.homeStaff?.length).toBe(1);
     expect(merged.subscriptions?.length).toBe(1);

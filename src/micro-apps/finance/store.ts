@@ -661,14 +661,29 @@ export function mergeFinanceDatabases(local: FinanceDatabase, remote: FinanceDat
   const customCategories = Array.from(new Set([...(local.customCategories || []), ...(remote.customCategories || [])]));
   const archivedCategories = Array.from(new Set([...(local.archivedCategories || []), ...(remote.archivedCategories || [])]));
 
-  // Timestamp-authoritative selection for deletable lists (splitGroups, splitContacts, recurringBills, subCategories)
-  // Timestamp-authoritative selection for deletable lists, EXCEPT when local is a freshly initialized
-  // empty workspace (0 transactions) — an empty device must NEVER wipe populated remote bills/envelopes/wealth!
+  // Timestamp-authoritative selection for deletable lists, EXCEPT when one side is a freshly initialized
+  // empty shell (0 transactions and empty operational lists) — an empty device must NEVER wipe populated
+  // bills, staff, subscriptions, invoices, split groups, envelopes, or wealth on the other side!
   const localTs = new Date(local.updatedAt || 0).getTime();
   const remoteTs = new Date(remote.updatedAt || 0).getTime();
-  const localIsEmptyFresh =
-    (local.transactions?.length || 0) === 0 && (remote.transactions?.length || 0) > 0;
-  const preferLocal = !localIsEmptyFresh && localTs >= remoteTs;
+  const hasTxns = (db: FinanceDatabase) => (db.transactions?.length || 0) > 0;
+  const isEmptyShell = (db: FinanceDatabase) =>
+    !hasTxns(db) &&
+    (db.recurringBills?.length || 0) === 0 &&
+    (db.subscriptions?.length || 0) === 0 &&
+    (db.homeStaff?.length || 0) === 0 &&
+    (db.invoices?.length || 0) === 0 &&
+    (db.splitGroups?.length || 0) === 0 &&
+    (db.splitContacts?.length || 0) === 0;
+  const localIsEmptyFresh = !hasTxns(local) && hasTxns(remote);
+  const remoteIsEmptyFresh = !hasTxns(remote) && hasTxns(local);
+  const preferLocal =
+    (isEmptyShell(remote) && !isEmptyShell(local)) ||
+    (remoteIsEmptyFresh && isEmptyShell(remote))
+      ? true
+      : (isEmptyShell(local) && !isEmptyShell(remote)) || localIsEmptyFresh
+      ? false
+      : localTs >= remoteTs;
 
   const mergedSubCategories = preferLocal
     ? local.subCategories ?? remote.subCategories

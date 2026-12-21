@@ -490,9 +490,13 @@ export async function undoOrbisAction(
 }
 
 /** Deterministic local cross-app Q&A strictly from on-device Orbit Hub data (Vault excluded). */
-export function answerOrbisQuery(parsed: OrbisParsedResult, ctx: OrbisContextData): string {
+export function answerOrbisQuery(
+  parsed: OrbisParsedResult,
+  ctx: OrbisContextData,
+  now = new Date()
+): string {
   const money = (n: number) => formatMoney(n, ctx.currency);
-  const today = todayIso();
+  const today = todayIso(now);
 
   if (parsed.queryKind === 'balance') {
     if (!ctx.fin || ctx.fin.accounts.length === 0) {
@@ -627,9 +631,9 @@ export function answerOrbisQuery(parsed: OrbisParsedResult, ctx: OrbisContextDat
  * Compact, Vault-FREE snapshot of the active profile's Orbit Hub state used ONLY as
  * local context for the on-device WebGPU neural LLM. Never leaves the device.
  */
-export function buildGroundedPromptContext(ctx: OrbisContextData): string {
+export function buildGroundedPromptContext(ctx: OrbisContextData, now = new Date()): string {
   const money = (n: number) => formatMoney(n, ctx.currency);
-  const today = todayIso();
+  const today = todayIso(now);
   const monthKey = today.slice(0, 7);
   const sections: string[] = [`Today: ${today}`, `Currency: ${ctx.currency}`];
 

@@ -327,18 +327,18 @@ describe('ORBIS Local AI parser & query engine', () => {
 
     const balQ = parseOrbisInput('balance', history, [], NOW);
     expect(balQ.intent).toBe('query');
-    const balAns = answerOrbisQuery(balQ, ctx);
+    const balAns = answerOrbisQuery(balQ, ctx, NOW);
     expect(balAns).toContain('HDFC');
     expect(balAns).toContain('36,290.00');
 
     const grocQ = parseOrbisInput('need to buy', history, [], NOW);
-    expect(answerOrbisQuery(grocQ, ctx)).toContain('Seeragam');
+    expect(answerOrbisQuery(grocQ, ctx, NOW)).toContain('Seeragam');
 
     const dueQ = parseOrbisInput('due today', history, [], NOW);
-    expect(answerOrbisQuery(dueQ, ctx)).toContain('Pay water bill');
-    expect(answerOrbisQuery(dueQ, ctx)).toContain('Dentist appointment');
+    expect(answerOrbisQuery(dueQ, ctx, NOW)).toContain('Pay water bill');
+    expect(answerOrbisQuery(dueQ, ctx, NOW)).toContain('Dentist appointment');
 
-    const snapshot = buildGroundedPromptContext(ctx);
+    const snapshot = buildGroundedPromptContext(ctx, NOW);
     expect(snapshot).toContain('Finances');
     expect(snapshot).not.toContain('SUPER_SECRET_VAULT_PAYLOAD');
     expect(snapshot).not.toContain('SECRET_SALT');
@@ -369,14 +369,14 @@ describe('ORBIS Local AI parser & query engine', () => {
     expect(summary).not.toContain('•');
 
     const balQ = parseOrbisInput('balance', history, [], NOW);
-    const balReply = buildConversationalQueryReply(balQ, ctx, 'Vignesh');
+    const balReply = buildConversationalQueryReply(balQ, ctx, 'Vignesh', NOW);
     expect(balReply).toContain('Altogether you have');
     expect(balReply).not.toContain('•');
 
-    const hiReply = tryCoreConversation('hi', ctx, 'Vignesh');
+    const hiReply = tryCoreConversation('hi', ctx, 'Vignesh', NOW);
     expect(hiReply).toContain('Hey Vignesh');
 
-    const nextReply = tryCoreConversation('what should I do next?', ctx, 'Vignesh');
+    const nextReply = tryCoreConversation('what should I do next?', ctx, 'Vignesh', NOW);
     expect(nextReply).toContain('Pay water bill');
   });
 

@@ -140,9 +140,10 @@ export function buildConversationalSummary(
 export function buildConversationalQueryReply(
   parsed: OrbisParsedResult,
   ctx: OrbisContextData,
-  profileName?: string
+  profileName?: string,
+  now = new Date()
 ): string {
-  const today = todayIso();
+  const today = todayIso(now);
   const money = (n: number) => spokenMoney(n, ctx.currency);
 
   if (parsed.queryKind === 'balance') {
@@ -318,7 +319,8 @@ export function buildConversationalQueryReply(
 export function tryCoreConversation(
   rawInput: string,
   ctx: OrbisContextData,
-  profileName?: string
+  profileName?: string,
+  now = new Date()
 ): string | null {
   const lower = rawInput.toLowerCase().trim();
   const firstName = profileName?.trim() ? profileName.trim().split(' ')[0] : '';
@@ -326,7 +328,8 @@ export function tryCoreConversation(
   if (/^(hi|hello|hey|yo|good\s+(morning|afternoon|evening)|hola|vanakkam)\b/.test(lower)) {
     return `Hey${firstName ? ` ${firstName}` : ''}! I'm right here. ${buildConversationalSummary(
       ctx,
-      undefined
+      undefined,
+      now
     )} What would you like to tackle first?`;
   }
   if (/\b(how are you|how's it going|what'?s up)\b/.test(lower)) {
@@ -339,7 +342,7 @@ export function tryCoreConversation(
     return `Anytime${firstName ? `, ${firstName}` : ''}! Just call me with Alt+O or tap my icon whenever you need me.`;
   }
   if (/\b(what should i do|what'?s next|focus|priority|how'?s my day|how is my day|am i doing)\b/.test(lower)) {
-    const today = todayIso();
+    const today = todayIso(now);
     const due = (ctx.tasks?.tasks || []).filter(
       (t) => !t.deletedAt && t.status !== 'done' && t.dueDate && t.dueDate <= today
     );

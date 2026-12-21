@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile
-    await expect(page.getByText('v3.53.0')).toBeVisible();
+    await expect(page.getByText('v3.53.1')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
 
     expect(cspViolations).toEqual([]);
@@ -560,7 +560,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.getByRole('button', { name: /HDFC Regalia/i }).first().click();
     await page.waitForTimeout(250);
     await expect(page.getByText(/Outstanding Due/i)).toBeVisible();
-    await expect(page.getByText('5% used', { exact: true })).toBeVisible();
+    await expect(page.getByText('5% used', { exact: true }).first()).toBeVisible();
     await expect(page.getByText(/Available:/i)).toBeVisible();
     await page.screenshot({ path: 'test-results/finance-credit-cards.png' });
 
@@ -672,11 +672,16 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.getByRole('button', { name: /Add Manually/i }).click();
     await expect(page.getByLabel('EMI debit account or credit card')).toBeVisible();
 
-    // 10. Edit Account Type (move Bank -> Savings / Emergency) + Cash in Hand KPI breakdown
+    // 10. Edit Account Type (move Bank -> Savings / Emergency) + clean 2-tier KPI cards
     await page.getByRole('button', { name: /Accounts/i }).first().click();
     await page.waitForTimeout(250);
-    await expect(page.getByText('Cash in Hand').first()).toBeVisible();
-    await expect(page.getByText(/Bank .* \+ Cash/i)).toBeVisible();
+    await expect(page.getByRole('button', { name: /\+ Cash in Hand/i })).toBeVisible();
+    await expect(page.getByText('Bank Accounts').first()).toBeVisible();
+    await page.screenshot({ path: 'test-results/finance-accounts-kpi-dark-v3531.png' });
+    await page.evaluate(() => document.documentElement.classList.add('light'));
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: 'test-results/finance-accounts-kpi-light-v3531.png' });
+    await page.evaluate(() => document.documentElement.classList.remove('light'));
     await page.getByRole('button', { name: 'Bank', exact: true }).click();
     await page.waitForTimeout(200);
     await page.getByRole('button', { name: /HDFC Bank/i }).filter({ hasText: '43,960' }).first().click();
@@ -696,7 +701,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.getByRole('button', { name: 'Mark as Unallocated Fund' }).click();
     await page.waitForTimeout(200);
     await expect(page.getByText(/Unallocated Fund:/i).first()).toBeVisible();
-    await page.screenshot({ path: 'test-results/finance-accounts-v352.png' });
+    await page.screenshot({ path: 'test-results/finance-accounts-v3531.png' });
 
     expect(cspViolations).toEqual([]);
     expect(errors).toEqual([]);
