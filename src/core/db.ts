@@ -203,14 +203,87 @@ export async function exportSingleMicroAppRow(appId: string): Promise<{
   };
 }
 
+export type MicroAppRowMerger = (localPayload: unknown, remotePayload: unknown) => unknown;
+
+const microAppMergers = new Map<string, MicroAppRowMerger>();
+
+export function registerMicroAppMerger(appIdSuffix: string, merger: MicroAppRowMerger): void {
+  microAppMergers.set(appIdSuffix, merger);
+}
+
+export function hasMicroAppMerger(scopedAppId: string): boolean {
+  const idx = scopedAppId.indexOf('::');
+  const suffix = idx >= 0 ? scopedAppId.slice(idx + 2) : scopedAppId;
+  return microAppMergers.has(suffix);
+}
+
+function getMicroAppMerger(scopedAppId: string): MicroAppRowMerger | undefined {
+  const idx = scopedAppId.indexOf('::');
+  const suffix = idx >= 0 ? scopedAppId.slice(idx + 2) : scopedAppId;
+  return microAppMergers.get(suffix);
+}
+
+function stablePayloadStringify(val: unknown, isRoot = true): string {
+  if (val === null || val === undefined || typeof val !== 'object') {
+    return JSON.stringify(val);
+  }
+  if (Array.isArray(val)) {
+    return `[${val.map((item) => stablePayloadStringify(item, false)).join(',')}]`;
+  }
+  const obj = val as Record<string, unknown>;
+  const keys = Object.keys(obj)
+    .filter((k) => !(isRoot && k === 'updatedAt'))
+    .sort();
+  return `{${keys
+    .map((k) => `${JSON.stringify(k)}:${stablePayloadStringify(obj[k], false)}`)
+    .join(',')}}`;
+}
+
+export interface ApplyRowResult {
+  changedLocal: boolean;
+  needsPushBack: boolean;
+}
+
 export async function applySingleMicroAppRow(row: {
   appId: string;
   payload: unknown;
   updatedAt: string;
-}): Promise<void> {
-  if (!row || typeof row.appId !== 'string') return;
+}): Promise<ApplyRowResult> {
+  if (!row || typeof row.appId !== 'string') {
+    return { changedLocal: false, needsPushBack: false };
+  }
   const db = await getDB();
+  const existing = await db.get('microApps', row.appId);
+  const merger = getMicroAppMerger(row.appId);
+
+  if (existing && merger && existing.payload && row.payload) {
+    const mergedPayload = merger(existing.payload, row.payload);
+    const localFp = stablePayloadStringify(existing.payload);
+    const remoteFp = stablePayloadStringify(row.payload);
+    const mergedFp = stablePayloadStringify(mergedPayload);
+    const changedLocal = mergedFp !== localFp;
+    const needsPushBack = mergedFp !== remoteFp;
+    if (changedLocal) {
+      const nextUpdatedAt = new Date(
+        Math.max(
+          Date.now(),
+          new Date(existing.updatedAt || 0).getTime(),
+          new Date(row.updatedAt || 0).getTime()
+        )
+      ).toISOString();
+      await db.put('microApps', {
+        appId: row.appId,
+        payload: mergedPayload,
+        updatedAt: nextUpdatedAt,
+      });
+    }
+    return { changedLocal, needsPushBack };
+  }
+
+  const changedLocal =
+    !existing || stablePayloadStringify(existing.payload) !== stablePayloadStringify(row.payload);
   await db.put('microApps', row);
+  return { changedLocal, needsPushBack: false };
 }
 
 export async function getAllMicroAppPayloads(profileId: string): Promise<Record<string, unknown>> {
@@ -299,17 +372,43 @@ export async function restoreCompleteOrbitSnapshot(
 ): Promise<{
   profileCount: number;
   microAppCount: number;
+  needsPushBackKeys: string[];
 }> {
   const parsed = JSON.parse(jsonText);
   if (parsed?.format !== 'orbit-hub-complete-backup-v1' || !Array.isArray(parsed.microApps)) {
     throw new Error('Invalid Orbit Hub full backup file.');
   }
   const db = await getDB();
+  const needsPushBackKeys: string[] = [];
   for (const row of parsed.microApps) {
     if (row && typeof row.appId === 'string') {
       if (options?.preserveNewerRows) {
         const existing = await db.get('microApps', row.appId);
         if (existing) {
+          const merger = getMicroAppMerger(row.appId);
+          if (merger && existing.payload && row.payload) {
+            const mergedPayload = merger(existing.payload, row.payload);
+            const localFp = stablePayloadStringify(existing.payload);
+            const remoteFp = stablePayloadStringify(row.payload);
+            const mergedFp = stablePayloadStringify(mergedPayload);
+            if (mergedFp !== localFp) {
+              const nextUpdatedAt = new Date(
+                Math.max(
+                  Date.now(),
+                  new Date(existing.updatedAt || 0).getTime(),
+                  new Date(row.updatedAt || 0).getTime()
+                )
+              ).toISOString();
+              await db.put('microApps', {
+                appId: row.appId,
+                payload: mergedPayload,
+                updatedAt: nextUpdatedAt,
+              });
+            }
+            if (mergedFp !== remoteFp) needsPushBackKeys.push(row.appId);
+            continue;
+          }
+
           const existingTs = new Date(existing.updatedAt || 0).getTime();
           const incomingTs = new Date(row.updatedAt || 0).getTime();
           const existingHasData =
@@ -324,7 +423,10 @@ export async function restoreCompleteOrbitSnapshot(
             Object.values(row.payload as Record<string, unknown>).some(
               (v) => Array.isArray(v) && v.length > 0
             );
-          if (existingTs > incomingTs && !(incomingHasData && !existingHasData)) continue;
+          if (existingTs > incomingTs && !(incomingHasData && !existingHasData)) {
+            needsPushBackKeys.push(row.appId);
+            continue;
+          }
         }
       }
       await db.put('microApps', row);
@@ -339,5 +441,6 @@ export async function restoreCompleteOrbitSnapshot(
   return {
     profileCount: profiles.length,
     microAppCount: parsed.microApps.length,
+    needsPushBackKeys,
   };
 }

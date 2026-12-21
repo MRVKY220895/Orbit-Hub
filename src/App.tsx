@@ -7,6 +7,7 @@ import {
   loadProfiles,
   loadSetting,
   loadSyncConfig,
+  registerMicroAppMerger,
   saveSetting,
   saveSyncConfig,
   setActiveProfileId,
@@ -16,11 +17,14 @@ import {
 import { getAppLockConfig, isAppLockEnabled } from './core/appLock';
 import { setActiveCurrency } from './core/currency';
 import {
+  flushPendingCloudPush,
   getCloudSyncStatus,
   initCloudAuthListener,
   registerRemoteCloudUpdateHandler,
   scheduleCloudPush,
 } from './core/firebaseSync';
+import { FINANCE_APP_ID, mergeFinanceDatabases } from './micro-apps/finance/store';
+import type { FinanceDatabase } from './micro-apps/finance/types';
 import { isConfiguredAdminProfile, isPrimaryCloudAdmin } from './core/rbac';
 import { syncAllAppsToCalendar } from './core/crossAppSync';
 import { hasValidDriveToken, syncWithGoogleDrive, syncWithLocalFolder } from './core/driveSync';
@@ -138,8 +142,11 @@ export default function App() {
     }
   }, [theme, fontStyle, textSize, privacyBlur]);
 
-  // Initialize optional Orbit Cloud (Firebase) real-time E2EE listener + local mutation auto-push
+  // Initialize optional Orbit Cloud (Firebase) real-time E2EE listener + CRDT finance merge + auto-push flush
   useEffect(() => {
+    registerMicroAppMerger(FINANCE_APP_ID, (localPayload, remotePayload) =>
+      mergeFinanceDatabases(localPayload as FinanceDatabase, remotePayload as FinanceDatabase)
+    );
     initCloudAuthListener();
     registerRemoteCloudUpdateHandler(() => {
       Promise.all([loadProfiles(), getActiveProfileId()])
@@ -159,8 +166,18 @@ export default function App() {
     const unsubMutations = subscribeLocalDataMutations((changedKey) => {
       scheduleCloudPush(1800, changedKey);
     });
+    const onHideOrUnload = () => {
+      if (document.visibilityState === 'hidden') flushPendingCloudPush();
+    };
+    const onPageHide = () => flushPendingCloudPush();
+    document.addEventListener('visibilitychange', onHideOrUnload);
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('beforeunload', onPageHide);
     return () => {
       unsubMutations();
+      document.removeEventListener('visibilitychange', onHideOrUnload);
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('beforeunload', onPageHide);
     };
   }, []);
 

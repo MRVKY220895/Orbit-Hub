@@ -308,6 +308,125 @@ describe('Finance Merge & Zero Data-Loss Guards', () => {
     expect(merged.wealthProfile?.assets.length).toBe(1);
     expect(merged.wealthProfile?.insurances.length).toBe(1);
   });
+
+  it('merges divergent Desktop vs Web finance edits bidirectionally even when local updatedAt is newer', () => {
+    const tBase = '2026-12-21T08:00:00.000Z';
+    const tWebEdit = '2026-12-21T08:05:00.000Z';
+    const tDesktopTouch = '2026-12-21T08:10:00.000Z';
+
+    const desktopOlderDataNewerTimestamp = makeMinimalDb({
+      updatedAt: tDesktopTouch,
+      accounts: [
+        { name: 'Airtel', openingBalance: 13253.53, color: '#F43F5E', group: 'bank', updatedAt: tBase },
+      ],
+      transactions: [
+        {
+          id: 'tx_existing',
+          displayTime: 'Dec 21, 2026 8:00 AM',
+          type: 'expense',
+          amount: 3212.2,
+          account: 'Airtel',
+          category: 'Bills',
+          subCategory: 'Internet / Wi-Fi',
+          notes: 'Internet',
+          timestamp: tBase,
+          updatedAt: tBase,
+        },
+        {
+          id: 'tx_desktop_only',
+          displayTime: 'Dec 21, 2026 8:10 AM',
+          type: 'expense',
+          amount: 50,
+          account: 'Airtel',
+          category: 'Food',
+          notes: 'Tea',
+          timestamp: tDesktopTouch,
+          updatedAt: tDesktopTouch,
+        },
+      ],
+      paydayPlan: {
+        hubAccount: 'Airtel',
+        contributors: [],
+        envelopes: [
+          { id: 'env_net', label: 'Internet', account: 'Airtel', category: 'Bills', subCategory: 'Internet / Wi-Fi', amount: 1000, mode: 'stay' },
+        ],
+        completedTransfers: {},
+        completedTimestamps: {},
+        monthlyOverrides: {},
+        updatedAt: tBase,
+      },
+    });
+
+    const webNewerDataOlderTopTimestamp = makeMinimalDb({
+      updatedAt: tWebEdit,
+      accounts: [
+        {
+          name: 'Airtel',
+          openingBalance: 13253.53,
+          color: '#F43F5E',
+          group: 'bank',
+          unallocatedPolicy: 'keep_unallocated',
+          updatedAt: tWebEdit,
+        },
+      ],
+      transactions: [
+        {
+          id: 'tx_existing',
+          displayTime: 'Dec 21, 2026 8:00 AM',
+          type: 'expense',
+          amount: 3212.2,
+          account: 'Airtel',
+          category: 'Bills',
+          subCategory: 'Internet / Wi-Fi',
+          notes: 'Internet',
+          timestamp: tBase,
+          updatedAt: tBase,
+        },
+        {
+          id: 'tx_sewage',
+          displayTime: 'Dec 21, 2026 8:05 AM',
+          type: 'expense',
+          amount: 1500,
+          account: 'Airtel',
+          category: 'Bills',
+          subCategory: 'Sewage / Water',
+          notes: 'Sewage',
+          timestamp: tWebEdit,
+          updatedAt: tWebEdit,
+        },
+      ],
+      paydayPlan: {
+        hubAccount: 'Airtel',
+        contributors: [],
+        envelopes: [
+          {
+            id: 'env_net',
+            label: 'Internet',
+            account: 'Airtel',
+            category: 'Bills',
+            subCategory: 'Internet / Wi-Fi',
+            amount: 1000,
+            startingBalance: 2000,
+            mode: 'stay',
+          },
+        ],
+        completedTransfers: {},
+        completedTimestamps: {},
+        monthlyOverrides: {},
+        updatedAt: tWebEdit,
+      },
+    });
+
+    const mergedDesktop = mergeFinanceDatabases(desktopOlderDataNewerTimestamp, webNewerDataOlderTopTimestamp);
+    const mergedWeb = mergeFinanceDatabases(webNewerDataOlderTopTimestamp, desktopOlderDataNewerTimestamp);
+
+    for (const m of [mergedDesktop, mergedWeb]) {
+      expect(m.transactions.map((t) => t.id).sort()).toEqual(['tx_desktop_only', 'tx_existing', 'tx_sewage']);
+      expect(m.accounts.find((a) => a.name === 'Airtel')?.unallocatedPolicy).toBe('keep_unallocated');
+      expect(m.paydayPlan?.envelopes.find((e) => e.id === 'env_net')?.startingBalance).toBe(2000);
+    }
+    expect(mergedDesktop.transactions.map((t) => t.id)).toEqual(mergedWeb.transactions.map((t) => t.id));
+  });
 });
 
 describe('Strict Dual-Check RBAC', () => {

@@ -45,6 +45,7 @@ import {
   applySingleMicroAppRow,
   exportCompleteOrbitSnapshot,
   exportSingleMicroAppRow,
+  hasMicroAppMerger,
   restoreCompleteOrbitSnapshot,
 } from './db';
 
@@ -555,46 +556,96 @@ export async function pullEncryptedSnapshotFromCloud(force = false): Promise<boo
 
   emitStatus({ syncing: true, lastError: null });
   try {
-    const snapRef = doc(db, 'users', user.uid, 'orbitDocs', 'workspace_snapshot');
-    const snap = await getDoc(snapRef);
-    if (!snap.exists()) {
-      await pushEncryptedSnapshotToCloud();
-      return false;
-    }
-    const cloudDoc = snap.data() as EncryptedCloudDoc;
-    if (!force && cloudDoc.updatedAt === lastKnownRemoteUpdatedAt) {
-      emitStatus({ syncing: false, lastSyncedAt: new Date().toISOString() });
-      return false;
-    }
-
-    const dec = await decodeCloudDoc<{ snapshotJson: string }>(
-      user.uid,
-      'workspace_snapshot',
-      cloudDoc,
-      inMemorySyncPassphrase
-    );
-    const snapshotJson = dec.snapshotJson;
-    const localJson = await exportCompleteOrbitSnapshot(APP_VERSION);
-    const localScore = countSnapshotRecords(localJson);
-    const remoteScore = countSnapshotRecords(snapshotJson);
-
-    // Zero Data-Loss Guard: NEVER overwrite a populated local device with an empty cloud snapshot!
-    if (localScore > 0 && remoteScore === 0) {
-      emitStatus({ syncing: false, lastError: null });
+    const colSnap = await getDocs(collection(db, 'users', user.uid, 'orbitDocs'));
+    if (colSnap.empty) {
       await pushEncryptedSnapshotToCloud();
       return false;
     }
 
-    isApplyingRemoteSnapshot = true;
-    try {
-      await restoreCompleteOrbitSnapshot(snapshotJson, { preserveNewerRows: true });
-    } finally {
-      isApplyingRemoteSnapshot = false;
+    const orderedDocs = [...colSnap.docs].sort((a, b) => {
+      const aIsBase = a.id === 'workspace_snapshot' ? 0 : 1;
+      const bIsBase = b.id === 'workspace_snapshot' ? 0 : 1;
+      if (aIsBase !== bIsBase) return aIsBase - bIsBase;
+      const aTs = new Date((a.data() as EncryptedCloudDoc)?.updatedAt || 0).getTime();
+      const bTs = new Date((b.data() as EncryptedCloudDoc)?.updatedAt || 0).getTime();
+      return aTs - bTs;
+    });
+
+    let anyChanged = false;
+    const keysToPushBack = new Set<string>();
+
+    for (const d of orderedDocs) {
+      const docId = d.id;
+      const cloudDoc = d.data() as EncryptedCloudDoc;
+      if (docId === 'workspace_snapshot') {
+        if (!force && cloudDoc.updatedAt === lastKnownRemoteUpdatedAt) continue;
+        const dec = await decodeCloudDoc<{ snapshotJson: string }>(
+          user.uid,
+          'workspace_snapshot',
+          cloudDoc,
+          inMemorySyncPassphrase
+        );
+        const localJson = await exportCompleteOrbitSnapshot(APP_VERSION);
+        const localScore = countSnapshotRecords(localJson);
+        const remoteScore = countSnapshotRecords(dec.snapshotJson);
+        // Zero Data-Loss Guard: NEVER overwrite a populated local device with an empty cloud snapshot!
+        if (localScore > 0 && remoteScore === 0) {
+          await pushEncryptedSnapshotToCloud();
+          continue;
+        }
+        isApplyingRemoteSnapshot = true;
+        let res: { needsPushBackKeys: string[] };
+        try {
+          res = await restoreCompleteOrbitSnapshot(dec.snapshotJson, { preserveNewerRows: true });
+        } finally {
+          isApplyingRemoteSnapshot = false;
+        }
+        res.needsPushBackKeys.forEach((k) => keysToPushBack.add(k));
+        lastKnownRemoteUpdatedAt = cloudDoc.updatedAt;
+        anyChanged = true;
+      } else if (docId.startsWith('mod_')) {
+        if (!force && cloudDoc.updatedAt === lastKnownModuleUpdatedAt.get(docId)) continue;
+        const dec = await decodeCloudDoc<{
+          row: { appId: string; payload: unknown; updatedAt: string };
+        }>(user.uid, docId, cloudDoc, inMemorySyncPassphrase);
+        const row = dec?.row;
+        if (!row?.appId) continue;
+
+        const existingRow = await exportSingleMicroAppRow(row.appId);
+        const localCount = existingRow ? countModulePayloadRecords(existingRow.payload) : 0;
+        const remoteCount = countModulePayloadRecords(row.payload);
+        if (localCount > 0 && remoteCount === 0) {
+          keysToPushBack.add(row.appId);
+          continue;
+        }
+        if (
+          existingRow &&
+          !hasMicroAppMerger(row.appId) &&
+          !(localCount === 0 && remoteCount > 0) &&
+          new Date(existingRow.updatedAt || 0).getTime() > new Date(row.updatedAt || 0).getTime()
+        ) {
+          lastKnownModuleUpdatedAt.set(docId, cloudDoc.updatedAt);
+          keysToPushBack.add(row.appId);
+          continue;
+        }
+
+        isApplyingRemoteSnapshot = true;
+        let applied: { changedLocal: boolean; needsPushBack: boolean };
+        try {
+          applied = await applySingleMicroAppRow(row);
+        } finally {
+          isApplyingRemoteSnapshot = false;
+        }
+        if (applied.changedLocal) anyChanged = true;
+        if (applied.needsPushBack) keysToPushBack.add(row.appId);
+        lastKnownModuleUpdatedAt.set(docId, cloudDoc.updatedAt);
+      }
     }
-    lastKnownRemoteUpdatedAt = cloudDoc.updatedAt;
+
     emitStatus({ syncing: false, lastSyncedAt: new Date().toISOString(), lastError: null });
-    remoteUpdateCallback?.();
-    return true;
+    if (anyChanged || force) remoteUpdateCallback?.();
+    for (const k of keysToPushBack) scheduleCloudPush(1800, k);
+    return anyChanged;
   } catch (err) {
     emitStatus({
       syncing: false,
@@ -715,6 +766,26 @@ export async function resetCloudVault(): Promise<void> {
  * Schedules a debounced encrypted delta push (when changedKey is provided)
  * or full snapshot push (for profile/settings changes).
  */
+export function flushPendingCloudPush(): void {
+  if (!inMemorySyncPassphrase || !statusState.user || !statusState.unlocked) return;
+  if (!forceFullPushQueued && dirtyModuleKeys.size === 0) return;
+  if (pushDebounceTimer) {
+    clearTimeout(pushDebounceTimer);
+    pushDebounceTimer = null;
+  }
+  if (forceFullPushQueued) {
+    forceFullPushQueued = false;
+    dirtyModuleKeys.clear();
+    void pushEncryptedSnapshotToCloud().catch(() => {});
+    return;
+  }
+  const keys = Array.from(dirtyModuleKeys);
+  dirtyModuleKeys.clear();
+  for (const k of keys) {
+    void pushModuleDeltaToCloud(k).catch(() => {});
+  }
+}
+
 export function scheduleCloudPush(delayMs = 2000, changedKey?: string): void {
   if (isApplyingRemoteSnapshot) return;
   if (!inMemorySyncPassphrase || !statusState.user || !statusState.unlocked) return;
@@ -726,18 +797,9 @@ export function scheduleCloudPush(delayMs = 2000, changedKey?: string): void {
   }
 
   if (pushDebounceTimer) clearTimeout(pushDebounceTimer);
-  pushDebounceTimer = setTimeout(async () => {
-    if (forceFullPushQueued) {
-      forceFullPushQueued = false;
-      dirtyModuleKeys.clear();
-      await pushEncryptedSnapshotToCloud().catch(() => {});
-      return;
-    }
-    const keys = Array.from(dirtyModuleKeys);
-    dirtyModuleKeys.clear();
-    for (const k of keys) {
-      await pushModuleDeltaToCloud(k).catch(() => {});
-    }
+  pushDebounceTimer = setTimeout(() => {
+    pushDebounceTimer = null;
+    flushPendingCloudPush();
   }, delayMs);
 }
 
@@ -789,14 +851,16 @@ function startRealtimeListener(uid: string): void {
               continue;
             }
             isApplyingRemoteSnapshot = true;
+            let res: { needsPushBackKeys: string[] };
             try {
-              await restoreCompleteOrbitSnapshot(dec.snapshotJson, { preserveNewerRows: true });
+              res = await restoreCompleteOrbitSnapshot(dec.snapshotJson, { preserveNewerRows: true });
             } finally {
               isApplyingRemoteSnapshot = false;
             }
             lastKnownRemoteUpdatedAt = cloudDoc.updatedAt;
             emitStatus({ syncing: false, lastSyncedAt: new Date().toISOString(), lastError: null });
             remoteUpdateCallback?.();
+            for (const k of res.needsPushBackKeys) scheduleCloudPush(2200, k);
           } catch (err) {
             emitStatus({
               syncing: false,
@@ -817,35 +881,36 @@ function startRealtimeListener(uid: string): void {
 
             // Per-module Zero Data-Loss Guard
             const existingRow = await exportSingleMicroAppRow(row.appId);
-            if (
-              existingRow &&
-              countModulePayloadRecords(existingRow.payload) > 0 &&
-              countModulePayloadRecords(row.payload) === 0
-            ) {
-              emitStatus({ syncing: false, lastError: null });
-              continue;
-            }
             const localCount = existingRow ? countModulePayloadRecords(existingRow.payload) : 0;
             const remoteCount = countModulePayloadRecords(row.payload);
+            if (localCount > 0 && remoteCount === 0) {
+              emitStatus({ syncing: false, lastError: null });
+              scheduleCloudPush(2200, row.appId);
+              continue;
+            }
             if (
               existingRow &&
+              !hasMicroAppMerger(row.appId) &&
               !(localCount === 0 && remoteCount > 0) &&
               new Date(existingRow.updatedAt || 0).getTime() > new Date(row.updatedAt || 0).getTime()
             ) {
               lastKnownModuleUpdatedAt.set(docId, cloudDoc.updatedAt);
               emitStatus({ syncing: false, lastError: null });
+              scheduleCloudPush(2200, row.appId);
               continue;
             }
 
             isApplyingRemoteSnapshot = true;
+            let applied: { changedLocal: boolean; needsPushBack: boolean };
             try {
-              await applySingleMicroAppRow(row);
+              applied = await applySingleMicroAppRow(row);
             } finally {
               isApplyingRemoteSnapshot = false;
             }
             lastKnownModuleUpdatedAt.set(docId, cloudDoc.updatedAt);
             emitStatus({ syncing: false, lastSyncedAt: new Date().toISOString(), lastError: null });
-            remoteUpdateCallback?.();
+            if (applied.changedLocal) remoteUpdateCallback?.();
+            if (applied.needsPushBack) scheduleCloudPush(2200, row.appId);
           } catch (err) {
             emitStatus({
               syncing: false,

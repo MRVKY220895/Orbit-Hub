@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile
-    await expect(page.getByText('v3.53.1')).toBeVisible();
+    await expect(page.getByText('v3.54.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
 
     expect(cspViolations).toEqual([]);
@@ -701,7 +701,8 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.getByRole('button', { name: 'Mark as Unallocated Fund' }).click();
     await page.waitForTimeout(200);
     await expect(page.getByText(/Unallocated Fund:/i).first()).toBeVisible();
-    await page.screenshot({ path: 'test-results/finance-accounts-v3531.png' });
+    await expect(page.getByText(/Fully Allocated/i)).toHaveCount(0);
+    await page.screenshot({ path: 'test-results/finance-accounts-v3540.png' });
 
     expect(cspViolations).toEqual([]);
     expect(errors).toEqual([]);

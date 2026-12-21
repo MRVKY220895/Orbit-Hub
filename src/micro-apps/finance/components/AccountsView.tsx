@@ -13,16 +13,18 @@ import { PayCardBillModal } from './accounts/PayCardBillModal';
 export const AccountsView: React.FC<AccountsViewProps> = (props) => {
   const ctx = useAccountsView(props);
   const { accountInsights, accounts, activeMonth, allTransactions, bankCount, bankTotal, cashWalletCount, cashWalletTotal, categories, creditSummary, customAccountIcons, customCategoryIcons, groupFilter, handleCreate, microChartMode, newCreditLimit, newDueDay, newGroup, newLast4, newName, newNetwork, newNote, newOpening, newStatementDay, onExecuteDirectPayout, onExecutePaydayTransfer, onLogSalaryIncome, onOpenCategoryLedger, onOpenPaydayInBills, onPayCreditCard, onQuickTransfer, onSavePaydayPlan, onSelectAccount, paydayOpen, payingCard, plan, positiveTotal, quickAddCashInHand, savingsCount, savingsTotal, setGroupFilter, setMicroChartMode, setNewCreditLimit, setNewDueDay, setNewGroup, setNewLast4, setNewName, setNewNetwork, setNewNote, setNewOpening, setNewStatementDay, setPaydayOpen, setPayingCard, setShowAdd, setShowTileBucketsGlobal, setTileBucketOverrides, setViewMode, showAdd, showTileBucketsGlobal, subCategoriesMap, totalBalance, viewMode } = ctx;
-  const barPalette = ['#10B981', '#6366F1', '#F59E0B', '#EC4899', '#06B6D4', '#8B5CF6', '#F43F5E', '#14B8A6'];
+  const barPalette = ['#10B981', '#6366F1', '#F59E0B', '#EC4899', '#06B6D4', '#8B5CF6', '#F43F5E', '#3B82F6'];
+  const greenFamily = new Set(['#10b981', '#14b8a6', '#059669', '#22c55e', '#0d9488']);
+  const colorBucketKey = (hex: string) => (greenFamily.has(hex.toLowerCase()) ? '__green__' : hex.toLowerCase());
   const usedBarColors = new Set<string>();
   const barSegments = accounts
     .filter((a) => a.balance > 0)
     .map((a) => {
       const raw = getAccountBadge(a.name, 'w-3 h-3', customAccountIcons).color;
-      const color = usedBarColors.has(raw.toLowerCase())
-        ? barPalette.find((c) => !usedBarColors.has(c.toLowerCase())) || raw
+      const color = usedBarColors.has(colorBucketKey(raw))
+        ? barPalette.find((c) => !usedBarColors.has(colorBucketKey(c))) || raw
         : raw;
-      usedBarColors.add(color.toLowerCase());
+      usedBarColors.add(colorBucketKey(color));
       return { acc: a, color, pct: positiveTotal > 0 ? (a.balance / positiveTotal) * 100 : 0 };
     });
   const breakdownCount = 2 + (cashWalletCount > 0 ? 1 : 0) + (creditSummary.cards.length > 0 ? 1 : 0);

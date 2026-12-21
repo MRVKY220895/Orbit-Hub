@@ -654,12 +654,16 @@ export function mergeFinanceDatabases(local: FinanceDatabase, remote: FinanceDat
   }
 
   const mergedTxns = Array.from(txnMap.values()).sort(
-    (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+    (a, b) =>
+      new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime() ||
+      a.id.localeCompare(b.id)
   );
 
-  const mergedAccounts = extractAccountsFromTransactions(mergedTxns, Array.from(accMap.values()));
-  const customCategories = Array.from(new Set([...(local.customCategories || []), ...(remote.customCategories || [])]));
-  const archivedCategories = Array.from(new Set([...(local.archivedCategories || []), ...(remote.archivedCategories || [])]));
+  const mergedAccounts = extractAccountsFromTransactions(mergedTxns, Array.from(accMap.values())).sort(
+    (a, b) => a.name.localeCompare(b.name)
+  );
+  const customCategories = Array.from(new Set([...(local.customCategories || []), ...(remote.customCategories || [])])).sort();
+  const archivedCategories = Array.from(new Set([...(local.archivedCategories || []), ...(remote.archivedCategories || [])])).sort();
 
   // Timestamp-authoritative selection for deletable lists, EXCEPT when one side is a freshly initialized
   // empty shell (0 transactions and empty operational lists) — an empty device must NEVER wipe populated

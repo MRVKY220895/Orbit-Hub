@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Layers, ShieldCheck, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { Layers, ShieldCheck, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { getCurrencySymbol } from '../../../../core/currency';
 import {
   buildEvenSplitAllocation,
@@ -29,7 +29,6 @@ interface ExcessAllocationPanelProps {
  */
 export const ExcessAllocationPanel: React.FC<ExcessAllocationPanelProps> = ({
   accountName,
-  accountBalance,
   unallocatedPolicy,
   unallocatedNote,
   buckets,
@@ -47,15 +46,9 @@ export const ExcessAllocationPanel: React.FC<ExcessAllocationPanelProps> = ({
   const hasOverdrawn = summary.overdrawnBuckets.length > 0;
   const isMarkedUnallocated = unallocatedPolicy === 'keep_unallocated';
 
-  if (!hasExcess && !hasOverdrawn && !isMarkedUnallocated) {
-    return (
-      <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-emerald-500/8 border border-emerald-500/20 text-[10.5px] text-emerald-300">
-        <span className="inline-flex items-center gap-1.5 font-semibold">
-          <CheckCircle2 className="w-3.5 h-3.5" />
-          Fully Allocated · Balance {formatINR(accountBalance)} matches buckets
-        </span>
-      </div>
-    );
+  // Hide completely when fully allocated and no action is required.
+  if (!hasExcess && !hasOverdrawn) {
+    return null;
   }
 
   const totalDraft = Object.values(draft).reduce((s, v) => s + Math.max(0, parseFloat(v) || 0), 0);

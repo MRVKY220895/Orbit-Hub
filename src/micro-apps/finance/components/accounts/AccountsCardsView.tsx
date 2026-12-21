@@ -359,15 +359,15 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                                 </span>
                               )}
                             </span>
-                            <span className={freeBuffer >= 0 ? 'text-amber-300 font-semibold' : 'text-rose-400 font-semibold'}>
-                              {freeBuffer >= 0
-                                ? acc.unallocatedPolicy === 'keep_unallocated'
-                                  ? `Unallocated Fund: ${formatINR(freeBuffer)}`
-                                  : freeBuffer === 0
-                                  ? 'Unallocated: ₹0'
-                                  : `Unallocated Excess: ${formatINR(freeBuffer)}`
-                                : `Short: ${formatINR(freeBuffer)}`}
-                            </span>
+                            {Math.abs(freeBuffer) > 0.005 && (
+                              <span className={freeBuffer > 0 ? 'text-amber-300 font-semibold' : 'text-rose-400 font-semibold'}>
+                                {freeBuffer > 0
+                                  ? acc.unallocatedPolicy === 'keep_unallocated'
+                                    ? `Unallocated Fund: ${formatINR(freeBuffer)}`
+                                    : `Unallocated Excess: ${formatINR(freeBuffer)}`
+                                  : `Short: ${formatINR(freeBuffer)}`}
+                              </span>
+                            )}
                           </div>
                           <ExcessAllocationPanel
                             accountName={acc.name}
