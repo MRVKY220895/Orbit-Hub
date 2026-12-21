@@ -517,7 +517,7 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
           <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm font-semibold text-white">Stays in {plan.hubAccount} (Daily Envelopes)</h3>
+                <h3 className="text-sm font-semibold text-white">Stays in {plan.hubAccount} (Daily Buckets)</h3>
                 <p className="text-[11px] text-slate-400">No transfer needed — stays in your hub account for daily spends</p>
               </div>
               <div className="flex items-center gap-2">
@@ -715,7 +715,7 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                       <button
                         type="button"
                         onClick={() => startEditItem(item)}
-                        title="Edit daily envelope"
+                        title="Edit daily bucket"
                         className="p-1 text-slate-400 hover:text-emerald-400"
                       >
                         <Edit3 className="w-3 h-3" />

@@ -210,7 +210,7 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-bold text-white flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-sky-400" /> Insurances — Health, Financial & Policy Vault
+            <ShieldCheck className="w-4 h-4 text-sky-400" /> Insurances — Health, Financial & Policy Records
           </h3>
           <p className="text-xs text-slate-400 mt-0.5">
             Cover: <strong className="font-mono-num text-sky-300">{formatINR(totalCover, true)}</strong> ·

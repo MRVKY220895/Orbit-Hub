@@ -310,7 +310,7 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
     { id: 'accounts', label: 'Accounts', shortcut: '2', icon: <Landmark className="w-4 h-4" /> },
     { id: 'ledger', label: 'Ledger', shortcut: '3', icon: <ListOrdered className="w-4 h-4" /> },
     { id: 'splits', label: 'Splits', shortcut: '4', icon: <Users className="w-4 h-4" /> },
-    { id: 'budgets', label: 'Bills & Goals', shortcut: '5', icon: <Trophy className="w-4 h-4" /> },
+    { id: 'budgets', label: 'Bills & Targets', shortcut: '5', icon: <Trophy className="w-4 h-4" /> },
     { id: 'subs', label: 'Subs & Staff', shortcut: '6', icon: <Repeat className="w-4 h-4" /> },
     { id: 'analytics', label: 'Analytics', shortcut: '7', icon: <PieChart className="w-4 h-4" /> },
     { id: 'profile', label: 'Wealth & Loans', shortcut: '8', icon: <UserCircle2 className="w-4 h-4" /> },

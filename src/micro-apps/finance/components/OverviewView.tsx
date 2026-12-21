@@ -224,7 +224,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
               <div className="flex items-center gap-2">
                 <Layers className="w-4 h-4 text-indigo-400" />
                 <h3 className="text-sm font-semibold text-white">
-                  Envelope Usage & Remaining ({formatMonthLabel(activeMonth)})
+                  Bucket Usage & Remaining ({formatMonthLabel(activeMonth)})
                 </h3>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -305,7 +305,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
             </div>
 
             {displayedEnvs.length === 0 ? (
-              <p className="text-xs text-slate-500 py-4 text-center">No envelopes match this filter.</p>
+              <p className="text-xs text-slate-500 py-4 text-center">No buckets match this filter.</p>
             ) : envViewMode === 'pie' ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {displayedEnvs.map((env) => {
@@ -414,7 +414,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="text-[10px] uppercase tracking-wider text-slate-500 border-b border-white/8">
-                      <th className="text-left py-2">Envelope</th>
+                      <th className="text-left py-2">Bucket</th>
                       <th className="text-left py-2">Account</th>
                       <th className="text-right py-2">Budget</th>
                       <th className="text-right py-2">Used</th>

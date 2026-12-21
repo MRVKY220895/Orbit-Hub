@@ -42,7 +42,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
               { id: 'checklists' as TasksTab, label: 'Checklists', short: 'Lists', icon: <ListChecks className="w-4 h-4 text-cyan-300" /> },
               { id: 'shopping' as TasksTab, label: 'Home & Shop', short: 'Shop', icon: <ShoppingCart className="w-4 h-4 text-emerald-400" /> },
               { id: 'lifestyle' as TasksTab, label: 'Media & Journal', short: 'Media', icon: <BookHeart className="w-4 h-4 text-pink-400" /> },
-              { id: 'goals' as TasksTab, label: 'Goals', short: 'Goals', icon: <Target className="w-4 h-4 text-amber-400" /> },
+              { id: 'goals' as TasksTab, label: 'Life Goals', short: 'Goals', icon: <Target className="w-4 h-4 text-amber-400" /> },
               { id: 'notes' as TasksTab, label: 'Notes', short: 'Notes', icon: <BookOpen className="w-4 h-4 text-indigo-400" /> },
               { id: 'focus' as TasksTab, label: 'Focus & Pomodoro', short: 'Focus', icon: <Flame className="w-4 h-4 text-amber-400" /> },
               { id: 'vault' as TasksTab, label: 'Personal Vault', short: 'Vault', icon: <ShieldCheck className="w-4 h-4 text-emerald-400" /> },

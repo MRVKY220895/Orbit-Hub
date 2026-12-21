@@ -587,7 +587,7 @@ export const FinanceSettingsView: React.FC<FinanceSettingsViewProps> = ({
                     <div>
                       <h3 className="text-sm font-bold text-white">Complete Finance Backup (.json)</h3>
                       <p className="text-xs text-slate-400">
-                        Includes Ledger, Accounts, Payday, Envelopes, Goals, Bills, Wealth/Loans, Splits & Categories.
+                        Includes Ledger, Accounts, Payday, Buckets, Targets, Bills, Wealth/Loans, Splits & Categories.
                       </p>
                     </div>
                   </div>

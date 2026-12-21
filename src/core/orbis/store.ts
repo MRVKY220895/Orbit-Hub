@@ -544,7 +544,7 @@ export function answerOrbisQuery(parsed: OrbisParsedResult, ctx: OrbisContextDat
       );
       if (env) {
         const cap = getEnvelopeMonthAmount(ctx.fin.paydayPlan, env.id, monthKey);
-        if (cap > 0) extra = `\nBudget envelope: ${money(cap - total)} remaining of ${money(cap)}.`;
+        if (cap > 0) extra = `\nBudget bucket: ${money(cap - total)} remaining of ${money(cap)}.`;
       }
     }
 

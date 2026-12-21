@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile
-    await expect(page.getByText('v3.52.0')).toBeVisible();
+    await expect(page.getByText('v3.53.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
 
     expect(cspViolations).toEqual([]);
@@ -131,6 +131,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
       if (label === 'Finances') {
         const monthSel = page.getByLabel('Active finance month');
         await expect(monthSel).toBeVisible();
+        await expect(page.getByRole('button', { name: /Bills & Targets/i })).toBeVisible();
         const selectedLabel = await monthSel.evaluate(
           (el) => (el as HTMLSelectElement).selectedOptions[0]?.textContent?.trim() || ''
         );

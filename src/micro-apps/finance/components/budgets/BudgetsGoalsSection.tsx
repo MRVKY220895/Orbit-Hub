@@ -12,7 +12,7 @@ export const BudgetsGoalsSection: React.FC<{ ctx: BudgetsViewController }> = ({ 
           <div>
             <h2 className="text-lg font-bold text-white tracking-tight flex items-center gap-2">
               <Trophy className="w-4 h-4 text-amber-400" />
-              Savings Goals, Debt Payoff & Recurring Bills
+              Savings Targets, Debt Payoff & Recurring Bills
             </h2>
             <p className="text-xs text-slate-400">
               Live progress toward milestones & recurring bills for{' '}
@@ -24,7 +24,7 @@ export const BudgetsGoalsSection: React.FC<{ ctx: BudgetsViewController }> = ({ 
             onClick={() => setShowAddGoal((v) => !v)}
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-semibold text-slate-950 transition"
           >
-            <Plus className="w-3.5 h-3.5" /> Add Goal
+            <Plus className="w-3.5 h-3.5" /> Add Target
           </button>
         </div>
 
@@ -34,7 +34,7 @@ export const BudgetsGoalsSection: React.FC<{ ctx: BudgetsViewController }> = ({ 
             className="rounded-2xl bg-orbit-card border border-emerald-500/35 p-4 grid grid-cols-1 sm:grid-cols-6 gap-3 items-end"
           >
             <div className="sm:col-span-2">
-              <label className="block text-[11px] text-slate-400 mb-1">Goal Name</label>
+              <label className="block text-[11px] text-slate-400 mb-1">Target Name</label>
               <input
                 type="text"
                 required

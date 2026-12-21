@@ -55,7 +55,7 @@ const STEPS: WalkthroughStep[] = [
       'Start with the 3-step setup order so every dashboard chart, net balance, and bill alert lights up cleanly.',
     bullets: [
       '1. Add Accounts first (bank, savings, wallet, loans) with opening balances.',
-      `2. Set Payday Budget Envelopes — use the Unused (${getCurrencySymbol()}0) filter to spot untouched budgets.`,
+      `2. Set Payday Budget Buckets — use the Unused (${getCurrencySymbol()}0) filter to spot untouched budgets.`,
       '3. Add Home Staff, Subscriptions & Clients once, then simply switch the Month dropdown.',
     ],
     tip: 'Invoice Creator auto-saves your PAN, GSTIN, Bank/UPI & incrementing serial number.',

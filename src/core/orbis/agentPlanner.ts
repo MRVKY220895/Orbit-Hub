@@ -157,14 +157,14 @@ export function detectPlanIntent(raw: string): PlanIntentMatch | null {
   }
 
   // --- BUDGET PLAN (Finances) ---
-  if (/\b(?:plan|create|build|setup|set up)\b.*?\b(monthly budget|budget plan|salary budget|budget envelopes?)\b/i.test(lower)) {
+  if (/\b(?:plan|create|build|setup|set up)\b.*?\b(monthly budget|budget plan|salary budget|budget envelopes?|budget buckets?)\b/i.test(lower)) {
     const income =
       parseNumberHint(raw, /(?:₹|rs\.?|inr|salary|income)\s*(\d[\d,]*)\s*(k)?\b/i) ||
       parseNumberHint(raw, /\b(\d[\d,]{2,})\s*(k)?\b/i);
     if (!income) {
       return {
         domain: 'budget',
-        missingPrompt: 'I can generate your monthly budget envelopes right inside Finances. What monthly income should I split?',
+        missingPrompt: 'I can generate your monthly budget buckets right inside Finances. What monthly income should I split?',
         quickReplies: [
           'Create monthly budget for ₹40k',
           'Create monthly budget for ₹75k',
@@ -391,7 +391,7 @@ export async function buildAgentPlan(
       targetAppId: 'finance',
       targetAppLabel: 'Finances',
       title: `Monthly Budget (₹${(match.income || 50000).toLocaleString('en-IN')})`,
-      summary: `${envs.length} balanced budget envelopes (Bills, Food, Transport, Fun, Health, Savings)`,
+      summary: `${envs.length} balanced budget buckets (Bills, Food, Transport, Fun, Health, Savings)`,
       sourceEngine: 'core',
       envelopes: envs,
     };
@@ -464,7 +464,7 @@ export async function commitAgentPlan(
         updatedAt: new Date().toISOString(),
       },
     });
-    return `Done! I added ${plan.envelopes.length} monthly budget envelopes to Finances. Want me to open Finances or walk through the split?`;
+    return `Done! I added ${plan.envelopes.length} monthly budget buckets to Finances. Want me to open Finances or walk through the split?`;
   }
   if (plan.domain === 'checklist' && plan.checklist) {
     const tdb = await loadTasksDB(profileId);

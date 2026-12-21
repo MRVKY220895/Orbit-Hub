@@ -220,8 +220,8 @@ export function buildConversationalQueryReply(
           const left = cap - total;
           reply +=
             left >= 0
-              ? ` You still have ${money(left)} left in that budget envelope.`
-              : ` Heads up — that puts you ${money(Math.abs(left))} over your ${money(cap)} envelope.`;
+              ? ` You still have ${money(left)} left in that budget bucket.`
+              : ` Heads up — that puts you ${money(Math.abs(left))} over your ${money(cap)} bucket.`;
         }
       }
     }
