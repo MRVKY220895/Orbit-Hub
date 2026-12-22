@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile
-    await expect(page.getByText('v3.55.0')).toBeVisible();
+    await expect(page.getByText('v3.55.1')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
 
     expect(cspViolations).toEqual([]);
@@ -720,8 +720,14 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     // Navigate to Life Desk -> Shop -> Meals & Recipes
     await page.locator('aside').getByRole('button', { name: /^Life Desk/i }).first().click();
     await page.waitForTimeout(300);
+    // Dedicated Checklists tab renders cleanly WITHOUT Home & Shop duplicate pills
+    await page.getByRole('button', { name: /^Checklists$/i }).first().click();
+    await page.waitForTimeout(200);
+    await expect(page.getByRole('button', { name: /Grocery & Pantry/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Reusable Checklists/i })).toHaveCount(0);
     await page.getByRole('button', { name: /Home & Shop|Shop/i }).first().click();
     await page.waitForTimeout(250);
+    await expect(page.getByRole('button', { name: /Reusable Checklists/i })).toHaveCount(0);
     await page.getByRole('button', { name: /Meals & Recipes/i }).click();
     await page.waitForTimeout(250);
 

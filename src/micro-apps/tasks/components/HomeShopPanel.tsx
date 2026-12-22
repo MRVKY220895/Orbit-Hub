@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShoppingCart, Heart, ChefHat, ListChecks } from 'lucide-react';
+import { ShoppingCart, Heart, ChefHat } from 'lucide-react';
 import type { MealPlanEntry, MealPlanTemplate } from '../types';
 import { useHomeShop, type HomeShopPanelProps } from './homeshop/useHomeShop';
 import { HomeShopGroceryTab } from './homeshop/HomeShopGroceryTab';
@@ -30,8 +30,18 @@ export const HomeShopPanel: React.FC<ExtendedHomeShopPanelProps> = (props) => {
     ...baseProps
   } = props;
   const ctx = useHomeShop(baseProps);
-  const { groceryItems, recipes, reusableChecklists, setSubTab, subTab, wishlistItems } = ctx;
+  const { groceryItems, recipes, setSubTab, subTab, wishlistItems } = ctx;
   const activeRecipeCount = recipes.filter((r) => !r.deletedAt).length;
+
+  // Dedicated Checklists view (top-level LifeDesk -> Checklists tab — no Home & Shop duplicate!)
+  if (baseProps.initialSubTab === 'checklists') {
+    return (
+      <div className="space-y-4">
+        <HomeShopChecklistsTab ctx={ctx} />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       {/* Sub-navigation (1-line scrollable pills on mobile, zero 4-line wrapping!) */}
@@ -79,20 +89,6 @@ export const HomeShopPanel: React.FC<ExtendedHomeShopPanelProps> = (props) => {
             <span className="hidden sm:inline">Meals &amp; Recipes</span>
             <span className="font-mono-num">({activeRecipeCount})</span>
           </button>
-          <button
-            type="button"
-            onClick={() => setSubTab('checklists')}
-            className={`orbit-tap flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer min-h-[38px] ${
-              subTab === 'checklists'
-                ? 'bg-cyan-500/20 text-cyan-300'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <ListChecks className="w-3.5 h-3.5 shrink-0" />
-            <span className="sm:hidden">Lists</span>
-            <span className="hidden sm:inline">Reusable Checklists</span>
-            <span className="font-mono-num">({reusableChecklists.length})</span>
-          </button>
         </div>
       </div>
       <HomeShopGroceryTab ctx={ctx} />
@@ -113,7 +109,6 @@ export const HomeShopPanel: React.FC<ExtendedHomeShopPanelProps> = (props) => {
           onNotify={baseProps.onNotify}
         />
       )}
-      <HomeShopChecklistsTab ctx={ctx} />
       <HomeShopCookModal ctx={ctx} />
     </div>
   );
