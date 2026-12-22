@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile
-    await expect(page.getByText('v3.55.1')).toBeVisible();
+    await expect(page.getByText('v3.56.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
 
     expect(cspViolations).toEqual([]);
@@ -853,5 +853,120 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     expect(viewerGuards.cspViolations).toEqual([]);
     expect(viewerGuards.errors).toEqual([]);
     await viewerCtx.close();
+  });
+
+  test('Media & Journal Cupboard E2E (Dashboard first, fixed left inspector, dates & records, Mobile 390×844)', async ({
+    browser,
+  }) => {
+    const deskCtx = await browser.newContext({ viewport: { width: 1366, height: 860 } });
+    const page = await deskCtx.newPage();
+    const { errors, cspViolations } = attachErrorGuards(page);
+
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await createFirstWorkspace(page, 'Reader Vignesh');
+    await dismissWalkthroughIfOpen(page);
+
+    await page.locator('aside').getByRole('button', { name: /^Life Desk/i }).first().click();
+    await page.waitForTimeout(250);
+    await page.getByRole('button', { name: /Media & Journal/i }).first().click();
+    await page.waitForTimeout(250);
+
+    // Dashboard is the front tab
+    await expect(page.getByText('Book Cupboard').first()).toBeVisible();
+    await expect(page.getByText('Movies & Series').first()).toBeVisible();
+
+    // Add a Book manually with Start Date, Complete Date & Initial Record
+    await page.getByRole('button', { name: /Search & Add/i }).first().click();
+    await page.getByRole('button', { name: 'Manual', exact: true }).click();
+    await page.getByPlaceholder('Title (any language)').fill('Ponniyin Selvan');
+    await page.getByPlaceholder('Optional').fill('Kalki');
+    const dateInputs = page.locator('input[type="date"]');
+    await dateInputs.nth(0).fill('2026-12-01');
+    await dateInputs.nth(1).fill('2026-12-10');
+    await page.getByPlaceholder(/Where you got it/i).fill('Volume 1 hardcover finished!');
+    await page.getByRole('button', { name: /\+ Add to Books with Record/i }).click();
+    await page.waitForTimeout(250);
+
+    // Verify Books Collection List shows date span & record
+    await expect(page.getByText('2026-12-01 → 2026-12-10')).toBeVisible();
+    await expect(page.getByText('10d')).toBeVisible();
+
+    // Add a Movie manually too
+    await page.getByRole('button', { name: /Add/i }).first().click();
+    await page.getByRole('button', { name: 'Manual', exact: true }).click();
+    await page.locator('select').first().selectOption('movie');
+    await page.getByPlaceholder('Title (any language)').fill('Interstellar');
+    await page.getByRole('button', { name: /\+ Add to Movies & Series with Record/i }).click();
+    await page.waitForTimeout(200);
+
+    // Dashboard overview screenshot (nth(1) targets Media & Journal's Dashboard, not Life Desk's)
+    await page.getByRole('button', { name: 'Dashboard', exact: true }).nth(1).click();
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: 'test-results/media-dashboard-dark-v3560.png' });
+
+    // Cupboard: verify fixed left inspector does NOT shift right column on click
+    await page.getByRole('button', { name: /^Cupboard$/i }).first().click();
+    await page.waitForTimeout(250);
+    const cupboardBefore = await page.locator('.media-cupboard').first().boundingBox();
+    await page.locator('.media-cb-slot').first().click();
+    await page.waitForTimeout(350);
+    const cupboardAfter = await page.locator('.media-cupboard').first().boundingBox();
+    expect(cupboardBefore && cupboardAfter && Math.abs(cupboardBefore.x - cupboardAfter.x) < 1).toBe(true);
+    expect(cupboardBefore && cupboardAfter && Math.abs(cupboardBefore.y - cupboardAfter.y) < 1).toBe(true);
+
+    // Capture a new record from Left Inspector
+    await page.getByRole('button', { name: /\+ Log Record/i }).first().click();
+    await page.getByPlaceholder(/Chapter, episode/i).fill('Best Tamil classic read');
+    await page.getByRole('button', { name: 'Save Record' }).click();
+    await page.waitForTimeout(200);
+    await expect(page.getByText('Best Tamil classic read')).toBeVisible();
+
+    await page.screenshot({ path: 'test-results/media-cupboard-dark-v3560.png' });
+
+    // Light mode check
+    await page.evaluate(() => document.documentElement.classList.add('light'));
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: 'test-results/media-cupboard-light-v3560.png' });
+    await page.evaluate(() => document.documentElement.classList.remove('light'));
+
+    // Share Studio check
+    await page.getByRole('button', { name: /^Share$/i }).first().click();
+    await page.waitForTimeout(250);
+    await expect(page.getByText(/Pick Title \(Smart Filter\)/i)).toBeVisible();
+    await page.screenshot({ path: 'test-results/media-share-dark-v3560.png' });
+
+    expect(cspViolations).toEqual([]);
+    expect(errors).toEqual([]);
+    await deskCtx.close();
+
+    // Mobile 390×844 zero-overflow check (3D Spines + Covers grid)
+    const mobCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const mPage = await mobCtx.newPage();
+    const mobGuards = attachErrorGuards(mPage);
+    await mPage.goto('/', { waitUntil: 'domcontentloaded' });
+    await createFirstWorkspace(mPage, 'Mobile Reader');
+    await dismissWalkthroughIfOpen(mPage);
+    await mPage.locator('nav').getByRole('button', { name: 'Life Desk' }).click();
+    await mPage.waitForTimeout(250);
+    await mPage.getByRole('button', { name: /Media/i }).first().click();
+    await mPage.waitForTimeout(200);
+    await mPage.getByRole('button', { name: 'Add title' }).click();
+    await mPage.getByRole('button', { name: 'Manual', exact: true }).click();
+    await mPage.getByPlaceholder('Title (any language)').fill('Atomic Habits');
+    await mPage.getByRole('button', { name: /\+ Add to Books with Record/i }).click();
+    await mPage.waitForTimeout(200);
+    await mPage.getByRole('button', { name: 'Shelf', exact: true }).click();
+    await mPage.waitForTimeout(250);
+    const overflowSpines = await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    expect(overflowSpines).toBe(false);
+    await mPage.getByLabel('Mobile shelf view').selectOption('covers');
+    await mPage.waitForTimeout(250);
+    const overflowCovers = await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    expect(overflowCovers).toBe(false);
+    await mPage.screenshot({ path: 'test-results/media-mobile-v3560.png' });
+
+    expect(mobGuards.cspViolations).toEqual([]);
+    expect(mobGuards.errors).toEqual([]);
+    await mobCtx.close();
   });
 });

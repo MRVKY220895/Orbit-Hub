@@ -350,12 +350,72 @@ export interface MealPlanTemplate {
   updatedAt: string;
 }
 
+export type MediaRecordType =
+  | 'Started'
+  | 'Progress'
+  | 'Finished'
+  | 'Re-read'
+  | 'Re-watch'
+  | 'Note';
+
+export interface MediaRecordEntry {
+  id: string;
+  /** YYYY-MM-DD */
+  date: string;
+  type: MediaRecordType;
+  note: string;
+}
+
 export interface WatchlistItem {
   id: string;
   title: string;
-  kind: 'movie' | 'series' | 'anime' | 'documentary';
-  platform: 'Netflix' | 'Prime Video' | 'JioHotstar' | 'YouTube' | 'Apple TV+' | 'Theater' | 'Other';
+  kind: 'movie' | 'series' | 'anime' | 'documentary' | 'book';
+  platform:
+    | 'Netflix'
+    | 'Prime Video'
+    | 'JioHotstar'
+    | 'YouTube'
+    | 'Apple TV+'
+    | 'Theater'
+    | 'Physical'
+    | 'Kindle'
+    | 'Audible'
+    | 'Kobo'
+    | 'Other';
   status: 'want' | 'watching' | 'completed' | 'dropped';
+  /** Book or Media author / director */
+  author?: string;
+  /** Physical/digital shelf format label */
+  format?:
+    | 'Paperback'
+    | 'Hardcover'
+    | 'E-Book'
+    | 'Audiobook'
+    | 'Blu-Ray'
+    | '4K UHD'
+    | 'DVD'
+    | 'Series'
+    | 'Anime'
+    | 'Digital';
+  /** Book total pages (drives 3D spine width & height) */
+  pages?: number;
+  /** Book pages read so far */
+  pagesRead?: number;
+  /** Movies / Series total watch hours (drives 3D spine width & height) */
+  hours?: number;
+  isbn?: string;
+  language?: string;
+  spineColor?: string;
+  shelfOrder?: number;
+  faceOut?: boolean;
+  quote?: string;
+  reCount?: number;
+  /** YYYY-MM-DD started reading/watching */
+  startDate?: string;
+  /** YYYY-MM-DD finished reading/watching */
+  completedDate?: string;
+  /** Dated session / progress / re-read / note records */
+  records?: MediaRecordEntry[];
   season?: number;
   episode?: number;
   rating?: number;

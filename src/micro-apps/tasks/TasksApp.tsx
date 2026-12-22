@@ -940,6 +940,10 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
           <LifestylePanel
             journalEntries={db.journalEntries || []}
             watchlist={db.watchlist || []}
+            creatorProfileHandle={db.creatorProfileHandle || ''}
+            onSaveCreatorHandle={(creatorProfileHandle) =>
+              persistPatch((curr) => ({ ...curr, creatorProfileHandle }))
+            }
             onSaveJournal={(journalEntries) => persistPatch((curr) => ({ ...curr, journalEntries }))}
             onSaveWatchlist={(watchlist) => persistPatch((curr) => ({ ...curr, watchlist }))}
             onCreateTaskFromJournal={(title, dueDate) => {
