@@ -1,15 +1,37 @@
 import React from 'react';
 import { ShoppingCart, Heart, ChefHat, ListChecks } from 'lucide-react';
+import type { MealPlanEntry, MealPlanTemplate } from '../types';
 import { useHomeShop, type HomeShopPanelProps } from './homeshop/useHomeShop';
 import { HomeShopGroceryTab } from './homeshop/HomeShopGroceryTab';
 import { HomeShopWishlistTab } from './homeshop/HomeShopWishlistTab';
-import { HomeShopRecipesTab } from './homeshop/HomeShopRecipesTab';
 import { HomeShopChecklistsTab } from './homeshop/HomeShopChecklistsTab';
 import { HomeShopCookModal } from './homeshop/HomeShopCookModal';
+import { MealsStudio } from './meals/MealsStudio';
 
-export const HomeShopPanel: React.FC<HomeShopPanelProps> = (props) => {
-  const ctx = useHomeShop(props);
+export interface ExtendedHomeShopPanelProps extends HomeShopPanelProps {
+  mealPlanEntries?: MealPlanEntry[];
+  mealPlanTemplates?: MealPlanTemplate[];
+  creatorProfileHandle?: string;
+  onSaveMealPlanEntries?: (items: MealPlanEntry[]) => void;
+  onSaveMealPlanTemplates?: (items: MealPlanTemplate[]) => void;
+  onSaveCreatorHandle?: (handle: string) => void;
+  onSchedulePrepReminder?: (date: string, title: string) => void;
+}
+
+export const HomeShopPanel: React.FC<ExtendedHomeShopPanelProps> = (props) => {
+  const {
+    mealPlanEntries = [],
+    mealPlanTemplates = [],
+    creatorProfileHandle = '',
+    onSaveMealPlanEntries,
+    onSaveMealPlanTemplates,
+    onSaveCreatorHandle,
+    onSchedulePrepReminder,
+    ...baseProps
+  } = props;
+  const ctx = useHomeShop(baseProps);
   const { groceryItems, recipes, reusableChecklists, setSubTab, subTab, wishlistItems } = ctx;
+  const activeRecipeCount = recipes.filter((r) => !r.deletedAt).length;
   return (
     <div className="space-y-4">
       {/* Sub-navigation (1-line scrollable pills on mobile, zero 4-line wrapping!) */}
@@ -53,9 +75,9 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = (props) => {
             }`}
           >
             <ChefHat className="w-3.5 h-3.5 shrink-0" />
-            <span className="sm:hidden">Recipes</span>
-            <span className="hidden sm:inline">Recipes &amp; Cook Mode</span>
-            <span className="font-mono-num">({recipes.length})</span>
+            <span className="sm:hidden">Meals</span>
+            <span className="hidden sm:inline">Meals &amp; Recipes</span>
+            <span className="font-mono-num">({activeRecipeCount})</span>
           </button>
           <button
             type="button"
@@ -75,7 +97,22 @@ export const HomeShopPanel: React.FC<HomeShopPanelProps> = (props) => {
       </div>
       <HomeShopGroceryTab ctx={ctx} />
       <HomeShopWishlistTab ctx={ctx} />
-      <HomeShopRecipesTab ctx={ctx} />
+      {subTab === 'recipes' && (
+        <MealsStudio
+          recipes={recipes}
+          mealPlanEntries={mealPlanEntries}
+          mealPlanTemplates={mealPlanTemplates}
+          creatorProfileHandle={creatorProfileHandle}
+          groceryItems={groceryItems}
+          onSaveRecipes={baseProps.onSaveRecipes}
+          onSaveMealPlanEntries={onSaveMealPlanEntries}
+          onSaveMealPlanTemplates={onSaveMealPlanTemplates}
+          onSaveCreatorHandle={onSaveCreatorHandle}
+          onSaveGrocery={baseProps.onSaveGrocery}
+          onSchedulePrepReminder={onSchedulePrepReminder}
+          onNotify={baseProps.onNotify}
+        />
+      )}
       <HomeShopChecklistsTab ctx={ctx} />
       <HomeShopCookModal ctx={ctx} />
     </div>

@@ -25,6 +25,8 @@ import {
 } from './core/firebaseSync';
 import { FINANCE_APP_ID, mergeFinanceDatabases } from './micro-apps/finance/store';
 import type { FinanceDatabase } from './micro-apps/finance/types';
+import { TASKS_APP_ID, mergeTasksDatabases } from './micro-apps/tasks/store';
+import type { TasksDatabase } from './micro-apps/tasks/types';
 import { isConfiguredAdminProfile, isPrimaryCloudAdmin } from './core/rbac';
 import { syncAllAppsToCalendar } from './core/crossAppSync';
 import { hasValidDriveToken, syncWithGoogleDrive, syncWithLocalFolder } from './core/driveSync';
@@ -146,6 +148,9 @@ export default function App() {
   useEffect(() => {
     registerMicroAppMerger(FINANCE_APP_ID, (localPayload, remotePayload) =>
       mergeFinanceDatabases(localPayload as FinanceDatabase, remotePayload as FinanceDatabase)
+    );
+    registerMicroAppMerger(TASKS_APP_ID, (localPayload, remotePayload) =>
+      mergeTasksDatabases(localPayload as TasksDatabase, remotePayload as TasksDatabase)
     );
     initCloudAuthListener();
     registerRemoteCloudUpdateHandler(() => {

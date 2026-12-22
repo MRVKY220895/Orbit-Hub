@@ -73,6 +73,8 @@ export function countModulePayloadRecords(payload: unknown): number {
   if (Array.isArray(p.subscriptions)) score += p.subscriptions.length * 2;
   if (Array.isArray(p.groceryItems)) score += p.groceryItems.length;
   if (Array.isArray(p.groceryMasterItems)) score += p.groceryMasterItems.length;
+  if (Array.isArray(p.recipes)) score += p.recipes.length * 2;
+  if (Array.isArray(p.mealPlanEntries)) score += p.mealPlanEntries.length;
   return score;
 }
 

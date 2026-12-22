@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0B0D12" />
+    <meta name="description" content="Interactive shared recipe with serving scaler, checkable ingredients, and step-by-step cook timers — powered free by Orbit Hub." />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <title>Orbit Recipe Card</title>
+    <style>
+      :root {
+        --bg: #0b0d12;
+        --card: #12151e;
+        --surface: #0e1118;
+        --border: rgba(255, 255, 255, 0.1);
+        --text: #f8fafc;
+        --muted: #94a3b8;
+        --accent: #10b981;
+        --amber: #f59e0b;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        min-height: 100vh;
+        padding: 16px 12px 72px;
+      }
+      .wrap { max-width: 700px; margin: 0 auto; }
+      .header {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+      @media (min-width: 640px) {
+        .header {
+          flex-direction: row;
+          align-items: flex-start;
+          justify-content: space-between;
+        }
+      }
+      .brand { display: flex; align-items: flex-start; gap: 10px; min-width: 0; flex: 1; }
+      .brand img { width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0; margin-top: 2px; }
+      h1 { font-size: 20px; margin: 0; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; word-break: break-word; }
+      .sub { font-size: 11px; color: var(--muted); margin-top: 4px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+      .dot { width: 7px; height: 7px; border-radius: 999px; background: #64748b; display: inline-block; }
+      .dot.ok { background: #10b981; }
+      .dot.busy { background: #f59e0b; }
+      .dot.err { background: #f43f5e; }
+      .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+      .btn {
+        background: var(--card);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 7px 11px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .btn.primary { background: var(--accent); color: #052e16; border-color: var(--accent); }
+      .btn.active { background: rgba(16, 185, 129, 0.18); border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7; }
+      .btn.wa { background: rgba(16, 185, 129, 0.14); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.38); }
+      .hero {
+        width: 100%;
+        max-height: 280px;
+        object-fit: cover;
+        border-radius: 16px;
+        border: 1px solid var(--border);
+        margin-bottom: 12px;
+        display: none;
+      }
+      .meta-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 12px;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+        background: var(--card);
+        border: 1px solid var(--border);
+        color: #e2e8f0;
+      }
+      .fssai {
+        width: 14px;
+        height: 14px;
+        border-radius: 3px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1.6px solid #10b981;
+        flex-shrink: 0;
+      }
+      .fssai.non-veg { border-color: #ef4444; }
+      .fssai.egg { border-color: #f59e0b; }
+      .fssai.vegan { border-color: #059669; }
+      .fssai-dot { width: 6px; height: 6px; border-radius: 999px; background: #10b981; }
+      .fssai.vegan .fssai-dot { background: #059669; }
+      .fssai.egg .fssai-dot { background: #f59e0b; }
+      .fssai-tri {
+        width: 0;
+        height: 0;
+        border-left: 4px solid transparent;
+        border-right: 4px solid transparent;
+        border-bottom: 7px solid #ef4444;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 14px;
+        margin-bottom: 12px;
+      }
+      .sec-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+      }
+      .sec-title {
+        font-size: 12px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #6ee7b7;
+      }
+      .scaler { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+      .scale-btn {
+        background: var(--surface);
+        color: var(--muted);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 4px 8px;
+        font-size: 11px;
+        font-weight: 700;
+        font-family: ui-monospace, SFMono-Regular, monospace;
+        cursor: pointer;
+      }
+      .scale-btn.active { background: rgba(16, 185, 129, 0.2); border-color: rgba(16, 185, 129, 0.5); color: #6ee7b7; }
+      .ing-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 8px 6px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        cursor: pointer;
+      }
+      .ing-row:last-child { border-bottom: none; }
+      .ing-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+      .chk-box {
+        width: 20px;
+        height: 20px;
+        border-radius: 6px;
+        border: 2px solid #475569;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        font-weight: 900;
+        color: #052e16;
+        flex-shrink: 0;
+      }
+      .ing-row.done .chk-box { background: var(--accent); border-color: var(--accent); }
+      .ing-row.done .ing-name { text-decoration: line-through; color: var(--muted); }
+      .ing-name { font-size: 13px; font-weight: 600; }
+      .ing-qty { font-size: 12px; font-family: ui-monospace, SFMono-Regular, monospace; color: #cbd5e1; white-space: nowrap; }
+      .ing-lock { font-size: 10px; color: var(--muted); margin-left: 4px; }
+      .step-card {
+        background: var(--surface);
+        border: 1px solid rgba(255, 255, 255, 0.07);
+        border-radius: 13px;
+        padding: 12px;
+        margin-bottom: 9px;
+      }
+      .step-card:last-child { margin-bottom: 0; }
+      .step-top { display: flex; align-items: flex-start; gap: 10px; }
+      .step-num {
+        width: 24px;
+        height: 24px;
+        border-radius: 8px;
+        background: rgba(16, 185, 129, 0.16);
+        color: #6ee7b7;
+        font-size: 11px;
+        font-weight: 800;
+        font-family: ui-monospace, SFMono-Regular, monospace;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+      .step-txt { font-size: 13.5px; line-height: 1.5; color: #f1f5f9; flex: 1; }
+      .step-card.done .step-txt { color: var(--muted); text-decoration: line-through; }
+      .timer-bar {
+        margin-top: 10px;
+        padding-top: 9px;
+        border-top: 1px solid rgba(255, 255, 255, 0.06);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .ring-wrap { position: relative; width: 46px; height: 46px; flex-shrink: 0; }
+      .ring-wrap svg { transform: rotate(-90deg); }
+      .ring-txt {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 10px;
+        font-weight: 800;
+        font-family: ui-monospace, SFMono-Regular, monospace;
+        color: #e2e8f0;
+      }
+      .tweak-box {
+        background: rgba(245, 158, 11, 0.1);
+        border: 1px solid rgba(245, 158, 11, 0.3);
+        border-radius: 12px;
+        padding: 10px 12px;
+        font-size: 12.5px;
+        color: #fde68a;
+        margin-bottom: 12px;
+        display: none;
+      }
+      .credit-row { font-size: 11.5px; color: var(--muted); margin-bottom: 10px; display: none; }
+      .credit-row a { color: #6ee7b7; text-decoration: none; font-weight: 700; }
+      .empty { text-align: center; padding: 36px 16px; color: var(--muted); font-size: 13px; }
+      .cta {
+        margin-top: 22px;
+        padding: 15px;
+        border-radius: 16px;
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(14, 165, 233, 0.08));
+        border: 1px solid rgba(16, 185, 129, 0.32);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .cta strong { display: block; font-size: 13px; color: #f8fafc; }
+      .cta span { font-size: 11px; color: var(--muted); }
+      .hidden { display: none !important; }
+      @media print {
+        body { background: #fff; color: #111; padding: 0; }
+        .actions, .cta, .timer-bar, .scaler { display: none !important; }
+        .card, .step-card { background: #fff; border-color: #cbd5e1; color: #111; }
+        .step-txt, .ing-name, .ing-qty, .sec-title { color: #111; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="header">
+        <div class="brand">
+          <img src="./icon.svg" alt="Orbit Hub" />
+          <div style="min-width:0">
+            <h1 id="recipe-title">Shared Recipe</h1>
+            <div class="sub">
+              <span class="dot" id="sync-dot"></span>
+              <span id="sync-status">Loading recipe...</span>
+            </div>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn" id="wake-btn" type="button">Keep Awake</button>
+          <button class="btn" id="print-btn" type="button">Print / PDF</button>
+          <a class="btn wa" id="wa-btn" href="#" target="_blank" rel="noreferrer">WhatsApp</a>
+          <button class="btn" id="copy-btn" type="button">Copy Link</button>
+        </div>
+      </div>
+
+      <img id="recipe-hero" class="hero" alt="" />
+
+      <div class="meta-row" id="meta-row"></div>
+      <div class="credit-row" id="credit-row"></div>
+      <div class="tweak-box" id="tweak-box"></div>
+
+      <div id="content-root">
+        <div class="card hidden" id="ing-card">
+          <div class="sec-head">
+            <span class="sec-title" id="ing-heading">Ingredients</span>
+            <div class="scaler" id="scaler-bar" aria-label="Scale servings"></div>
+          </div>
+          <div id="ing-list"></div>
+        </div>
+
+        <div class="card hidden" id="step-card">
+          <div class="sec-head">
+            <span class="sec-title">Cooking Instructions</span>
+            <span class="sub" id="step-progress"></span>
+          </div>
+          <div id="step-list"></div>
+        </div>
+      </div>
+
+      <div class="empty hidden" id="empty-state"></div>
+
+      <div class="cta">
+        <div>
+          <strong>Saved &amp; shared free with Orbit Hub</strong>
+          <span>Zero login required to cook · Local-first recipes, meal planner &amp; pantry sync</span>
+        </div>
+        <a class="btn primary" href="./">Open Orbit Hub →</a>
+      </div>
+    </div>
+    <script src="./recipe.js?v=2" defer></script>
+  </body>
+</html>

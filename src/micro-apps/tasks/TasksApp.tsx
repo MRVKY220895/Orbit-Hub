@@ -876,6 +876,9 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
             wishlistItems={db.wishlistItems || []}
             wishlistMembers={db.wishlistMembers || []}
             recipes={db.recipes || []}
+            mealPlanEntries={db.mealPlanEntries || []}
+            mealPlanTemplates={db.mealPlanTemplates || []}
+            creatorProfileHandle={db.creatorProfileHandle || ''}
             reusableChecklists={db.reusableChecklists || []}
             onSaveGrocery={(groceryItems) => persistPatch((curr) => ({ ...curr, groceryItems }))}
             onSaveGroceryMaster={(groceryMasterItems) =>
@@ -889,6 +892,35 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
               persistPatch((curr) => ({ ...curr, wishlistMembers }))
             }
             onSaveRecipes={(recipes) => persistPatch((curr) => ({ ...curr, recipes }))}
+            onSaveMealPlanEntries={(mealPlanEntries) =>
+              persistPatch((curr) => ({ ...curr, mealPlanEntries }))
+            }
+            onSaveMealPlanTemplates={(mealPlanTemplates) =>
+              persistPatch((curr) => ({ ...curr, mealPlanTemplates }))
+            }
+            onSaveCreatorHandle={(creatorProfileHandle) =>
+              persistPatch((curr) => ({ ...curr, creatorProfileHandle }))
+            }
+            onSchedulePrepReminder={(date, title) => {
+              const now = new Date().toISOString();
+              persistPatch((curr) => ({
+                ...curr,
+                reminders: [
+                  {
+                    id: `rem_prep_${Date.now().toString(36)}`,
+                    title,
+                    date,
+                    time: '20:00',
+                    repeat: 'none',
+                    category: 'personal',
+                    sourceType: 'manual',
+                    done: false,
+                    createdAt: now,
+                  },
+                  ...(curr.reminders || []),
+                ],
+              }));
+            }}
             onSaveChecklists={(reusableChecklists) =>
               persistPatch((curr) => ({ ...curr, reusableChecklists }))
             }

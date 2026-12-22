@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile
-    await expect(page.getByText('v3.54.0')).toBeVisible();
+    await expect(page.getByText('v3.55.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
 
     expect(cspViolations).toEqual([]);
@@ -706,5 +706,146 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
 
     expect(cspViolations).toEqual([]);
     expect(errors).toEqual([]);
+  });
+
+  test('Meal Planner & Recipe Studio E2E (Desktop + Mobile 390×844 + /recipe.html CSP)', async ({ browser }) => {
+    const deskCtx = await browser.newContext({ viewport: { width: 1366, height: 860 } });
+    const page = await deskCtx.newPage();
+    const { errors, cspViolations } = attachErrorGuards(page);
+
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await createFirstWorkspace(page, 'Chef Vignesh');
+    await dismissWalkthroughIfOpen(page);
+
+    // Navigate to Life Desk -> Shop -> Meals & Recipes
+    await page.locator('aside').getByRole('button', { name: /^Life Desk/i }).first().click();
+    await page.waitForTimeout(300);
+    await page.getByRole('button', { name: /Home & Shop|Shop/i }).first().click();
+    await page.waitForTimeout(250);
+    await page.getByRole('button', { name: /Meals & Recipes/i }).click();
+    await page.waitForTimeout(250);
+
+    // Import a Reel caption recipe ($0 local parser)
+    await page.getByRole('button', { name: /\+ Import|Import/i }).first().click();
+    await page.locator('textarea').first().fill([
+      'Chettinad Pepper Chicken by @madras.kitchen',
+      'https://www.instagram.com/reel/ORBIT123/',
+      'Serves 2',
+      'Ingredients:',
+      '- Chicken: 500 g',
+      '- Black Pepper: 2 tbsp',
+      '- Salt to taste',
+      'Steps:',
+      '1. Dry roast peppercorns for 2 min and grind coarsely.',
+      '2. Simmer chicken in masala for 15 min until oil separates.',
+    ].join('\n'));
+    await page.getByRole('button', { name: /Parse Free/i }).click();
+    await page.getByRole('button', { name: /Save to Recipes Vault/i }).click();
+    await page.waitForTimeout(250);
+
+    // Verify Recipe card appears in Vault with NO IG button inside Vault
+    await expect(page.getByText('Chettinad Pepper Chicken').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /^IG$/i })).toHaveCount(0);
+
+    // Open recipe card on Desktop -> detail opens AT THE TOP above search bar!
+    await page.getByText('Chettinad Pepper Chicken').first().click();
+    await page.waitForTimeout(200);
+    await expect(page.getByRole('button', { name: /Start Cook Mode/i })).toBeVisible();
+    const detailBox = await page.getByRole('button', { name: /Start Cook Mode/i }).boundingBox();
+    const searchBox = await page.getByPlaceholder(/Search recipe/i).boundingBox();
+    expect(detailBox && searchBox && detailBox.y < searchBox.y).toBe(true);
+
+    // Dark screenshot of Vault with top detail panel
+    await page.screenshot({ path: 'test-results/meals-vault-dark-v3550.png' });
+
+    // Light screenshot
+    await page.evaluate(() => document.documentElement.classList.add('light'));
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: 'test-results/meals-vault-light-v3550.png' });
+    await page.evaluate(() => document.documentElement.classList.remove('light'));
+
+    // Edit All ingredient/tweak & save
+    await page.getByRole('button', { name: /Edit All/i }).click();
+    await page.locator('input[required]').first().fill('Chettinad Pepper Chicken Roast');
+    await page.getByRole('button', { name: /Save Recipe/i }).click();
+    await page.waitForTimeout(200);
+    await expect(page.getByText('Chettinad Pepper Chicken Roast').first()).toBeVisible();
+
+    // Open Planner -> slot editor -> assign recipe -> verify Week Summary & Pantry Diff
+    const mealsMain = page.getByRole('main');
+    await mealsMain.getByRole('button', { name: 'Planner', exact: true }).click();
+    await page.waitForTimeout(200);
+    await mealsMain.getByRole('button', { name: /\+ Add meal/i }).first().click();
+    await page.waitForTimeout(150);
+    await page.getByText('Chettinad Pepper Chicken Roast').first().click();
+    await page.getByRole('button', { name: /Save Meal/i }).click();
+    await page.waitForTimeout(250);
+    await expect(mealsMain.getByText('Chettinad Pepper Chicken Roast').first()).toBeVisible();
+    await page.screenshot({ path: 'test-results/meals-planner-dark-v3550.png' });
+
+    // Switch to Cook Mode -> verify per-step circular timer
+    await mealsMain.getByRole('button', { name: 'Cook', exact: true }).click();
+    await page.waitForTimeout(250);
+    await expect(mealsMain.getByRole('button', { name: /^Start$/i }).first()).toBeVisible();
+    await page.screenshot({ path: 'test-results/meals-cook-dark-v3550.png' });
+
+    // Switch to Share Studio -> verify theme switcher & offline link generation
+    await mealsMain.getByRole('button', { name: 'Share', exact: true }).click();
+    await page.waitForTimeout(250);
+    await expect(mealsMain.getByText(/Warm Paper/i)).toBeVisible();
+    await page.screenshot({ path: 'test-results/meals-share-dark-v3550.png' });
+
+    expect(cspViolations).toEqual([]);
+    expect(errors).toEqual([]);
+    await deskCtx.close();
+
+    // Verify standalone zero-login /recipe.html CSP & offline hash rendering
+    const viewerCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const vPage = await viewerCtx.newPage();
+    const viewerGuards = attachErrorGuards(vPage);
+    const offlineJson = Buffer.from(
+      JSON.stringify({
+        name: 'Chettinad Pepper Chicken Roast',
+        mealType: 'Dinner',
+        diet: 'non-veg',
+        cuisine: 'South Indian',
+        prepMins: 10,
+        cookMins: 15,
+        servings: 2,
+        rating: 5,
+        ingredients: [{ n: 'Chicken', q: '500 g', qv: 500, qu: 'g', sc: true }],
+        stepItems: [{ text: 'Simmer gently for 15 min', timerMins: 15 }],
+        myTweaks: 'Extra curry leaves',
+        creatorHandle: '@madras.kitchen',
+      })
+    )
+      .toString('base64')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+    await vPage.goto(`/recipe.html#j=${offlineJson}`, { waitUntil: 'domcontentloaded' });
+    await expect(vPage.getByRole('heading', { name: 'Chettinad Pepper Chicken Roast' })).toBeVisible();
+    await vPage.getByRole('button', { name: '2×' }).click();
+    await expect(vPage.getByText('1000 g')).toBeVisible();
+    await vPage.screenshot({ path: 'test-results/recipe-public-mobile-v3550.png' });
+    expect(viewerGuards.cspViolations).toEqual([]);
+    expect(viewerGuards.errors).toEqual([]);
+
+    // Mobile 390×844 MealsStudio layout check (zero horizontal overflow, dedicated full-page detail)
+    await vPage.goto('/', { waitUntil: 'domcontentloaded' });
+    await createFirstWorkspace(vPage, 'Mobile Chef');
+    await dismissWalkthroughIfOpen(vPage);
+    await vPage.locator('nav').getByRole('button', { name: 'Life Desk' }).click();
+    await vPage.waitForTimeout(250);
+    await vPage.getByRole('button', { name: /Shop/i }).first().click();
+    await vPage.waitForTimeout(250);
+    await vPage.getByRole('button', { name: /Meals/i }).first().click();
+    await vPage.waitForTimeout(250);
+    const overflow = await vPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    expect(overflow).toBe(false);
+    await vPage.screenshot({ path: 'test-results/meals-mobile-v3550.png' });
+    expect(viewerGuards.cspViolations).toEqual([]);
+    expect(viewerGuards.errors).toEqual([]);
+    await viewerCtx.close();
   });
 });

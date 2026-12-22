@@ -244,9 +244,49 @@ export interface WishlistItem {
   updatedAt: string;
 }
 
+export type RecipeSourcePlatform =
+  | 'instagram'
+  | 'youtube'
+  | 'tiktok'
+  | 'blog'
+  | 'pdf'
+  | 'photo'
+  | 'manual';
+
+export type RecipeQtyUnit =
+  | GroceryQtyUnit
+  | 'tbsp'
+  | 'tsp'
+  | 'cup'
+  | 'pinch'
+  | 'clove'
+  | 'sprig'
+  | 'inch';
+
 export interface RecipeIngredient {
   name: string;
   qty: string;
+  qtyValue?: number;
+  qtyUnit?: RecipeQtyUnit;
+  /** False for "to taste", "as needed", etc., so serving scalers keep them intact */
+  scalable?: boolean;
+  group?: string;
+}
+
+export interface RecipeStepItem {
+  text: string;
+  timerMins?: number;
+}
+
+export interface RecipeCookLog {
+  id: string;
+  /** YYYY-MM-DD */
+  cookedAt: string;
+  rating?: number;
+  tweaks?: string;
+  /** Compressed JPEG data URL (<= ~80 KB) */
+  photoDataUrl?: string;
+  servingsMade?: number;
 }
 
 export interface RecipeItem {
@@ -255,13 +295,58 @@ export interface RecipeItem {
   mealType: 'Breakfast' | 'Lunch' | 'Dinner' | 'Snack' | 'Festive' | 'Drink / Dessert';
   diet: 'veg' | 'non-veg' | 'egg' | 'vegan';
   prepMins: number;
+  cookMins?: number;
   servings: number;
   ingredients: RecipeIngredient[];
   steps: string;
+  /** Optional structured steps with per-step countdown timer minutes */
+  stepItems?: RecipeStepItem[];
   link?: string;
   imageUrl?: string;
   rating?: number;
   tags?: string[];
+  cuisine?: string;
+  sourcePlatform?: RecipeSourcePlatform;
+  creatorHandle?: string;
+  myTweaks?: string;
+  cookCount?: number;
+  lastCookedAt?: string;
+  cookLogs?: RecipeCookLog[];
+  activeShareRecipeId?: string;
+  deletedAt?: string;
+  updatedAt: string;
+}
+
+export type MealSlotKey = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+
+export interface MealPlanEntry {
+  id: string;
+  /** YYYY-MM-DD */
+  date: string;
+  slot: MealSlotKey;
+  kind: 'recipe' | 'leftover' | 'eat_out' | 'note';
+  recipeId?: string;
+  servings?: number;
+  note?: string;
+  cooked?: boolean;
+  deletedAt?: string;
+  updatedAt: string;
+}
+
+export interface MealPlanTemplateSlot {
+  /** 0 (Mon) .. 6 (Sun) */
+  dayOffset: number;
+  slot: MealSlotKey;
+  kind: MealPlanEntry['kind'];
+  recipeId?: string;
+  servings?: number;
+  note?: string;
+}
+
+export interface MealPlanTemplate {
+  id: string;
+  name: string;
+  slots: MealPlanTemplateSlot[];
   updatedAt: string;
 }
 
@@ -343,6 +428,12 @@ export interface TasksDatabase {
   wishlistMembers?: string[];
   /** Home recipes & cooking */
   recipes?: RecipeItem[];
+  /** Meal Planner schedule entries (YYYY-MM-DD × slot) */
+  mealPlanEntries?: MealPlanEntry[];
+  /** Reusable weekly meal templates */
+  mealPlanTemplates?: MealPlanTemplate[];
+  /** Optional creator handle shown on Instagram share cards & Cookbook PDF */
+  creatorProfileHandle?: string;
   /** Reusable checklists (Travel Packing, Leaving Home, Routine, etc.) */
   reusableChecklists?: ReusableChecklist[];
   /** Movies, series & watchlist */

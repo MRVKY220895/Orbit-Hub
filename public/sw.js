@@ -1,5 +1,5 @@
-const CACHE_NAME = 'orbit-hub-v29';
-const ASSETS = ['./', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './keep-awake.html', './keep-awake.js', './shop.html', './shop.js', './trip.html', './trip.js'];
+const CACHE_NAME = 'orbit-hub-v30';
+const ASSETS = ['./', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './keep-awake.html', './keep-awake.js', './shop.html', './shop.js', './trip.html', './trip.js', './recipe.html', './recipe.js'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

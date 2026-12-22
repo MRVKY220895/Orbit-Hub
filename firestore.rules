@@ -254,5 +254,29 @@ service cloud.firestore {
         );
       allow delete: if isVerifiedUser() && resource.data.ownerUid == request.auth.uid;
     }
+
+    // 8. Public Read-Only Shared Recipe Cards (/sharedRecipes/{shortId})
+    // Unguessable capability link for Instagram / WhatsApp sharing — STRICTLY read-only for visitors.
+    match /sharedRecipes/{shortId} {
+      allow get: if shortId.matches('^[a-zA-Z0-9_-]{8,16}$');
+      allow list: if false;
+      allow create, update: if isVerifiedUser()
+        && shortId.matches('^[a-zA-Z0-9_-]{8,16}$')
+        && (resource == null || resource.data.ownerUid == request.auth.uid)
+        && request.resource.data.keys().hasOnly([
+          'ownerUid', 'name', 'mealType', 'diet', 'cuisine',
+          'prepMins', 'cookMins', 'servings', 'rating',
+          'ingredients', 'stepItems', 'myTweaks',
+          'creatorHandle', 'sharedByHandle', 'sourceUrl', 'sourcePlatform',
+          'cookCount', 'imageUrl', 'updatedAt'
+        ])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 120
+        && request.resource.data.diet in ['veg', 'non-veg', 'egg', 'vegan']
+        && request.resource.data.ingredients is list && request.resource.data.ingredients.size() <= 80
+        && request.resource.data.stepItems is list && request.resource.data.stepItems.size() <= 60
+        && request.resource.data.updatedAt is string && request.resource.data.updatedAt.size() <= 64;
+      allow delete: if isVerifiedUser() && resource.data.ownerUid == request.auth.uid;
+    }
   }
 }
