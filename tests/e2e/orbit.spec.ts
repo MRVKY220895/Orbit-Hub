@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile + bottom-left Refresh & Sync button
-    await expect(page.getByText('v3.58.0')).toBeVisible();
+    await expect(page.getByText('v3.59.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
     const refreshBtn = page.getByRole('button', { name: 'Refresh and sync now' });
     await expect(refreshBtn).toBeVisible();
@@ -989,6 +989,70 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     const overflowCovers = await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     expect(overflowCovers).toBe(false);
     await mPage.screenshot({ path: 'test-results/media-mobile-v3560.png' });
+
+    expect(mobGuards.cspViolations).toEqual([]);
+    expect(mobGuards.errors).toEqual([]);
+    await mobCtx.close();
+  });
+
+  test('Arcade cross-device upgrade (Snake, Tetris Hold/Next, 2048 Undo/5x5, Memory 3D modes) on Desktop & Mobile', async ({ browser }) => {
+    const deskCtx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
+    const page = await deskCtx.newPage();
+    const { errors, cspViolations } = attachErrorGuards(page);
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await createFirstWorkspace(page, 'Arcade Tester');
+    await dismissWalkthroughIfOpen(page);
+
+    await page.locator('aside').getByRole('button', { name: /^Arcade/i }).first().click();
+    await page.waitForTimeout(350);
+    await expect(page.getByRole('button', { name: /Mute Arcade sound/i })).toBeVisible();
+    await expect(page.getByText('Snake Xenzia').first()).toBeVisible();
+    await page.screenshot({ path: 'test-results/arcade-snake-desk-v3590.png' });
+
+    // Tetris
+    await page.getByRole('button', { name: 'Tetris', exact: true }).first().click();
+    await page.waitForTimeout(220);
+    await expect(page.getByText('Hold (C)', { exact: true })).toBeVisible();
+    await page.screenshot({ path: 'test-results/arcade-tetris-desk-v3590.png' });
+
+    // 2048
+    await page.getByRole('button', { name: '2048', exact: true }).first().click();
+    await page.waitForTimeout(220);
+    await expect(page.getByRole('button', { name: '5×5', exact: true })).toBeVisible();
+    await page.keyboard.press('ArrowLeft');
+    await page.waitForTimeout(180);
+    await page.screenshot({ path: 'test-results/arcade-2048-desk-v3590.png' });
+
+    // Memory Match
+    await page.getByRole('button', { name: 'Memory Match', exact: true }).first().click();
+    await page.waitForTimeout(220);
+    await expect(page.getByRole('button', { name: '4×5', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Peek cards once' }).click();
+    await page.waitForTimeout(260);
+    await page.screenshot({ path: 'test-results/arcade-memory-desk-v3590.png' });
+
+    expect(cspViolations).toEqual([]);
+    expect(errors).toEqual([]);
+    await deskCtx.close();
+
+    // Mobile 390×844 zero-overflow across Tetris & Memory
+    const mobCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const mPage = await mobCtx.newPage();
+    const mobGuards = attachErrorGuards(mPage);
+    await mPage.goto('/', { waitUntil: 'domcontentloaded' });
+    await createFirstWorkspace(mPage, 'Mob Gamer');
+    await dismissWalkthroughIfOpen(mPage);
+    await mPage.locator('nav').getByRole('button', { name: 'More' }).click();
+    await mPage.getByRole('dialog', { name: 'More' }).getByRole('button', { name: /Arcade/i }).click();
+    await mPage.waitForTimeout(300);
+    await mPage.getByRole('button', { name: 'Tetris', exact: true }).first().click();
+    await mPage.waitForTimeout(250);
+    expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
+    await mPage.screenshot({ path: 'test-results/arcade-tetris-mob-v3590.png' });
+    await mPage.getByRole('button', { name: 'Memory', exact: true }).first().click();
+    await mPage.waitForTimeout(220);
+    expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
+    await mPage.screenshot({ path: 'test-results/arcade-memory-mob-v3590.png' });
 
     expect(mobGuards.cspViolations).toEqual([]);
     expect(mobGuards.errors).toEqual([]);

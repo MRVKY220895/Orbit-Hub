@@ -1,8 +1,19 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Gamepad2, Trophy, Sparkles, UploadCloud } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Gamepad2,
+  Grid2x2,
+  Layers,
+  Maximize2,
+  Minimize2,
+  Trophy,
+  UploadCloud,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { loadMicroAppData, saveMicroAppData } from '../../core/db';
 import { submitArcadeHighScore, type ArcadeGameId } from '../../core/arcadeLeaderboard';
 import type { MicroAppProps } from '../../core/types';
+import { isArcadeMuted, setArcadeMuted } from './arcadeAudio';
 import { SnakeXenziaGame } from './components/SnakeXenziaGame';
 import { TetrisGame } from './components/TetrisGame';
 import { Game2048 } from './components/Game2048';
@@ -23,158 +34,215 @@ const ARCADE_GAMES: Array<{
   name: string;
   shortName: string;
   tagline: string;
-  accent: string;
+  Icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: 'snake', name: 'Snake Xenzia', shortName: 'Snake', tagline: 'Classic Nokia LCD & Neon mode', accent: '#10B981' },
-  { id: 'tetris', name: 'Tetris', shortName: 'Tetris', tagline: 'Tetrominoes, ghost preview & levels', accent: '#06B6D4' },
-  { id: '2048', name: '2048', shortName: '2048', tagline: 'Fast tile-merging brain break', accent: '#F59E0B' },
-  { id: 'memory', name: 'Memory Match', shortName: 'Memory', tagline: 'Quick focus card-flip challenge', accent: '#A855F7' },
+  { id: 'snake', name: 'Snake Xenzia', shortName: 'Snake', tagline: 'Nokia LCD, bonus bugs & adaptive speed', Icon: Gamepad2 },
+  { id: 'tetris', name: 'Tetris', shortName: 'Tetris', tagline: '7-bag, Hold, Lock delay & wall kicks', Icon: Layers },
+  { id: '2048', name: '2048', shortName: '2048', tagline: 'Undo, auto-save & 4×4 / 5×5 modes', Icon: Grid2x2 },
+  { id: 'memory', name: 'Memory Match', shortName: 'Memory', tagline: '3D flips, combos, peek & 3 grids', Icon: Trophy },
 ];
 
 export const ArcadeApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syncVersion }) => {
   const [activeGame, setActiveGame] = useState<GameId>('snake');
   const [scores, setScores] = useState<Partial<Record<GameId, number>>>({});
+  const [muted, setMuted] = useState<boolean>(() => isArcadeMuted());
+  const [focusMode, setFocusMode] = useState(false);
   const [boardNote, setBoardNote] = useState<string>('');
+  const bestScoresRef = useRef<Partial<Record<GameId, number>>>({});
+  const noteTimerRef = useRef<number | null>(null);
+
+  const showNote = useCallback((msg: string) => {
+    setBoardNote(msg);
+    if (noteTimerRef.current) window.clearTimeout(noteTimerRef.current);
+    noteTimerRef.current = window.setTimeout(() => setBoardNote(''), 3200);
+  }, []);
 
   useEffect(() => {
     let active = true;
     loadMicroAppData<ArcadeDatabase>(profile.id, ARCADE_APP_ID).then((data) => {
       if (!active) return;
-      if (data?.highScores) setScores(data.highScores);
+      if (data?.highScores) {
+        setScores(data.highScores);
+        bestScoresRef.current = data.highScores;
+      }
     });
     return () => {
       active = false;
+      if (noteTimerRef.current) window.clearTimeout(noteTimerRef.current);
     };
   }, [profile.id, syncVersion]);
 
+  // Save personal best locally immediately (zero Firestore write spam mid-game!)
   const handleHighScore = useCallback(
-    async (gameId: GameId, score: number) => {
-      setScores((prev) => {
-        if ((prev[gameId] || 0) >= score) return prev;
-        const next = { ...prev, [gameId]: score };
-        saveMicroAppData<ArcadeDatabase>(profile.id, ARCADE_APP_ID, {
-          version: 1,
-          highScores: next,
-          updatedAt: new Date().toISOString(),
-        }).then(() => onDataMutated());
-        return next;
-      });
-      // Silently publish personal best to Community Global Leaderboard when signed in
-      submitArcadeHighScore(gameId as ArcadeGameId, score, profile.name)
+    (gameId: GameId, score: number) => {
+      if ((bestScoresRef.current[gameId] || 0) >= score) return;
+      const next = { ...bestScoresRef.current, [gameId]: score };
+      bestScoresRef.current = next;
+      setScores(next);
+      saveMicroAppData<ArcadeDatabase>(profile.id, ARCADE_APP_ID, {
+        version: 1,
+        highScores: next,
+        updatedAt: new Date().toISOString(),
+      })
+        .then(() => onDataMutated())
+        .catch(() => {});
+    },
+    [profile.id, onDataMutated]
+  );
+
+  // Sync personal best to Global Community Leaderboard ONLY on Game Over / Clear / manual publish
+  const handleGameEnd = useCallback(
+    (gameId: GameId, finalScore: number) => {
+      const best = Math.max(bestScoresRef.current[gameId] || 0, finalScore);
+      if (best < 10) return;
+      submitArcadeHighScore(gameId as ArcadeGameId, best, profile.name)
         .then((res) => {
-          if (res.ok) setBoardNote(`Synced ${gameId} best (${score}) to Community Leaderboard!`);
+          if (res.ok) showNote(`Synced ${gameId} best (${best.toLocaleString()}) to Leaderboard!`);
         })
         .catch(() => {});
     },
-    [profile.id, profile.name, onDataMutated]
+    [profile.name, showNote]
   );
 
   const handleManualPublish = async () => {
-    const sc = scores[activeGame] || 0;
+    const sc = bestScoresRef.current[activeGame] || scores[activeGame] || 0;
     if (sc < 10) {
-      setBoardNote('Play once to score 10+ before publishing.');
+      showNote('Score 10+ first to publish globally.');
       return;
     }
     const res = await submitArcadeHighScore(activeGame as ArcadeGameId, sc, profile.name);
-    setBoardNote(res.ok ? `Published ${activeGame} score (${sc}) globally!` : res.reason || 'Sign in to publish.');
+    showNote(res.ok ? `Published ${activeGame} best (${sc.toLocaleString()})!` : res.reason || 'Sign in to publish.');
+  };
+
+  const toggleSound = () => {
+    const next = !muted;
+    setMuted(next);
+    setArcadeMuted(next);
+    showNote(next ? 'Arcade sound muted' : 'Arcade sound ON');
   };
 
   return (
-    <div className="flex flex-col h-full">
-      {/* Top Game Switcher Bar */}
-      <div className="sticky top-0 z-20 bg-orbit-bg/90 backdrop-blur-md border-b border-white/6 px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0 flex-1">
-          <Gamepad2 className="w-4 h-4 text-purple-400 shrink-0 mr-0.5" />
-          {ARCADE_GAMES.map((g) => (
-            <button
-              key={g.id}
-              type="button"
-              onClick={() => setActiveGame(g.id)}
-              className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition shrink-0 cursor-pointer ${
-                activeGame === g.id
-                  ? 'bg-purple-500/20 border-purple-500/40 text-purple-200'
-                  : 'bg-orbit-card border-white/8 text-slate-400 hover:text-white'
-              }`}
-            >
-              <span className="sm:hidden">{g.shortName}</span>
-              <span className="hidden sm:inline">{g.name}</span>
-            </button>
-          ))}
+    <div className={`flex flex-col h-full ${focusMode ? 'fixed inset-0 z-50 bg-orbit-bg' : ''}`}>
+      {/* Clean Underline Game Switcher + Utility Actions */}
+      <div className="sticky top-0 z-20 bg-orbit-bg/95 backdrop-blur-md border-b border-white/8 px-3 sm:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0 sm:gap-2">
+        <div className="grid grid-cols-4 sm:flex sm:items-center sm:gap-1 w-full sm:w-auto">
+          {ARCADE_GAMES.map((g) => {
+            const active = activeGame === g.id;
+            return (
+              <button
+                key={g.id}
+                type="button"
+                onClick={() => setActiveGame(g.id)}
+                className={`relative justify-center sm:justify-start px-1.5 sm:px-3.5 py-2.5 sm:py-3 text-xs sm:text-[13px] whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer transition shrink-0 ${
+                  active ? 'text-white font-semibold' : 'text-slate-400 hover:text-slate-200 font-medium'
+                }`}
+              >
+                <g.Icon className="w-3.5 h-3.5 hidden sm:block" />
+                <span className="sm:hidden">{g.shortName}</span>
+                <span className="hidden sm:inline">{g.name}</span>
+                {active && (
+                  <span className="absolute left-2 right-2 bottom-0 h-[2px] bg-emerald-400 rounded-t-full" />
+                )}
+              </button>
+            );
+          })}
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+
+        <div className="flex items-center justify-end gap-1.5 shrink-0 py-1.5 border-t border-white/6 sm:border-t-0">
+          <button
+            type="button"
+            onClick={toggleSound}
+            aria-label={muted ? 'Unmute Arcade sound' : 'Mute Arcade sound'}
+            title={muted ? 'Unmute sound' : 'Mute sound'}
+            className="w-8 h-8 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-300 flex items-center justify-center cursor-pointer"
+          >
+            {muted ? <VolumeX className="w-3.5 h-3.5 text-slate-500" /> : <Volume2 className="w-3.5 h-3.5" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setFocusMode((v) => !v)}
+            aria-label={focusMode ? 'Exit fullscreen' : 'Focus mode'}
+            title={focusMode ? 'Exit focus mode' : 'Focus mode'}
+            className="w-8 h-8 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-slate-300 flex items-center justify-center cursor-pointer"
+          >
+            {focusMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+          </button>
           <button
             type="button"
             onClick={handleManualPublish}
-            className="orbit-tap px-2.5 py-1.5 rounded-xl border border-amber-400/35 bg-amber-500/12 text-amber-300 text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+            className="h-8 px-2.5 rounded-lg border border-amber-400/35 bg-amber-500/12 hover:bg-amber-500/20 text-amber-300 text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
           >
             <UploadCloud className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden sm:inline">Publish Best</span>
-            <span className="sm:hidden">Rank</span>
+            <span>Publish Best</span>
           </button>
-          <span className="hidden md:inline-flex items-center gap-1 text-[11px] text-slate-400">
-            <Sparkles className="w-3.5 h-3.5 text-amber-400" /> Community Leaderboard
-          </span>
         </div>
       </div>
 
       {/* Main Content */}
-      <div className="flex-1 overflow-y-auto px-3 sm:px-6 py-4 sm:py-6 pb-28 sm:pb-8 max-w-5xl w-full mx-auto space-y-5">
+      <div className={`flex-1 overflow-y-auto px-3 sm:px-6 py-4 sm:py-6 ${focusMode ? 'pb-8' : 'pb-28 sm:pb-8'} max-w-5xl w-full mx-auto space-y-4`}>
         {boardNote && (
-          <div className="px-3 py-2 rounded-xl bg-amber-500/12 border border-amber-400/30 text-[11px] text-amber-200 text-center">
+          <div className="px-3 py-2 rounded-lg bg-emerald-500/12 border border-emerald-500/30 text-[11.5px] text-emerald-300 text-center font-medium">
             {boardNote}
           </div>
         )}
+
         {/* Active Game Stage */}
-        <div className="rounded-3xl bg-orbit-card border border-white/8 p-3.5 sm:p-7 flex flex-col items-center">
+        <div className="rounded-2xl bg-orbit-card border border-white/8 p-3 sm:p-6 flex flex-col items-center">
           {activeGame === 'snake' && (
             <SnakeXenziaGame
               highScore={scores.snake || 0}
               onNewHighScore={(s) => handleHighScore('snake', s)}
+              onGameEnd={(s) => handleGameEnd('snake', s)}
             />
           )}
           {activeGame === 'tetris' && (
             <TetrisGame
               highScore={scores.tetris || 0}
               onNewHighScore={(s) => handleHighScore('tetris', s)}
+              onGameEnd={(s) => handleGameEnd('tetris', s)}
             />
           )}
           {activeGame === '2048' && (
             <Game2048
               highScore={scores['2048'] || 0}
               onNewHighScore={(s) => handleHighScore('2048', s)}
+              onGameEnd={(s) => handleGameEnd('2048', s)}
             />
           )}
           {activeGame === 'memory' && (
             <MemoryMatchGame
               bestScore={scores.memory || 0}
               onNewHighScore={(s) => handleHighScore('memory', s)}
+              onGameEnd={(s) => handleGameEnd('memory', s)}
             />
           )}
         </div>
 
-        {/* Game Shelf & High Scores */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {ARCADE_GAMES.map((g) => (
-            <button
-              key={g.id}
-              type="button"
-              onClick={() => setActiveGame(g.id)}
-              className={`p-3.5 rounded-2xl text-left border transition ${
-                activeGame === g.id
-                  ? 'bg-purple-500/10 border-purple-500/40'
-                  : 'bg-orbit-card border-white/8 hover:border-white/20'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-xs font-bold text-white">{g.name}</span>
-                <span className="inline-flex items-center gap-0.5 text-[10px] font-mono-num text-amber-300">
-                  <Trophy className="w-3 h-3" /> {scores[g.id] || 0}
-                </span>
-              </div>
-              <p className="text-[10px] text-slate-400 mt-1">{g.tagline}</p>
-            </button>
-          ))}
-        </div>
+        {/* Game Shelf & Personal Bests */}
+        {!focusMode && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            {ARCADE_GAMES.map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                onClick={() => setActiveGame(g.id)}
+                className={`p-3 rounded-xl text-left border transition cursor-pointer ${
+                  activeGame === g.id
+                    ? 'bg-emerald-500/10 border-emerald-500/35'
+                    : 'bg-orbit-card border-white/8 hover:border-white/18'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-xs font-semibold text-white truncate">{g.name}</span>
+                  <span className="inline-flex items-center gap-0.5 text-[10.5px] font-mono-num text-amber-300 shrink-0">
+                    <Trophy className="w-3 h-3" /> {scores[g.id] || 0}
+                  </span>
+                </div>
+                <p className="text-[10.5px] text-slate-400 mt-1 leading-snug">{g.tagline}</p>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
