@@ -157,8 +157,8 @@ export function getFirebaseInstances(): FirebaseInstances {
     const isElectron = typeof window !== 'undefined' && Boolean(window.orbitDesktop?.isElectron);
     try {
       db = initializeFirestore(app, {
-        // Electron file:// origins frequently stall WebChannel streams; auto-detect long-polling fixes Desktop real-time sync.
-        experimentalAutoDetectLongPolling: isElectron,
+        // Electron file:// and mobile cellular/NAT browsers can stall WebChannel streams; auto-detect long-polling fixes real-time sync everywhere.
+        experimentalAutoDetectLongPolling: true,
         localCache: persistentLocalCache({
           tabManager: isElectron
             ? persistentSingleTabManager({ forceOwnership: true })

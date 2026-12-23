@@ -227,7 +227,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   })();
 
   return (
-    <div className="h-dvh w-screen flex flex-col bg-orbit-bg text-slate-100 overflow-hidden">
+    <div className="h-dvh w-full max-w-full flex flex-col bg-orbit-bg text-slate-100 overflow-hidden">
       {/* Top Bar (Frameless Windows Desktop Titlebar + Clean Mobile Header with safe-area) */}
       <header className="pt-safe shrink-0 bg-orbit-sidebar border-b border-white/6 app-drag select-none">
         <div className="h-[52px] sm:h-12 flex items-center justify-between px-3.5 sm:px-4 gap-2">
@@ -357,11 +357,15 @@ export const AppShell: React.FC<AppShellProps> = ({
             )}
             <span
               className={`sm:hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full border border-orbit-sidebar ${
-                !isOnline
+                !isOnline || (cloud.user && !cloud.unlocked)
                   ? 'bg-amber-400'
                   : syncState === 'error' || Boolean(cloud.user && cloud.unlocked && cloud.lastError)
                   ? 'bg-rose-400'
-                  : 'bg-emerald-400'
+                  : cloud.user && cloud.unlocked
+                  ? cloud.liveConnected
+                    ? 'bg-emerald-400'
+                    : 'bg-amber-400'
+                  : 'bg-slate-400/70'
               }`}
             />
           </button>
@@ -440,8 +444,30 @@ export const AppShell: React.FC<AppShellProps> = ({
         </div>
       </header>
 
+      {/* Slim persistent notice when signed in but locked (prevents silent stale data on mobile) */}
+      {cloud.user && !cloud.unlocked && (
+        <div
+          role="status"
+          className="shrink-0 px-3.5 sm:px-5 py-1.5 bg-amber-500/12 border-b border-amber-500/30 flex items-center justify-between gap-2 text-[11px]"
+        >
+          <span className="inline-flex items-center gap-1.5 text-amber-300 font-medium truncate min-w-0">
+            <Cloud className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">
+              Cloud Sync paused — unlock to sync latest updates
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={onOpenSync}
+            className="shrink-0 px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-[10.5px] cursor-pointer"
+          >
+            Unlock
+          </button>
+        </div>
+      )}
+
       {/* Main Workspace Area */}
-      <div className="flex-1 flex min-h-0 overflow-hidden">
+      <div className="flex-1 flex min-w-0 min-h-0 overflow-hidden">
         {/* Desktop Expandable & Pinnable Micro-App Dock Rail */}
         <aside
           onMouseEnter={() => {
@@ -769,10 +795,15 @@ export const AppShell: React.FC<AppShellProps> = ({
                 type="button"
                 disabled={refreshing || cloud.syncing || syncState === 'syncing'}
                 onClick={() => {
-                  onRefreshSync();
                   setMoreOpen(false);
+                  if (cloud.user && !cloud.unlocked) onOpenSync();
+                  else onRefreshSync();
                 }}
-                className="orbit-tap w-full min-h-[48px] px-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between text-xs font-semibold text-emerald-300 cursor-pointer disabled:opacity-60"
+                className={`orbit-tap w-full min-h-[48px] px-3.5 rounded-2xl border flex items-center justify-between text-xs font-semibold cursor-pointer disabled:opacity-60 ${
+                  cloud.user && !cloud.unlocked
+                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                    : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                }`}
               >
                 <span className="inline-flex items-center gap-2.5">
                   <RefreshCw
@@ -780,10 +811,16 @@ export const AppShell: React.FC<AppShellProps> = ({
                       refreshing || cloud.syncing || syncState === 'syncing' ? 'animate-spin' : ''
                     }`}
                   />
-                  Refresh &amp; Sync Now
+                  {cloud.user && !cloud.unlocked ? 'Unlock Cloud Sync' : 'Refresh & Sync Now'}
                 </span>
                 <span className="text-[10.5px] font-bold">
-                  {cloud.user && cloud.unlocked ? (cloud.liveConnected ? 'Live' : 'Pull') : 'Reload'}
+                  {cloud.user && !cloud.unlocked
+                    ? 'Paused'
+                    : cloud.user && cloud.unlocked
+                    ? cloud.liveConnected
+                      ? 'Live'
+                      : 'Pull'
+                    : 'Reload'}
                 </span>
               </button>
 

@@ -171,14 +171,25 @@ export default function App() {
     );
     initCloudAuthListener();
     registerRemoteCloudUpdateHandler(() => {
-      Promise.all([loadProfiles(), getActiveProfileId()])
-        .then(([profs, restoredActiveId]) => {
+      Promise.all([
+        loadProfiles(),
+        getActiveProfileId(),
+        loadSetting<ThemeMode>('themeMode', 'dark'),
+        loadSetting<FontStyleMode>('fontStyle', 'jakarta'),
+        loadSetting<TextSizeMode>('textSize', 'default'),
+        loadTabOrderPreferences(),
+      ])
+        .then(([profs, restoredActiveId, savedTheme, savedFont, savedSize, tabPrefs]) => {
           setProfiles(profs);
           if (restoredActiveId && profs.some((p) => p.id === restoredActiveId)) {
             setActiveId(restoredActiveId);
           } else if (profs.length > 0) {
             setActiveId(profs[0].id);
           }
+          setTheme(savedTheme);
+          setFontStyle(savedFont);
+          setTextSize(savedSize);
+          window.dispatchEvent(new CustomEvent(TAB_ORDER_EVENT, { detail: tabPrefs }));
           setSyncVersion((v) => v + 1);
         })
         .catch(() => {
@@ -186,22 +197,33 @@ export default function App() {
         });
     });
     const unsubMutations = subscribeLocalDataMutations((changedKey) => {
-      scheduleCloudPush(1800, changedKey);
+      scheduleCloudPush(900, changedKey);
     });
     const onHideOrUnload = () => {
       if (document.visibilityState === 'hidden') flushPendingCloudPush();
       else if (document.visibilityState === 'visible') {
-        void refreshCloudSyncNow({ force: false, minIntervalMs: 5000 }).then((r) => {
+        void refreshCloudSyncNow({ force: false, minIntervalMs: 3000 }).then((r) => {
           if (r.changed) setSyncVersion((v) => v + 1);
         });
       }
     };
     const onWindowFocus = () => {
-      void refreshCloudSyncNow({ force: false, minIntervalMs: 5000 }).then((r) => {
+      void refreshCloudSyncNow({ force: false, minIntervalMs: 3000 }).then((r) => {
+        if (r.changed) setSyncVersion((v) => v + 1);
+      });
+    };
+    const onBackOnline = () => {
+      flushPendingCloudPush();
+      void refreshCloudSyncNow({ force: true }).then((r) => {
         if (r.changed) setSyncVersion((v) => v + 1);
       });
     };
     const onPageHide = () => flushPendingCloudPush();
+    const onPageShow = () => {
+      void refreshCloudSyncNow({ force: false, minIntervalMs: 2500 }).then((r) => {
+        if (r.changed) setSyncVersion((v) => v + 1);
+      });
+    };
     const onPrefUpdated = (e: Event) => {
       const key = (e as CustomEvent<{ key?: string }>).detail?.key;
       if (key) void persistLocalPrefForSync(key);
@@ -215,6 +237,8 @@ export default function App() {
     };
     document.addEventListener('visibilitychange', onHideOrUnload);
     window.addEventListener('focus', onWindowFocus);
+    window.addEventListener('online', onBackOnline);
+    window.addEventListener('pageshow', onPageShow);
     window.addEventListener('pagehide', onPageHide);
     window.addEventListener('beforeunload', onPageHide);
     window.addEventListener('orbit-pref-updated', onPrefUpdated);
@@ -224,6 +248,8 @@ export default function App() {
       unsubMutations();
       document.removeEventListener('visibilitychange', onHideOrUnload);
       window.removeEventListener('focus', onWindowFocus);
+      window.removeEventListener('online', onBackOnline);
+      window.removeEventListener('pageshow', onPageShow);
       window.removeEventListener('pagehide', onPageHide);
       window.removeEventListener('beforeunload', onPageHide);
       window.removeEventListener('orbit-pref-updated', onPrefUpdated);

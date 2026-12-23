@@ -209,7 +209,7 @@ export const HubHome: React.FC<HubHomeProps> = ({
   });
 
   return (
-    <div className="flex-1 overflow-y-auto px-3.5 sm:px-8 py-4 sm:py-6 max-w-6xl w-full mx-auto pb-28 sm:pb-10 space-y-5 sm:space-y-6">
+    <div className="flex-1 overflow-y-auto overflow-x-hidden px-3.5 sm:px-8 py-4 sm:py-6 max-w-6xl w-full mx-auto pb-28 sm:pb-10 space-y-5 sm:space-y-6">
       {/* Header with pure floating rotating ORBIS Icon (no card box) */}
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">

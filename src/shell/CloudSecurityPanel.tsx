@@ -80,6 +80,7 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [syncPassphrase, setSyncPassphrase] = useState('');
+  const [rememberDevice, setRememberDevice] = useState(false);
   const [recoveryKey, setRecoveryKey] = useState('');
   const [copiedKey, setCopiedKey] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -174,7 +175,7 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
     setNotice(null);
     setBusy(true);
     try {
-      const res = await unlockAndStartRealtimeSync(syncPassphrase);
+      const res = await unlockAndStartRealtimeSync(syncPassphrase, { rememberDevice });
       setSyncPassphrase('');
       setNotice(
         res.isNewCloudVault
@@ -799,6 +800,21 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
             placeholder="Enter Sync Passphrase (8+ chars) or Recovery Key"
             className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 font-mono"
           />
+
+          <label className="flex items-start gap-2 cursor-pointer text-[11px] text-slate-300 select-none">
+            <input
+              type="checkbox"
+              checked={rememberDevice}
+              onChange={(e) => setRememberDevice(e.target.checked)}
+              className="mt-0.5 accent-emerald-500 rounded shrink-0"
+            />
+            <span className="leading-snug">
+              Keep unlocked on this device{' '}
+              <span className="text-slate-400">
+                (recommended for your phone &amp; personal PC — encrypted in browser keystore, cleared on Lock or Sign Out)
+              </span>
+            </span>
+          </label>
 
           <div className="flex flex-wrap items-center gap-2">
             <button

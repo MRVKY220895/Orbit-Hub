@@ -50,6 +50,11 @@ import {
   hasMicroAppMerger,
   restoreCompleteOrbitSnapshot,
 } from './db';
+import {
+  clearRememberedPassphrase,
+  loadRememberedPassphrase,
+  saveRememberedPassphrase,
+} from './deviceKeyVault';
 
 const INLINE_LIMIT_BYTES = 600_000; // Safe margin well below Firestore's 1 MiB document limit
 const CHUNK_CHAR_SIZE = 550_000; // ~550 KB ASCII base64/JSON per Firestore chunk doc
@@ -262,13 +267,23 @@ export function initCloudAuthListener(): void {
           },
           lastError: null,
         });
-        // Auto-unlock within the same browser/app session if user already entered passphrase before refresh
+        // Auto-unlock if user already unlocked in this session OR opted into "Keep unlocked on this device"
         if (user.emailVerified && !inMemorySyncPassphrase) {
           const cachedPass = sessionStorage.getItem(SESSION_PASSPHRASE_KEY);
           if (cachedPass && cachedPass.length >= 8) {
             unlockAndStartRealtimeSync(cachedPass).catch(() => {
               sessionStorage.removeItem(SESSION_PASSPHRASE_KEY);
             });
+          } else {
+            loadRememberedPassphrase()
+              .then((remembered) => {
+                if (remembered && !inMemorySyncPassphrase) {
+                  return unlockAndStartRealtimeSync(remembered, { rememberDevice: true }).catch(() => {
+                    void clearRememberedPassphrase();
+                  });
+                }
+              })
+              .catch(() => {});
           }
         }
       } else {
@@ -404,6 +419,8 @@ export async function refreshAuthUser(): Promise<boolean> {
 export async function signOutCloud(): Promise<void> {
   stopRealtimeSync();
   inMemorySyncPassphrase = null;
+  sessionStorage.removeItem(SESSION_PASSPHRASE_KEY);
+  void clearRememberedPassphrase();
   lastKnownRemoteUpdatedAt = '';
   lastKnownModuleUpdatedAt.clear();
   dirtyModuleKeys.clear();
@@ -431,6 +448,7 @@ export function lockCloudSyncKey(): void {
   forceFullPushQueued = false;
   reconnectAttempts = 0;
   sessionStorage.removeItem(SESSION_PASSPHRASE_KEY);
+  void clearRememberedPassphrase();
   emitStatus({ unlocked: false, liveConnected: false });
 }
 
@@ -459,7 +477,10 @@ export function stopRealtimeSync(): void {
  * - Returning user on any device: verifies passphrase against the canary BEFORE syncing so a wrong
  *   passphrase can never corrupt or overwrite cloud data.
  */
-export async function unlockAndStartRealtimeSync(passphrase: string): Promise<{ isNewCloudVault: boolean }> {
+export async function unlockAndStartRealtimeSync(
+  passphrase: string,
+  options?: { rememberDevice?: boolean }
+): Promise<{ isNewCloudVault: boolean }> {
   const trimmed = passphrase.trim();
   if (trimmed.length < 8) {
     throw new Error('Sync Passphrase must be at least 8 characters for strong zero-knowledge encryption.');
@@ -502,6 +523,11 @@ export async function unlockAndStartRealtimeSync(passphrase: string): Promise<{ 
     } catch (err) {
       logDiagnostic('firebaseSync.cacheSessionPassphrase', err);
     }
+    if (options?.rememberDevice) {
+      await saveRememberedPassphrase(trimmed).catch((err) =>
+        logDiagnostic('firebaseSync.rememberDevice', err)
+      );
+    }
     emitStatus({ unlocked: true, syncing: false, lastError: null });
 
     // Start real-time snapshot listener across Web / Windows / macOS
@@ -509,10 +535,13 @@ export async function unlockAndStartRealtimeSync(passphrase: string): Promise<{ 
 
     if (isNewCloudVault) {
       await pushEncryptedSnapshotToCloud();
+    } else {
+      // Force an authoritative server pull right after unlock so stale persistentLocalCache
+      // on mobile browsers / Electron can never leave the device behind other devices.
+      void pullEncryptedSnapshotFromCloud(true).catch((err) =>
+        logDiagnostic('firebaseSync.unlockForcePull', err)
+      );
     }
-    // For existing cloud vaults, startRealtimeListener immediately delivers
-    // workspace_snapshot first followed by all mod_* deltas sorted by updatedAt,
-    // avoiding a duplicate concurrent pull race condition.
 
     return { isNewCloudVault };
   } catch (err) {
@@ -827,6 +856,8 @@ export async function resetCloudVault(): Promise<void> {
   if (!user) throw new Error('Sign in to Orbit Cloud first.');
   stopRealtimeSync();
   inMemorySyncPassphrase = null;
+  sessionStorage.removeItem(SESSION_PASSPHRASE_KEY);
+  void clearRememberedPassphrase();
   lastKnownRemoteUpdatedAt = '';
   lastKnownModuleUpdatedAt.clear();
   dirtyModuleKeys.clear();
@@ -979,13 +1010,14 @@ function startRealtimeListener(uid: string): void {
   const docsCol = collection(db, 'users', uid, 'orbitDocs');
   const myDeviceId = getDeviceId();
 
-  if (isElectronEnv && !desktopHeartbeatTimer) {
+  if (!desktopHeartbeatTimer) {
     desktopHeartbeatTimer = setInterval(() => {
       if (!inMemorySyncPassphrase || !navigator.onLine) return;
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       if (!activeSnapshotUnsub || !statusState.liveConnected) {
         void refreshCloudSyncNow({ force: true });
       }
-    }, 20_000);
+    }, 25_000);
   }
 
   activeSnapshotUnsub = onSnapshot(

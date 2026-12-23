@@ -87,6 +87,8 @@
   body,
   #root {
     height: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
     font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
   }
