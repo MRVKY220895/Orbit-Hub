@@ -86,12 +86,60 @@ export interface BodyWeightEntry {
   note?: string;
 }
 
+export type FitnessGoalType =
+  | 'fat_loss'
+  | 'muscle_gain'
+  | 'recomp'
+  | 'endurance'
+  | 'strength'
+  | 'general_health';
+
+export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active';
+
+export interface FitnessPlanTargets {
+  goalType: FitnessGoalType;
+  /** YYYY-MM-DD projected or user-chosen target date */
+  targetDate?: string;
+  weeklyWorkouts: number;
+  weeklyRunKm: number;
+  monthlyRunKm: number;
+  weeklyActiveMin: number;
+  weeklyVolumeKg: number;
+  dailySteps: number;
+  dailyCaloriesKcal?: number;
+  dailyProteinG?: number;
+  dailyWaterL?: number;
+  /** Target weekly weight change in kg (negative = loss, positive = gain) */
+  weeklyKgDelta?: number;
+  /** Baseline weight when plan was created/saved (for planned trajectory line) */
+  startWeightKg?: number;
+  /** YYYY-MM-DD date when plan started */
+  startDate?: string;
+  splitBlueprint: string;
+  /** Optional suggested Mon..Sun split assignment mapped to existing plan IDs or 'rest' */
+  suggestedSchedule?: Partial<Record<WeekdayShort, string>>;
+  notes?: string;
+  customized?: boolean;
+  updatedAt: string;
+}
+
+export interface DailyWellnessLog {
+  steps?: number;
+  proteinG?: number;
+  waterL?: number;
+  caloriesKcal?: number;
+}
+
 export interface BodyStatsGoals {
   heightCm?: number;
   goalWeightKg?: number;
+  age?: number;
+  sex?: 'male' | 'female';
+  activityLevel?: ActivityLevel;
   weeklyRunGoalKm?: number;
   weeklyWorkoutsGoal?: number;
   defaultRestSec?: number;
+  plan?: FitnessPlanTargets;
 }
 
 export interface RunLog {
@@ -132,5 +180,7 @@ export interface HabitsDatabase {
   exerciseCustomUrls?: Record<string, string>;
   /** Personalized health & fitness goals for Analytics */
   bodyStats?: BodyStatsGoals;
+  /** Optional daily check-ins (YYYY-MM-DD -> steps, protein, water, calories) */
+  dailyWellness?: Record<string, DailyWellnessLog>;
   updatedAt: string;
 }

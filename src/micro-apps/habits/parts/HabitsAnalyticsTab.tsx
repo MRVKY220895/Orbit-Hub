@@ -4,7 +4,7 @@ import {
   Flame,
   Footprints,
   HeartPulse,
-  Settings2,
+  Sparkles,
   TrendingUp,
   Trophy,
 } from 'lucide-react';
@@ -27,6 +27,7 @@ import {
   dateKeyOffset,
 } from '../fitnessAnalytics';
 import { formatPace } from '../store';
+import { GoalPlanSection } from './GoalPlanSection';
 import type { HabitsAppController } from './useHabitsApp';
 
 type RangeKey = '7d' | '30d' | '90d' | 'all';
@@ -37,24 +38,16 @@ export const HabitsAnalyticsTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
     db,
     exercisePRs,
     fitnessScore,
-    handleSaveBodyStats,
     historyByExercise,
     muscleRecovery,
     runStats,
+    setSheet,
     tab,
     weeklyTrend,
   } = ctx;
 
   const [range, setRange] = useState<RangeKey>('30d');
   const [selectedEx, setSelectedEx] = useState<string>('');
-  const [showGoals, setShowGoals] = useState(false);
-
-  const [heightDraft, setHeightDraft] = useState('');
-  const [goalWeightDraft, setGoalWeightDraft] = useState('');
-  const [weeklyWorkoutsDraft, setWeeklyWorkoutsDraft] = useState('');
-  const [weeklyRunDraft, setWeeklyRunDraft] = useState('');
-  const [monthlyRunDraft, setMonthlyRunDraft] = useState('');
-  const [defaultRestDraft, setDefaultRestDraft] = useState('');
 
   const cutoff = useMemo(() => {
     if (range === 'all') return '';
@@ -98,16 +91,6 @@ export const HabitsAnalyticsTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
   const exerciseHistory = activeExercise ? historyByExercise.get(activeExercise) || [] : [];
 
   if (!db || tab !== 'analytics') return null;
-
-  const openGoalsEditor = () => {
-    setHeightDraft(db.bodyStats?.heightCm ? String(db.bodyStats.heightCm) : '');
-    setGoalWeightDraft(db.bodyStats?.goalWeightKg ? String(db.bodyStats.goalWeightKg) : '');
-    setWeeklyWorkoutsDraft(String(db.bodyStats?.weeklyWorkoutsGoal || 4));
-    setWeeklyRunDraft(String(db.bodyStats?.weeklyRunGoalKm || 12));
-    setMonthlyRunDraft(String(db.monthlyRunGoalKm || 50));
-    setDefaultRestDraft(String(db.bodyStats?.defaultRestSec || 90));
-    setShowGoals((v) => !v);
-  };
 
   const rangeVolumeKg = filteredSessions.reduce((s, x) => s + x.totalVolumeKg, 0);
   const avgSessionOverload = (() => {
@@ -154,103 +137,16 @@ export const HabitsAnalyticsTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
 
         <button
           type="button"
-          onClick={openGoalsEditor}
+          onClick={() => setSheet({ kind: 'plan_architect' })}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orbit-card border border-white/10 text-xs font-semibold text-slate-200 hover:border-emerald-500/40 cursor-pointer"
         >
-          <Settings2 className="w-3.5 h-3.5 text-emerald-400" />
-          Body & Goals
+          <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+          Goal & Plan
         </button>
       </div>
 
-      {/* Collapsible Body Stats & Fitness Goals Editor */}
-      {showGoals && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void handleSaveBodyStats(
-              {
-                heightCm: parseFloat(heightDraft) || undefined,
-                goalWeightKg: parseFloat(goalWeightDraft) || undefined,
-                weeklyWorkoutsGoal: Math.max(1, parseInt(weeklyWorkoutsDraft, 10) || 4),
-                weeklyRunGoalKm: Math.max(1, parseFloat(weeklyRunDraft) || 12),
-                defaultRestSec: Math.min(300, Math.max(15, parseInt(defaultRestDraft, 10) || 90)),
-              },
-              parseFloat(monthlyRunDraft) || 50
-            );
-            setShowGoals(false);
-          }}
-          className="rounded-2xl bg-orbit-card border border-emerald-500/35 p-4 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 items-end"
-        >
-          <div>
-            <label className="text-[10px] text-slate-400 block mb-1">Height (cm)</label>
-            <input
-              type="number"
-              placeholder="175"
-              value={heightDraft}
-              onChange={(e) => setHeightDraft(e.target.value)}
-              className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
-            />
-          </div>
-          <div>
-            <label className="text-[10px] text-slate-400 block mb-1">Goal Weight (kg)</label>
-            <input
-              type="number"
-              step="0.1"
-              placeholder="72"
-              value={goalWeightDraft}
-              onChange={(e) => setGoalWeightDraft(e.target.value)}
-              className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
-            />
-          </div>
-          <div>
-            <label className="text-[10px] text-slate-400 block mb-1">Workouts / wk</label>
-            <input
-              type="number"
-              min="1"
-              max="14"
-              value={weeklyWorkoutsDraft}
-              onChange={(e) => setWeeklyWorkoutsDraft(e.target.value)}
-              className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
-            />
-          </div>
-          <div>
-            <label className="text-[10px] text-slate-400 block mb-1">Run Goal (km/wk)</label>
-            <input
-              type="number"
-              step="1"
-              value={weeklyRunDraft}
-              onChange={(e) => setWeeklyRunDraft(e.target.value)}
-              className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
-            />
-          </div>
-          <div>
-            <label className="text-[10px] text-slate-400 block mb-1">Run Goal (km/mo)</label>
-            <input
-              type="number"
-              step="1"
-              value={monthlyRunDraft}
-              onChange={(e) => setMonthlyRunDraft(e.target.value)}
-              className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
-            />
-          </div>
-          <div>
-            <label className="text-[10px] text-slate-400 block mb-1">Rest Timer (s)</label>
-            <input
-              type="number"
-              step="15"
-              value={defaultRestDraft}
-              onChange={(e) => setDefaultRestDraft(e.target.value)}
-              className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
-            />
-          </div>
-          <button
-            type="submit"
-            className="py-1.5 px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer"
-          >
-            Save Goals
-          </button>
-        </form>
-      )}
+      {/* Primary Section: Goals vs Plan vs Achieved + Trajectory */}
+      <GoalPlanSection ctx={ctx} />
 
       {/* Top 4 Health & Fitness KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

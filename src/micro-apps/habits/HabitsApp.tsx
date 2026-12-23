@@ -25,6 +25,7 @@ import { HabitsDashboardTab } from './parts/HabitsDashboardTab';
 import { HabitsGymTab } from './parts/HabitsGymTab';
 import { HabitsListTab } from './parts/HabitsListTab';
 import { HabitsRunningTab } from './parts/HabitsRunningTab';
+import { PlanArchitectSheet } from './parts/PlanArchitectSheet';
 import { PlateCalculatorModal } from './parts/PlateCalculatorModal';
 import { useHabitsApp } from './parts/useHabitsApp';
 
@@ -47,10 +48,12 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
     handleAttachCatalogExercise,
     handleImportSplitCode,
     handleSaveExerciseRefUrl,
+    handleSaveFitnessPlan,
     handleSavePhotoSession,
     handleSaveSplitModal,
     handleSaveWeeklySchedule,
     handleSyncFullCatalog,
+    latestWeight,
     onNavigate,
     resolveCatalogFor,
     restSeconds,
@@ -63,6 +66,7 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
     tab,
     toast,
     weeklySchedule,
+    weeklyTrend,
   } = ctx;
 
   if (!db) {
@@ -96,6 +100,8 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
         return sheet.attachToLive ? 'Attach Workout Photo' : 'Log Workout Photo';
       case 'photo_reel':
         return 'Progress Photo Reel';
+      case 'plan_architect':
+        return 'Devise & Edit Fitness Plan';
     }
   })();
 
@@ -291,6 +297,20 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
                         }
                       : undefined
                   }
+                />
+              )}
+              {sheet.kind === 'plan_architect' && (
+                <PlanArchitectSheet
+                  currentWeightKg={latestWeight?.weightKg}
+                  bodyStats={db.bodyStats}
+                  monthlyRunGoalKm={db.monthlyRunGoalKm}
+                  availablePlans={db.workoutPlans}
+                  recentAvgWeeklyVolumeKg={(() => {
+                    const active = weeklyTrend.filter((w) => w.volumeKg > 0);
+                    if (active.length === 0) return 0;
+                    return Math.round(active.reduce((s, w) => s + w.volumeKg, 0) / active.length);
+                  })()}
+                  onSave={(payload) => void handleSaveFitnessPlan(payload)}
                 />
               )}
             </div>

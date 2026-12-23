@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile + bottom-left Refresh & Sync button
-    await expect(page.getByText('v3.64.0')).toBeVisible();
+    await expect(page.getByText('v3.65.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
     const refreshBtn = page.getByRole('button', { name: 'Refresh and sync now' });
     await expect(refreshBtn).toBeVisible();
@@ -1240,15 +1240,36 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
 
     await page.getByRole('button', { name: 'Stats', exact: true }).click();
     await page.waitForTimeout(250);
+    await expect(page.getByText('Goals vs Plan vs Achieved')).toBeVisible();
     await expect(page.getByText('Consistency Score')).toBeVisible();
     await expect(page.getByText('Muscle Recovery Readiness')).toBeVisible();
-    await page.getByRole('button', { name: /Body & Goals/i }).click();
-    await page.getByPlaceholder('175').fill('176');
-    await page.getByPlaceholder('72').fill('72');
-    await page.getByRole('button', { name: 'Save Goals' }).click();
-    await page.waitForTimeout(200);
+
+    // Open Plan Architect -> pick Fat Loss -> Generate Smart Plan -> Edit targets -> Save
+    await page.getByRole('button', { name: /Devise Plan/i }).click();
+    const architect = page.getByRole('dialog', { name: 'Devise & Edit Fitness Plan' });
+    await expect(architect).toBeVisible();
+    await architect.getByLabel('Current weight kg').fill('74.5');
+    await architect.getByLabel('Goal weight kg').fill('71');
+    await architect.getByLabel('Height cm').fill('176');
+    await architect.getByRole('button', { name: /Generate Smart Plan/i }).click();
+    await architect.getByLabel('Plan weekly workouts').fill('5');
+    await architect.getByLabel('Plan weekly run km').fill('18');
+    await architect.getByRole('button', { name: /Save Editable Plan/i }).click();
+    await page.waitForTimeout(250);
+    await expect(page.getByText('Custom Plan')).toBeVisible();
+    await expect(page.getByRole('cell', { name: '5 /wk' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: '18 km' })).toBeVisible();
     await expect(page.getByText('Healthy')).toBeVisible();
-    await page.screenshot({ path: 'test-results/habits-analytics-desk-dark-v3640.png' });
+
+    // Log Today's daily wellness & verify Achieved updates live
+    await page.getByRole('button', { name: /Log Today/i }).click();
+    await page.getByLabel('Steps today').fill('8400');
+    await page.getByLabel('Protein grams today').fill('142');
+    await page.getByRole('button', { name: 'Save Today' }).click();
+    await page.waitForTimeout(220);
+    await expect(page.getByRole('cell', { name: '8,400' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: '142 g' })).toBeVisible();
+    await page.screenshot({ path: 'test-results/habits-goals-plan-desk-dark-v3650.png' });
 
     expect(cspViolations).toEqual([]);
     expect(errors).toEqual([]);
@@ -1289,7 +1310,18 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await mSet.getByRole('button', { name: 'Light', exact: true }).click();
     await mSet.getByRole('button', { name: 'Close Settings' }).click();
     await mPage.waitForTimeout(240);
-    await mPage.screenshot({ path: 'test-results/habits-analytics-mob-light-v3640.png' });
+    await expect(mPage.getByText('Goals vs Plan vs Achieved')).toBeVisible();
+    expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
+    await mPage.screenshot({ path: 'test-results/habits-goals-plan-mob-light-v3650.png' });
+
+    // Verify Plan Architect sheet renders cleanly with zero mobile overflow
+    await mPage.getByRole('button', { name: /Devise Plan/i }).click();
+    const mArch = mPage.getByRole('dialog', { name: 'Devise & Edit Fitness Plan' });
+    await mArch.getByRole('button', { name: /Generate Smart Plan/i }).click();
+    await mPage.waitForTimeout(200);
+    expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
+    await mPage.screenshot({ path: 'test-results/habits-plan-architect-mob-light-v3650.png' });
+    await mArch.getByRole('button', { name: 'Close modal' }).click();
 
     expect(mobGuards.cspViolations).toEqual([]);
     expect(mobGuards.errors).toEqual([]);

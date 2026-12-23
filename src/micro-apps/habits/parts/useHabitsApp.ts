@@ -36,6 +36,8 @@ import type {
   BodyStatsGoals,
   BodyWeightEntry,
   CatalogExercise,
+  DailyWellnessLog,
+  FitnessPlanTargets,
   HabitItem,
   HabitsDatabase,
   PlannedExercise,
@@ -57,7 +59,8 @@ export type HabitsSheetState =
   | { kind: 'split_editor'; editingId?: string }
   | { kind: 'split_share'; planId: string }
   | { kind: 'photo_log'; defaultDate?: string; attachToLive?: boolean }
-  | { kind: 'photo_reel' };
+  | { kind: 'photo_reel' }
+  | { kind: 'plan_architect' };
 
 function draftKeyFor(profileId: string): string {
   return `orbit_live_workout_draft_${profileId}`;
@@ -823,6 +826,55 @@ export function useHabitsApp({ profile, onDataMutated, syncVersion, onNavigate }
     showToast('Health goals updated');
   };
 
+  const handleApplySuggestedSchedule = async (
+    suggested: Partial<Record<WeekdayShort, string>>
+  ) => {
+    const nextSched: Record<WeekdayShort, string> = {
+      Mon: suggested.Mon || 'rest',
+      Tue: suggested.Tue || 'rest',
+      Wed: suggested.Wed || 'rest',
+      Thu: suggested.Thu || 'rest',
+      Fri: suggested.Fri || 'rest',
+      Sat: suggested.Sat || 'rest',
+      Sun: suggested.Sun || 'rest',
+    };
+    await handleSaveWeeklySchedule(nextSched);
+  };
+
+  const handleSaveFitnessPlan = async (payload: {
+    bodyStats: BodyStatsGoals;
+    plan: FitnessPlanTargets;
+    monthlyRunGoalKm: number;
+    applySchedule: boolean;
+  }) => {
+    await persistPatch((curr) => ({
+      ...curr,
+      bodyStats: { ...(curr.bodyStats || {}), ...payload.bodyStats, plan: payload.plan },
+      monthlyRunGoalKm:
+        payload.monthlyRunGoalKm > 0 ? payload.monthlyRunGoalKm : curr.monthlyRunGoalKm,
+    }));
+    if (payload.applySchedule && payload.plan.suggestedSchedule) {
+      await handleApplySuggestedSchedule(payload.plan.suggestedSchedule);
+    }
+    setSheet(null);
+    showToast(
+      payload.plan.customized
+        ? 'Custom fitness plan saved!'
+        : 'Smart fitness plan saved!'
+    );
+  };
+
+  const handleLogDailyWellness = async (dateKey: string, entry: DailyWellnessLog) => {
+    await persistPatch((curr) => ({
+      ...curr,
+      dailyWellness: {
+        ...(curr.dailyWellness || {}),
+        [dateKey]: { ...(curr.dailyWellness?.[dateKey] || {}), ...entry },
+      },
+    }));
+    showToast('Daily check-in updated');
+  };
+
   // ===== RUNNING =====
   const handleAddRun = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -900,11 +952,11 @@ export function useHabitsApp({ profile, onDataMutated, syncVersion, onNavigate }
     activeDayPlan, activeDaySplitId, activeWorkout, bestStreak, bodyAnalytics,
     catalog, catalogSyncing, db, editWeightDate, editWeightVal, editingWeightId,
     elapsedSec, exercisePRs, fitnessScore, getExerciseRefUrl, habitsDoneToday,
-    handleAddHabit, handleAddRun, handleAttachCatalogExercise, handleDeleteHabit,
+    handleAddHabit, handleAddRun, handleApplySuggestedSchedule, handleAttachCatalogExercise, handleDeleteHabit,
     handleDeletePlan, handleDeleteRun, handleDeleteWeight, handleDeleteWorkoutSession,
-    handleImportPresetPlan, handleImportSplitCode, handleLogBodyWeight,
+    handleImportPresetPlan, handleImportSplitCode, handleLogBodyWeight, handleLogDailyWellness,
     handleOverrideDaySplit, handleRemoveExerciseFromPlan, handleSaveActiveWorkout,
-    handleSaveBodyStats, handleSaveEditedWeight, handleSaveExerciseRefUrl,
+    handleSaveBodyStats, handleSaveEditedWeight, handleSaveExerciseRefUrl, handleSaveFitnessPlan,
     handleSavePhotoSession, handleSaveSplitModal, handleSaveWeeklySchedule,
     handleSyncAllSplitsToCalendar, handleSyncFullCatalog, handleToggleHabitDate,
     heatmapDays, historyByExercise, isDayOverridden, last7Days, lastExerciseMap,

@@ -84,6 +84,7 @@ export async function loadHabitsDB(profileId: string): Promise<HabitsDatabase> {
         defaultRestSec: 90,
         ...(existing.bodyStats || {}),
       },
+      dailyWellness: existing.dailyWellness || {},
     };
   }
   const clean = createEmptyHabitsDB();
