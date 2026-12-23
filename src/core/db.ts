@@ -262,6 +262,54 @@ export interface ApplyRowResult {
   needsPushBack: boolean;
 }
 
+const REAL_RECORD_KEYS = [
+  'transactions', 'accounts', 'tasks', 'habits', 'events', 'reminders',
+  'trips', 'homeStaff', 'subscriptions', 'groceryItems', 'groceryMasterItems',
+  'recipes', 'mealPlanEntries', 'watchlist', 'journalEntries', 'goals',
+  'notePages', 'reusableChecklists', 'wishlistItems', 'focusSessions',
+];
+
+function hasRealModuleRecords(payload: unknown): boolean {
+  const p = payload as Record<string, unknown> | null | undefined;
+  if (!p || typeof p !== 'object') return false;
+  return (
+    REAL_RECORD_KEYS.some((key) => Array.isArray(p[key]) && (p[key] as unknown[]).length > 0) ||
+    Boolean(p.encryptedVault && typeof p.encryptedVault === 'object')
+  );
+}
+
+/**
+ * If the currently active profile is an empty onboarding shell (zero real user records)
+ * and the incoming cloud profile exists in userProfiles and has real data, adopt it seamlessly.
+ */
+async function maybeAdoptPopulatedProfile(
+  db: IDBPDatabase<OrbitDBSchema>,
+  incomingProfileId: string
+): Promise<boolean> {
+  if (!incomingProfileId) return false;
+  const curActive = (await db.get('settings', 'activeProfileId')) as string | undefined;
+  const curProfiles = (await db.get('settings', 'userProfiles')) as UserProfile[] | undefined;
+  if (!curActive || curActive === incomingProfileId) return false;
+  if (!Array.isArray(curProfiles) || !curProfiles.some((p) => p.id === incomingProfileId)) {
+    return false;
+  }
+  const curPrefix = `${curActive}::`;
+  const incomingPrefix = `${incomingProfileId}::`;
+  const allLocalRows = await db.getAll('microApps');
+  const curHasData = allLocalRows.some(
+    (r) => r.appId.startsWith(curPrefix) && hasRealModuleRecords(r.payload)
+  );
+  const incomingHasData = allLocalRows.some(
+    (r) => r.appId.startsWith(incomingPrefix) && hasRealModuleRecords(r.payload)
+  );
+  if (!curHasData && incomingHasData) {
+    await db.put('settings', incomingProfileId, 'activeProfileId');
+    cacheSetSetting('activeProfileId', incomingProfileId);
+    return true;
+  }
+  return false;
+}
+
 export async function applySingleMicroAppRow(row: {
   appId: string;
   payload: unknown;
@@ -273,6 +321,8 @@ export async function applySingleMicroAppRow(row: {
   const db = await getDB();
   const existing = await db.get('microApps', row.appId);
   const merger = getMicroAppMerger(row.appId);
+  const sepIdx = row.appId.indexOf('::');
+  const incomingProfileId = sepIdx > 0 ? row.appId.slice(0, sepIdx) : '';
 
   if (existing && merger && existing.payload && row.payload) {
     const mergedPayload = merger(existing.payload, row.payload);
@@ -295,13 +345,15 @@ export async function applySingleMicroAppRow(row: {
         updatedAt: nextUpdatedAt,
       });
     }
-    return { changedLocal, needsPushBack };
+    const adopted = await maybeAdoptPopulatedProfile(db, incomingProfileId);
+    return { changedLocal: changedLocal || adopted, needsPushBack };
   }
 
   const changedLocal =
     !existing || stablePayloadStringify(existing.payload) !== stablePayloadStringify(row.payload);
   await db.put('microApps', row);
-  return { changedLocal, needsPushBack: false };
+  const adopted = await maybeAdoptPopulatedProfile(db, incomingProfileId);
+  return { changedLocal: changedLocal || adopted, needsPushBack: false };
 }
 
 export async function getAllMicroAppPayloads(profileId: string): Promise<Record<string, unknown>> {
@@ -531,38 +583,8 @@ export async function restoreCompleteOrbitSnapshot(
         const curActive = (await db.get('settings', 'activeProfileId')) as string | undefined;
         const curProfiles = (await db.get('settings', 'userProfiles')) as UserProfile[] | undefined;
         if (curActive && Array.isArray(curProfiles) && curProfiles.some((p) => p.id === curActive)) {
-          // If the active local profile has zero real user records (e.g. fresh onboarding shell before Cloud sign-in)
-          // and the incoming cloud activeProfileId has real user records, switch cleanly to the cloud profile!
           const incomingActive = typeof v === 'string' ? v : '';
-          if (incomingActive && incomingActive !== curActive) {
-            const hasRealRecords = (payload: unknown): boolean => {
-              const p = payload as Record<string, unknown> | null | undefined;
-              if (!p || typeof p !== 'object') return false;
-              const keys = [
-                'transactions', 'accounts', 'tasks', 'habits', 'events', 'reminders',
-                'trips', 'homeStaff', 'subscriptions', 'groceryItems', 'groceryMasterItems',
-                'recipes', 'mealPlanEntries', 'watchlist', 'journalEntries', 'goals',
-                'notePages', 'reusableChecklists', 'wishlistItems', 'focusSessions',
-              ];
-              return (
-                keys.some((key) => Array.isArray(p[key]) && (p[key] as unknown[]).length > 0) ||
-                Boolean(p.encryptedVault && typeof p.encryptedVault === 'object')
-              );
-            };
-            const curPrefix = `${curActive}::`;
-            const incomingPrefix = `${incomingActive}::`;
-            const allLocalRows = await db.getAll('microApps');
-            const curHasData = allLocalRows.some(
-              (r) => r.appId.startsWith(curPrefix) && hasRealRecords(r.payload)
-            );
-            const incomingHasData = allLocalRows.some(
-              (r) => r.appId.startsWith(incomingPrefix) && hasRealRecords(r.payload)
-            );
-            if (!curHasData && incomingHasData) {
-              await db.put('settings', incomingActive, 'activeProfileId');
-              cacheSetSetting('activeProfileId', incomingActive);
-            }
-          }
+          await maybeAdoptPopulatedProfile(db, incomingActive);
           continue;
         }
       }
