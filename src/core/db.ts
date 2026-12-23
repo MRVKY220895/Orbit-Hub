@@ -434,6 +434,26 @@ export async function restoreCompleteOrbitSnapshot(
   }
   if (parsed.settings && typeof parsed.settings === 'object') {
     for (const [k, v] of Object.entries(parsed.settings)) {
+      if (options?.preserveNewerRows && k === 'userProfiles' && Array.isArray(v)) {
+        // Union-merge profiles by ID so Desktop & Web never silently lose a profile during sync
+        const existingProfiles = (await db.get('settings', 'userProfiles')) as UserProfile[] | undefined;
+        const map = new Map<string, UserProfile>();
+        for (const p of existingProfiles || []) {
+          if (p && typeof p.id === 'string') map.set(p.id, p);
+        }
+        for (const p of v as UserProfile[]) {
+          if (p && typeof p.id === 'string') map.set(p.id, p);
+        }
+        await db.put('settings', Array.from(map.values()), 'userProfiles');
+        continue;
+      }
+      if (options?.preserveNewerRows && k === 'activeProfileId') {
+        const curActive = (await db.get('settings', 'activeProfileId')) as string | undefined;
+        const curProfiles = (await db.get('settings', 'userProfiles')) as UserProfile[] | undefined;
+        if (curActive && Array.isArray(curProfiles) && curProfiles.some((p) => p.id === curActive)) {
+          continue;
+        }
+      }
       await db.put('settings', v, k);
     }
   }

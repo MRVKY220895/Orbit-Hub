@@ -143,6 +143,10 @@ export interface CloudSyncStatus {
   liveConnected: boolean;
   lastSyncedAt: string | null;
   lastError: string | null;
+  deviceId: string;
+  transport: 'long-polling' | 'webchannel';
+  remoteDocCount: number;
+  lastPullSummary: string | null;
 }
 
 interface EncryptedCloudDoc {
@@ -170,10 +174,14 @@ const dirtyModuleKeys = new Set<string>();
 let forceFullPushQueued = false;
 let pushDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let desktopHeartbeatTimer: ReturnType<typeof setInterval> | null = null;
 let reconnectAttempts = 0;
 let lastFocusPullAt = 0;
 let remoteUpdateCallback: (() => void) | null = null;
 let isApplyingRemoteSnapshot = false;
+
+const isElectronEnv =
+  typeof window !== 'undefined' && Boolean(window.orbitDesktop?.isElectron);
 
 let statusState: CloudSyncStatus = {
   configured: isFirebaseConfigured(),
@@ -183,6 +191,10 @@ let statusState: CloudSyncStatus = {
   liveConnected: false,
   lastSyncedAt: null,
   lastError: null,
+  deviceId: '',
+  transport: isElectronEnv ? 'long-polling' : 'webchannel',
+  remoteDocCount: 0,
+  lastPullSummary: null,
 };
 
 const statusListeners = new Set<(s: CloudSyncStatus) => void>();
@@ -196,7 +208,11 @@ function emitStatus(patch?: Partial<CloudSyncStatus>) {
 }
 
 export function getCloudSyncStatus(): CloudSyncStatus {
-  return { ...statusState, configured: isFirebaseConfigured() };
+  return {
+    ...statusState,
+    configured: isFirebaseConfigured(),
+    deviceId: typeof localStorage !== 'undefined' ? getDeviceId() : '',
+  };
 }
 
 export function subscribeCloudSyncStatus(listener: (s: CloudSyncStatus) => void): () => void {
@@ -431,6 +447,10 @@ export function stopRealtimeSync(): void {
     clearTimeout(reconnectTimer);
     reconnectTimer = null;
   }
+  if (desktopHeartbeatTimer) {
+    clearInterval(desktopHeartbeatTimer);
+    desktopHeartbeatTimer = null;
+  }
 }
 
 /**
@@ -633,6 +653,7 @@ export async function pullEncryptedSnapshotFromCloud(force = false): Promise<boo
     });
 
     let anyChanged = false;
+    let decryptedCount = 0;
     const keysToPushBack = new Set<string>();
 
     for (const d of orderedDocs) {
@@ -664,6 +685,7 @@ export async function pullEncryptedSnapshotFromCloud(force = false): Promise<boo
         }
         res.needsPushBackKeys.forEach((k) => keysToPushBack.add(k));
         lastKnownRemoteUpdatedAt = cloudDoc.updatedAt;
+        decryptedCount++;
         anyChanged = true;
       } else if (docId.startsWith('mod_')) {
         if (!force && cloudDoc.updatedAt === lastKnownModuleUpdatedAt.get(docId)) continue;
@@ -700,11 +722,19 @@ export async function pullEncryptedSnapshotFromCloud(force = false): Promise<boo
         }
         if (applied.changedLocal) anyChanged = true;
         if (applied.needsPushBack) keysToPushBack.add(row.appId);
+        decryptedCount++;
         lastKnownModuleUpdatedAt.set(docId, cloudDoc.updatedAt);
       }
     }
 
-    emitStatus({ syncing: false, lastSyncedAt: new Date().toISOString(), lastError: null });
+    const summary = `${colSnap.size} cloud doc${colSnap.size === 1 ? '' : 's'} checked · ${decryptedCount} decrypted · ${anyChanged ? 'updated local' : 'up to date'}`;
+    emitStatus({
+      syncing: false,
+      lastSyncedAt: new Date().toISOString(),
+      lastError: null,
+      remoteDocCount: colSnap.size,
+      lastPullSummary: summary,
+    });
     if (anyChanged || force) remoteUpdateCallback?.();
     for (const k of keysToPushBack) scheduleCloudPush(1800, k);
     return anyChanged;
@@ -949,11 +979,20 @@ function startRealtimeListener(uid: string): void {
   const docsCol = collection(db, 'users', uid, 'orbitDocs');
   const myDeviceId = getDeviceId();
 
+  if (isElectronEnv && !desktopHeartbeatTimer) {
+    desktopHeartbeatTimer = setInterval(() => {
+      if (!inMemorySyncPassphrase || !navigator.onLine) return;
+      if (!activeSnapshotUnsub || !statusState.liveConnected) {
+        void refreshCloudSyncNow({ force: true });
+      }
+    }, 20_000);
+  }
+
   activeSnapshotUnsub = onSnapshot(
     docsCol,
     async (snapshot) => {
       reconnectAttempts = 0;
-      emitStatus({ liveConnected: true });
+      emitStatus({ liveConnected: true, remoteDocCount: snapshot.size });
       if (!inMemorySyncPassphrase) return;
 
       // Always apply workspace_snapshot FIRST, then mod_* deltas sorted oldest -> newest,

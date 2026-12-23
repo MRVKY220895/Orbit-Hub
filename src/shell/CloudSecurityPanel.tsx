@@ -887,6 +887,15 @@ export const CloudSecurityPanel: React.FC<CloudSecurityPanelProps> = ({
                   ? `Last encrypted sync: ${new Date(cloud.lastSyncedAt).toLocaleTimeString()}`
                   : 'Real-time listener active'}
               </p>
+              <p className="text-[10px] font-mono-num text-slate-400/90 mt-1">
+                {cloud.liveConnected ? '● Live' : '○ Reconnecting'} · {cloud.transport} · {cloud.remoteDocCount} docs · dev {cloud.deviceId.slice(0, 6)}
+                {cloud.lastPullSummary ? ` · ${cloud.lastPullSummary}` : ''}
+              </p>
+              {cloud.lastError && (
+                <p className="text-[10.5px] text-rose-300 mt-1 font-medium">
+                  Last error: {cloud.lastError}
+                </p>
+              )}
             </div>
             <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 shrink-0">
               <button

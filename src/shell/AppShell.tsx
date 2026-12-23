@@ -535,15 +535,19 @@ export const AppShell: React.FC<AppShellProps> = ({
               type="button"
               data-tour="refresh-sync"
               disabled={refreshing || cloud.syncing || syncState === 'syncing'}
-              onClick={onRefreshSync}
+              onClick={cloud.user && !cloud.unlocked ? onOpenSync : onRefreshSync}
               title={
-                cloud.user && cloud.unlocked
+                cloud.user && !cloud.unlocked
+                  ? 'Unlock Orbit Cloud Sync (enter Sync Passphrase to sync across Web & Desktop)'
+                  : cloud.user && cloud.unlocked
                   ? `Refresh & Sync Now from Orbit Cloud${cloud.lastSyncedAt ? ` (Last: ${new Date(cloud.lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})` : ''}`
                   : 'Refresh & Sync Now'
               }
               aria-label="Refresh and sync now"
               className={`rounded-xl flex items-center border transition cursor-pointer disabled:opacity-60 ${
-                cloud.user && cloud.unlocked && cloud.lastError
+                cloud.user && !cloud.unlocked
+                  ? 'border-amber-500/45 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
+                  : cloud.user && cloud.unlocked && cloud.lastError
                   ? 'border-rose-500/40 bg-rose-500/12 text-rose-300 hover:bg-rose-500/20'
                   : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
               } ${
@@ -557,7 +561,11 @@ export const AppShell: React.FC<AppShellProps> = ({
               />
               {isSidebarOpen && (
                 <span className="truncate flex-1 text-left">
-                  {refreshing || cloud.syncing || syncState === 'syncing' ? 'Refreshing...' : 'Refresh & Sync'}
+                  {cloud.user && !cloud.unlocked
+                    ? 'Unlock Sync'
+                    : refreshing || cloud.syncing || syncState === 'syncing'
+                    ? 'Refreshing...'
+                    : 'Refresh & Sync'}
                 </span>
               )}
               {isSidebarOpen && cloud.user && cloud.unlocked && (

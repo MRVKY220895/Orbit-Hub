@@ -5,6 +5,7 @@ import {
   initializeFirestore,
   persistentLocalCache,
   persistentMultipleTabManager,
+  persistentSingleTabManager,
   getFirestore,
   connectFirestoreEmulator,
   type Firestore,
@@ -153,10 +154,15 @@ export function getFirebaseInstances(): FirebaseInstances {
   if (useEmulator) {
     db = getFirestore(app);
   } else {
+    const isElectron = typeof window !== 'undefined' && Boolean(window.orbitDesktop?.isElectron);
     try {
       db = initializeFirestore(app, {
+        // Electron file:// origins frequently stall WebChannel streams; auto-detect long-polling fixes Desktop real-time sync.
+        experimentalAutoDetectLongPolling: isElectron,
         localCache: persistentLocalCache({
-          tabManager: persistentMultipleTabManager(),
+          tabManager: isElectron
+            ? persistentSingleTabManager({ forceOwnership: true })
+            : persistentMultipleTabManager(),
         }),
       });
     } catch {
