@@ -954,6 +954,7 @@ export async function refreshCloudSyncNow(options?: { force?: boolean; minInterv
   status: 'synced' | 'locked' | 'signed_out' | 'offline' | 'error' | 'throttled';
   changed: boolean;
 }> {
+  if (!isFirebaseConfigured()) return { status: 'signed_out', changed: false };
   if (!navigator.onLine) return { status: 'offline', changed: false };
   const { auth } = getFirebaseInstances();
   const user = auth.currentUser;
