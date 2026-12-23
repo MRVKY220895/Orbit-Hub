@@ -531,6 +531,38 @@ export async function restoreCompleteOrbitSnapshot(
         const curActive = (await db.get('settings', 'activeProfileId')) as string | undefined;
         const curProfiles = (await db.get('settings', 'userProfiles')) as UserProfile[] | undefined;
         if (curActive && Array.isArray(curProfiles) && curProfiles.some((p) => p.id === curActive)) {
+          // If the active local profile has zero real user records (e.g. fresh onboarding shell before Cloud sign-in)
+          // and the incoming cloud activeProfileId has real user records, switch cleanly to the cloud profile!
+          const incomingActive = typeof v === 'string' ? v : '';
+          if (incomingActive && incomingActive !== curActive) {
+            const hasRealRecords = (payload: unknown): boolean => {
+              const p = payload as Record<string, unknown> | null | undefined;
+              if (!p || typeof p !== 'object') return false;
+              const keys = [
+                'transactions', 'accounts', 'tasks', 'habits', 'events', 'reminders',
+                'trips', 'homeStaff', 'subscriptions', 'groceryItems', 'groceryMasterItems',
+                'recipes', 'mealPlanEntries', 'watchlist', 'journalEntries', 'goals',
+                'notePages', 'reusableChecklists', 'wishlistItems', 'focusSessions',
+              ];
+              return (
+                keys.some((key) => Array.isArray(p[key]) && (p[key] as unknown[]).length > 0) ||
+                Boolean(p.encryptedVault && typeof p.encryptedVault === 'object')
+              );
+            };
+            const curPrefix = `${curActive}::`;
+            const incomingPrefix = `${incomingActive}::`;
+            const allLocalRows = await db.getAll('microApps');
+            const curHasData = allLocalRows.some(
+              (r) => r.appId.startsWith(curPrefix) && hasRealRecords(r.payload)
+            );
+            const incomingHasData = allLocalRows.some(
+              (r) => r.appId.startsWith(incomingPrefix) && hasRealRecords(r.payload)
+            );
+            if (!curHasData && incomingHasData) {
+              await db.put('settings', incomingActive, 'activeProfileId');
+              cacheSetSetting('activeProfileId', incomingActive);
+            }
+          }
           continue;
         }
       }
