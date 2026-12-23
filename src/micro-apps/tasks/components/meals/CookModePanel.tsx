@@ -214,7 +214,7 @@ export const CookModePanel: React.FC<CookModePanelProps> = ({
       onNotify('Voice readout not supported on this device');
       return;
     }
-    speakOrbisText(`Step ${stepIdx + 1}. ${currentStep.text}`);
+    speakOrbisText(`Step ${stepIdx + 1}. ${currentStep.title ? `${currentStep.title}. ` : ''}${currentStep.text}`);
   };
 
   const doneCount = Object.values(checkedIngs).filter(Boolean).length;
@@ -258,9 +258,16 @@ export const CookModePanel: React.FC<CookModePanelProps> = ({
           />
         </div>
 
-        <p className="text-base sm:text-xl font-semibold text-white leading-relaxed">
-          {currentStep.text}
-        </p>
+        <div className="space-y-1.5">
+          {currentStep.title && (
+            <div className="text-sm sm:text-base font-extrabold text-emerald-300">
+              {currentStep.title}
+            </div>
+          )}
+          <p className="text-base sm:text-xl font-semibold text-white leading-relaxed">
+            {currentStep.text}
+          </p>
+        </div>
 
         {/* Per-Step Animated Circular Countdown Timer */}
         <div
@@ -420,34 +427,60 @@ export const CookModePanel: React.FC<CookModePanelProps> = ({
               </button>
             ))}
           </div>
-          <div className="space-y-1.5 max-h-72 overflow-y-auto">
-            {recipe.ingredients.map((ing, idx) => {
-              const checked = Boolean(checkedIngs[idx]);
-              return (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => setCheckedIngs((p) => ({ ...p, [idx]: !p[idx] }))}
-                  className={`w-full text-left px-2.5 py-2 rounded-xl border flex items-center justify-between gap-2 cursor-pointer transition ${
-                    checked
-                      ? 'bg-emerald-500/10 border-emerald-500/25 text-slate-400 line-through'
-                      : 'bg-orbit-bg border-white/6 text-white'
-                  }`}
-                >
-                  <span className="inline-flex items-center gap-2 min-w-0">
-                    {checked ? (
-                      <CheckSquare className="w-4 h-4 text-emerald-400 shrink-0" />
-                    ) : (
-                      <Square className="w-4 h-4 text-slate-500 shrink-0" />
-                    )}
-                    <span className="truncate">{ing.name}</span>
-                  </span>
-                  <span className="font-mono-num text-[11px] text-slate-300 shrink-0">
-                    {fmtScaledQty(ing, scale)}
-                  </span>
-                </button>
-              );
-            })}
+          <div className="space-y-2 max-h-72 overflow-y-auto">
+            {(() => {
+              const grouped = new Map<string, Array<{ ing: (typeof recipe.ingredients)[number]; idx: number }>>();
+              recipe.ingredients.forEach((ing, idx) => {
+                const phase = ing.group?.trim() || '__default__';
+                const arr = grouped.get(phase) || [];
+                arr.push({ ing, idx });
+                grouped.set(phase, arr);
+              });
+              const showHeaders = grouped.size > 1 || !grouped.has('__default__');
+              return Array.from(grouped.entries()).map(([phase, list]) => (
+                <div key={phase} className="space-y-1.5">
+                  {showHeaders && (
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300 px-0.5">
+                      {phase === '__default__' ? 'Other Ingredients' : phase}
+                    </div>
+                  )}
+                  {list.map(({ ing, idx }) => {
+                    const checked = Boolean(checkedIngs[idx]);
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setCheckedIngs((p) => ({ ...p, [idx]: !p[idx] }))}
+                        className={`w-full text-left px-2.5 py-2 rounded-xl border flex items-start justify-between gap-2 cursor-pointer transition ${
+                          checked
+                            ? 'bg-emerald-500/10 border-emerald-500/25 text-slate-400 line-through'
+                            : 'bg-orbit-bg border-white/6 text-white'
+                        }`}
+                      >
+                        <span className="inline-flex items-start gap-2 min-w-0">
+                          {checked ? (
+                            <CheckSquare className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                          ) : (
+                            <Square className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
+                          )}
+                          <span className="min-w-0">
+                            <strong className="font-semibold">{ing.name}</strong>
+                            {ing.note && (
+                              <span className="block italic text-[10px] text-slate-400">
+                                {ing.note}
+                              </span>
+                            )}
+                          </span>
+                        </span>
+                        <span className="font-mono-num text-[11px] text-slate-300 shrink-0">
+                          {fmtScaledQty(ing, scale)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ));
+            })()}
           </div>
         </>
       )}

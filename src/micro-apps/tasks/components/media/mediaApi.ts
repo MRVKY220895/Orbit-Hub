@@ -7,11 +7,18 @@ const TMDB_POSTER_BASE = 'https://image.tmdb.org/t/p/w500';
 const TMDB_BACKDROP_BASE = 'https://image.tmdb.org/t/p/w780';
 const OL_COVER_BASE = 'https://covers.openlibrary.org/b/id/';
 
-const BIGBOOK_KEY_STORAGE = 'orbit_bigbook_api_key';
-const TMDB_KEY_STORAGE = 'orbit_tmdb_api_key';
 const BIGBOOK_CACHE_PREFIX = 'orbit_bigbook_cache_';
 const BIGBOOK_QUOTA_STORAGE = 'orbit_bigbook_quota_left';
+const BIGBOOK_QUOTA_DATE_STORAGE = 'orbit_bigbook_quota_date';
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
+export const BIGBOOK_UNAVAILABLE_MSG =
+  'Big Book API is currently unavailable (daily quota exceeded). Please try again tomorrow or use Open Library.';
+
+function todayDateKey(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 
 export interface MediaSearchHit {
   uid: string;
@@ -30,22 +37,10 @@ export interface MediaSearchHit {
   link?: string;
 }
 
-export function getSavedBigBookKey(): string {
-  try {
-    return (localStorage.getItem(BIGBOOK_KEY_STORAGE) || ENV_BIG_BOOK_KEY || '').trim();
-  } catch {
-    return ENV_BIG_BOOK_KEY;
-  }
-}
+const TMDB_KEY_STORAGE = 'orbit_tmdb_api_key';
 
-export function saveBigBookKey(key: string): void {
-  try {
-    const clean = key.trim();
-    if (clean) localStorage.setItem(BIGBOOK_KEY_STORAGE, clean);
-    else localStorage.removeItem(BIGBOOK_KEY_STORAGE);
-  } catch {
-    // Ignore storage quota errors
-  }
+export function hasBigBookKey(): boolean {
+  return Boolean(ENV_BIG_BOOK_KEY);
 }
 
 export function getSavedTmdbKey(): string {
@@ -72,9 +67,28 @@ export function saveTmdbKey(key: string): void {
 
 export function getBigBookQuotaLeft(): string {
   try {
+    const savedDate = localStorage.getItem(BIGBOOK_QUOTA_DATE_STORAGE);
+    if (savedDate !== todayDateKey()) {
+      localStorage.removeItem(BIGBOOK_QUOTA_STORAGE);
+      return '';
+    }
     return localStorage.getItem(BIGBOOK_QUOTA_STORAGE) || '';
   } catch {
     return '';
+  }
+}
+
+export function isBigBookQuotaExhausted(): boolean {
+  const q = getBigBookQuotaLeft();
+  return q !== '' && Number(q) <= 0;
+}
+
+function recordBigBookQuota(quotaVal: string): void {
+  try {
+    localStorage.setItem(BIGBOOK_QUOTA_DATE_STORAGE, todayDateKey());
+    localStorage.setItem(BIGBOOK_QUOTA_STORAGE, quotaVal);
+  } catch {
+    // ignore
   }
 }
 
@@ -134,12 +148,11 @@ interface BigBookEntry {
   authors?: Array<{ name?: string }>;
 }
 
-export async function searchBigBookApi(query: string, keyOverride?: string): Promise<MediaSearchHit[]> {
+export async function searchBigBookApi(query: string): Promise<MediaSearchHit[]> {
   const q = query.trim();
   if (q.length < 2) return [];
-  const apiKey = (keyOverride ?? getSavedBigBookKey()).trim();
-  if (!apiKey) {
-    throw new Error('Enter your 32-char Big Book API key to search.');
+  if (!ENV_BIG_BOOK_KEY) {
+    throw new Error('Big Book API is currently unavailable.');
   }
 
   const cacheKey = `${BIGBOOK_CACHE_PREFIX}${q.toLowerCase()}`;
@@ -155,23 +168,25 @@ export async function searchBigBookApi(query: string, keyOverride?: string): Pro
     // Proceed to network fetch
   }
 
+  if (isBigBookQuotaExhausted()) {
+    throw new Error(BIGBOOK_UNAVAILABLE_MSG);
+  }
+
   const res = await fetch(
     `https://api.bigbookapi.com/search-books?query=${encodeURIComponent(q)}&number=8`,
-    { headers: { 'x-api-key': apiKey } }
+    { headers: { 'x-api-key': ENV_BIG_BOOK_KEY } }
   );
   const quota = res.headers.get('X-API-Quota-Left');
-  if (quota) {
-    try {
-      localStorage.setItem(BIGBOOK_QUOTA_STORAGE, quota);
-    } catch {
-      // ignore
-    }
+  if (quota) recordBigBookQuota(quota);
+  if (res.status === 402 || res.status === 429) {
+    recordBigBookQuota('0');
+    throw new Error(BIGBOOK_UNAVAILABLE_MSG);
   }
   if (!res.ok) {
     throw new Error(
       res.status === 401
-        ? 'Big Book API key rejected (HTTP 401). Check your 32-char key.'
-        : `Big Book API returned HTTP ${res.status}`
+        ? 'Big Book API is currently unavailable.'
+        : `Big Book API is currently unavailable (HTTP ${res.status}).`
     );
   }
   const data = (await res.json()) as { books?: Array<BigBookEntry | BigBookEntry[]> };

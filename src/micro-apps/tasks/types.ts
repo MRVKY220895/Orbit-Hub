@@ -270,10 +270,15 @@ export interface RecipeIngredient {
   qtyUnit?: RecipeQtyUnit;
   /** False for "to taste", "as needed", etc., so serving scalers keep them intact */
   scalable?: boolean;
+  /** Cooking phase heading (e.g., "For Boiling the Chickpeas", "For Tempering") */
   group?: string;
+  /** Inline substitute, optional tag, or prep note */
+  note?: string;
 }
 
 export interface RecipeStepItem {
+  /** Short bold 2–4 word action header (e.g., "Pressure-cook the chickpeas") */
+  title?: string;
   text: string;
   timerMins?: number;
 }
@@ -306,6 +311,8 @@ export interface RecipeItem {
   rating?: number;
   tags?: string[];
   cuisine?: string;
+  summary?: string;
+  servingNote?: string;
   sourcePlatform?: RecipeSourcePlatform;
   creatorHandle?: string;
   myTweaks?: string;

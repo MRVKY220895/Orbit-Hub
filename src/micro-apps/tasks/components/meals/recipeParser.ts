@@ -9,6 +9,8 @@ import { extractTimerMins, parseIngredientQtyToken } from './mealMeta';
 
 export interface ParsedRecipeDraft {
   name: string;
+  summary?: string;
+  servingNote?: string;
   mealType: RecipeItem['mealType'];
   diet: RecipeItem['diet'];
   cuisine: string;
@@ -22,6 +24,131 @@ export interface ParsedRecipeDraft {
   stepItems: RecipeStepItem[];
   vibeQtyCount: number;
   hasPrepAhead: boolean;
+}
+
+export const RECIPE_EXTRACTOR_SYSTEM_INSTRUCTION = `You are an expert culinary extractor. Your job is to convert raw video transcripts or text into a crystal-clear, cook-ready recipe.
+
+Follow these strict rules:
+1. Language & Translation: Output the entire recipe in clear, natural English. If the source mentions regional/local ingredient names (e.g., Tamil, Hindi), keep the English name first with the local name in parentheses, e.g., "Stone flower (Kalpasi)" or "Fennel seeds (Sombu)".
+2. Exactness & No Hallucination: Extract every ingredient, quantity, cook time, and whistle/flame cue mentioned in the source. If a quantity isn't specified, write "to taste" or "as needed". Never invent ingredients.
+3. Group Ingredients by Cooking Phase: Do NOT output one flat ingredient list. Group them logically based on how they are used (e.g., "For Boiling / Prep", "For the Ground Paste / Marinade", "For the Gravy / Tempering").
+4. Ingredient Names & Inline Notes: Put the clean ingredient name in "name", the exact quantity in "quantity", and any substitute, optional tag, or prep note in "note".
+5. Actionable, Numbered Steps: Write step-by-step instructions in chronological order. Give every step a concise 2–4 word action header in "title" (e.g., "Sauté the whole spices") and concise, punchy directions in "instruction" keeping critical cues (like 5 whistles, 6–8 minutes, 2–4 minutes, flame level) explicit. Set "timerMins" to an integer minute duration when a wait/cook time is mentioned, else 0.
+6. Practical Tips: Include any pro-tips, serving suggestions, or consistency notes mentioned in the source directly inside the relevant step or in "serving_note" / "summary".
+7. Zero Fluff: Omit channel intros, subscribe requests, ads, and conversational filler. Start immediately with the dish title and a 1-sentence summary.`;
+
+const RECIPE_RESPONSE_SCHEMA = {
+  type: 'OBJECT',
+  required: ['title', 'summary', 'ingredient_groups', 'steps'],
+  properties: {
+    title: { type: 'STRING' },
+    summary: { type: 'STRING' },
+    mealType: {
+      type: 'STRING',
+      enum: ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Festive', 'Drink / Dessert'],
+    },
+    diet: {
+      type: 'STRING',
+      enum: ['veg', 'non-veg', 'egg', 'vegan'],
+    },
+    cuisine: { type: 'STRING' },
+    prepMins: { type: 'INTEGER' },
+    cookMins: { type: 'INTEGER' },
+    servings: { type: 'INTEGER' },
+    creatorHandle: { type: 'STRING' },
+    ingredient_groups: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        required: ['phase', 'items'],
+        properties: {
+          phase: { type: 'STRING' },
+          items: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              required: ['name', 'quantity'],
+              properties: {
+                name: { type: 'STRING' },
+                quantity: { type: 'STRING' },
+                note: { type: 'STRING' },
+              },
+            },
+          },
+        },
+      },
+    },
+    steps: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        required: ['title', 'instruction'],
+        properties: {
+          title: { type: 'STRING' },
+          instruction: { type: 'STRING' },
+          timerMins: { type: 'INTEGER' },
+        },
+      },
+    },
+    serving_note: { type: 'STRING' },
+  },
+};
+
+interface GeminiStructuredRecipe {
+  title?: string;
+  name?: string;
+  summary?: string;
+  serving_note?: string;
+  mealType?: RecipeItem['mealType'];
+  diet?: RecipeItem['diet'];
+  cuisine?: string;
+  prepMins?: number;
+  cookMins?: number;
+  servings?: number;
+  creatorHandle?: string;
+  ingredient_groups?: Array<{
+    phase?: string;
+    items?: Array<{ name?: string; quantity?: string; note?: string }>;
+  }>;
+  ingredients?: Array<{
+    name?: string;
+    qty?: string;
+    qtyValue?: number;
+    qtyUnit?: RecipeIngredient['qtyUnit'];
+    scalable?: boolean;
+    group?: string;
+    note?: string;
+  }>;
+  steps?: Array<{ title?: string; instruction?: string; timerMins?: number }>;
+  stepItems?: Array<{ title?: string; text?: string; timerMins?: number }>;
+}
+
+const UNICODE_FRACTIONS: Record<string, string> = {
+  '½': '0.5',
+  '¼': '0.25',
+  '¾': '0.75',
+  '⅓': '0.33',
+  '⅔': '0.67',
+  '⅛': '0.125',
+};
+
+export function normalizeUnicodeFractions(raw: string): string {
+  let out = raw.trim();
+  // Convert mixed numbers like "1½" -> "1.5"
+  out = out.replace(/(\d)\s*([½¼¾⅓⅔⅛])/g, (_m, whole: string, frac: string) => {
+    const num = Number(whole) + Number(UNICODE_FRACTIONS[frac] || 0);
+    return String(Math.round(num * 100) / 100);
+  });
+  for (const [sym, dec] of Object.entries(UNICODE_FRACTIONS)) {
+    out = out.replaceAll(sym, dec);
+  }
+  return out;
+}
+
+export function isYouTubeUrl(url: string): boolean {
+  return /^https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)[\w-]+/i.test(
+    url.trim()
+  );
 }
 
 export function detectSourcePlatform(url: string): RecipeSourcePlatform {
@@ -231,17 +358,25 @@ export async function extractTextFromPdfFile(file: File): Promise<string> {
   return pages.filter(Boolean).join('\n\n');
 }
 
-function buildGeminiRecipePrompt(rawText: string): string {
-  return [
-    'Extract ONE clean structured recipe as STRICT JSON (no markdown fences) with these exact keys:',
-    '{"name":"","mealType":"Breakfast|Lunch|Dinner|Snack|Festive|Drink / Dessert","diet":"veg|non-veg|egg|vegan","cuisine":"","prepMins":10,"cookMins":20,"servings":2,"creatorHandle":"","ingredients":[{"name":"","qty":"","qtyValue":0,"qtyUnit":"","scalable":true}],"stepItems":[{"text":"","timerMins":0}]}',
-    'Rules: Keep objective step wording (do not copy blog life stories). For vague quantities like "to taste" or "as needed", set scalable=false and qty="to taste". Include timerMins per step when duration is mentioned.',
-    'INPUT:',
-    rawText.slice(0, 12000),
-  ].join('\n');
+function buildGeminiRecipePrompt(rawText: string, sourceUrl = ''): string {
+  const parts: string[] = [];
+  if (sourceUrl.trim()) {
+    parts.push(`Source URL: ${sourceUrl.trim()}`);
+  }
+  if (rawText.trim()) {
+    parts.push('Convert the following recipe transcript/text into the structured JSON schema:');
+    parts.push(rawText.slice(0, 14000));
+  } else if (isYouTubeUrl(sourceUrl)) {
+    parts.push(
+      'Watch/read this YouTube cooking video completely and extract the full, phase-grouped, cook-ready recipe into the structured JSON schema.'
+    );
+  } else {
+    parts.push('Transcribe this recipe image accurately into the structured JSON schema.');
+  }
+  return parts.join('\n');
 }
 
-async function callGeminiJson(parts: Array<Record<string, unknown>>): Promise<Partial<ParsedRecipeDraft>> {
+async function callGeminiJson(parts: Array<Record<string, unknown>>): Promise<GeminiStructuredRecipe> {
   const cfg = loadOrbisAiConfig();
   const apiKey = cfg.geminiApiKey.trim();
   if (!apiKey) {
@@ -254,8 +389,13 @@ async function callGeminiJson(parts: Array<Record<string, unknown>>): Promise<Pa
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
     body: JSON.stringify({
+      systemInstruction: { parts: [{ text: RECIPE_EXTRACTOR_SYSTEM_INSTRUCTION }] },
       contents: [{ role: 'user', parts }],
-      generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
+      generationConfig: {
+        responseMimeType: 'application/json',
+        responseSchema: RECIPE_RESPONSE_SCHEMA,
+        temperature: 0.1,
+      },
     }),
   });
   const data = (await res.json()) as {
@@ -264,44 +404,106 @@ async function callGeminiJson(parts: Array<Record<string, unknown>>): Promise<Pa
   };
   if (!res.ok) throw new Error(data.error?.message || `Gemini request failed (${res.status})`);
   const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-  return JSON.parse(text) as Partial<ParsedRecipeDraft>;
+  return JSON.parse(text) as GeminiStructuredRecipe;
 }
 
-function hydrateGeminiDraft(
-  parsed: Partial<ParsedRecipeDraft>,
+export function hydrateGeminiDraft(
+  parsed: GeminiStructuredRecipe,
   fallback: ParsedRecipeDraft
 ): ParsedRecipeDraft {
-  const ingredients: RecipeIngredient[] = Array.isArray(parsed.ingredients) && parsed.ingredients.length > 0
-    ? parsed.ingredients.map((i) => ({
-        name: String(i.name || '').trim(),
+  const ingredients: RecipeIngredient[] = [];
+  if (Array.isArray(parsed.ingredient_groups) && parsed.ingredient_groups.length > 0) {
+    for (const grp of parsed.ingredient_groups) {
+      const phase = String(grp.phase || '').trim() || undefined;
+      for (const item of grp.items || []) {
+        const name = String(item.name || '').trim();
+        if (!name) continue;
+        const qtyDisplay = String(item.quantity || '').trim();
+        const note = String(item.note || '').trim() || undefined;
+        const parsedQty = parseIngredientQtyToken(normalizeUnicodeFractions(qtyDisplay));
+        const isVibe = /\b(to\s*taste|as\s*needed|as\s*required|optional|pinch|handful)\b/i.test(qtyDisplay);
+        ingredients.push({
+          name,
+          qty: qtyDisplay,
+          qtyValue: !isVibe && parsedQty.scalable ? parsedQty.qtyValue : undefined,
+          qtyUnit: !isVibe && parsedQty.scalable ? parsedQty.qtyUnit : undefined,
+          scalable: !isVibe && parsedQty.scalable,
+          group: phase,
+          note,
+        });
+      }
+    }
+  } else if (Array.isArray(parsed.ingredients) && parsed.ingredients.length > 0) {
+    for (const i of parsed.ingredients) {
+      const name = String(i.name || '').trim();
+      if (!name) continue;
+      ingredients.push({
+        name,
         qty: String(i.qty || '').trim(),
         qtyValue: typeof i.qtyValue === 'number' && i.qtyValue > 0 ? i.qtyValue : undefined,
         qtyUnit: i.qtyUnit || undefined,
         scalable: i.scalable !== false,
-      })).filter((i) => i.name.length > 0)
-    : fallback.ingredients;
-  const stepItems: RecipeStepItem[] = Array.isArray(parsed.stepItems) && parsed.stepItems.length > 0
-    ? parsed.stepItems.map((s) => ({
-        text: String(s.text || '').trim(),
-        timerMins: typeof s.timerMins === 'number' && s.timerMins > 0 ? s.timerMins : extractTimerMins(String(s.text || '')),
-      })).filter((s) => s.text.length > 0)
-    : fallback.stepItems;
+        group: i.group ? String(i.group).trim() : undefined,
+        note: i.note ? String(i.note).trim() : undefined,
+      });
+    }
+  }
+
+  const finalIngredients = ingredients.length > 0 ? ingredients : fallback.ingredients;
+
+  let stepItems: RecipeStepItem[] = [];
+  if (Array.isArray(parsed.steps) && parsed.steps.length > 0) {
+    stepItems = parsed.steps
+      .map((s) => {
+        const text = String(s.instruction || '').trim();
+        const title = String(s.title || '').trim() || undefined;
+        return {
+          title,
+          text,
+          timerMins:
+            typeof s.timerMins === 'number' && s.timerMins > 0
+              ? s.timerMins
+              : extractTimerMins(text),
+        };
+      })
+      .filter((s) => s.text.length > 0);
+  } else if (Array.isArray(parsed.stepItems) && parsed.stepItems.length > 0) {
+    stepItems = parsed.stepItems
+      .map((s) => {
+        const text = String(s.text || '').trim();
+        return {
+          title: s.title ? String(s.title).trim() : undefined,
+          text,
+          timerMins:
+            typeof s.timerMins === 'number' && s.timerMins > 0
+              ? s.timerMins
+              : extractTimerMins(text),
+        };
+      })
+      .filter((s) => s.text.length > 0);
+  }
+  const finalSteps = stepItems.length > 0 ? stepItems : fallback.stepItems;
+
+  const combinedText = `${parsed.title || ''} ${parsed.summary || ''} ${finalSteps.map((s) => s.text).join(' ')}`;
+  const detectedTotalCook = finalSteps.reduce((sum, s) => sum + (s.timerMins || 0), 0);
 
   return {
-    name: String(parsed.name || fallback.name).trim(),
-    mealType: parsed.mealType || fallback.mealType,
-    diet: parsed.diet || fallback.diet,
+    name: String(parsed.title || parsed.name || fallback.name).trim(),
+    summary: parsed.summary ? String(parsed.summary).trim() : undefined,
+    servingNote: parsed.serving_note ? String(parsed.serving_note).trim() : undefined,
+    mealType: parsed.mealType || detectMealType(combinedText) || fallback.mealType,
+    diet: parsed.diet || detectDiet(combinedText) || fallback.diet,
     cuisine: String(parsed.cuisine || fallback.cuisine).trim(),
     prepMins: Number(parsed.prepMins) || fallback.prepMins,
-    cookMins: Number(parsed.cookMins) || fallback.cookMins,
+    cookMins: Number(parsed.cookMins) || Math.max(fallback.cookMins, detectedTotalCook || 0),
     servings: Math.max(1, Number(parsed.servings) || fallback.servings),
     sourcePlatform: fallback.sourcePlatform,
     creatorHandle: String(parsed.creatorHandle || fallback.creatorHandle).trim(),
     link: fallback.link,
-    ingredients,
-    stepItems,
-    vibeQtyCount: ingredients.filter((i) => i.scalable === false && i.qty.trim()).length,
-    hasPrepAhead: /\b(overnight|soak|marinat|ferment)\b/i.test(stepItems.map((s) => s.text).join(' ')),
+    ingredients: finalIngredients,
+    stepItems: finalSteps,
+    vibeQtyCount: finalIngredients.filter((i) => i.scalable === false && i.qty.trim()).length,
+    hasPrepAhead: /\b(overnight|soak|marinat|ferment)\b/i.test(combinedText),
   };
 }
 
@@ -309,8 +511,30 @@ export async function cleanRecipeWithGemini(
   rawText: string,
   sourceUrl = ''
 ): Promise<ParsedRecipeDraft> {
-  const fallback = parseRecipeTextLocally(rawText, sourceUrl);
-  const parsed = await callGeminiJson([{ text: buildGeminiRecipePrompt(rawText) }]);
+  const cleanUrl = sourceUrl.trim() || rawText.match(/https?:\/\/[^\s]+/i)?.[0] || '';
+  const fallback = parseRecipeTextLocally(rawText, cleanUrl);
+  const promptText = buildGeminiRecipePrompt(rawText, cleanUrl);
+
+  // When a public YouTube URL is pasted, pass it natively to Gemini as fileData!
+  if (isYouTubeUrl(cleanUrl)) {
+    try {
+      const parsed = await callGeminiJson([
+        { fileData: { fileUri: cleanUrl, mimeType: 'video/mp4' } },
+        { text: promptText },
+      ]);
+      return hydrateGeminiDraft(parsed, fallback);
+    } catch (ytErr) {
+      if (!rawText.trim()) {
+        throw ytErr;
+      }
+      // Graceful fallback to pasted transcript/caption if YouTube URI is blocked/private
+    }
+  }
+
+  if (!rawText.trim()) {
+    throw new Error('Paste a caption/transcript or a public YouTube video URL.');
+  }
+  const parsed = await callGeminiJson([{ text: promptText }]);
   return hydrateGeminiDraft(parsed, fallback);
 }
 
@@ -323,7 +547,7 @@ export async function extractRecipeFromImageWithGemini(
   const fallback = parseRecipeTextLocally('', sourceUrl);
   fallback.sourcePlatform = 'photo';
   const parsed = await callGeminiJson([
-    { text: buildGeminiRecipePrompt('Transcribe this handwritten/printed recipe card or cooking screenshot accurately.') },
+    { text: buildGeminiRecipePrompt('', sourceUrl) },
     { inlineData: { mimeType: match[1], data: match[2] } },
   ]);
   return hydrateGeminiDraft(parsed, fallback);

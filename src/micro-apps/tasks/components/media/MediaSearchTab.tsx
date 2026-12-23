@@ -3,12 +3,12 @@ import { Loader2, Search, Upload } from 'lucide-react';
 import { compressImageFileToDataUrl } from '../../../../core/imageCompress';
 import type { WatchlistItem } from '../../types';
 import {
+  BIGBOOK_UNAVAILABLE_MSG,
   fetchTmdbRuntimeHours,
   getBigBookQuotaLeft,
-  getSavedBigBookKey,
   getSavedTmdbKey,
   hasEnvTmdbKey,
-  saveBigBookKey,
+  isBigBookQuotaExhausted,
   saveTmdbKey,
   searchBigBookApi,
   searchOpenLibrary,
@@ -33,7 +33,6 @@ export const MediaSearchTab: React.FC<MediaSearchTabProps> = ({
   const [source, setSource] = useState<SearchSource>('openlibrary');
   const [query, setQuery] = useState('');
   const [lang, setLang] = useState('');
-  const [bigBookKey, setBigBookKey] = useState(() => getSavedBigBookKey());
   const [tmdbKey, setTmdbKey] = useState(() => (hasEnvTmdbKey() ? '' : getSavedTmdbKey()));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -63,8 +62,7 @@ export const MediaSearchTab: React.FC<MediaSearchTabProps> = ({
         setResults(hits);
         if (hits.length === 0) setError('No results found. Try Manual Add for indie/regional editions.');
       } else if (source === 'bigbook') {
-        saveBigBookKey(bigBookKey);
-        const hits = await searchBigBookApi(q, bigBookKey);
+        const hits = await searchBigBookApi(q);
         setResults(hits);
       } else if (source === 'tmdb') {
         if (!hasEnvTmdbKey() && tmdbKey.trim()) saveTmdbKey(tmdbKey);
@@ -181,6 +179,7 @@ export const MediaSearchTab: React.FC<MediaSearchTabProps> = ({
   };
 
   const quotaLeft = source === 'bigbook' ? getBigBookQuotaLeft() : '';
+  const quotaExceeded = source === 'bigbook' && isBigBookQuotaExhausted();
 
   return (
     <div className="p-4 sm:p-5 rounded-2xl bg-orbit-card border border-white/10 space-y-4">
@@ -252,35 +251,36 @@ export const MediaSearchTab: React.FC<MediaSearchTabProps> = ({
       {source === 'bigbook' && (
         <div className="space-y-2">
           <div className="flex flex-wrap gap-2">
-            <input
-              type="password"
-              value={bigBookKey}
-              onChange={(e) => setBigBookKey(e.target.value)}
-              placeholder="Big Book API key (32 chars)"
-              className="flex-1 min-w-[160px] px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
-            />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && void handleRunSearch()}
-              placeholder="Search English books..."
-              className="flex-1 min-w-[180px] px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
-            />
+            <div className="relative flex-1 min-w-[180px]">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={query}
+                disabled={quotaExceeded}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && !quotaExceeded && void handleRunSearch()}
+                placeholder="Search English books..."
+                className="w-full pl-9 pr-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white disabled:opacity-50"
+              />
+            </div>
             <button
               type="button"
-              disabled={loading}
+              disabled={loading || quotaExceeded}
               onClick={() => void handleRunSearch()}
               className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
             >
               {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />} Search
             </button>
           </div>
-          {quotaLeft && (
+          {quotaExceeded ? (
+            <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/35 text-xs text-amber-300 font-medium">
+              {BIGBOOK_UNAVAILABLE_MSG}
+            </div>
+          ) : quotaLeft ? (
             <div className="text-[10.5px] text-slate-400 font-mono-num">
               Quota remaining today: {quotaLeft} · Book data by Big Book API
             </div>
-          )}
+          ) : null}
         </div>
       )}
 

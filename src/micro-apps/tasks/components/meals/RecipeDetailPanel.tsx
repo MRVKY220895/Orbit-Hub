@@ -16,6 +16,21 @@ interface RecipeDetailPanelProps {
   onMissingToGrocery?: (recipe: RecipeItem) => void;
 }
 
+function renderHighlightedStep(text: string): React.ReactNode {
+  // Bold critical cooking cues (whistles, minute ranges, flame cues) without HTML injection
+  const cueRegex = /(\b\d+\s*(?:[-–]\s*\d+\s*)?(?:whistles?|mins?|minutes?|secs?|seconds?|hrs?|hours?)\b|\b(?:low|medium|high|simmer)(?:\s+to\s+(?:low|medium|high))?\s+(?:flame|heat)\b)/gi;
+  const parts = text.split(cueRegex);
+  return parts.map((part, i) =>
+    i % 2 === 1 ? (
+      <strong key={i} className="text-amber-300 font-bold">
+        {part}
+      </strong>
+    ) : (
+      <React.Fragment key={i}>{part}</React.Fragment>
+    )
+  );
+}
+
 export const RecipeDetailPanel: React.FC<RecipeDetailPanelProps> = ({
   recipe,
   groceryItems,
@@ -47,6 +62,9 @@ export const RecipeDetailPanel: React.FC<RecipeDetailPanelProps> = ({
               {recipe.mealType}
             </span>
           </div>
+          {recipe.summary && (
+            <p className="text-xs text-slate-300 leading-relaxed pt-0.5">{recipe.summary}</p>
+          )}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-400 font-mono-num">
             <span>Prep {recipe.prepMins || 0}m</span>
             <span>·</span>
@@ -161,29 +179,55 @@ export const RecipeDetailPanel: React.FC<RecipeDetailPanelProps> = ({
           </div>
           {recipe.ingredients.length === 0 ? (
             <p className="text-slate-500 py-2">No ingredients added yet — click Edit All.</p>
-          ) : (
-            <div className="space-y-1.5">
-              {recipe.ingredients.map((ing, idx) => {
-                const pantryHit = findMatchingPantryItem(ing.name, groceryItems);
-                const inStock = pantryHit?.stockStatus === 'in_pantry';
-                return (
-                  <div
-                    key={`${ing.name}_${idx}`}
-                    className="px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/6 flex items-center justify-between gap-2"
-                  >
-                    <span className="text-slate-200 truncate">{ing.name}</span>
-                    <span
-                      className={`font-mono-num text-[11px] shrink-0 ${
-                        inStock ? 'text-emerald-400' : 'text-amber-300'
-                      }`}
-                    >
-                      {fmtScaledQty(ing, scale)}
-                    </span>
+          ) : (() => {
+            const grouped = new Map<string, typeof recipe.ingredients>();
+            for (const ing of recipe.ingredients) {
+              const phase = ing.group?.trim() || '__default__';
+              const list = grouped.get(phase) || [];
+              list.push(ing);
+              grouped.set(phase, list);
+            }
+            const showHeaders = grouped.size > 1 || !grouped.has('__default__');
+            return (
+              <div className="space-y-3">
+                {Array.from(grouped.entries()).map(([phase, list]) => (
+                  <div key={phase} className="space-y-1.5">
+                    {showHeaders && (
+                      <div className="text-[10.5px] font-bold uppercase tracking-wider text-emerald-300 pt-0.5">
+                        {phase === '__default__' ? 'Other Ingredients' : phase}
+                      </div>
+                    )}
+                    {list.map((ing, idx) => {
+                      const pantryHit = findMatchingPantryItem(ing.name, groceryItems);
+                      const inStock = pantryHit?.stockStatus === 'in_pantry';
+                      return (
+                        <div
+                          key={`${phase}_${ing.name}_${idx}`}
+                          className="px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/6 flex items-start justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <strong className="text-white font-semibold">{ing.name}</strong>
+                            {ing.note && (
+                              <span className="ml-1 italic text-slate-400 text-[10.5px]">
+                                ({ing.note})
+                              </span>
+                            )}
+                          </div>
+                          <span
+                            className={`font-mono-num text-[11px] shrink-0 ${
+                              inStock ? 'text-emerald-400' : 'text-amber-300'
+                            }`}
+                          >
+                            {fmtScaledQty(ing, scale)}
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
-                );
-              })}
-            </div>
-          )}
+                ))}
+              </div>
+            );
+          })()}
           {onMissingToGrocery && match.missingNames.length > 0 && (
             <button
               type="button"
@@ -221,7 +265,10 @@ export const RecipeDetailPanel: React.FC<RecipeDetailPanelProps> = ({
                   className="flex gap-2.5 p-2.5 rounded-xl bg-orbit-bg border border-white/6 leading-relaxed"
                 >
                   <span className="font-mono-num font-bold text-slate-500 shrink-0">{idx + 1}.</span>
-                  <span className="flex-1 text-slate-200">{s.text}</span>
+                  <span className="flex-1 text-slate-200">
+                    {s.title && <strong className="text-white">{s.title}: </strong>}
+                    {renderHighlightedStep(s.text)}
+                  </span>
                   {s.timerMins ? (
                     <span className="font-mono-num text-[10.5px] text-amber-300 shrink-0">
                       {s.timerMins}m
@@ -230,6 +277,12 @@ export const RecipeDetailPanel: React.FC<RecipeDetailPanelProps> = ({
                 </li>
               ))}
             </ol>
+          )}
+
+          {recipe.servingNote && (
+            <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-200">
+              <strong className="text-emerald-300">Serving &amp; Consistency Tip:</strong> {recipe.servingNote}
+            </div>
           )}
 
           {recipe.myTweaks && (

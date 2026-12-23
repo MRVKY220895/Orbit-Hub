@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, BookOpen, Film, Search } from 'lucide-react';
+import { AlignCenter, AlignLeft, AlignRight, ArrowRight, BookOpen, Film, Search } from 'lucide-react';
 import type { WatchlistItem } from '../../types';
 import { MediaInspector } from './MediaInspector';
 import {
@@ -49,6 +49,29 @@ export const MediaCupboardView: React.FC<MediaCupboardViewProps> = ({
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState<MediaSortKey>('custom');
   const [displayMode, setDisplayMode] = useState<MediaDisplayMode>('cupboard');
+  const [shelfAlign, setShelfAlign] = useState<'left' | 'center' | 'right'>(() => {
+    try {
+      const saved = localStorage.getItem('orbit_cupboard_align');
+      if (saved === 'left' || saved === 'center' || saved === 'right') return saved;
+    } catch {
+      // ignore
+    }
+    return 'center';
+  });
+  const setAndSaveAlign = (next: 'left' | 'center' | 'right') => {
+    setShelfAlign(next);
+    try {
+      localStorage.setItem('orbit_cupboard_align', next);
+    } catch {
+      // ignore
+    }
+  };
+  const justifyCls =
+    shelfAlign === 'left'
+      ? '!justify-start'
+      : shelfAlign === 'right'
+      ? '!justify-end'
+      : '!justify-center';
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [dragKind, setDragKind] = useState<'book' | 'movie' | null>(null);
@@ -218,7 +241,7 @@ export const MediaCupboardView: React.FC<MediaCupboardViewProps> = ({
           chunkedMobRows.map((row, ri) => (
             <React.Fragment key={`${kind}_m_${ri}`}>
               <div className="media-cubby">
-                <div className={`media-cubby-row ${row.length === 3 ? 'is-mob-grid' : 'gap-2.5 pb-0'}`}>
+                <div className={`media-cubby-row ${row.length === 3 ? 'is-mob-grid' : `gap-2.5 pb-0 ${justifyCls}`}`}>
                   {row.map((item, idx) => {
                     const isSel = selectedId === item.id;
                     return (
@@ -268,7 +291,7 @@ export const MediaCupboardView: React.FC<MediaCupboardViewProps> = ({
           tiers.map((row, ri) => (
             <React.Fragment key={`${kind}_t_${ri}`}>
               <div className="media-cubby">
-                <div className={`media-cubby-row ${displayMode === 'covers' ? 'is-face-row' : ''}`}>
+                <div className={`media-cubby-row ${justifyCls} ${displayMode === 'covers' ? 'is-face-row' : ''}`}>
                   {row.map(({ item, metrics, isFace, width }, idx) => {
                     const isSel = selectedId === item.id;
                     const cap = itemSpineCap(item);
@@ -413,7 +436,7 @@ export const MediaCupboardView: React.FC<MediaCupboardViewProps> = ({
       {/* Right Column: Filters + Centered Cupboards */}
       <div className="min-w-0 space-y-4">
         {/* Desktop Filter Bar */}
-        <div className="hidden sm:grid grid-cols-[minmax(140px,1.4fr)_1fr_1fr_auto] gap-2 p-2.5 rounded-2xl bg-orbit-card border border-white/10 items-center">
+        <div className="hidden sm:grid grid-cols-[minmax(130px,1.4fr)_1fr_1fr_auto_auto] gap-2 p-2.5 rounded-2xl bg-orbit-card border border-white/10 items-center">
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
             <input
@@ -471,6 +494,32 @@ export const MediaCupboardView: React.FC<MediaCupboardViewProps> = ({
             >
               Covers
             </button>
+          </div>
+          <div
+            className="inline-flex p-0.5 rounded-xl bg-orbit-bg border border-white/10"
+            role="group"
+            aria-label="Shelf alignment"
+          >
+            {(
+              [
+                ['left', 'Arrange Left', AlignLeft],
+                ['center', 'Arrange Center', AlignCenter],
+                ['right', 'Arrange Right', AlignRight],
+              ] as const
+            ).map(([id, title, Icon]) => (
+              <button
+                key={id}
+                type="button"
+                title={title}
+                aria-label={title}
+                onClick={() => setAndSaveAlign(id)}
+                className={`p-1.5 rounded-lg cursor-pointer transition ${
+                  shelfAlign === id ? 'bg-emerald-500/20 text-emerald-300' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+              </button>
+            ))}
           </div>
         </div>
 
@@ -533,6 +582,29 @@ export const MediaCupboardView: React.FC<MediaCupboardViewProps> = ({
             >
               {bothAllFace ? '↺ Spine-In' : '↻ Face-Out'}
             </button>
+          </div>
+          <div className="flex items-center justify-between gap-2 px-1">
+            <span className="text-[11px] font-bold text-slate-400">Shelf Align</span>
+            <div className="inline-flex p-0.5 rounded-xl bg-orbit-card border border-white/10">
+              {(
+                [
+                  ['left', 'Left', AlignLeft],
+                  ['center', 'Center', AlignCenter],
+                  ['right', 'Right', AlignRight],
+                ] as const
+              ).map(([id, label, Icon]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setAndSaveAlign(id)}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                    shelfAlign === id ? 'bg-emerald-500/20 text-emerald-300' : 'text-slate-400'
+                  }`}
+                >
+                  <Icon className="w-3 h-3" /> {label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 

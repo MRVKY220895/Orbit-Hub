@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile + bottom-left Refresh & Sync button
-    await expect(page.getByText('v3.56.1')).toBeVisible();
+    await expect(page.getByText('v3.57.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
     const refreshBtn = page.getByRole('button', { name: 'Refresh and sync now' });
     await expect(refreshBtn).toBeVisible();
@@ -882,6 +882,10 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
 
     // Add a Book manually with Start Date, Complete Date & Initial Record
     await page.getByRole('button', { name: /Search & Add/i }).first().click();
+    // Big Book tab must NOT render any API key password input
+    await page.getByRole('button', { name: 'Big Book', exact: true }).click();
+    await expect(page.locator('input[type="password"]')).toHaveCount(0);
+    await expect(page.getByPlaceholder('Search English books...')).toBeVisible();
     await page.getByRole('button', { name: 'Manual', exact: true }).click();
     await page.getByPlaceholder('Title (any language)').fill('Ponniyin Selvan');
     await page.getByPlaceholder('Optional').fill('Kalki');
@@ -927,6 +931,14 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(page.getByText('Best Tamil classic read')).toBeVisible();
 
     await page.screenshot({ path: 'test-results/media-cupboard-dark-v3560.png' });
+
+    // Verify Shelf Alignment toggle (Left -> Center -> Right)
+    await page.getByRole('button', { name: 'Arrange Left' }).click();
+    await page.waitForTimeout(150);
+    const leftCls = await page.locator('.media-cubby-row').first().getAttribute('class');
+    expect(leftCls || '').toContain('!justify-start');
+    await page.screenshot({ path: 'test-results/media-cupboard-left-v3570.png' });
+    await page.getByRole('button', { name: 'Arrange Center' }).click();
 
     // Light mode check
     await page.evaluate(() => document.documentElement.classList.add('light'));

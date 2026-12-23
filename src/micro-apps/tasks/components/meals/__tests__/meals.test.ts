@@ -14,7 +14,12 @@ import {
   startOfWeekMonIso,
   totalMins,
 } from '../mealMeta';
-import { parseRecipeTextLocally } from '../recipeParser';
+import {
+  hydrateGeminiDraft,
+  isYouTubeUrl,
+  normalizeUnicodeFractions,
+  parseRecipeTextLocally,
+} from '../recipeParser';
 import { buildCookbookHtml } from '../recipePdfExport';
 import { buildIgCaption, buildWhatsAppRecipeText } from '../recipeShareSync';
 
@@ -259,5 +264,53 @@ describe('Meal Planner & Recipe Studio (v3.55.0)', () => {
       'https://orbit-hub-66a1c.web.app/recipe.html#s=abcd1234'
     );
     expect(buildWhatsAppRecipeText(recipe)).toContain('*Tom & <Jerry> Masala*');
+  });
+
+  it('hydrates phase-grouped Gemini JSON output with inline notes, bold step titles, Unicode fractions, and YouTube URLs', () => {
+    expect(isYouTubeUrl('https://www.youtube.com/watch?v=abc123XYZ')).toBe(true);
+    expect(isYouTubeUrl('https://youtube.com/shorts/xyz789')).toBe(true);
+    expect(isYouTubeUrl('https://youtu.be/def456')).toBe(true);
+    expect(isYouTubeUrl('https://www.instagram.com/reel/123')).toBe(false);
+
+    expect(normalizeUnicodeFractions('¾ cup')).toBe('0.75 cup');
+    expect(normalizeUnicodeFractions('1½ tbsp')).toBe('1.5 tbsp');
+
+    const fallback = parseRecipeTextLocally('', 'https://youtu.be/def456');
+    const draft = hydrateGeminiDraft(
+      {
+        title: 'Channa Masala (Kondakadalai Gravy)',
+        summary: 'South Indian-style chickpea gravy for rice or poori.',
+        ingredient_groups: [
+          {
+            phase: 'For Boiling the Chickpeas',
+            items: [
+              { name: 'Chickpeas (Kondakadalai)', quantity: '¾ cup', note: 'soaked overnight' },
+              { name: 'Salt', quantity: 'to taste', note: 'adjust after boiling' },
+            ],
+          },
+        ],
+        steps: [
+          {
+            title: 'Pressure-cook the chickpeas',
+            instruction: 'Cook with ½ tsp salt for 5 whistles until soft. Simmer 6–8 minutes.',
+            timerMins: 10,
+          },
+        ],
+        serving_note: 'Keep slightly looser if serving later.',
+      },
+      fallback
+    );
+
+    expect(draft.name).toBe('Channa Masala (Kondakadalai Gravy)');
+    expect(draft.summary).toContain('chickpea gravy');
+    expect(draft.servingNote).toContain('slightly looser');
+    expect(draft.ingredients[0].group).toBe('For Boiling the Chickpeas');
+    expect(draft.ingredients[0].note).toBe('soaked overnight');
+    expect(draft.ingredients[0].qty).toBe('¾ cup');
+    expect(draft.ingredients[0].qtyValue).toBe(0.75);
+    expect(draft.ingredients[0].scalable).toBe(true);
+    expect(draft.ingredients[1].scalable).toBe(false);
+    expect(draft.stepItems[0].title).toBe('Pressure-cook the chickpeas');
+    expect(draft.stepItems[0].timerMins).toBe(10);
   });
 });

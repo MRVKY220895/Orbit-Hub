@@ -112,6 +112,8 @@ export const RecipeImportModal: React.FC<RecipeImportModalProps> = ({
     const item: RecipeItem = {
       id: `rec_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
       name: draft.name.trim() || 'Untitled Recipe',
+      summary: draft.summary || undefined,
+      servingNote: draft.servingNote || undefined,
       mealType: draft.mealType,
       diet: draft.diet,
       cuisine: draft.cuisine || undefined,
@@ -120,7 +122,7 @@ export const RecipeImportModal: React.FC<RecipeImportModalProps> = ({
       servings: draft.servings,
       ingredients: draft.ingredients,
       stepItems: draft.stepItems,
-      steps: draft.stepItems.map((s) => s.text).join('\n'),
+      steps: draft.stepItems.map((s) => (s.title ? `${s.title}: ${s.text}` : s.text)).join('\n'),
       link: draft.link || undefined,
       sourcePlatform: draft.sourcePlatform,
       creatorHandle: draft.creatorHandle || undefined,
@@ -167,14 +169,14 @@ export const RecipeImportModal: React.FC<RecipeImportModalProps> = ({
           <input
             value={urlInput}
             onChange={(e) => setUrlInput(e.target.value)}
-            placeholder="Instagram Reel / YouTube Short / Blog URL"
+            placeholder="YouTube Video / Short URL (works directly with Gemini!) or Reel / Blog URL"
             className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-white"
           />
           <textarea
             rows={5}
             value={rawText}
             onChange={(e) => setRawText(e.target.value)}
-            placeholder={'Paste the Reel caption or transcript here (avoids Meta/Google scraping blocks):\n\nChettinad Pepper Chicken by @madras.kitchen\nIngredients:\nChicken - 500g\nShallots - 150g\nSalt - to taste\nSteps:\n1. Roast pepper & fennel 2 min.\n2. Simmer chicken 15 min.'}
+            placeholder={'Optional for YouTube URLs with Gemini — paste transcript/caption for Instagram Reels or local Parse Free:\n\nChettinad Pepper Chicken by @madras.kitchen\nIngredients:\nChicken - 500g\nShallots - 150g\nSalt - to taste\nSteps:\n1. Roast pepper & fennel 2 min.\n2. Simmer chicken 15 min.'}
             className="w-full p-3 rounded-xl bg-orbit-bg border border-white/10 text-slate-200"
           />
         </div>
@@ -277,6 +279,10 @@ export const RecipeImportModal: React.FC<RecipeImportModalProps> = ({
             </span>
           </div>
 
+          {draft.summary && (
+            <p className="text-[11px] text-slate-300 leading-relaxed">{draft.summary}</p>
+          )}
+
           {draft.creatorHandle && (
             <div className="text-[11px] text-slate-400">
               Credit saved: <strong className="text-slate-200">{draft.creatorHandle}</strong>
@@ -295,25 +301,56 @@ export const RecipeImportModal: React.FC<RecipeImportModalProps> = ({
             </div>
           )}
 
-          <div className="flex flex-wrap gap-1">
-            {draft.ingredients.slice(0, 10).map((i, idx) => (
-              <span
-                key={idx}
-                className={`px-2 py-0.5 rounded-lg border text-[10.5px] ${
-                  i.scalable === false && i.qty
-                    ? 'border-amber-500/35 text-amber-300 bg-amber-500/8'
-                    : 'border-white/8 text-slate-300 bg-orbit-card'
-                }`}
-              >
-                {i.name} {i.qty ? `(${i.qty})` : ''}
-              </span>
-            ))}
-          </div>
+          {/* Phase-Grouped Ingredient Preview */}
+          {(() => {
+            const grouped = new Map<string, typeof draft.ingredients>();
+            for (const i of draft.ingredients) {
+              const g = i.group || 'Ingredients';
+              const arr = grouped.get(g) || [];
+              arr.push(i);
+              grouped.set(g, arr);
+            }
+            return (
+              <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
+                {Array.from(grouped.entries()).map(([phase, list]) => (
+                  <div key={phase} className="space-y-1">
+                    {grouped.size > 1 || phase !== 'Ingredients' ? (
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                        {phase}
+                      </div>
+                    ) : null}
+                    <div className="flex flex-wrap gap-1">
+                      {list.map((i, idx) => (
+                        <span
+                          key={idx}
+                          className={`px-2 py-0.5 rounded-lg border text-[10.5px] ${
+                            i.scalable === false && i.qty
+                              ? 'border-amber-500/35 text-amber-300 bg-amber-500/8'
+                              : 'border-white/8 text-slate-300 bg-orbit-card'
+                          }`}
+                        >
+                          <strong className="text-white">{i.name}</strong>
+                          {i.qty ? `: ${i.qty}` : ''}
+                          {i.note ? <em className="text-slate-400"> ({i.note})</em> : null}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
 
           <div className="text-[11px] text-slate-400">
             {draft.stepItems.length} step{draft.stepItems.length === 1 ? '' : 's'} extracted ·{' '}
             {draft.stepItems.filter((s) => s.timerMins).length} step timer(s) auto-detected
           </div>
+
+          {draft.servingNote && (
+            <div className="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-200 text-[11px]">
+              <strong>Tip:</strong> {draft.servingNote}
+            </div>
+          )}
 
           {draft.hasPrepAhead && (
             <label className="flex items-center gap-2 pt-1 text-[11px] text-slate-200 cursor-pointer">
