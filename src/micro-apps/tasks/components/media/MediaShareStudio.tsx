@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
+import { buildOrbitDeepLink } from '../../../../core/socialShare';
+import { SocialShareBar } from '../../../../shell/SocialShareBar';
 import type { JournalEntry, WatchlistItem } from '../../types';
 import { getItemQuotes } from './MediaQuotesReview';
 import {
@@ -128,6 +130,7 @@ export const MediaShareStudio: React.FC<MediaShareStudioProps> = ({
     });
   }, [journalEntries, curMonth]);
 
+  const shelfShareUrl = buildOrbitDeepLink({ ref: 'shelf', app: 'tasks' });
   const buildCaption = () => {
     if (format === 'single' && activeItem) {
       return [
@@ -136,48 +139,46 @@ export const MediaShareStudio: React.FC<MediaShareStudioProps> = ({
         showQuote && activeQuote ? `“${activeQuote}”` : '',
         showReview && activeItem.review ? activeItem.review : '',
         showDate ? dateRangeLabel(activeItem) : '',
-        `${handle} · Orbit Hub`,
+        `${handle} · Track yours free on Orbit Hub: ${shelfShareUrl}`,
       ]
         .filter(Boolean)
         .join('\n');
     }
     if (format === 'shelfie') {
-      return `📚 My ${curMonth.slice(0, 4)} Shelfie — ${books.length} books & ${movies.length} movies/series.\n${handle} · Orbit Hub`;
+      return `📚 My ${curMonth.slice(0, 4)} Shelfie — ${books.length} books & ${movies.length} movies/series.\n${handle} · Orbit Hub: ${shelfShareUrl}`;
     }
     if (format === 'top4') {
-      return `🏆 My Top 4:\n${top4.map((t, i) => `${i + 1}. ${t.title}`).join('\n')}\n${handle} · Orbit Hub`;
+      return `🏆 My Top 4:\n${top4.map((t, i) => `${i + 1}. ${t.title}`).join('\n')}\n${handle} · Orbit Hub: ${shelfShareUrl}`;
     }
-    return `🔒 ${curMonth} Mood Pixel Recap (private text hidden).\n${handle} · Orbit Hub`;
+    return `🔒 ${curMonth} Mood Pixel Recap (private text hidden).\n${handle} · Orbit Hub: ${shelfShareUrl}`;
   };
 
-  const handleDownloadPng = async () => {
-    setDownloading(true);
-    try {
-      const W = 1080;
-      const H = ratio === '916' ? 1920 : ratio === '45' ? 1350 : 1080;
-      const canvas = document.createElement('canvas');
-      canvas.width = W;
-      canvas.height = H;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
+  const buildPosterCanvas = async (): Promise<HTMLCanvasElement | null> => {
+    const W = 1080;
+    const H = ratio === '916' ? 1920 : ratio === '45' ? 1350 : 1080;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
 
-      const grad = ctx.createLinearGradient(0, 0, W, H);
-      grad.addColorStop(0, theme.bgStops[0]);
-      grad.addColorStop(0.55, theme.bgStops[1]);
-      grad.addColorStop(1, theme.bgStops[2]);
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, W, H);
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, theme.bgStops[0]);
+    grad.addColorStop(0.55, theme.bgStops[1]);
+    grad.addColorStop(1, theme.bgStops[2]);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
 
-      ctx.strokeStyle = theme.borderColor;
-      ctx.lineWidth = 4;
-      ctx.strokeRect(48, 48, W - 96, H - 96);
+    ctx.strokeStyle = theme.borderColor;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(48, 48, W - 96, H - 96);
 
-      ctx.fillStyle = theme.mutedColor;
-      ctx.font = '800 28px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText(
-        format === 'single' && activeItem
-          ? isBookItem(activeItem)
+    ctx.fillStyle = theme.mutedColor;
+    ctx.font = '800 28px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(
+      format === 'single' && activeItem
+        ? isBookItem(activeItem)
             ? 'BOOK REVIEW'
             : 'MOVIE REVIEW'
           : format === 'shelfie'
@@ -258,12 +259,31 @@ export const MediaShareStudio: React.FC<MediaShareStudioProps> = ({
       ctx.textAlign = 'left';
       ctx.fillStyle = theme.mutedColor;
       ctx.font = '700 26px ui-monospace, monospace';
-      ctx.fillText(handle, 96, H - 96);
-      if (showDate && format === 'single' && activeItem) {
-        ctx.textAlign = 'right';
-        ctx.fillText(dateRangeLabel(activeItem), W - 96, H - 96);
-      }
+    ctx.fillText(handle, 96, H - 96);
+    if (showDate && format === 'single' && activeItem) {
+      ctx.textAlign = 'right';
+      ctx.fillText(dateRangeLabel(activeItem), W - 96, H - 96);
+    }
+    return canvas;
+  };
 
+  const renderPosterFile = async (): Promise<File | null> => {
+    try {
+      const canvas = await buildPosterCanvas();
+      if (!canvas) return null;
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (!blob) return null;
+      return new File([blob], `orbit-media-${format}-${themeId}.png`, { type: 'image/png' });
+    } catch {
+      return null;
+    }
+  };
+
+  const handleDownloadPng = async () => {
+    setDownloading(true);
+    try {
+      const canvas = await buildPosterCanvas();
+      if (!canvas) return;
       const url = canvas.toDataURL('image/png');
       const a = document.createElement('a');
       a.href = url;
@@ -528,38 +548,14 @@ export const MediaShareStudio: React.FC<MediaShareStudioProps> = ({
           {downloading ? 'Rendering...' : 'Download 1080px PNG'}
         </button>
 
-        <div className="grid grid-cols-3 gap-1.5">
-          <button
-            type="button"
-            onClick={() => {
-              void navigator.clipboard?.writeText(buildCaption());
-              onNotify('Copied IG caption!');
-            }}
-            className="py-1.5 rounded-xl border border-white/10 bg-orbit-bg text-xs font-bold text-slate-300 hover:text-white cursor-pointer"
-          >
-            IG
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              void navigator.clipboard?.writeText(buildCaption());
-              onNotify('Copied X / Threads post!');
-            }}
-            className="py-1.5 rounded-xl border border-white/10 bg-orbit-bg text-xs font-bold text-slate-300 hover:text-white cursor-pointer"
-          >
-            X
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              window.open(`https://wa.me/?text=${encodeURIComponent(buildCaption())}`, '_blank', 'noopener,noreferrer');
-              onNotify('Opened WhatsApp share!');
-            }}
-            className="py-1.5 rounded-xl border border-white/10 bg-orbit-bg text-xs font-bold text-slate-300 hover:text-white cursor-pointer"
-          >
-            WhatsApp
-          </button>
-        </div>
+        <SocialShareBar
+          title={activeItem ? `${activeItem.title} — Orbit Hub` : 'My Orbit Hub Shelfie'}
+          text={buildCaption()}
+          url={shelfShareUrl}
+          hashtags={['orbithub', format === 'single' && activeItem && isBookItem(activeItem) ? 'books' : 'movies']}
+          getFile={renderPosterFile}
+          onNotify={onNotify}
+        />
       </div>
 
       {/* Live Export Poster Preview */}

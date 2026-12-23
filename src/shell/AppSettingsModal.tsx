@@ -23,6 +23,8 @@ import {
 } from 'lucide-react';
 import { OrbisSettingsTab } from './OrbisSettingsTab';
 import { TabOrderEditor } from './TabOrderEditor';
+import { SocialShareBar } from './SocialShareBar';
+import { buildOrbitDeepLink } from '../core/socialShare';
 import { APP_VERSION } from '../core/version';
 import { loadSetting, saveSetting } from '../core/db';
 import { playReminderTone, REMINDER_TONES } from '../core/reminderNotifier';
@@ -547,6 +549,15 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
                           >
                             <Coffee className="w-3 h-3" /> Support
                           </a>
+                        </div>
+                        <div className="pt-2 border-t border-white/6">
+                          <SocialShareBar
+                            title="Orbit Hub — Your Private Personal OS"
+                            text="I use Orbit Hub for Finances, Meals, Books, Movies, Trips & Habits — 100% private & free!"
+                            url={buildOrbitDeepLink({ ref: 'about-share' })}
+                            hashtags={['orbithub', 'productivity', 'personalfinance']}
+                            label="Share Orbit Hub"
+                          />
                         </div>
                         <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
                           <a href="https://orbit-hub-66a1c.web.app" target="_blank" rel="noreferrer" className="hover:text-white inline-flex items-center gap-1">

@@ -7,6 +7,8 @@ import {
   renderReceiptCanvas,
   type MonthlyReceiptData,
 } from '../core/receiptCard';
+import { buildOrbitDeepLink } from '../core/socialShare';
+import { SocialShareBar } from './SocialShareBar';
 import type { UserProfile } from '../core/types';
 import type { FinanceDatabase } from '../micro-apps/finance/types';
 import type { HabitsDatabase } from '../micro-apps/habits/types';
@@ -246,6 +248,22 @@ export const MonthlyReceiptModal: React.FC<MonthlyReceiptModalProps> = ({
             <Copy className="w-3.5 h-3.5" /> Caption
           </button>
         </div>
+
+        {data && (
+          <SocialShareBar
+            title={`My ${data.monthLabel} Orbit Receipt`}
+            text={`My ${data.monthLabel} Orbit Receipt 🧾 · ${roastMode ? data.roastLine : data.cleanLine}`}
+            url={buildOrbitDeepLink({ ref: 'receipt', app: 'finance' })}
+            hashtags={['orbithub', 'personalfinance']}
+            getFile={async () => {
+              const c = canvasRef.current;
+              if (!c) return null;
+              const blob = await new Promise<Blob | null>((resolve) => c.toBlob(resolve, 'image/png'));
+              return blob ? new File([blob], `Orbit-Receipt-${data.monthKey}.png`, { type: 'image/png' }) : null;
+            }}
+            onNotify={flash}
+          />
+        )}
       </div>
     </div>
   );

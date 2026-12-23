@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { X, Download, Copy, Check, Film, Star } from 'lucide-react';
+import { buildOrbitDeepLink } from '../../../core/socialShare';
+import { SocialShareBar } from '../../../shell/SocialShareBar';
 import type { WatchlistItem } from '../types';
 
 interface MovieShareCardModalProps {
@@ -75,14 +77,20 @@ export const MovieShareCardModal: React.FC<MovieShareCardModalProps> = ({
   const rating = item.rating || 0;
   const starStr = rating > 0 ? formatStarLine(rating) : 'Unrated';
 
-  const handleCopyText = () => {
-    const lines = [
+  const cinemaUrl = buildOrbitDeepLink({ ref: 'cinema', app: 'tasks' });
+  const buildReviewText = () =>
+    [
       `🎬 ${item.title}${item.releaseYear ? ` (${item.releaseYear})` : ''}`,
       `${item.kind.toUpperCase()} · ${item.platform}${rating > 0 ? ` · ${starStr} (${rating.toFixed(1)}/5)` : ''}`,
       item.review ? `“${item.review}”` : item.overview ? item.overview.slice(0, 140) : '',
       `— Reviewed by ${reviewerName} on Orbit Hub`,
-    ].filter(Boolean);
-    navigator.clipboard?.writeText(lines.join('\n'));
+      cinemaUrl,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+  const handleCopyText = () => {
+    navigator.clipboard?.writeText(buildReviewText());
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
     onNotify('Copied cinema review card text!');
@@ -356,6 +364,14 @@ export const MovieShareCardModal: React.FC<MovieShareCardModalProps> = ({
               {copied ? 'Copied!' : 'Copy Review'}
             </button>
           </div>
+
+          <SocialShareBar
+            title={`${item.title} — Orbit Hub Review`}
+            text={buildReviewText()}
+            url={cinemaUrl}
+            hashtags={['orbithub', 'movies', 'review']}
+            onNotify={onNotify}
+          />
         </div>
       </div>
     </div>

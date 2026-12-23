@@ -8,11 +8,14 @@ import {
   Map as MapIcon,
   MessageSquare,
   Plus,
+  Share2,
   ThumbsDown,
   ThumbsUp,
   Trash2,
   Utensils,
 } from 'lucide-react';
+import { buildOrbitDeepLink } from '../../../core/socialShare';
+import { SocialShareBar } from '../../../shell/SocialShareBar';
 import {
   SHARE_KIND_META,
   type CommunityShare,
@@ -197,6 +200,7 @@ export const CommunitySharesTab: React.FC<{ ctx: CommunityAppController }> = ({ 
   const [catFilter, setCatFilter] = useState<'all' | CommunityShareKind>('all');
   const [sortBy, setSortBy] = useState<'liked' | 'latest' | 'saved'>('liked');
   const [openCommentShareId, setOpenCommentShareId] = useState<string | null>(null);
+  const [openSocialShareId, setOpenSocialShareId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
 
   const visibleShares = useMemo(() => {
@@ -425,6 +429,21 @@ export const CommunitySharesTab: React.FC<{ ctx: CommunityAppController }> = ({ 
                         <MessageSquare className="w-3.5 h-3.5" />
                         <span>{Math.max(s.commentCount || 0, comments.length)}</span>
                       </button>
+
+                      <button
+                        type="button"
+                        aria-label="Share post to socials"
+                        onClick={() =>
+                          setOpenSocialShareId((curr) => (curr === s.id ? null : s.id))
+                        }
+                        className={`h-8 px-2 rounded-lg text-xs inline-flex items-center gap-1 cursor-pointer transition ${
+                          openSocialShareId === s.id
+                            ? 'bg-emerald-500/15 text-emerald-400'
+                            : 'text-slate-400 hover:text-white hover:bg-white/[0.04]'
+                        }`}
+                      >
+                        <Share2 className="w-3.5 h-3.5" />
+                      </button>
                     </div>
 
                     <button
@@ -436,6 +455,19 @@ export const CommunitySharesTab: React.FC<{ ctx: CommunityAppController }> = ({ 
                       {meta.cloneLabel}
                     </button>
                   </div>
+
+                  {openSocialShareId === s.id && (
+                    <div className="rounded-xl bg-orbit-bg border border-white/8 p-2.5">
+                      <SocialShareBar
+                        compact
+                        title={`${s.title} — Orbit Hub Community`}
+                        text={`Check out "${s.title}" on Orbit Hub Community (${meta.label})`}
+                        url={buildOrbitDeepLink({ app: 'community', ref: `share-${s.kind}` })}
+                        hashtags={['orbithub', 'productivity']}
+                        onNotify={(msg) => ctx.showToast(msg)}
+                      />
+                    </div>
+                  )}
 
                   {openCommentShareId === s.id && (
                     <div className="rounded-xl bg-orbit-bg border border-white/6 p-3 space-y-2">

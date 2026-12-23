@@ -138,7 +138,17 @@ export default function App() {
       setFontStyle(savedFont);
       setTextSize(savedSize);
       const hiddenApps = tabPrefs.hiddenDockApps || [];
-      if (savedStartup && (savedStartup === 'hub' || !hiddenApps.includes(savedStartup))) {
+      const urlApp =
+        typeof window !== 'undefined'
+          ? new URLSearchParams(window.location.search).get('app')
+          : null;
+      const validUrlApp =
+        urlApp && MICRO_APPS.some((a) => a.id === urlApp && a.status === 'active') && !hiddenApps.includes(urlApp)
+          ? urlApp
+          : null;
+      if (validUrlApp) {
+        setActiveAppId(validUrlApp);
+      } else if (savedStartup && (savedStartup === 'hub' || !hiddenApps.includes(savedStartup))) {
         setActiveAppId(savedStartup);
       }
       setProfilesLoaded(true);

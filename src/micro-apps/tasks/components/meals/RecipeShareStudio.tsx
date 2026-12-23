@@ -2,13 +2,13 @@ import React, { useMemo, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
-  Copy,
   Download,
   FileDown,
   Link2,
   Loader2,
-  MessageCircle,
 } from 'lucide-react';
+import { buildOrbitDeepLink } from '../../../../core/socialShare';
+import { SocialShareBar } from '../../../../shell/SocialShareBar';
 import type { RecipeItem } from '../../types';
 import { DietMark, fmtScaledQty, MealLogo, parseStepItems, totalMins } from './mealMeta';
 import {
@@ -19,7 +19,6 @@ import {
 } from './recipeShareCanvas';
 import {
   buildIgCaption,
-  buildWhatsAppRecipeText,
   publishSharedRecipe,
 } from './recipeShareSync';
 
@@ -119,16 +118,25 @@ export const RecipeShareStudio: React.FC<RecipeShareStudioProps> = ({
     }
   };
 
-  const handleCopyCaption = async () => {
-    const caption = buildIgCaption(recipe, handle.trim(), shareUrl || undefined);
-    await navigator.clipboard?.writeText(caption).catch(() => {});
-    onNotify('Instagram caption copied!');
-  };
-
-  const handleCopyWhatsApp = async () => {
-    const text = buildWhatsAppRecipeText(recipe, shareUrl || undefined);
-    await navigator.clipboard?.writeText(text).catch(() => {});
-    onNotify('WhatsApp recipe text copied!');
+  const recipeShareUrl = shareUrl || buildOrbitDeepLink({ ref: 'recipes', app: 'tasks' });
+  const renderShareFile = async (): Promise<File | null> => {
+    try {
+      const blob = await renderRecipeShareCardBlob(recipe, {
+        format,
+        slide,
+        theme,
+        handle,
+        isLightApp: isLight,
+      });
+      const slug = recipe.name.replace(/[^a-zA-Z0-9]+/g, '_');
+      return new File(
+        [blob],
+        format === 'story' ? `${slug}_Story.png` : `${slug}_Slide${slide}.png`,
+        { type: 'image/png' }
+      );
+    } catch {
+      return null;
+    }
   };
 
   const steps = parseStepItems(recipe);
@@ -373,22 +381,14 @@ export const RecipeShareStudio: React.FC<RecipeShareStudioProps> = ({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-1.5">
-        <button
-          type="button"
-          onClick={handleCopyCaption}
-          className="inline-flex items-center justify-center gap-1 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 font-semibold cursor-pointer"
-        >
-          <Copy className="w-3.5 h-3.5" /> IG Caption
-        </button>
-        <button
-          type="button"
-          onClick={handleCopyWhatsApp}
-          className="inline-flex items-center justify-center gap-1 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 font-semibold cursor-pointer"
-        >
-          <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
-        </button>
-      </div>
+      <SocialShareBar
+        title={`${recipe.name} — Orbit Hub Recipe`}
+        text={buildIgCaption(recipe, handle.trim(), recipeShareUrl)}
+        url={recipeShareUrl}
+        hashtags={['orbithub', 'homecooking', 'mealprep']}
+        getFile={renderShareFile}
+        onNotify={onNotify}
+      />
 
       <button
         type="button"

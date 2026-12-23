@@ -152,7 +152,9 @@ export function buildIgCaption(recipe: RecipeItem, handle: string, shareUrl?: st
     `Cooked ${recipe.name} (${totalMins(recipe)} min · serves ${recipe.servings})`,
     recipe.creatorHandle ? `Inspired by ${recipe.creatorHandle}` : '',
     recipe.myTweaks ? `My tweak: ${recipe.myTweaks}` : '',
-    shareUrl ? `Full interactive recipe & scaler:\n${shareUrl}` : '',
+    shareUrl
+      ? `Full interactive recipe & scaler:\n${shareUrl}`
+      : 'Cook & track recipes free on Orbit Hub: https://orbit-hub-66a1c.web.app/?app=tasks&ref=recipes',
     handle ? `Saved via Orbit Hub · ${handle}` : '',
     tags,
   ].filter(Boolean);
@@ -172,7 +174,9 @@ export function buildWhatsAppRecipeText(recipe: RecipeItem, shareUrl?: string): 
     '*Instructions:*',
     ...steps,
     recipe.myTweaks ? `\n*My Tweak:* ${recipe.myTweaks}` : '',
-    shareUrl ? `\nOpen interactive recipe: ${shareUrl}` : '',
+    shareUrl
+      ? `\nOpen interactive recipe: ${shareUrl}`
+      : '\nSaved on Orbit Hub: https://orbit-hub-66a1c.web.app/?app=tasks&ref=recipes',
   ]
     .filter((l) => l !== undefined)
     .join('\n');
