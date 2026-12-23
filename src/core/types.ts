@@ -85,6 +85,7 @@ export interface MicroAppProps {
   onToggleTheme: () => void;
   onChangeFontStyle: (mode: FontStyleMode) => void;
   onChangeTextSize: (size: TextSizeMode) => void;
+  onNavigate?: (appId: string) => void;
 }
 
 export interface MicroAppDefinition {

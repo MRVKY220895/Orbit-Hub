@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile + bottom-left Refresh & Sync button
-    await expect(page.getByText('v3.63.3')).toBeVisible();
+    await expect(page.getByText('v3.64.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
     const refreshBtn = page.getByRole('button', { name: 'Refresh and sync now' });
     await expect(refreshBtn).toBeVisible();
@@ -1188,6 +1188,108 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await mPage.waitForTimeout(180);
     expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
     await mPage.screenshot({ path: 'test-results/settings-tabs-mob-light-v3610.png' });
+
+    expect(mobGuards.cspViolations).toEqual([]);
+    expect(mobGuards.errors).toEqual([]);
+    await mobCtx.close();
+  });
+
+  test('Habits & Fitness v5 (Hevy Pro) + Health Analytics works on Desktop & Mobile 390x844', async ({
+    browser,
+  }) => {
+    const deskCtx = await browser.newContext({ viewport: { width: 1366, height: 860 } });
+    const page = await deskCtx.newPage();
+    const { errors, cspViolations } = attachErrorGuards(page);
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await createFirstWorkspace(page, 'Gym Tester');
+    await dismissWalkthroughIfOpen(page);
+
+    await page.locator('aside').getByRole('button', { name: /^Habits & Fitness/i }).first().click();
+    await page.waitForTimeout(300);
+
+    // Lands directly on Gym tab with Weekly Routine strip
+    await expect(page.getByText('Weekly Routine')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Edit Days/i })).toBeVisible();
+    await page.screenshot({ path: 'test-results/habits-gym-desk-dark-v3640.png' });
+
+    // Open Plate Calculator
+    await page.getByRole('button', { name: 'Barbell plate calculator' }).click();
+    await expect(page.getByRole('dialog', { name: 'Barbell Plate Calculator' })).toBeVisible();
+    await page.getByRole('button', { name: '100 kg' }).click();
+    await expect(page.getByText('40 kg / side')).toBeVisible();
+    await page.getByRole('button', { name: 'Close modal' }).click();
+
+    // Start Live Workout, enter weight, check set -> Rest Dock pops -> Finish
+    const startBtn = page.getByRole('button', { name: /Start Workout/i });
+    if (await startBtn.isVisible()) {
+      await startBtn.click();
+      await page.waitForTimeout(200);
+      const kgInputs = page.locator('input[aria-label$=" kg"]');
+      await kgInputs.first().fill('60');
+      await page.locator('button[aria-label="Mark set 1 done"]').first().click();
+      await expect(page.getByText('Rest').first()).toBeVisible();
+      await page.screenshot({ path: 'test-results/habits-live-desk-v3640.png' });
+      await page.getByRole('button', { name: /Finish/i }).click();
+      await page.waitForTimeout(250);
+    }
+
+    // Log body weight & inspect Stats (Analytics)
+    await page.getByPlaceholder('kg', { exact: true }).fill('74.5');
+    await page.getByRole('button', { name: 'Log Weight' }).click();
+    await page.waitForTimeout(180);
+
+    await page.getByRole('button', { name: 'Stats', exact: true }).click();
+    await page.waitForTimeout(250);
+    await expect(page.getByText('Consistency Score')).toBeVisible();
+    await expect(page.getByText('Muscle Recovery Readiness')).toBeVisible();
+    await page.getByRole('button', { name: /Body & Goals/i }).click();
+    await page.getByPlaceholder('175').fill('176');
+    await page.getByPlaceholder('72').fill('72');
+    await page.getByRole('button', { name: 'Save Goals' }).click();
+    await page.waitForTimeout(200);
+    await expect(page.getByText('Healthy')).toBeVisible();
+    await page.screenshot({ path: 'test-results/habits-analytics-desk-dark-v3640.png' });
+
+    expect(cspViolations).toEqual([]);
+    expect(errors).toEqual([]);
+    await deskCtx.close();
+
+    // Mobile 390×844 Dark + Light verification
+    const mobCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const mPage = await mobCtx.newPage();
+    const mobGuards = attachErrorGuards(mPage);
+    await mPage.goto('/', { waitUntil: 'domcontentloaded' });
+    await createFirstWorkspace(mPage, 'Mob Gym');
+    await dismissWalkthroughIfOpen(mPage);
+
+    await mPage.locator('nav').getByRole('button', { name: 'Habits' }).click();
+    await mPage.waitForTimeout(280);
+    await expect(mPage.getByText('Weekly Routine')).toBeVisible();
+    expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
+    await mPage.screenshot({ path: 'test-results/habits-gym-mob-dark-v3640.png' });
+
+    const mobStart = mPage.getByRole('button', { name: /Start Workout/i });
+    if (await mobStart.isVisible()) {
+      await mobStart.click();
+      await mPage.waitForTimeout(200);
+      await mPage.locator('button[aria-label="Mark set 1 done"]').first().click();
+      await mPage.waitForTimeout(150);
+      expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
+      await mPage.screenshot({ path: 'test-results/habits-live-mob-dark-v3640.png' });
+      await mPage.getByRole('button', { name: 'Discard workout' }).click();
+    }
+
+    // Switch to Light mode via More -> App Settings and check Analytics on Mobile 390×844
+    await mPage.getByRole('button', { name: 'Stats', exact: true }).click();
+    await mPage.waitForTimeout(250);
+    expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
+    await mPage.locator('nav').getByRole('button', { name: 'More' }).click();
+    await mPage.getByRole('dialog', { name: 'More' }).getByRole('button', { name: /App Settings/i }).click();
+    const mSet = mPage.getByRole('dialog', { name: 'App Settings' });
+    await mSet.getByRole('button', { name: 'Light', exact: true }).click();
+    await mSet.getByRole('button', { name: 'Close Settings' }).click();
+    await mPage.waitForTimeout(240);
+    await mPage.screenshot({ path: 'test-results/habits-analytics-mob-light-v3640.png' });
 
     expect(mobGuards.cspViolations).toEqual([]);
     expect(mobGuards.errors).toEqual([]);

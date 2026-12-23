@@ -1,42 +1,104 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { orbitConfirm } from '../../../shell/ConfirmDialog';
 import type { MicroAppProps } from '../../../core/types';
-import { computeStreak, formatPace, loadHabitsDB, saveHabitsDB, syncGymSplitToCalendar, toDateKey } from '../store';
-import type { BodyWeightEntry, HabitItem, HabitsDatabase, PlannedExercise, RunLog, WorkoutExerciseLog, WorkoutPlan, WorkoutSession } from '../types';
-import { HABIT_COLORS, HabitsTab } from './habitsMeta';
+import {
+  CORE_EXERCISES,
+  DEFAULT_EXERCISE_URLS,
+  decodeSplitShareCode,
+  fetchAndCacheFullExerciseCatalog,
+  getCachedFullCatalog,
+  matchCatalogExercise,
+  toMuscleDisplayName,
+} from '../exerciseCatalog';
+import {
+  computeBodyWeightAnalytics,
+  computeExerciseRecords,
+  computeFitnessScore,
+  computeMuscleRecovery,
+  computeSessionOverloadPct,
+  computeWeeklyTrend,
+  formatDayLabelFromSchedule,
+  getEffectiveWeeklySchedule,
+  getWeekdayShort,
+} from '../fitnessAnalytics';
+import {
+  computeStreak,
+  formatPace,
+  loadHabitsDB,
+  removeWorkoutPhotoFromCalendar,
+  saveHabitsDB,
+  saveWorkoutPhotoToCalendar,
+  syncGymSplitToCalendar,
+  toDateKey,
+} from '../store';
+import type {
+  ActiveWorkoutDraft,
+  BodyStatsGoals,
+  BodyWeightEntry,
+  CatalogExercise,
+  HabitItem,
+  HabitsDatabase,
+  PlannedExercise,
+  RunLog,
+  SetType,
+  WeekdayShort,
+  WorkoutExerciseLog,
+  WorkoutPlan,
+  WorkoutSession,
+} from '../types';
+import { HABIT_COLORS, type HabitsTab } from './habitsMeta';
 
-export function useHabitsApp({ profile, onDataMutated, syncVersion }: MicroAppProps) {
+export type HabitsSheetState =
+  | null
+  | { kind: 'guide'; catalogId?: string; exerciseName: string; refKey: string }
+  | { kind: 'picker'; mode: 'add_to_plan' | 'swap_plan' | 'add_to_live' | 'swap_live' | 'browse'; targetIdx?: number }
+  | { kind: 'plate'; initialKg?: number }
+  | { kind: 'schedule' }
+  | { kind: 'split_editor'; editingId?: string }
+  | { kind: 'split_share'; planId: string }
+  | { kind: 'photo_log'; defaultDate?: string; attachToLive?: boolean }
+  | { kind: 'photo_reel' };
+
+function draftKeyFor(profileId: string): string {
+  return `orbit_live_workout_draft_${profileId}`;
+}
+
+export function useHabitsApp({ profile, onDataMutated, syncVersion, onNavigate }: MicroAppProps) {
   const [db, setDb] = useState<HabitsDatabase | null>(null);
   const dbRef = useRef<HabitsDatabase | null>(null);
   const persistChainRef = useRef<Promise<void>>(Promise.resolve());
-  const [tab, setTab] = useState<HabitsTab>('dashboard');
+  const [tab, setTab] = useState<HabitsTab>('gym');
   const [toast, setToast] = useState<string | null>(null);
+
+  // Weekly strip & sheet UI state
+  const todayDow = useMemo(() => getWeekdayShort(new Date()), []);
+  const todayKey = useMemo(() => toDateKey(new Date()), []);
+  const [selectedDow, setSelectedDow] = useState<WeekdayShort>(todayDow);
+  const [sheet, setSheet] = useState<HabitsSheetState>(null);
+
+  // Exercise catalog (42 offline core + optional 897 live cache)
+  const [catalog, setCatalog] = useState<CatalogExercise[]>(() => getCachedFullCatalog() || CORE_EXERCISES);
+  const [catalogSyncing, setCatalogSyncing] = useState(false);
 
   // Habits form
   const [newHabitName, setNewHabitName] = useState('');
   const [newHabitColor, setNewHabitColor] = useState(HABIT_COLORS[0]);
   const [newHabitTarget, setNewHabitTarget] = useState(7);
 
-  // Gym — Plan editor
+  // Gym — Selected Split ID
   const [selectedPlanId, setSelectedPlanId] = useState<string>('');
-  const [editingPlan, setEditingPlan] = useState(false);
-  const [editPlanName, setEditPlanName] = useState('');
-  const [editPlanDays, setEditPlanDays] = useState('');
-  const [newPlanName, setNewPlanName] = useState('');
-  const [newPlanDays, setNewPlanDays] = useState('');
-  const [newExName, setNewExName] = useState('');
-  const [newExGroup, setNewExGroup] = useState('Chest');
-  const [newExSets, setNewExSets] = useState(3);
-  const [newExReps, setNewExReps] = useState('10-12');
 
-  // Gym — Active Workout Logger
-  const [activeWorkout, setActiveWorkout] = useState<{
-    planName: string;
-    startedAt: number;
-    exercises: WorkoutExerciseLog[];
-    notes: string;
-  } | null>(null);
+  // Gym — Live Active Workout Logger (draft cached locally so tab switches/reloads never lose sets!)
+  const [activeWorkout, setActiveWorkout] = useState<ActiveWorkoutDraft | null>(() => {
+    try {
+      const raw = localStorage.getItem(draftKeyFor(profile.id));
+      return raw ? (JSON.parse(raw) as ActiveWorkoutDraft) : null;
+    } catch {
+      return null;
+    }
+  });
   const [restSeconds, setRestSeconds] = useState(0);
+  const [elapsedSec, setElapsedSec] = useState(0);
 
   // Gym — Body Weight
   const [weightDate, setWeightDate] = useState(() => toDateKey(new Date()));
@@ -56,7 +118,7 @@ export function useHabitsApp({ profile, onDataMutated, syncVersion }: MicroAppPr
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 2400);
+    window.setTimeout(() => setToast(null), 2600);
   }, []);
 
   useEffect(() => {
@@ -74,6 +136,20 @@ export function useHabitsApp({ profile, onDataMutated, syncVersion }: MicroAppPr
     };
   }, [profile.id, syncVersion]);
 
+  // Persist active workout draft locally
+  useEffect(() => {
+    try {
+      if (activeWorkout) {
+        localStorage.setItem(draftKeyFor(profile.id), JSON.stringify(activeWorkout));
+      } else {
+        localStorage.removeItem(draftKeyFor(profile.id));
+      }
+    } catch {
+      // Ignore quota errors (e.g. large photo draft)
+    }
+  }, [activeWorkout, profile.id]);
+
+  // Rest timer countdown
   useEffect(() => {
     if (restSeconds <= 0) return;
     const id = window.setInterval(() => {
@@ -81,6 +157,18 @@ export function useHabitsApp({ profile, onDataMutated, syncVersion }: MicroAppPr
     }, 1000);
     return () => window.clearInterval(id);
   }, [restSeconds]);
+
+  // Active workout live stopwatch
+  useEffect(() => {
+    if (!activeWorkout) {
+      setElapsedSec(0);
+      return;
+    }
+    const tick = () => setElapsedSec(Math.max(0, Math.floor((Date.now() - activeWorkout.startedAt) / 1000)));
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [activeWorkout]);
 
   const persistPatch = useCallback(
     async (updater: (current: HabitsDatabase) => HabitsDatabase) => {
@@ -100,6 +188,43 @@ export function useHabitsApp({ profile, onDataMutated, syncVersion }: MicroAppPr
     },
     [profile.id, onDataMutated]
   );
+
+  // Weekly schedule & active selected day resolution
+  const weeklySchedule = useMemo(
+    () => (db ? getEffectiveWeeklySchedule(db) : null),
+    [db]
+  );
+
+  const selectedDayDateKey = useMemo(() => {
+    const order: WeekdayShort[] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const todayIdx = order.indexOf(todayDow);
+    const selIdx = order.indexOf(selectedDow);
+    const d = new Date();
+    d.setDate(d.getDate() + (selIdx - todayIdx));
+    return toDateKey(d);
+  }, [selectedDow, todayDow]);
+
+  const activeDaySplitId = useMemo(() => {
+    if (!db || !weeklySchedule) return 'rest';
+    const override = db.overrideSplitByDate?.[selectedDayDateKey];
+    if (override) return override;
+    return weeklySchedule[selectedDow] || 'rest';
+  }, [db, weeklySchedule, selectedDayDateKey, selectedDow]);
+
+  const isDayOverridden = Boolean(db?.overrideSplitByDate?.[selectedDayDateKey]);
+
+  const activeDayPlan = useMemo(
+    () =>
+      activeDaySplitId === 'rest'
+        ? undefined
+        : db?.workoutPlans.find((p) => p.id === activeDaySplitId),
+    [db, activeDaySplitId]
+  );
+
+  const selectedPlan =
+    db?.workoutPlans.find((p) => p.id === selectedPlanId) ||
+    activeDayPlan ||
+    db?.workoutPlans[0];
 
   // Last 7 days for Habits quick grid
   const last7Days = useMemo(() => {
@@ -139,40 +264,48 @@ export function useHabitsApp({ profile, onDataMutated, syncVersion }: MicroAppPr
     return arr;
   }, [db]);
 
-  // Personal Records per exercise (max weight kg) + Last Session set-by-set reference
-  const { exercisePRs, lastExerciseMap } = useMemo(() => {
-    if (!db) return { exercisePRs: [], lastExerciseMap: new Map<string, string>() };
-    const map = new Map<string, { weightKg: number; reps: number; date: string }>();
-    const lastMap = new Map<string, string>();
-    for (const sess of db.workoutSessions) {
-      for (const ex of sess.exercises) {
-        if (!lastMap.has(ex.exerciseName)) {
-          const doneSets = ex.sets.filter((st) => st.done && st.reps > 0);
-          if (doneSets.length > 0) {
-            const summary = doneSets.map((st) => `${st.weightKg}kg×${st.reps}`).join(', ');
-            lastMap.set(ex.exerciseName, `${summary} (${sess.date.slice(5)})`);
-          }
-        }
-        for (const st of ex.sets) {
-          if (!st.done || st.weightKg <= 0) continue;
-          const prev = map.get(ex.exerciseName);
-          if (!prev || st.weightKg > prev.weightKg || (st.weightKg === prev.weightKg && st.reps > prev.reps)) {
-            map.set(ex.exerciseName, { weightKg: st.weightKg, reps: st.reps, date: sess.date });
-          }
-        }
-      }
-    }
-    return {
-      exercisePRs: Array.from(map.entries())
-        .map(([name, pr]) => ({ name, ...pr }))
-        .sort((a, b) => b.weightKg - a.weightKg),
-      lastExerciseMap: lastMap,
-    };
-  }, [db]);
+  // Exercise PRs, last session maps, and 1RM progression histories
+  const { prs: exercisePRs, lastSummaryMap: lastExerciseMap, lastSetsMap, historyByExercise } = useMemo(
+    () => computeExerciseRecords(db?.workoutSessions || []),
+    [db?.workoutSessions]
+  );
+
+  // Body Weight & Health Analytics
+  const bodyAnalytics = useMemo(
+    () =>
+      computeBodyWeightAnalytics(
+        db?.bodyWeights || [],
+        db?.bodyStats?.heightCm,
+        db?.bodyStats?.goalWeightKg
+      ),
+    [db?.bodyWeights, db?.bodyStats?.heightCm, db?.bodyStats?.goalWeightKg]
+  );
+
+  const weeklyTrend = useMemo(
+    () => computeWeeklyTrend(db?.workoutSessions || [], db?.runs || [], 8),
+    [db?.workoutSessions, db?.runs]
+  );
+
+  const muscleRecovery = useMemo(
+    () => computeMuscleRecovery(db?.workoutSessions || [], db?.workoutPlans || []),
+    [db?.workoutSessions, db?.workoutPlans]
+  );
+
+  const fitnessScore = useMemo(
+    () =>
+      computeFitnessScore({
+        habits: db?.habits || [],
+        sessions: db?.workoutSessions || [],
+        runs: db?.runs || [],
+        weeklyWorkoutsGoal: db?.bodyStats?.weeklyWorkoutsGoal,
+        weeklyRunGoalKm: db?.bodyStats?.weeklyRunGoalKm,
+      }),
+    [db?.habits, db?.workoutSessions, db?.runs, db?.bodyStats?.weeklyWorkoutsGoal, db?.bodyStats?.weeklyRunGoalKm]
+  );
 
   // Running stats
   const runStats = useMemo(() => {
-    if (!db) return { monthKm: 0, totalKm: 0, avgPace: 0, longestKm: 0, count: 0 };
+    if (!db) return { monthKm: 0, weekKm: 0, totalKm: 0, avgPace: 0, longestKm: 0, count: 0 };
     const now = new Date();
     const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     let monthKm = 0;
@@ -187,12 +320,52 @@ export function useHabitsApp({ profile, onDataMutated, syncVersion }: MicroAppPr
     }
     return {
       monthKm,
+      weekKm: fitnessScore.runKmThisWeek,
       totalKm,
       avgPace: totalKm > 0 ? totalMin / totalKm : 0,
       longestKm,
       count: db.runs.length,
     };
-  }, [db]);
+  }, [db, fitnessScore.runKmThisWeek]);
+
+  // Helper to resolve exercise catalog item & custom reference URL
+  const resolveCatalogFor = useCallback(
+    (name: string, catalogId?: string) => matchCatalogExercise(catalog, name, catalogId),
+    [catalog]
+  );
+
+  const getExerciseRefUrl = useCallback(
+    (refKey: string, explicitUrl?: string) =>
+      explicitUrl ||
+      db?.exerciseCustomUrls?.[refKey] ||
+      DEFAULT_EXERCISE_URLS[refKey] ||
+      '',
+    [db?.exerciseCustomUrls]
+  );
+
+  const handleSaveExerciseRefUrl = async (refKey: string, url: string) => {
+    const clean = url.trim();
+    await persistPatch((curr) => {
+      const nextMap = { ...(curr.exerciseCustomUrls || {}) };
+      if (clean) nextMap[refKey] = clean;
+      else delete nextMap[refKey];
+      return { ...curr, exerciseCustomUrls: nextMap };
+    });
+    showToast(clean ? 'Reference video saved' : 'Reference URL removed');
+  };
+
+  const handleSyncFullCatalog = async () => {
+    setCatalogSyncing(true);
+    try {
+      const full = await fetchAndCacheFullExerciseCatalog();
+      setCatalog(full);
+      showToast(`Synced ${full.length} exercises offline!`);
+    } catch {
+      showToast('Offline or GitHub unreachable — using 42 core exercises');
+    } finally {
+      setCatalogSyncing(false);
+    }
+  };
 
   // ===== HABITS HANDLERS =====
   const handleAddHabit = async (e: React.FormEvent) => {
@@ -237,46 +410,201 @@ export function useHabitsApp({ profile, onDataMutated, syncVersion }: MicroAppPr
     showToast('Habit removed');
   };
 
-  // ===== GYM HANDLERS =====
-  const selectedPlan = db?.workoutPlans.find((p) => p.id === selectedPlanId) || db?.workoutPlans[0];
+  // ===== GYM — SCHEDULE & OVERRIDE HANDLERS =====
+  const handleOverrideDaySplit = async (splitOrRest: string) => {
+    const baseScheduled = weeklySchedule?.[selectedDow] || 'rest';
+    await persistPatch((curr) => {
+      const nextOv = { ...(curr.overrideSplitByDate || {}) };
+      if (splitOrRest === baseScheduled) delete nextOv[selectedDayDateKey];
+      else nextOv[selectedDayDateKey] = splitOrRest;
+      return { ...curr, overrideSplitByDate: nextOv };
+    });
+    if (splitOrRest !== 'rest') setSelectedPlanId(splitOrRest);
+    showToast(splitOrRest === baseScheduled ? 'Reset to weekly schedule' : `Swapped ${selectedDow} split (routine unchanged)`);
+  };
 
-  const handleAddPlan = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newPlanName.trim()) return;
+  const handleSaveWeeklySchedule = async (nextSchedule: Record<WeekdayShort, string>) => {
+    const currentPlans = dbRef.current?.workoutPlans || [];
+    const updatedPlans = currentPlans.map((p) => ({
+      ...p,
+      dayLabel: formatDayLabelFromSchedule(p.id, nextSchedule),
+    }));
+    await persistPatch((curr) => ({
+      ...curr,
+      weeklySchedule: nextSchedule,
+      workoutPlans: updatedPlans,
+    }));
+    for (const p of updatedPlans) {
+      await syncGymSplitToCalendar(profile.id, p, undefined, nextSchedule).catch(() => {});
+    }
+    onDataMutated();
+    setSheet(null);
+    showToast('Weekly schedule updated & synced to Calendar');
+  };
+
+  // ===== GYM — PLAN CRUD & CATALOG ATTACHMENT =====
+  const handleSaveSplitModal = async (payload: {
+    editingId?: string;
+    name: string;
+    shortName: string;
+    dayLabel: string;
+    refUrl?: string;
+  }) => {
+    if (payload.editingId) {
+      const target = dbRef.current?.workoutPlans.find((p) => p.id === payload.editingId);
+      if (!target) return;
+      const updated: WorkoutPlan = {
+        ...target,
+        name: payload.name,
+        shortName: payload.shortName || target.shortName,
+        dayLabel: payload.dayLabel || target.dayLabel,
+        refUrl: payload.refUrl || undefined,
+      };
+      await persistPatch((curr) => ({
+        ...curr,
+        workoutPlans: curr.workoutPlans.map((p) => (p.id === payload.editingId ? updated : p)),
+      }));
+      await syncGymSplitToCalendar(profile.id, updated).catch(() => {});
+      onDataMutated();
+      setSheet(null);
+      showToast('Split updated');
+      return;
+    }
+
     const plan: WorkoutPlan = {
       id: `plan_${Date.now().toString(36)}`,
-      name: newPlanName.trim(),
-      dayLabel: newPlanDays.trim() || 'Mon / Thu',
+      name: payload.name,
+      shortName: payload.shortName || payload.name.split(/[\s(]/)[0].slice(0, 10),
+      dayLabel: payload.dayLabel || 'Flexible',
+      refUrl: payload.refUrl || undefined,
       exercises: [],
     };
     await persistPatch((curr) => ({ ...curr, workoutPlans: [...curr.workoutPlans, plan] }));
     await syncGymSplitToCalendar(profile.id, plan).catch(() => {});
     onDataMutated();
     setSelectedPlanId(plan.id);
-    setNewPlanName('');
-    setNewPlanDays('');
-    showToast('Workout split added & synced to Calendar (Dumbbell)');
+    setSheet(null);
+    showToast('Split created & synced to Calendar');
   };
 
-  const handleAddExerciseToPlan = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedPlan || !newExName.trim()) return;
-    const ex: PlannedExercise = {
-      id: `ex_${Date.now().toString(36)}`,
-      name: newExName.trim(),
-      muscleGroup: newExGroup.trim() || 'General',
-      targetSets: Math.max(1, newExSets),
-      targetReps: newExReps.trim() || '10',
-      restSec: 90,
+  const handleImportSplitCode = async (raw: string): Promise<boolean> => {
+    const decoded = decodeSplitShareCode(raw);
+    if (!decoded) {
+      showToast('Invalid ORBIT-SPLIT code');
+      return false;
+    }
+    await persistPatch((curr) => ({ ...curr, workoutPlans: [...curr.workoutPlans, decoded] }));
+    await syncGymSplitToCalendar(profile.id, decoded).catch(() => {});
+    onDataMutated();
+    setSelectedPlanId(decoded.id);
+    setSheet(null);
+    showToast(`Imported "${decoded.name}" (${decoded.exercises.length} exercises)`);
+    return true;
+  };
+
+  const handleImportPresetPlan = async (presetPlan: Omit<WorkoutPlan, 'id'>) => {
+    const plan: WorkoutPlan = {
+      ...presetPlan,
+      id: `plan_${Date.now().toString(36)}`,
+      exercises: presetPlan.exercises.map((ex, i) => ({
+        ...ex,
+        id: `ex_${Date.now().toString(36)}_${i}`,
+      })),
     };
-    await persistPatch((curr) => ({
-      ...curr,
-      workoutPlans: curr.workoutPlans.map((p) =>
-        p.id === selectedPlan.id ? { ...p, exercises: [...p.exercises, ex] } : p
-      ),
-    }));
-    setNewExName('');
-    showToast('Exercise added to plan');
+    await persistPatch((curr) => ({ ...curr, workoutPlans: [...curr.workoutPlans, plan] }));
+    await syncGymSplitToCalendar(profile.id, plan).catch(() => {});
+    onDataMutated();
+    setSelectedPlanId(plan.id);
+    showToast(`Imported "${plan.name}"`);
+  };
+
+  const handleAttachCatalogExercise = async (catEx: CatalogExercise) => {
+    if (!sheet || sheet.kind !== 'picker') return;
+    const muscle = toMuscleDisplayName(catEx.primaryMuscles[0] || 'General');
+    const restSec = db?.bodyStats?.defaultRestSec || 90;
+
+    if (sheet.mode === 'add_to_plan' && selectedPlan) {
+      const ex: PlannedExercise = {
+        id: `ex_${Date.now().toString(36)}`,
+        name: catEx.name,
+        muscleGroup: muscle,
+        targetSets: 3,
+        targetReps: '8-12',
+        restSec,
+        catalogId: catEx.id,
+      };
+      await persistPatch((curr) => ({
+        ...curr,
+        workoutPlans: curr.workoutPlans.map((p) =>
+          p.id === selectedPlan.id ? { ...p, exercises: [...p.exercises, ex] } : p
+        ),
+      }));
+      setSheet(null);
+      showToast(`Added ${catEx.name}`);
+      return;
+    }
+
+    if (sheet.mode === 'swap_plan' && selectedPlan && sheet.targetIdx !== undefined) {
+      const idx = sheet.targetIdx;
+      await persistPatch((curr) => ({
+        ...curr,
+        workoutPlans: curr.workoutPlans.map((p) => {
+          if (p.id !== selectedPlan.id) return p;
+          const nextExs = [...p.exercises];
+          if (!nextExs[idx]) return p;
+          nextExs[idx] = {
+            ...nextExs[idx],
+            name: catEx.name,
+            muscleGroup: muscle,
+            catalogId: catEx.id,
+          };
+          return { ...p, exercises: nextExs };
+        }),
+      }));
+      setSheet(null);
+      showToast(`Swapped to ${catEx.name}`);
+      return;
+    }
+
+    if (sheet.mode === 'add_to_live' && activeWorkout) {
+      const prevSets = lastSetsMap.get(catEx.name) || [];
+      const newLog: WorkoutExerciseLog = {
+        exerciseName: catEx.name,
+        catalogId: catEx.id,
+        muscleGroup: muscle,
+        sets: [0, 1, 2].map((i) => ({
+          reps: prevSets[i]?.reps || 10,
+          weightKg: prevSets[i]?.weightKg || 0,
+          done: false,
+          type: 'N',
+        })),
+      };
+      setActiveWorkout((curr) => (curr ? { ...curr, exercises: [...curr.exercises, newLog] } : curr));
+      setSheet(null);
+      showToast(`Added ${catEx.name} to live workout`);
+      return;
+    }
+
+    if (sheet.mode === 'swap_live' && activeWorkout && sheet.targetIdx !== undefined) {
+      const idx = sheet.targetIdx;
+      setActiveWorkout((curr) => {
+        if (!curr || !curr.exercises[idx]) return curr;
+        const nextExs = [...curr.exercises];
+        nextExs[idx] = {
+          ...nextExs[idx],
+          exerciseName: catEx.name,
+          catalogId: catEx.id,
+          muscleGroup: muscle,
+        };
+        return { ...curr, exercises: nextExs };
+      });
+      setSheet(null);
+      showToast(`Swapped to ${catEx.name}`);
+      return;
+    }
+
+    // Browse mode: open guide
+    setSheet({ kind: 'guide', catalogId: catEx.id, exerciseName: catEx.name, refKey: catEx.id });
   };
 
   const handleRemoveExerciseFromPlan = async (planId: string, exId: string) => {
@@ -289,33 +617,24 @@ export function useHabitsApp({ profile, onDataMutated, syncVersion }: MicroAppPr
   };
 
   const startWorkoutFromPlan = (plan: WorkoutPlan) => {
-    // Prefill weights from last session of same exercise if available
-    const lastWeights = new Map<string, { weightKg: number; reps: number }>();
-    for (const s of db?.workoutSessions || []) {
-      for (const ex of s.exercises) {
-        if (!lastWeights.has(ex.exerciseName) && ex.sets.length > 0) {
-          lastWeights.set(ex.exerciseName, {
-            weightKg: ex.sets[0].weightKg,
-            reps: ex.sets[0].reps,
-          });
-        }
-      }
-    }
-
     const exercises: WorkoutExerciseLog[] = plan.exercises.map((pe) => {
-      const prev = lastWeights.get(pe.name);
+      const prev = lastSetsMap.get(pe.name) || [];
       const parsedReps = parseInt(pe.targetReps, 10) || 10;
       return {
         exerciseName: pe.name,
-        sets: Array.from({ length: pe.targetSets }, () => ({
-          reps: prev?.reps || parsedReps,
-          weightKg: prev?.weightKg || 0,
+        catalogId: pe.catalogId || resolveCatalogFor(pe.name)?.id,
+        muscleGroup: pe.muscleGroup,
+        sets: Array.from({ length: pe.targetSets }, (_, i) => ({
+          reps: prev[i]?.reps || prev[0]?.reps || parsedReps,
+          weightKg: prev[i]?.weightKg || prev[0]?.weightKg || 0,
           done: false,
+          type: 'N' as SetType,
         })),
       };
     });
 
     setActiveWorkout({
+      splitId: plan.id,
       planName: plan.name,
       startedAt: Date.now(),
       exercises,
@@ -324,33 +643,136 @@ export function useHabitsApp({ profile, onDataMutated, syncVersion }: MicroAppPr
   };
 
   const handleSaveActiveWorkout = async () => {
-    if (!activeWorkout) return;
+    if (!activeWorkout || !db) return;
     let totalVolumeKg = 0;
+    const prHighlights: string[] = [];
+    const prevBestByEx = new Map(exercisePRs.map((p) => [p.name, p.weightKg]));
+
     for (const ex of activeWorkout.exercises) {
       for (const st of ex.sets) {
-        if (st.done) totalVolumeKg += st.weightKg * st.reps;
+        if (!st.done) continue;
+        totalVolumeKg += st.weightKg * st.reps;
+        const prevMax = prevBestByEx.get(ex.exerciseName) || 0;
+        if (st.weightKg > 0 && st.weightKg > prevMax && prHighlights.length < 3) {
+          prevBestByEx.set(ex.exerciseName, st.weightKg);
+          prHighlights.push(`${ex.exerciseName} ${st.weightKg}kg×${st.reps} PR`);
+        }
       }
     }
+
+    const volRounded = Math.round(totalVolumeKg);
     const durationMin = Math.max(1, Math.round((Date.now() - activeWorkout.startedAt) / 60000));
+    const dateKey = toDateKey(new Date());
+    const overloadPct = computeSessionOverloadPct(
+      volRounded,
+      activeWorkout.planName,
+      db.workoutSessions,
+      activeWorkout.splitId
+    );
+
     const session: WorkoutSession = {
       id: `ws_${Date.now().toString(36)}`,
-      date: toDateKey(new Date()),
+      date: dateKey,
+      splitId: activeWorkout.splitId,
       planName: activeWorkout.planName,
       durationMin,
       exercises: activeWorkout.exercises,
-      totalVolumeKg: Math.round(totalVolumeKg),
+      totalVolumeKg: volRounded,
+      overloadPct,
+      prHighlights: prHighlights.length > 0 ? prHighlights : undefined,
+      photoDataUrl: activeWorkout.photoDataUrl,
+      photoLabel: activeWorkout.photoLabel,
       notes: activeWorkout.notes.trim() || undefined,
       createdAt: new Date().toISOString(),
     };
+
     await persistPatch((curr) => ({
       ...curr,
       workoutSessions: [session, ...curr.workoutSessions],
     }));
+    if (session.photoDataUrl) {
+      await saveWorkoutPhotoToCalendar(profile.id, dateKey, session.photoDataUrl).catch(() => {});
+      onDataMutated();
+    }
     setActiveWorkout(null);
     setRestSeconds(0);
-    showToast(`Workout saved! Total volume: ${session.totalVolumeKg.toLocaleString()} kg`);
+    showToast(
+      `Workout saved! ${volRounded.toLocaleString()} kg${overloadPct !== undefined ? ` (${overloadPct >= 0 ? '+' : ''}${overloadPct}%)` : ''}`
+    );
   };
 
+  const handleSavePhotoSession = async (payload: {
+    date: string;
+    splitId?: string;
+    planName: string;
+    durationMin: number;
+    totalVolumeKg: number;
+    prNote?: string;
+    photoLabel?: string;
+    photoDataUrl?: string;
+    attachToLive?: boolean;
+  }) => {
+    if (payload.attachToLive && activeWorkout) {
+      setActiveWorkout({
+        ...activeWorkout,
+        photoDataUrl: payload.photoDataUrl,
+        photoLabel: payload.photoLabel || 'Progress Snap',
+      });
+      setSheet(null);
+      showToast('Photo attached to active workout!');
+      return;
+    }
+
+    const session: WorkoutSession = {
+      id: `ws_${Date.now().toString(36)}`,
+      date: payload.date,
+      splitId: payload.splitId,
+      planName: payload.planName,
+      durationMin: Math.max(1, payload.durationMin),
+      totalVolumeKg: Math.max(0, Math.round(payload.totalVolumeKg)),
+      exercises: [],
+      prHighlights: payload.prNote?.trim() ? [payload.prNote.trim()] : undefined,
+      photoDataUrl: payload.photoDataUrl,
+      photoLabel: payload.photoLabel?.trim() || payload.planName,
+      createdAt: new Date().toISOString(),
+    };
+
+    await persistPatch((curr) => ({
+      ...curr,
+      workoutSessions: [session, ...curr.workoutSessions],
+    }));
+    if (payload.photoDataUrl) {
+      await saveWorkoutPhotoToCalendar(profile.id, payload.date, payload.photoDataUrl).catch(() => {});
+      onDataMutated();
+    }
+    setSheet(null);
+    showToast(
+      payload.photoDataUrl
+        ? 'Photo logged to Sessions & Calendar!'
+        : 'Workout session logged!'
+    );
+  };
+
+  const handleDeleteWorkoutSession = async (id: string) => {
+    const target = db?.workoutSessions.find((s) => s.id === id);
+    if (!(await orbitConfirm({ title: 'Delete Gym Session', message: 'Delete this logged gym session?' }))) return;
+    await persistPatch((curr) => ({
+      ...curr,
+      workoutSessions: curr.workoutSessions.filter((s) => s.id !== id),
+    }));
+    if (target?.photoDataUrl) {
+      const stillHasPhotoOnDate = db?.workoutSessions.some(
+        (s) => s.id !== id && s.date === target.date && Boolean(s.photoDataUrl)
+      );
+      if (!stillHasPhotoOnDate) {
+        await removeWorkoutPhotoFromCalendar(profile.id, target.date).catch(() => {});
+        onDataMutated();
+      }
+    }
+    showToast('Workout session deleted');
+  };
+
+  // ===== BODY WEIGHT & GOALS =====
   const handleLogBodyWeight = async (e: React.FormEvent) => {
     e.preventDefault();
     const w = parseFloat(weightInput);
@@ -363,14 +785,45 @@ export function useHabitsApp({ profile, onDataMutated, syncVersion }: MicroAppPr
     };
     await persistPatch((curr) => ({
       ...curr,
-      bodyWeights: [entry, ...curr.bodyWeights],
+      bodyWeights: [entry, ...curr.bodyWeights].sort((a, b) => b.date.localeCompare(a.date)),
     }));
     setWeightInput('');
     setWeightNote('');
     showToast('Body weight logged');
   };
 
-  // ===== RUNNING HANDLERS =====
+  const handleSaveEditedWeight = async (id: string) => {
+    const val = parseFloat(editWeightVal);
+    if (!Number.isFinite(val) || val <= 0) return;
+    await persistPatch((curr) => ({
+      ...curr,
+      bodyWeights: curr.bodyWeights
+        .map((bw) => (bw.id === id ? { ...bw, weightKg: val, date: editWeightDate || bw.date } : bw))
+        .sort((a, b) => b.date.localeCompare(a.date)),
+    }));
+    setEditingWeightId(null);
+    showToast('Weight entry updated');
+  };
+
+  const handleDeleteWeight = async (id: string) => {
+    await persistPatch((curr) => ({
+      ...curr,
+      bodyWeights: curr.bodyWeights.filter((bw) => bw.id !== id),
+    }));
+    showToast('Weight entry deleted');
+  };
+
+  const handleSaveBodyStats = async (stats: BodyStatsGoals, monthlyRunGoalKm?: number) => {
+    await persistPatch((curr) => ({
+      ...curr,
+      bodyStats: { ...(curr.bodyStats || {}), ...stats },
+      monthlyRunGoalKm:
+        monthlyRunGoalKm && monthlyRunGoalKm > 0 ? monthlyRunGoalKm : curr.monthlyRunGoalKm,
+    }));
+    showToast('Health goals updated');
+  };
+
+  // ===== RUNNING =====
   const handleAddRun = async (e: React.FormEvent) => {
     e.preventDefault();
     const dist = parseFloat(runDist);
@@ -387,7 +840,10 @@ export function useHabitsApp({ profile, onDataMutated, syncVersion }: MicroAppPr
       notes: runNotes.trim() || undefined,
       createdAt: new Date().toISOString(),
     };
-    await persistPatch((curr) => ({ ...curr, runs: [entry, ...curr.runs] }));
+    await persistPatch((curr) => ({
+      ...curr,
+      runs: [entry, ...curr.runs].sort((a, b) => b.date.localeCompare(a.date)),
+    }));
     setRunDist('');
     setRunDur('');
     setRunRoute('');
@@ -400,172 +856,69 @@ export function useHabitsApp({ profile, onDataMutated, syncVersion }: MicroAppPr
     showToast('Run deleted');
   };
 
-  const handleUpdatePlanMeta = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedPlan || !editPlanName.trim()) return;
-    const updatedPlan: WorkoutPlan = {
-      ...selectedPlan,
-      name: editPlanName.trim(),
-      dayLabel: editPlanDays.trim() || 'Custom',
-    };
-    await persistPatch((curr) => ({
-      ...curr,
-      workoutPlans: curr.workoutPlans.map((p) => (p.id === selectedPlan.id ? updatedPlan : p)),
-    }));
-    await syncGymSplitToCalendar(profile.id, updatedPlan).catch(() => {});
-    onDataMutated();
-    setEditingPlan(false);
-    showToast('Workout split updated & synced to Calendar');
-  };
-
   const handleDeletePlan = async (planId: string) => {
     const p = db?.workoutPlans.find((x) => x.id === planId);
     if (!(await orbitConfirm({ title: 'Delete Workout Split', message: `Delete workout split "${p?.name || 'this split'}" and remove it from Calendar?` }))) {
       return;
     }
-    await persistPatch((curr) => ({
-      ...curr,
-      workoutPlans: curr.workoutPlans.filter((p) => p.id !== planId),
-    }));
+    await persistPatch((curr) => {
+      const nextSched = { ...(curr.weeklySchedule || {}) };
+      for (const k of Object.keys(nextSched) as WeekdayShort[]) {
+        if (nextSched[k] === planId) nextSched[k] = 'rest';
+      }
+      return {
+        ...curr,
+        workoutPlans: curr.workoutPlans.filter((x) => x.id !== planId),
+        weeklySchedule: nextSched,
+      };
+    });
     await syncGymSplitToCalendar(profile.id, null, planId).catch(() => {});
     onDataMutated();
     setSelectedPlanId('');
-    setEditingPlan(false);
     showToast('Workout split deleted & removed from Calendar');
   };
 
   const handleSyncAllSplitsToCalendar = async () => {
     for (const p of db?.workoutPlans || []) {
-      await syncGymSplitToCalendar(profile.id, p).catch(() => {});
+      await syncGymSplitToCalendar(profile.id, p, undefined, weeklySchedule || undefined).catch(() => {});
     }
     onDataMutated();
-    showToast('All gym workout splits synced to Calendar with Dumbbell icon!');
+    showToast('All gym workout splits synced to Calendar!');
   };
 
-  const handleDeleteWorkoutSession = async (id: string) => {
-    if (!(await orbitConfirm({ title: 'Delete Gym Session', message: 'Delete this logged gym session?' }))) return;
-    await persistPatch((curr) => ({
-      ...curr,
-      workoutSessions: curr.workoutSessions.filter((s) => s.id !== id),
-    }));
-    showToast('Workout session deleted');
-  };
-
-  const handleSaveEditedWeight = async (id: string) => {
-    const val = parseFloat(editWeightVal);
-    if (!Number.isFinite(val) || val <= 0) return;
-    await persistPatch((curr) => ({
-      ...curr,
-      bodyWeights: curr.bodyWeights.map((bw) =>
-        bw.id === id ? { ...bw, weightKg: val, date: editWeightDate || bw.date } : bw
-      ),
-    }));
-    setEditingWeightId(null);
-    showToast('Weight entry updated');
-  };
-
-  const handleDeleteWeight = async (id: string) => {
-    await persistPatch((curr) => ({
-      ...curr,
-      bodyWeights: curr.bodyWeights.filter((bw) => bw.id !== id),
-    }));
-    showToast('Weight entry deleted');
-  };
-
-  const todayKey = toDateKey(new Date());
   const habitsDoneToday = (db?.habits || []).filter((h) => h.completedDates.includes(todayKey)).length;
   const bestStreak = (db?.habits || []).reduce((mx, h) => Math.max(mx, computeStreak(h.completedDates)), 0);
   const totalGymVolume = (db?.workoutSessions || []).reduce((a, s) => a + s.totalVolumeKg, 0);
-
   const latestWeight = db?.bodyWeights[0];
   const prevWeight = db?.bodyWeights[1];
-  const weightDelta = latestWeight && prevWeight ? latestWeight.weightKg - prevWeight.weightKg : null;
+  const weightDelta =
+    latestWeight && prevWeight
+      ? Math.round((latestWeight.weightKg - prevWeight.weightKg) * 10) / 10
+      : null;
+
   return {
-    activeWorkout,
-    bestStreak,
-    db,
-    editPlanDays,
-    editPlanName,
-    editWeightDate,
-    editWeightVal,
-    editingPlan,
-    editingWeightId,
-    exercisePRs,
-    habitsDoneToday,
-    handleAddExerciseToPlan,
-    handleAddHabit,
-    handleAddPlan,
-    handleAddRun,
-    handleDeleteHabit,
-    handleDeletePlan,
-    handleDeleteRun,
-    handleDeleteWeight,
-    handleDeleteWorkoutSession,
-    handleLogBodyWeight,
-    handleRemoveExerciseFromPlan,
-    handleSaveActiveWorkout,
-    handleSaveEditedWeight,
-    handleSyncAllSplitsToCalendar,
-    handleToggleHabitDate,
-    handleUpdatePlanMeta,
-    heatmapDays,
-    last7Days,
-    lastExerciseMap,
-    latestWeight,
-    newExGroup,
-    newExName,
-    newExReps,
-    newExSets,
-    newHabitColor,
-    newHabitName,
-    newHabitTarget,
-    newPlanDays,
-    newPlanName,
-    onDataMutated,
-    profile,
-    restSeconds,
-    runDate,
-    runDist,
-    runDur,
-    runEffort,
-    runRoute,
-    runStats,
-    selectedPlan,
-    setActiveWorkout,
-    setEditPlanDays,
-    setEditPlanName,
-    setEditWeightDate,
-    setEditWeightVal,
-    setEditingPlan,
-    setEditingWeightId,
-    setNewExGroup,
-    setNewExName,
-    setNewExReps,
-    setNewExSets,
-    setNewHabitColor,
-    setNewHabitName,
-    setNewHabitTarget,
-    setNewPlanDays,
-    setNewPlanName,
-    setRestSeconds,
-    setRunDate,
-    setRunDist,
-    setRunDur,
-    setRunEffort,
-    setRunRoute,
-    setSelectedPlanId,
-    setTab,
-    setWeightDate,
-    setWeightInput,
-    setWeightNote,
-    startWorkoutFromPlan,
-    tab,
-    toast,
-    totalGymVolume,
-    weightDate,
-    weightDelta,
-    weightInput,
-    weightNote,
+    activeDayPlan, activeDaySplitId, activeWorkout, bestStreak, bodyAnalytics,
+    catalog, catalogSyncing, db, editWeightDate, editWeightVal, editingWeightId,
+    elapsedSec, exercisePRs, fitnessScore, getExerciseRefUrl, habitsDoneToday,
+    handleAddHabit, handleAddRun, handleAttachCatalogExercise, handleDeleteHabit,
+    handleDeletePlan, handleDeleteRun, handleDeleteWeight, handleDeleteWorkoutSession,
+    handleImportPresetPlan, handleImportSplitCode, handleLogBodyWeight,
+    handleOverrideDaySplit, handleRemoveExerciseFromPlan, handleSaveActiveWorkout,
+    handleSaveBodyStats, handleSaveEditedWeight, handleSaveExerciseRefUrl,
+    handleSavePhotoSession, handleSaveSplitModal, handleSaveWeeklySchedule,
+    handleSyncAllSplitsToCalendar, handleSyncFullCatalog, handleToggleHabitDate,
+    heatmapDays, historyByExercise, isDayOverridden, last7Days, lastExerciseMap,
+    lastSetsMap, latestWeight, muscleRecovery, newHabitColor, newHabitName,
+    newHabitTarget, onDataMutated, onNavigate, profile, resolveCatalogFor,
+    restSeconds, runDate, runDist, runDur, runEffort, runNotes, runRoute, runStats,
+    selectedDayDateKey, selectedDow, selectedPlan, setActiveWorkout,
+    setEditWeightDate, setEditWeightVal, setEditingWeightId, setNewHabitColor,
+    setNewHabitName, setNewHabitTarget, setRestSeconds, setRunDate, setRunDist,
+    setRunDur, setRunEffort, setRunNotes, setRunRoute, setSelectedDow,
+    setSelectedPlanId, setSheet, setTab, setWeightDate, setWeightInput,
+    setWeightNote, sheet, showToast, startWorkoutFromPlan, tab, toast, todayDow,
+    todayKey, totalGymVolume, weeklySchedule, weeklyTrend, weightDate, weightDelta,
+    weightInput, weightNote,
   };
 }
 

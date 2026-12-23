@@ -73,6 +73,9 @@ export function countModulePayloadRecords(payload: unknown): number {
   if (Array.isArray(p.accounts)) score += p.accounts.length * 3;
   if (Array.isArray(p.tasks)) score += p.tasks.length;
   if (Array.isArray(p.habits)) score += p.habits.length;
+  if (Array.isArray(p.workoutSessions)) score += p.workoutSessions.length * 2;
+  if (Array.isArray(p.bodyWeights)) score += p.bodyWeights.length;
+  if (Array.isArray(p.runs)) score += p.runs.length;
   if (Array.isArray(p.events)) score += p.events.length;
   if (Array.isArray(p.reminders)) score += p.reminders.length;
   if (Array.isArray(p.trips)) score += p.trips.length;

@@ -672,6 +672,7 @@ export default function App() {
                 onToggleTheme={handleToggleTheme}
                 onChangeFontStyle={handleChangeFontStyle}
                 onChangeTextSize={handleChangeTextSize}
+                onNavigate={setActiveAppId}
               />
             </Suspense>
           </ErrorBoundary>

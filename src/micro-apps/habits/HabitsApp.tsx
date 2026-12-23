@@ -1,15 +1,70 @@
 import React from 'react';
-import { Flame, Dumbbell, Footprints, Timer, LayoutDashboard } from 'lucide-react';
+import {
+  BarChart3,
+  Calculator,
+  Camera,
+  Dumbbell,
+  Flame,
+  Footprints,
+  LayoutDashboard,
+  Search,
+  X,
+} from 'lucide-react';
 import type { MicroAppProps } from '../../core/types';
-import { useHabitsApp } from './parts/useHabitsApp';
+import { ExerciseGuideSheet } from './parts/ExerciseGuideSheet';
+import { ExercisePickerSheet } from './parts/ExercisePickerSheet';
+import {
+  EditScheduleSheet,
+  PhotoLogSheet,
+  PhotoReelSheet,
+  SplitEditorSheet,
+  SplitShareSheet,
+} from './parts/GymScheduleSheets';
+import { HabitsAnalyticsTab } from './parts/HabitsAnalyticsTab';
 import { HabitsDashboardTab } from './parts/HabitsDashboardTab';
-import { HabitsListTab } from './parts/HabitsListTab';
 import { HabitsGymTab } from './parts/HabitsGymTab';
+import { HabitsListTab } from './parts/HabitsListTab';
 import { HabitsRunningTab } from './parts/HabitsRunningTab';
+import { PlateCalculatorModal } from './parts/PlateCalculatorModal';
+import { useHabitsApp } from './parts/useHabitsApp';
+
+const TABS = [
+  { id: 'gym', label: 'Gym', icon: Dumbbell, color: 'text-emerald-400' },
+  { id: 'habits', label: 'Habits', icon: Flame, color: 'text-amber-400' },
+  { id: 'running', label: 'Run', icon: Footprints, color: 'text-cyan-400' },
+  { id: 'analytics', label: 'Stats', icon: BarChart3, color: 'text-indigo-400' },
+  { id: 'dashboard', label: 'Home', icon: LayoutDashboard, color: 'text-slate-300' },
+] as const;
 
 export const HabitsApp: React.FC<MicroAppProps> = (props) => {
   const ctx = useHabitsApp(props);
-  const { db, restSeconds, setRestSeconds, setTab, tab, toast } = ctx;
+  const {
+    activeDayPlan,
+    catalog,
+    catalogSyncing,
+    db,
+    getExerciseRefUrl,
+    handleAttachCatalogExercise,
+    handleImportSplitCode,
+    handleSaveExerciseRefUrl,
+    handleSavePhotoSession,
+    handleSaveSplitModal,
+    handleSaveWeeklySchedule,
+    handleSyncFullCatalog,
+    onNavigate,
+    resolveCatalogFor,
+    restSeconds,
+    selectedDayDateKey,
+    setRestSeconds,
+    setSheet,
+    setTab,
+    sheet,
+    showToast,
+    tab,
+    toast,
+    weeklySchedule,
+  } = ctx;
+
   if (!db) {
     return (
       <div className="h-full flex items-center justify-center text-sm text-slate-400">
@@ -17,56 +72,237 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
       </div>
     );
   }
+
+  const sheetTitle = (() => {
+    if (!sheet) return '';
+    switch (sheet.kind) {
+      case 'guide':
+        return `Form Guide · ${sheet.exerciseName}`;
+      case 'picker':
+        return sheet.mode === 'browse'
+          ? 'Exercise Database'
+          : sheet.mode.startsWith('swap')
+          ? 'Swap Exercise'
+          : 'Add Exercise';
+      case 'plate':
+        return 'Barbell Plate Calculator';
+      case 'schedule':
+        return 'Edit Weekly Routine';
+      case 'split_editor':
+        return sheet.editingId ? 'Edit Workout Split' : 'New Split / Import';
+      case 'split_share':
+        return 'Share Workout Split';
+      case 'photo_log':
+        return sheet.attachToLive ? 'Attach Workout Photo' : 'Log Workout Photo';
+      case 'photo_reel':
+        return 'Progress Photo Reel';
+    }
+  })();
+
+  const sharePlan =
+    sheet?.kind === 'split_share' ? db.workoutPlans.find((p) => p.id === sheet.planId) : undefined;
+  const editingPlan =
+    sheet?.kind === 'split_editor' && sheet.editingId
+      ? db.workoutPlans.find((p) => p.id === sheet.editingId)
+      : undefined;
+
   return (
-    <div className="flex flex-col h-full">
-      <div className="sticky top-0 z-20 bg-orbit-bg/90 backdrop-blur-md border-b border-white/6 px-3 sm:px-6 py-2 sm:py-2.5 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
-          {(
-            [
-              { id: 'dashboard', label: 'Dashboard', shortLabel: 'Home', icon: <LayoutDashboard className="w-4 h-4 text-indigo-400" /> },
-              { id: 'habits', label: 'Daily Habits', shortLabel: 'Habits', icon: <Flame className="w-4 h-4 text-amber-400" /> },
-              { id: 'gym', label: 'Gym & Weights', shortLabel: 'Gym', icon: <Dumbbell className="w-4 h-4 text-emerald-400" /> },
-              { id: 'running', label: 'Running Log', shortLabel: 'Run', icon: <Footprints className="w-4 h-4 text-cyan-400" /> },
-            ] as const
-          ).map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
-              className={`orbit-tap flex items-center gap-1.5 px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 transition cursor-pointer ${
-                tab === t.id
-                  ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                  : 'text-slate-400 hover:text-white hover:bg-white/5 border border-transparent'
-              }`}
-            >
-              {t.icon}
-              <span className="sm:hidden">{t.shortLabel}</span>
-              <span className="hidden sm:inline">{t.label}</span>
-            </button>
-          ))}
+    <div className="flex flex-col h-full w-full max-w-full relative">
+      {/* Slim Segmented Header Bar — Fits cleanly on 390px Mobile */}
+      <div className="sticky top-0 z-20 bg-orbit-bg/92 backdrop-blur-md border-b border-white/6 px-2.5 sm:px-6 py-2 flex items-center justify-between gap-1.5 w-full max-w-full">
+        <div className="grid grid-cols-5 sm:flex items-center gap-0.5 sm:gap-1 flex-1 sm:flex-initial min-w-0">
+          {TABS.map((t) => {
+            const Icon = t.icon;
+            const active = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={`orbit-tap flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-3 py-1 sm:py-1.5 rounded-xl text-[9.5px] sm:text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+                  active
+                    ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/35'
+                    : 'text-slate-400 hover:text-white hover:bg-white/5 border border-transparent'
+                }`}
+              >
+                <Icon className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-emerald-400' : t.color}`} />
+                <span>{t.label}</span>
+              </button>
+            );
+          })}
         </div>
 
-        {restSeconds > 0 && (
-          <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-mono-num font-bold">
-            <Timer className="w-3.5 h-3.5 animate-pulse" />
-            Rest: {Math.floor(restSeconds / 60)}:{String(restSeconds % 60).padStart(2, '0')}
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => setSheet({ kind: 'picker', mode: 'browse' })}
+            title="Search exercise database"
+            aria-label="Search exercise database"
+            className="p-2 rounded-xl bg-orbit-card border border-white/8 text-slate-300 hover:text-cyan-300 cursor-pointer"
+          >
+            <Search className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setSheet({ kind: 'plate', initialKg: 60 })}
+            title="Barbell plate calculator"
+            aria-label="Barbell plate calculator"
+            className="hidden sm:inline-flex p-2 rounded-xl bg-orbit-card border border-white/8 text-slate-300 hover:text-indigo-300 cursor-pointer"
+          >
+            <Calculator className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setSheet({ kind: 'photo_log', defaultDate: selectedDayDateKey })}
+            title="Quick workout photo log"
+            aria-label="Quick workout photo log"
+            className="p-2 rounded-xl bg-orbit-card border border-white/8 text-emerald-300 hover:bg-emerald-500/15 cursor-pointer"
+          >
+            <Camera className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="flex-1 overflow-y-auto px-3 sm:px-6 py-3.5 sm:py-5 pb-32 sm:pb-16 max-w-7xl w-full mx-auto space-y-4">
+        <HabitsGymTab ctx={ctx} />
+        <HabitsListTab ctx={ctx} />
+        <HabitsRunningTab ctx={ctx} />
+        <HabitsAnalyticsTab ctx={ctx} />
+        <HabitsDashboardTab ctx={ctx} />
+      </div>
+
+      {/* Floating Rest Timer Dock */}
+      {restSeconds > 0 && (
+        <div
+          role="status"
+          className="fixed bottom-[calc(5.2rem+env(safe-area-inset-bottom,0px))] sm:bottom-5 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:w-auto sm:min-w-[320px] z-30 rounded-2xl bg-orbit-card/95 backdrop-blur-md border border-amber-500/60 shadow-2xl px-3.5 py-2.5 flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse" />
+            <span className="text-xs font-bold text-white">Rest</span>
+            <span className="font-mono-num font-extrabold text-sm text-amber-400">
+              {String(Math.floor(restSeconds / 60)).padStart(2, '0')}:
+              {String(restSeconds % 60).padStart(2, '0')}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setRestSeconds((s) => Math.max(1, s - 15))}
+              className="px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-[11px] font-mono-num font-bold text-slate-200 cursor-pointer"
+            >
+              -15s
+            </button>
+            <button
+              type="button"
+              onClick={() => setRestSeconds((s) => s + 15)}
+              className="px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-[11px] font-mono-num font-bold text-slate-200 cursor-pointer"
+            >
+              +15s
+            </button>
             <button
               type="button"
               onClick={() => setRestSeconds(0)}
-              className="text-[10px] underline ml-1"
+              className="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 text-[11px] font-bold cursor-pointer"
             >
               Skip
             </button>
           </div>
-        )}
-      </div>
-      <div className="flex-1 overflow-y-auto px-3.5 sm:px-6 py-4 sm:py-5 pb-28 sm:pb-8 max-w-7xl w-full mx-auto space-y-5">
-        <HabitsDashboardTab ctx={ctx} />
-        <HabitsListTab ctx={ctx} />
-        <HabitsGymTab ctx={ctx} />
-        <HabitsRunningTab ctx={ctx} />
-      </div>
+        </div>
+      )}
+
+      {/* Slide-Up Bottom Sheet / Desktop Modal Host */}
+      {sheet && (
+        <div
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+          onClick={() => setSheet(null)}
+        >
+          <div
+            role="dialog"
+            aria-label={sheetTitle}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-lg max-h-[86vh] rounded-t-3xl sm:rounded-2xl bg-orbit-card border-t sm:border border-white/12 shadow-2xl flex flex-col overflow-hidden"
+          >
+            <div className="px-4 py-3 border-b border-white/8 flex items-center justify-between gap-2 shrink-0">
+              <h3 className="text-sm font-bold text-white truncate">{sheetTitle}</h3>
+              <button
+                type="button"
+                onClick={() => setSheet(null)}
+                aria-label="Close modal"
+                className="p-1.5 rounded-xl bg-orbit-bg border border-white/10 text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 overflow-y-auto flex-1">
+              {sheet.kind === 'guide' && (
+                <ExerciseGuideSheet
+                  exerciseName={sheet.exerciseName}
+                  catalogItem={resolveCatalogFor(sheet.exerciseName, sheet.catalogId)}
+                  refUrl={getExerciseRefUrl(sheet.refKey)}
+                  onSaveUrl={(url) => void handleSaveExerciseRefUrl(sheet.refKey, url)}
+                />
+              )}
+              {sheet.kind === 'picker' && (
+                <ExercisePickerSheet
+                  catalog={catalog}
+                  syncing={catalogSyncing}
+                  mode={sheet.mode}
+                  onSyncFull={() => void handleSyncFullCatalog()}
+                  onSelect={(ex) => void handleAttachCatalogExercise(ex)}
+                />
+              )}
+              {sheet.kind === 'plate' && <PlateCalculatorModal initialKg={sheet.initialKg} />}
+              {sheet.kind === 'schedule' && weeklySchedule && (
+                <EditScheduleSheet
+                  plans={db.workoutPlans}
+                  schedule={weeklySchedule}
+                  onSave={(next) => void handleSaveWeeklySchedule(next)}
+                />
+              )}
+              {sheet.kind === 'split_editor' && (
+                <SplitEditorSheet
+                  editingPlan={editingPlan}
+                  onSave={(payload) => void handleSaveSplitModal(payload)}
+                  onImportCode={handleImportSplitCode}
+                />
+              )}
+              {sheet.kind === 'split_share' && sharePlan && (
+                <SplitShareSheet plan={sharePlan} onNotify={showToast} />
+              )}
+              {sheet.kind === 'photo_log' && (
+                <PhotoLogSheet
+                  plans={db.workoutPlans}
+                  defaultDate={sheet.defaultDate}
+                  defaultPlan={activeDayPlan}
+                  attachToLive={sheet.attachToLive}
+                  onSave={(payload) => void handleSavePhotoSession(payload)}
+                />
+              )}
+              {sheet.kind === 'photo_reel' && (
+                <PhotoReelSheet
+                  sessions={db.workoutSessions}
+                  onOpenCalendar={
+                    onNavigate
+                      ? () => {
+                          setSheet(null);
+                          onNavigate('tasks');
+                        }
+                      : undefined
+                  }
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {toast && (
-        <div className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-emerald-500 text-slate-950 font-semibold text-xs shadow-xl">
+        <div
+          role="status"
+          className="fixed bottom-[calc(8.5rem+env(safe-area-inset-bottom,0px))] sm:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-emerald-500 text-slate-950 font-semibold text-xs shadow-xl whitespace-nowrap"
+        >
           {toast}
         </div>
       )}
