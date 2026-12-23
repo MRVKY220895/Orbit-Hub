@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { countModulePayloadRecords } from '../../../../../core/firebaseSync';
 import { mergeTasksDatabases } from '../../../store';
 import type { TasksDatabase, WatchlistItem } from '../../../types';
 import { mapOpenLibraryDocs } from '../mediaApi';
@@ -135,5 +136,45 @@ describe('Media & Journal Cupboard (v3.56.0)', () => {
     expect(localBook?.startDate).toBe('2026-12-01');
     expect(localBook?.completedDate).toBe('2026-12-10');
     expect(localBook?.records?.[0].type).toBe('Finished');
+  });
+
+  it('counts watchlist books, journalEntries, goals, notes, and checklists so cloud deltas are never dropped as empty', () => {
+    expect(countModulePayloadRecords({ tasks: [], watchlist: [makeBook()] })).toBe(1);
+    expect(countModulePayloadRecords({ tasks: [], journalEntries: [{ date: '2026-12-23' }] })).toBe(1);
+    expect(countModulePayloadRecords({ tasks: [], goals: [{ id: 'g1' }] })).toBe(1);
+    expect(countModulePayloadRecords({ tasks: [], notePages: [{ id: 'n1' }] })).toBe(1);
+    expect(countModulePayloadRecords({ tasks: [], reusableChecklists: [{ id: 'c1' }] })).toBe(1);
+    expect(countModulePayloadRecords({ tasks: [], wishlistItems: [{ id: 'w1' }] })).toBe(1);
+    expect(countModulePayloadRecords({ tasks: [], calendarImages: { '2026-12-23': 'data:image/jpeg;base64,a' } })).toBe(1);
+    expect(countModulePayloadRecords({ tasks: [], encryptedVault: { cipher: 'abc' } })).toBe(1);
+    expect(countModulePayloadRecords({ tasks: [] })).toBe(0);
+
+    // Web payload with ONLY books + newer timestamp must preserve Desktop tasks AND pull Web books
+    const desktopWithTask: TasksDatabase = {
+      version: 1,
+      tasks: [
+        {
+          id: 't1',
+          title: 'Desktop task',
+          workspace: 'personal',
+          status: 'todo',
+          priority: 'medium',
+          tags: [],
+          subtasks: [],
+          createdAt: '2026-12-22T09:00:00.000Z',
+          updatedAt: '2026-12-22T09:00:00.000Z',
+        },
+      ],
+      updatedAt: '2026-12-22T09:00:00.000Z',
+    };
+    const webWithBookOnly: TasksDatabase = {
+      version: 1,
+      tasks: [],
+      watchlist: [makeBook({ id: 'b_web', title: 'Sapiens', updatedAt: '2026-12-23T08:00:00.000Z' })],
+      updatedAt: '2026-12-23T08:00:00.000Z',
+    };
+    const merged = mergeTasksDatabases(desktopWithTask, webWithBookOnly);
+    expect(merged.tasks.map((t) => t.id)).toEqual(['t1']);
+    expect(merged.watchlist?.map((w) => w.id)).toEqual(['b_web']);
   });
 });

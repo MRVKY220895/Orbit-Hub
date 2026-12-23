@@ -108,9 +108,14 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.keyboard.press('Escape');
     await expect(dialogLight).toBeHidden();
 
-    // Confirm version badge & persisted profile
-    await expect(page.getByText('v3.56.0')).toBeVisible();
+    // Confirm version badge & persisted profile + bottom-left Refresh & Sync button
+    await expect(page.getByText('v3.56.1')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
+    const refreshBtn = page.getByRole('button', { name: 'Refresh and sync now' });
+    await expect(refreshBtn).toBeVisible();
+    await refreshBtn.click();
+    await expect(page.getByRole('status')).toContainText(/Refreshed|Synced|Already up to date/i);
+    await page.screenshot({ path: 'test-results/refresh-sidebar-light-v3561.png' });
 
     expect(cspViolations).toEqual([]);
     expect(errors).toEqual([]);

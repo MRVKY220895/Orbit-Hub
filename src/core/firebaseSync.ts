@@ -28,7 +28,9 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
+  getDocsFromServer,
   onSnapshot,
   setDoc,
   type Unsubscribe,
@@ -75,6 +77,19 @@ export function countModulePayloadRecords(payload: unknown): number {
   if (Array.isArray(p.groceryMasterItems)) score += p.groceryMasterItems.length;
   if (Array.isArray(p.recipes)) score += p.recipes.length * 2;
   if (Array.isArray(p.mealPlanEntries)) score += p.mealPlanEntries.length;
+  if (Array.isArray(p.mealPlanTemplates)) score += p.mealPlanTemplates.length;
+  if (Array.isArray(p.watchlist)) score += p.watchlist.length;
+  if (Array.isArray(p.journalEntries)) score += p.journalEntries.length;
+  if (Array.isArray(p.goals)) score += p.goals.length;
+  if (Array.isArray(p.notePages)) score += p.notePages.length;
+  if (Array.isArray(p.noteSections)) score += p.noteSections.length;
+  if (Array.isArray(p.reusableChecklists)) score += p.reusableChecklists.length;
+  if (Array.isArray(p.wishlistItems)) score += p.wishlistItems.length;
+  if (Array.isArray(p.focusSessions)) score += p.focusSessions.length;
+  if (p.calendarImages && typeof p.calendarImages === 'object') {
+    score += Object.keys(p.calendarImages as Record<string, unknown>).length;
+  }
+  if (p.encryptedVault && typeof p.encryptedVault === 'object') score += 1;
   return score;
 }
 
@@ -154,6 +169,9 @@ const lastKnownModuleUpdatedAt = new Map<string, string>();
 const dirtyModuleKeys = new Set<string>();
 let forceFullPushQueued = false;
 let pushDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let reconnectAttempts = 0;
+let lastFocusPullAt = 0;
 let remoteUpdateCallback: (() => void) | null = null;
 let isApplyingRemoteSnapshot = false;
 
@@ -371,6 +389,10 @@ export async function signOutCloud(): Promise<void> {
   stopRealtimeSync();
   inMemorySyncPassphrase = null;
   lastKnownRemoteUpdatedAt = '';
+  lastKnownModuleUpdatedAt.clear();
+  dirtyModuleKeys.clear();
+  forceFullPushQueued = false;
+  reconnectAttempts = 0;
   if (isFirebaseConfigured()) {
     const { auth } = getFirebaseInstances();
     await signOut(auth);
@@ -387,6 +409,11 @@ export async function signOutCloud(): Promise<void> {
 export function lockCloudSyncKey(): void {
   stopRealtimeSync();
   inMemorySyncPassphrase = null;
+  lastKnownRemoteUpdatedAt = '';
+  lastKnownModuleUpdatedAt.clear();
+  dirtyModuleKeys.clear();
+  forceFullPushQueued = false;
+  reconnectAttempts = 0;
   sessionStorage.removeItem(SESSION_PASSPHRASE_KEY);
   emitStatus({ unlocked: false, liveConnected: false });
 }
@@ -399,6 +426,10 @@ export function stopRealtimeSync(): void {
   if (pushDebounceTimer) {
     clearTimeout(pushDebounceTimer);
     pushDebounceTimer = null;
+  }
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
   }
 }
 
@@ -475,15 +506,24 @@ async function decodeCloudDoc<T = { snapshotJson: string }>(
   uid: string,
   docId: string,
   cloudDoc: EncryptedCloudDoc,
-  passphrase: string
+  passphrase: string,
+  preferServer = false
 ): Promise<T> {
   const { db } = getFirebaseInstances();
   let blob: EncryptedVaultBlob;
 
   if (cloudDoc.mode === 'chunked' && cloudDoc.chunkCount && cloudDoc.chunkCount > 0) {
-    const chunkPromises = Array.from({ length: cloudDoc.chunkCount }, (_, idx) =>
-      getDoc(doc(db, 'users', uid, 'orbitChunks', `${docId}_${idx}`))
-    );
+    const chunkPromises = Array.from({ length: cloudDoc.chunkCount }, async (_, idx) => {
+      const ref = doc(db, 'users', uid, 'orbitChunks', `${docId}_${idx}`);
+      if (preferServer) {
+        try {
+          return await getDocFromServer(ref);
+        } catch {
+          return getDoc(ref);
+        }
+      }
+      return getDoc(ref);
+    });
     const chunkSnaps = await Promise.all(chunkPromises);
     const parts = chunkSnaps.map((s, idx) => {
       if (!s.exists()) throw new Error(`Missing encrypted cloud chunk #${idx}`);
@@ -558,7 +598,26 @@ export async function pullEncryptedSnapshotFromCloud(force = false): Promise<boo
 
   emitStatus({ syncing: true, lastError: null });
   try {
-    const colSnap = await getDocs(collection(db, 'users', user.uid, 'orbitDocs'));
+    const docsCol = collection(db, 'users', user.uid, 'orbitDocs');
+    let colSnap;
+    if (force) {
+      // Force-bypass Firestore persistentLocalCache so manual Refresh always sees latest server edits
+      try {
+        await user.getIdToken(true);
+      } catch (err) {
+        logDiagnostic('firebaseSync.forceRefreshToken', err);
+      }
+      try {
+        colSnap = await getDocsFromServer(docsCol);
+      } catch {
+        colSnap = await getDocs(docsCol);
+      }
+      if (!activeSnapshotUnsub || !statusState.liveConnected) {
+        startRealtimeListener(user.uid);
+      }
+    } else {
+      colSnap = await getDocs(docsCol);
+    }
     if (colSnap.empty) {
       await pushEncryptedSnapshotToCloud();
       return false;
@@ -585,7 +644,8 @@ export async function pullEncryptedSnapshotFromCloud(force = false): Promise<boo
           user.uid,
           'workspace_snapshot',
           cloudDoc,
-          inMemorySyncPassphrase
+          inMemorySyncPassphrase,
+          force
         );
         const localJson = await exportCompleteOrbitSnapshot(APP_VERSION);
         const localScore = countSnapshotRecords(localJson);
@@ -609,7 +669,7 @@ export async function pullEncryptedSnapshotFromCloud(force = false): Promise<boo
         if (!force && cloudDoc.updatedAt === lastKnownModuleUpdatedAt.get(docId)) continue;
         const dec = await decodeCloudDoc<{
           row: { appId: string; payload: unknown; updatedAt: string };
-        }>(user.uid, docId, cloudDoc, inMemorySyncPassphrase);
+        }>(user.uid, docId, cloudDoc, inMemorySyncPassphrase, force);
         const row = dec?.row;
         if (!row?.appId) continue;
 
@@ -805,6 +865,84 @@ export function scheduleCloudPush(delayMs = 2000, changedKey?: string): void {
   }, delayMs);
 }
 
+export async function flushPendingCloudPushAndWait(): Promise<void> {
+  if (!inMemorySyncPassphrase || !statusState.user || !statusState.unlocked) return;
+  if (!forceFullPushQueued && dirtyModuleKeys.size === 0) return;
+  if (pushDebounceTimer) {
+    clearTimeout(pushDebounceTimer);
+    pushDebounceTimer = null;
+  }
+  if (forceFullPushQueued) {
+    forceFullPushQueued = false;
+    dirtyModuleKeys.clear();
+    await pushEncryptedSnapshotToCloud().catch(() => {});
+    return;
+  }
+  const keys = Array.from(dirtyModuleKeys);
+  dirtyModuleKeys.clear();
+  for (const k of keys) {
+    await pushModuleDeltaToCloud(k).catch(() => {});
+  }
+}
+
+/**
+ * Ensures real-time sync stays live after laptop sleep/wake, browser tab switches,
+ * or transient network drops (throttled to avoid unnecessary Firestore reads).
+ */
+export async function refreshCloudSyncNow(options?: { force?: boolean; minIntervalMs?: number }): Promise<{
+  status: 'synced' | 'locked' | 'signed_out' | 'offline' | 'error' | 'throttled';
+  changed: boolean;
+}> {
+  if (!navigator.onLine) return { status: 'offline', changed: false };
+  const { auth } = getFirebaseInstances();
+  const user = auth.currentUser;
+  if (!user) return { status: 'signed_out', changed: false };
+  if (!inMemorySyncPassphrase || !statusState.unlocked) return { status: 'locked', changed: false };
+
+  const force = Boolean(options?.force);
+  const minInterval = options?.minIntervalMs ?? 0;
+  const now = Date.now();
+  if (!force && minInterval > 0 && now - lastFocusPullAt < minInterval) {
+    return { status: 'throttled', changed: false };
+  }
+  lastFocusPullAt = now;
+
+  try {
+    await flushPendingCloudPushAndWait();
+    const changed = await pullEncryptedSnapshotFromCloud(force);
+    if (!activeSnapshotUnsub || !statusState.liveConnected) {
+      startRealtimeListener(user.uid);
+    }
+    return { status: 'synced', changed };
+  } catch (err) {
+    emitStatus({
+      syncing: false,
+      lastError: err instanceof Error ? err.message : 'Cloud refresh failed',
+    });
+    return { status: 'error', changed: false };
+  }
+}
+
+function scheduleListenerReconnect(uid: string): void {
+  if (reconnectTimer || !inMemorySyncPassphrase) return;
+  const delayMs = Math.min(30_000, 3_000 * Math.pow(2, reconnectAttempts));
+  reconnectAttempts = Math.min(reconnectAttempts + 1, 5);
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    if (!inMemorySyncPassphrase || !navigator.onLine) return;
+    const { auth } = getFirebaseInstances();
+    if (auth.currentUser?.uid !== uid) return;
+    auth.currentUser
+      .getIdToken(true)
+      .catch(() => {})
+      .finally(() => {
+        if (inMemorySyncPassphrase && auth.currentUser?.uid === uid) {
+          startRealtimeListener(uid);
+        }
+      });
+  }, delayMs);
+}
+
 function startRealtimeListener(uid: string): void {
   stopRealtimeSync();
   const { db } = getFirebaseInstances();
@@ -814,6 +952,7 @@ function startRealtimeListener(uid: string): void {
   activeSnapshotUnsub = onSnapshot(
     docsCol,
     async (snapshot) => {
+      reconnectAttempts = 0;
       emitStatus({ liveConnected: true });
       if (!inMemorySyncPassphrase) return;
 
@@ -923,10 +1062,12 @@ function startRealtimeListener(uid: string): void {
       }
     },
     (err) => {
+      activeSnapshotUnsub = null;
       emitStatus({
         liveConnected: false,
         lastError: err?.message || 'Real-time sync disconnected',
       });
+      scheduleListenerReconnect(uid);
     }
   );
 }

@@ -60,6 +60,8 @@ interface AppShellProps {
   onOpenSettings: () => void;
   onSelectApp: (appId: string) => void;
   onOpenSync: () => void;
+  onRefreshSync: () => void;
+  refreshing: boolean;
   onOpenUpdates: () => void;
   onOpenDownloads: () => void;
   onOpenProfiles: () => void;
@@ -78,6 +80,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   onOpenSettings,
   onSelectApp,
   onOpenSync,
+  onRefreshSync,
+  refreshing,
   onOpenUpdates,
   onOpenDownloads,
   onOpenProfiles,
@@ -525,8 +529,47 @@ export const AppShell: React.FC<AppShellProps> = ({
             })}
           </div>
 
-          {/* Get Desktop App / Updates + Version Pinned at Left Bottom */}
+          {/* Refresh / Sync Now + Get Desktop App / Updates + Version Pinned at Left Bottom */}
           <div className="mt-auto pt-2.5 border-t border-white/6 space-y-1.5 w-full">
+            <button
+              type="button"
+              data-tour="refresh-sync"
+              disabled={refreshing || cloud.syncing || syncState === 'syncing'}
+              onClick={onRefreshSync}
+              title={
+                cloud.user && cloud.unlocked
+                  ? `Refresh & Sync Now from Orbit Cloud${cloud.lastSyncedAt ? ` (Last: ${new Date(cloud.lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})` : ''}`
+                  : 'Refresh & Sync Now'
+              }
+              aria-label="Refresh and sync now"
+              className={`rounded-xl flex items-center border transition cursor-pointer disabled:opacity-60 ${
+                cloud.user && cloud.unlocked && cloud.lastError
+                  ? 'border-rose-500/40 bg-rose-500/12 text-rose-300 hover:bg-rose-500/20'
+                  : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
+              } ${
+                isSidebarOpen ? 'w-full px-2.5 py-2 gap-2 justify-start text-[11px] font-semibold' : 'w-10 h-9 justify-center mx-auto'
+              }`}
+            >
+              <RefreshCw
+                className={`w-4 h-4 shrink-0 ${
+                  refreshing || cloud.syncing || syncState === 'syncing' ? 'animate-spin' : ''
+                }`}
+              />
+              {isSidebarOpen && (
+                <span className="truncate flex-1 text-left">
+                  {refreshing || cloud.syncing || syncState === 'syncing' ? 'Refreshing...' : 'Refresh & Sync'}
+                </span>
+              )}
+              {isSidebarOpen && cloud.user && cloud.unlocked && (
+                <span
+                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                    cloud.liveConnected && !cloud.lastError ? 'bg-emerald-400' : 'bg-amber-400'
+                  }`}
+                  title={cloud.liveConnected ? 'Live sync connected' : 'Reconnecting live sync'}
+                />
+              )}
+            </button>
+
             <button
               type="button"
               data-tour="downloads"
@@ -695,6 +738,28 @@ export const AppShell: React.FC<AppShellProps> = ({
               Quick Controls
             </div>
             <div className="space-y-2">
+              <button
+                type="button"
+                disabled={refreshing || cloud.syncing || syncState === 'syncing'}
+                onClick={() => {
+                  onRefreshSync();
+                  setMoreOpen(false);
+                }}
+                className="orbit-tap w-full min-h-[48px] px-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between text-xs font-semibold text-emerald-300 cursor-pointer disabled:opacity-60"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <RefreshCw
+                    className={`w-4 h-4 ${
+                      refreshing || cloud.syncing || syncState === 'syncing' ? 'animate-spin' : ''
+                    }`}
+                  />
+                  Refresh &amp; Sync Now
+                </span>
+                <span className="text-[10.5px] font-bold">
+                  {cloud.user && cloud.unlocked ? (cloud.liveConnected ? 'Live' : 'Pull') : 'Reload'}
+                </span>
+              </button>
+
               <button
                 type="button"
                 onClick={onToggleTheme}

@@ -57,12 +57,18 @@ function tasksContentCount(db: TasksDatabase): number {
     (db.reminders?.length || 0) +
     (db.groceryItems?.length || 0) +
     (db.groceryMasterItems?.length || 0) +
+    (db.wishlistItems?.length || 0) +
     (db.recipes?.length || 0) +
     (db.mealPlanEntries?.length || 0) +
+    (db.mealPlanTemplates?.length || 0) +
     (db.reusableChecklists?.length || 0) +
     (db.watchlist?.length || 0) +
     (db.goals?.length || 0) +
-    (db.journalEntries?.length || 0)
+    (db.notePages?.length || 0) +
+    (db.noteSections?.length || 0) +
+    (db.focusSessions?.length || 0) +
+    (db.journalEntries?.length || 0) +
+    (db.calendarImages ? Object.keys(db.calendarImages).length : 0)
   );
 }
 

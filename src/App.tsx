@@ -20,6 +20,7 @@ import {
   flushPendingCloudPush,
   getCloudSyncStatus,
   initCloudAuthListener,
+  refreshCloudSyncNow,
   registerRemoteCloudUpdateHandler,
   scheduleCloudPush,
 } from './core/firebaseSync';
@@ -82,7 +83,16 @@ export default function App() {
   const [appLocked, setAppLocked] = useState<boolean>(() => isAppLockEnabled());
   const [liveReminderBanner, setLiveReminderBanner] = useState<LiveAlertPayload | null>(null);
   const [syncVersion, setSyncVersion] = useState(0);
+  const [manualRefreshing, setManualRefreshing] = useState(false);
+  const [refreshToast, setRefreshToast] = useState<string | null>(null);
+  const refreshToastTimer = useRef<number | null>(null);
   const autoSyncTimer = useRef<number | null>(null);
+
+  const showRefreshToast = useCallback((msg: string) => {
+    setRefreshToast(msg);
+    if (refreshToastTimer.current) window.clearTimeout(refreshToastTimer.current);
+    refreshToastTimer.current = window.setTimeout(() => setRefreshToast(null), 2800);
+  }, []);
 
   const activeProfile = profiles.find((p) => p.id === activeProfileId) || null;
   useEffect(() => {
@@ -173,14 +183,26 @@ export default function App() {
     });
     const onHideOrUnload = () => {
       if (document.visibilityState === 'hidden') flushPendingCloudPush();
+      else if (document.visibilityState === 'visible') {
+        void refreshCloudSyncNow({ force: false, minIntervalMs: 5000 }).then((r) => {
+          if (r.changed) setSyncVersion((v) => v + 1);
+        });
+      }
+    };
+    const onWindowFocus = () => {
+      void refreshCloudSyncNow({ force: false, minIntervalMs: 5000 }).then((r) => {
+        if (r.changed) setSyncVersion((v) => v + 1);
+      });
     };
     const onPageHide = () => flushPendingCloudPush();
     document.addEventListener('visibilitychange', onHideOrUnload);
+    window.addEventListener('focus', onWindowFocus);
     window.addEventListener('pagehide', onPageHide);
     window.addEventListener('beforeunload', onPageHide);
     return () => {
       unsubMutations();
       document.removeEventListener('visibilitychange', onHideOrUnload);
+      window.removeEventListener('focus', onWindowFocus);
       window.removeEventListener('pagehide', onPageHide);
       window.removeEventListener('beforeunload', onPageHide);
     };
@@ -383,6 +405,9 @@ export default function App() {
 
   useEffect(() => {
     const onOnline = () => {
+      void refreshCloudSyncNow({ force: true }).then((r) => {
+        if (r.changed) setSyncVersion((v) => v + 1);
+      });
       if (activeProfileId && hasValidDriveToken(activeProfileId)) runSync(false);
       else setSyncState('disconnected');
     };
@@ -467,6 +492,44 @@ export default function App() {
     setSyncVersion((v) => v + 1);
   };
 
+  const handleManualRefreshSync = useCallback(async () => {
+    if (manualRefreshing) return;
+    setManualRefreshing(true);
+    try {
+      const cloud = getCloudSyncStatus();
+      if (cloud.user && cloud.unlocked) {
+        const res = await refreshCloudSyncNow({ force: true });
+        if (res.status === 'synced') {
+          showRefreshToast(
+            res.changed ? 'Synced latest updates from Orbit Cloud!' : 'Already up to date with Orbit Cloud.'
+          );
+        } else if (res.status === 'offline') {
+          showRefreshToast('Offline — refreshed local workspace.');
+        } else {
+          showRefreshToast('Sync issue — open Cloud Sync to check status.');
+        }
+      } else if (activeProfileId) {
+        const cfg = await loadSyncConfig(activeProfileId);
+        if (cfg.localFolderPath && window.orbitDesktop?.readSyncFile) {
+          await runLocalFolderSync(cfg.localFolderPath);
+          showRefreshToast('Synced from local folder!');
+        } else if (cfg.clientId && hasValidDriveToken(activeProfileId) && navigator.onLine) {
+          await runSync(false);
+          showRefreshToast('Synced with Google Drive!');
+        } else if (cloud.user && !cloud.unlocked) {
+          showRefreshToast('Unlock Orbit Cloud Sync to pull remote updates.');
+        } else {
+          showRefreshToast('Refreshed local workspace.');
+        }
+      }
+      setSyncVersion((v) => v + 1);
+    } catch {
+      showRefreshToast('Refresh failed — check connection.');
+    } finally {
+      setManualRefreshing(false);
+    }
+  }, [manualRefreshing, activeProfileId, runLocalFolderSync, runSync, showRefreshToast]);
+
   const activeApp = MICRO_APPS.find((a) => a.id === activeAppId);
   const ActiveComponent = activeApp?.component;
   const isElectronApp = Boolean(window.orbitDesktop?.isElectron);
@@ -489,6 +552,8 @@ export default function App() {
         }}
         onSelectApp={setActiveAppId}
         onOpenSync={() => setSyncModalOpen(true)}
+        onRefreshSync={() => void handleManualRefreshSync()}
+        refreshing={manualRefreshing}
         onOpenUpdates={() => setUpdateModalOpen(true)}
         onOpenDownloads={() => setDownloadsModalOpen(true)}
         onOpenProfiles={() => setProfileModalOpen(true)}
@@ -690,6 +755,15 @@ export default function App() {
           }
         }}
       />
+      {refreshToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-20 sm:bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-emerald-500 text-slate-950 text-xs font-extrabold shadow-xl"
+        >
+          {refreshToast}
+        </div>
+      )}
       <OrbitDialogHost />
       <SwUpdateBanner />
     </>
