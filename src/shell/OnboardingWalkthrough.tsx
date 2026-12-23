@@ -1,6 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { getCurrencySymbol } from '../core/currency';
 import {
+  DEFAULT_DOCK_ORDER,
+  DEFAULT_FINANCE_TAB_ORDER,
+  DEFAULT_TASKS_TAB_ORDER,
+  DOCK_LABELS,
+  loadTabOrderPreferences,
+  saveTabOrderPreferences,
+  TASKS_TAB_LABELS,
+} from '../core/tabOrder';
+import type { TabOrderPreferences } from '../core/types';
+import {
   X,
   ArrowLeft,
   ArrowRight,
@@ -13,6 +23,12 @@ import {
   Keyboard,
   ShieldCheck,
   CheckCircle2,
+  SlidersHorizontal,
+  Compass,
+  Gamepad2,
+  MessageSquareHeart,
+  Check,
+  Settings,
 } from 'lucide-react';
 
 export interface WalkthroughStep {
@@ -27,20 +43,71 @@ export interface WalkthroughStep {
   accentCls: string;
   actionLabel?: string;
   actionKind?: 'finance' | 'tasks' | 'habits' | 'sync' | 'downloads';
+  isPersonalize?: boolean;
+}
+
+const OPTIONAL_TASK_TABS = [
+  'checklists',
+  'shopping',
+  'lifestyle',
+  'goals',
+  'notes',
+  'focus',
+  'vault',
+] as const;
+
+const APP_PRESETS: Array<{ id: string; label: string; desc: string; apps: string[] }> = [
+  {
+    id: 'all',
+    label: 'All Apps',
+    desc: 'Full Orbit OS',
+    apps: DEFAULT_DOCK_ORDER,
+  },
+  {
+    id: 'essentials',
+    label: 'Essentials',
+    desc: 'Finances & Life Desk',
+    apps: ['finance', 'tasks'],
+  },
+  {
+    id: 'personal',
+    label: 'Personal',
+    desc: 'Life Desk, Habits & Planner',
+    apps: ['tasks', 'habits', 'travel'],
+  },
+];
+
+function renderAppChipIcon(id: string) {
+  switch (id) {
+    case 'finance':
+      return <Wallet className="w-3.5 h-3.5 shrink-0" />;
+    case 'tasks':
+      return <CheckSquare className="w-3.5 h-3.5 shrink-0" />;
+    case 'habits':
+      return <Dumbbell className="w-3.5 h-3.5 shrink-0" />;
+    case 'travel':
+      return <Compass className="w-3.5 h-3.5 shrink-0" />;
+    case 'arcade':
+      return <Gamepad2 className="w-3.5 h-3.5 shrink-0" />;
+    case 'community':
+      return <MessageSquareHeart className="w-3.5 h-3.5 shrink-0" />;
+    default:
+      return <Sparkles className="w-3.5 h-3.5 shrink-0" />;
+  }
 }
 
 const STEPS: WalkthroughStep[] = [
   {
     id: 'welcome',
     targetSelector: '[data-tour="search"]',
-    eyebrow: 'Step 1 of 6 · Welcome',
+    eyebrow: 'Step 1 of 7 · Welcome',
     title: 'Your clean command bar',
     summary:
       'Orbit Hub runs 100% locally in your browser/desktop with zero tracking — and optionally syncs in real time with Zero-Knowledge encryption.',
     bullets: [
       'Top-left Search (Ctrl+K) jumps straight to any task, bill, movie, note, or app.',
       'Top-right icons: Online status, Privacy Blur (Ctrl+Shift+L), Theme, Cloud Sync & Profile.',
-      'Your App Settings, Tab Reordering & RBAC Role live inside your Profile pill.',
+      'App Settings, Tabs & Apps visibility, and Profile live inside your Profile pill.',
     ],
     tip: 'Press Ctrl+Shift+L in public to instantly blur all financial numbers.',
     icon: <Sparkles className="w-5 h-5" />,
@@ -49,7 +116,7 @@ const STEPS: WalkthroughStep[] = [
   {
     id: 'finance',
     targetSelector: '[data-tour="dock-finance"]',
-    eyebrow: 'Step 2 of 6 · Finances',
+    eyebrow: 'Step 2 of 7 · Finances',
     title: 'Set up Finances once, track monthly',
     summary:
       'Start with the 3-step setup order so every dashboard chart, net balance, and bill alert lights up cleanly.',
@@ -67,7 +134,7 @@ const STEPS: WalkthroughStep[] = [
   {
     id: 'tasks',
     targetSelector: '[data-tour="dock-tasks"]',
-    eyebrow: 'Step 3 of 6 · Life Desk',
+    eyebrow: 'Step 3 of 7 · Life Desk',
     title: 'Daily hub, checklists & focus',
     summary:
       'Life Desk combines your daily execution tools — and automatically pulls reminders from Bills, Subscriptions, and Trips into Calendar.',
@@ -85,7 +152,7 @@ const STEPS: WalkthroughStep[] = [
   {
     id: 'other-apps',
     targetSelector: '[data-tour="dock-habits"]',
-    eyebrow: 'Step 4 of 6 · Habits, Planner & Community',
+    eyebrow: 'Step 4 of 7 · Habits, Planner & Community',
     title: 'Routine, trips & feedback loop',
     summary:
       'Switch between modules from the collapsible left rail (hover to expand, click the pin icon to lock it open).',
@@ -103,7 +170,7 @@ const STEPS: WalkthroughStep[] = [
   {
     id: 'sync',
     targetSelector: '[data-tour="sync"]',
-    eyebrow: 'Step 5 of 6 · Sync & Safety',
+    eyebrow: 'Step 5 of 7 · Sync & Safety',
     title: 'Two rules for worry-free sync',
     summary:
       'Click the green Cloud icon anytime to sign in to Orbit Cloud or manage your offline backups.',
@@ -121,19 +188,30 @@ const STEPS: WalkthroughStep[] = [
   {
     id: 'desktop',
     targetSelector: '[data-tour="downloads"]',
-    eyebrow: 'Step 6 of 6 · Desktop & Tips',
-    title: 'You’re ready to go',
+    eyebrow: 'Step 6 of 7 · Desktop & Tips',
+    title: 'Desktop app & quick shortcuts',
     summary:
       'Grab the Windows or macOS Desktop app from the bottom-left sidebar whenever you want native OS features.',
     bullets: [
       'Desktop adds true background Keep-Awake + 1px cursor nudge, local folder sync & auto-backup on close.',
-      'Reorder sidebar apps, Finance tabs, and Life Desk tabs anytime inside Profile → App Settings.',
-      'Want to see this guide again? Open Profile → Tour or Settings → Replay Walkthrough.',
+      'Use the bottom-left Refresh & Sync button anytime for an instant cloud pull.',
+      'Want to replay this tour later? Open Profile → Tour or App Settings → Advanced → About.',
     ],
     icon: <DownloadCloud className="w-5 h-5" />,
     accentCls: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30',
     actionLabel: 'View Desktop App',
     actionKind: 'downloads',
+  },
+  {
+    id: 'personalize',
+    eyebrow: 'Step 7 of 7 · Customize Workspace',
+    title: 'What would you like to access?',
+    summary:
+      'Choose the apps and Life Desk tabs you want visible right now. Disabled modules stay completely intact — nothing is deleted.',
+    bullets: [],
+    icon: <SlidersHorizontal className="w-5 h-5" />,
+    accentCls: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+    isPersonalize: true,
   },
 ];
 
@@ -159,6 +237,10 @@ export const OnboardingWalkthrough: React.FC<OnboardingWalkthroughProps> = ({
 }) => {
   const [stepIdx, setStepIdx] = useState(0);
   const [spot, setSpot] = useState<SpotRect | null>(null);
+  const [basePrefs, setBasePrefs] = useState<Required<TabOrderPreferences> | null>(null);
+  const [selectedApps, setSelectedApps] = useState<string[]>([...DEFAULT_DOCK_ORDER]);
+  const [selectedTaskTabs, setSelectedTaskTabs] = useState<string[]>([...DEFAULT_TASKS_TAB_ORDER]);
+  const [savingPrefs, setSavingPrefs] = useState(false);
 
   const step = STEPS[stepIdx];
   const isFirst = stepIdx === 0;
@@ -166,7 +248,21 @@ export const OnboardingWalkthrough: React.FC<OnboardingWalkthroughProps> = ({
   const progressPct = Math.round(((stepIdx + 1) / STEPS.length) * 100);
 
   useEffect(() => {
-    if (isOpen) setStepIdx(0);
+    if (!isOpen) return;
+    setStepIdx(0);
+    setSavingPrefs(false);
+    loadTabOrderPreferences()
+      .then((prefs) => {
+        setBasePrefs(prefs);
+        const hiddenApps = new Set(prefs.hiddenDockApps);
+        const hiddenTasks = new Set(prefs.hiddenTasksTabs);
+        setSelectedApps(DEFAULT_DOCK_ORDER.filter((id) => !hiddenApps.has(id)));
+        setSelectedTaskTabs(DEFAULT_TASKS_TAB_ORDER.filter((id) => !hiddenTasks.has(id)));
+      })
+      .catch(() => {
+        setSelectedApps([...DEFAULT_DOCK_ORDER]);
+        setSelectedTaskTabs([...DEFAULT_TASKS_TAB_ORDER]);
+      });
   }, [isOpen]);
 
   // Measure target element for optional glowing spotlight ring
@@ -209,10 +305,9 @@ export const OnboardingWalkthrough: React.FC<OnboardingWalkthroughProps> = ({
       if (e.key === 'Escape') {
         e.preventDefault();
         onComplete();
-      } else if (e.key === 'ArrowRight') {
+      } else if (e.key === 'ArrowRight' && !isLast) {
         e.preventDefault();
-        if (isLast) onComplete();
-        else setStepIdx((i) => Math.min(STEPS.length - 1, i + 1));
+        setStepIdx((i) => Math.min(STEPS.length - 1, i + 1));
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         setStepIdx((i) => Math.max(0, i - 1));
@@ -223,6 +318,56 @@ export const OnboardingWalkthrough: React.FC<OnboardingWalkthroughProps> = ({
   }, [isOpen, isLast, onComplete]);
 
   if (!isOpen) return null;
+
+  const toggleApp = (id: string) => {
+    setSelectedApps((prev) => {
+      if (prev.includes(id)) {
+        if (prev.length <= 1) return prev; // Keep at least 1 app visible
+        return prev.filter((x) => x !== id);
+      }
+      return [...prev, id];
+    });
+  };
+
+  const toggleTaskTab = (id: string) => {
+    setSelectedTaskTabs((prev) => {
+      if (prev.includes(id)) {
+        if (prev.length <= 1) return prev;
+        return prev.filter((x) => x !== id);
+      }
+      return [...prev, id];
+    });
+  };
+
+  const activePresetId = APP_PRESETS.find(
+    (p) =>
+      p.apps.length === selectedApps.length &&
+      p.apps.every((id) => selectedApps.includes(id))
+  )?.id;
+
+  const handleSaveAndFinish = async () => {
+    if (savingPrefs) return;
+    setSavingPrefs(true);
+    try {
+      const hiddenDockApps = DEFAULT_DOCK_ORDER.filter((id) => !selectedApps.includes(id));
+      const hiddenTasksTabs = DEFAULT_TASKS_TAB_ORDER.filter(
+        (id) => !selectedTaskTabs.includes(id)
+      );
+      await saveTabOrderPreferences({
+        dockApps: basePrefs?.dockApps || [...DEFAULT_DOCK_ORDER],
+        financeTabs: basePrefs?.financeTabs || [...DEFAULT_FINANCE_TAB_ORDER],
+        tasksTabs: basePrefs?.tasksTabs || [...DEFAULT_TASKS_TAB_ORDER],
+        hiddenDockApps,
+        hiddenFinanceTabs: basePrefs?.hiddenFinanceTabs || [],
+        hiddenTasksTabs,
+      });
+    } catch {
+      // ignore storage errors on finish
+    } finally {
+      setSavingPrefs(false);
+      onComplete();
+    }
+  };
 
   return (
     <div
@@ -252,21 +397,21 @@ export const OnboardingWalkthrough: React.FC<OnboardingWalkthroughProps> = ({
 
       {/* Walkthrough Card — transparent frosted glass */}
       <div
-        className="relative z-[72] w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl orbit-walkthrough-glass overflow-hidden"
+        className="relative z-[72] w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl orbit-walkthrough-glass overflow-hidden max-h-[90dvh] flex flex-col"
         style={{
           backdropFilter: 'blur(24px) saturate(160%)',
           WebkitBackdropFilter: 'blur(24px) saturate(160%)',
         }}
       >
         {/* Progress bar */}
-        <div className="h-1 w-full bg-white/10">
+        <div className="h-1 w-full bg-white/10 shrink-0">
           <div
             className="h-full bg-emerald-500 transition-all duration-300"
             style={{ width: `${progressPct}%` }}
           />
         </div>
 
-        <div className="p-5 sm:p-6 space-y-4">
+        <div className="p-5 sm:p-6 space-y-4 overflow-y-auto">
           {/* Header */}
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-3 min-w-0">
@@ -299,36 +444,144 @@ export const OnboardingWalkthrough: React.FC<OnboardingWalkthroughProps> = ({
             {step.summary}
           </p>
 
-          {/* Practical bullet points */}
-          <div className="space-y-2 rounded-2xl orbit-walkthrough-subglass p-3.5">
-            {step.bullets.map((line, i) => (
-              <div key={i} className="flex items-start gap-2.5 text-xs text-slate-200 leading-relaxed">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                <span>{line}</span>
+          {step.isPersonalize ? (
+            <div className="space-y-3">
+              {/* Quick Presets */}
+              <div className="grid grid-cols-3 gap-1.5">
+                {APP_PRESETS.map((preset) => {
+                  const active = activePresetId === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => setSelectedApps([...preset.apps])}
+                      className={`px-2 py-2 rounded-xl border text-left transition cursor-pointer ${
+                        active
+                          ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-300'
+                          : 'orbit-walkthrough-subglass border-white/10 text-slate-200 hover:border-white/25'
+                      }`}
+                    >
+                      <div className="text-[11px] font-bold leading-tight">{preset.label}</div>
+                      <div className="text-[9.5px] text-slate-400 truncate mt-0.5">
+                        {preset.desc}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
-            ))}
-          </div>
 
-          {/* Compact Tip */}
-          {step.tip && (
-            <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-300">
-              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-              <span>{step.tip}</span>
+              {/* Individual App Multi-Select */}
+              <div className="rounded-2xl orbit-walkthrough-subglass p-3 space-y-2">
+                <div className="flex items-center justify-between text-[10.5px] font-semibold text-slate-300">
+                  <span>Select apps to show</span>
+                  <span className="font-mono-num text-emerald-400">
+                    {selectedApps.length}/{DEFAULT_DOCK_ORDER.length} enabled
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                  {DEFAULT_DOCK_ORDER.map((id) => {
+                    const checked = selectedApps.includes(id);
+                    const locked = checked && selectedApps.length <= 1;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-pressed={checked}
+                        disabled={locked}
+                        onClick={() => toggleApp(id)}
+                        className={`px-2.5 py-2 rounded-xl border text-[11px] font-semibold flex items-center justify-between gap-1.5 transition ${
+                          locked ? 'cursor-not-allowed' : 'cursor-pointer'
+                        } ${
+                          checked
+                            ? 'bg-emerald-500/18 border-emerald-400/55 text-white'
+                            : 'bg-black/15 border-white/10 text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-1.5 min-w-0">
+                          <span className={checked ? 'text-emerald-400' : 'text-slate-500'}>
+                            {renderAppChipIcon(id)}
+                          </span>
+                          <span className="truncate">{DOCK_LABELS[id]}</span>
+                        </span>
+                        {checked && <Check className="w-3 h-3 text-emerald-400 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Optional Life Desk tabs fine-tuning */}
+              {selectedApps.includes('tasks') && (
+                <div className="rounded-2xl orbit-walkthrough-subglass p-3 space-y-2">
+                  <div className="text-[10.5px] font-semibold text-slate-300">
+                    Optional Life Desk tabs <span className="text-slate-400 font-normal">(tap to toggle)</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {OPTIONAL_TASK_TABS.map((id) => {
+                      const checked = selectedTaskTabs.includes(id);
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          aria-pressed={checked}
+                          onClick={() => toggleTaskTab(id)}
+                          className={`px-2.5 py-1 rounded-full border text-[10.5px] font-medium transition cursor-pointer ${
+                            checked
+                              ? 'bg-indigo-500/20 border-indigo-400/50 text-white'
+                              : 'bg-black/15 border-white/10 text-slate-400 line-through'
+                          }`}
+                        >
+                          {TASKS_TAB_LABELS[id]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Explicit "Where to change later" guidance */}
+              <div className="flex items-start gap-2 px-3 py-2.5 rounded-xl bg-cyan-500/12 border border-cyan-400/30 text-[11px] text-cyan-200 leading-relaxed">
+                <Settings className="w-3.5 h-3.5 text-cyan-400 shrink-0 mt-0.5" />
+                <span>
+                  You can enable, hide, or reorder any app or tab anytime in{' '}
+                  <strong className="text-white">Profile → App Settings → Tabs &amp; Apps</strong>.
+                </span>
+              </div>
             </div>
-          )}
+          ) : (
+            <>
+              {/* Practical bullet points */}
+              <div className="space-y-2 rounded-2xl orbit-walkthrough-subglass p-3.5">
+                {step.bullets.map((line, i) => (
+                  <div key={i} className="flex items-start gap-2.5 text-xs text-slate-200 leading-relaxed">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                    <span>{line}</span>
+                  </div>
+                ))}
+              </div>
 
-          {/* Optional direct jump button */}
-          {step.actionLabel && step.actionKind && (
-            <button
-              type="button"
-              onClick={() => {
-                onComplete();
-                onJumpAction(step.actionKind!);
-              }}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-400 hover:text-indigo-300 hover:underline cursor-pointer"
-            >
-              {step.actionLabel} →
-            </button>
+              {/* Compact Tip */}
+              {step.tip && (
+                <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-300">
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                  <span>{step.tip}</span>
+                </div>
+              )}
+
+              {/* Optional direct jump button */}
+              {step.actionLabel && step.actionKind && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onComplete();
+                    onJumpAction(step.actionKind!);
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-400 hover:text-indigo-300 hover:underline cursor-pointer"
+                >
+                  {step.actionLabel} →
+                </button>
+              )}
+            </>
           )}
 
           {/* Footer Navigation */}
@@ -368,10 +621,15 @@ export const OnboardingWalkthrough: React.FC<OnboardingWalkthroughProps> = ({
               )}
               <button
                 type="button"
-                onClick={() => (isLast ? onComplete() : setStepIdx((i) => Math.min(STEPS.length - 1, i + 1)))}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold transition cursor-pointer"
+                disabled={savingPrefs}
+                onClick={() =>
+                  isLast
+                    ? void handleSaveAndFinish()
+                    : setStepIdx((i) => Math.min(STEPS.length - 1, i + 1))
+                }
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold transition cursor-pointer disabled:opacity-60"
               >
-                {isLast ? 'Start Using Orbit' : 'Next'}
+                {isLast ? 'Save & Start Orbit' : 'Next'}
                 {!isLast && <ArrowRight className="w-3.5 h-3.5" />}
               </button>
             </div>

@@ -16,12 +16,26 @@ export function useTasksApp({ profile, onDataMutated, syncVersion }: MicroAppPro
 
   const [tab, setTab] = useState<TasksTab>('dashboard');
   const [tasksTabOrder, setTasksTabOrder] = useState<string[]>(DEFAULT_TASKS_TAB_ORDER);
+  const [hiddenTasksTabs, setHiddenTasksTabs] = useState<string[]>([]);
 
   useEffect(() => {
-    loadTabOrderPreferences().then((p) => setTasksTabOrder(p.tasksTabs));
+    const ensureVisible = (order: string[], hidden: string[]) => {
+      const visible = order.filter((id) => !hidden.includes(id));
+      const fallback = (visible[0] || order[0] || 'dashboard') as TasksTab;
+      setTab((cur) => (hidden.includes(cur) ? fallback : cur));
+    };
+    loadTabOrderPreferences().then((p) => {
+      setTasksTabOrder(p.tasksTabs);
+      setHiddenTasksTabs(p.hiddenTasksTabs);
+      ensureVisible(p.tasksTabs, p.hiddenTasksTabs);
+    });
     const onOrderChange = (e: Event) => {
       const detail = (e as CustomEvent<Required<TabOrderPreferences>>).detail;
       if (detail?.tasksTabs) setTasksTabOrder(detail.tasksTabs);
+      if (detail?.hiddenTasksTabs) setHiddenTasksTabs(detail.hiddenTasksTabs);
+      if (detail?.tasksTabs && detail?.hiddenTasksTabs) {
+        ensureVisible(detail.tasksTabs, detail.hiddenTasksTabs);
+      }
     };
     window.addEventListener(TAB_ORDER_EVENT, onOrderChange);
     return () => window.removeEventListener(TAB_ORDER_EVENT, onOrderChange);
@@ -455,6 +469,7 @@ export function useTasksApp({ profile, onDataMutated, syncVersion }: MicroAppPro
     stats,
     tab,
     tasksTabOrder,
+    hiddenTasksTabs,
     tasksView,
     toast,
   };

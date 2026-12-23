@@ -3,7 +3,7 @@ import { Kanban, LayoutDashboard, ListTodo, CalendarClock, CalendarDays, ShieldC
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, AreaChart, Area, Cell } from 'recharts';
 import { addCrossAppGoalToFinance, logCrossAppExpenseToFinance } from '../../core/crossAppSync';
 import type { MicroAppProps } from '../../core/types';
-import { applyItemOrder } from '../../core/tabOrder';
+import { applyItemOrder, filterVisibleItems } from '../../core/tabOrder';
 import { getDeadlineBadge } from './store';
 import type { TaskItem, TaskPriority, TaskStatus } from './types';
 import { TaskModal } from './components/TaskModal';
@@ -20,7 +20,7 @@ import { COLUMNS, PRIORITY_STYLE, type TasksTab } from './parts/tasksMeta';
 
 export const TasksApp: React.FC<MicroAppProps> = (props) => {
   const ctx = useTasksApp(props);
-  const { activeTasks, db, deadlineGroups, dragOverCol, draggingId, editingTask, filteredTasks, handleCompleteFocusSession, handleConvertScratchToTask, handleDeleteTask, handleMoveStatus, handleQuickAdd, handleSaveCalendarImages, handleSaveEncryptedVault, handleSaveGoals, handleSaveNotes, handleSaveReminders, handleSaveScratchpad, handleSaveTask, handleSaveTop3, handleSendScratchToNote, handleSyncAcrossApps, handleSyncGoalCalendar, modalDefaultStatus, modalOpen, onDataMutated, persistPatch, priorityFilter, profile, quickAddOpen, quickDue, quickPriority, quickTitle, scope, search, setDragOverCol, setDraggingId, setEditingTask, setModalDefaultStatus, setModalOpen, setPriorityFilter, setQuickAddOpen, setQuickDue, setQuickPriority, setQuickTitle, setScope, setSearch, setTab, setTasksView, showToast, stats, tab, tasksTabOrder, tasksView, toast } = ctx;
+  const { activeTasks, db, deadlineGroups, dragOverCol, draggingId, editingTask, filteredTasks, handleCompleteFocusSession, handleConvertScratchToTask, handleDeleteTask, handleMoveStatus, handleQuickAdd, handleSaveCalendarImages, handleSaveEncryptedVault, handleSaveGoals, handleSaveNotes, handleSaveReminders, handleSaveScratchpad, handleSaveTask, handleSaveTop3, handleSendScratchToNote, handleSyncAcrossApps, handleSyncGoalCalendar, hiddenTasksTabs, modalDefaultStatus, modalOpen, onDataMutated, persistPatch, priorityFilter, profile, quickAddOpen, quickDue, quickPriority, quickTitle, scope, search, setDragOverCol, setDraggingId, setEditingTask, setModalDefaultStatus, setModalOpen, setPriorityFilter, setQuickAddOpen, setQuickDue, setQuickPriority, setQuickTitle, setScope, setSearch, setTab, setTasksView, showToast, stats, tab, tasksTabOrder, tasksView, toast } = ctx;
   if (!db) {
     return (
       <div className="h-full flex items-center justify-center text-sm text-slate-400">
@@ -34,20 +34,23 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
       {/* Sub-navigation bar */}
       <div className="sticky top-0 z-20 bg-orbit-bg/90 backdrop-blur-md border-b border-white/6 px-3.5 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
-          {applyItemOrder(
-            [
-              { id: 'dashboard' as TasksTab, label: 'Dashboard', short: 'Home', icon: <LayoutDashboard className="w-4 h-4 text-indigo-400" /> },
-              { id: 'tasks' as TasksTab, label: 'Tasks', short: 'Tasks', icon: <Kanban className="w-4 h-4 text-emerald-400" /> },
-              { id: 'calendar' as TasksTab, label: 'Calendar & Reminders', short: 'Calendar', icon: <CalendarDays className="w-4 h-4 text-cyan-400" /> },
-              { id: 'checklists' as TasksTab, label: 'Checklists', short: 'Lists', icon: <ListChecks className="w-4 h-4 text-cyan-300" /> },
-              { id: 'shopping' as TasksTab, label: 'Home & Shop', short: 'Shop', icon: <ShoppingCart className="w-4 h-4 text-emerald-400" /> },
-              { id: 'lifestyle' as TasksTab, label: 'Media & Journal', short: 'Media', icon: <BookHeart className="w-4 h-4 text-pink-400" /> },
-              { id: 'goals' as TasksTab, label: 'Life Goals', short: 'Goals', icon: <Target className="w-4 h-4 text-amber-400" /> },
-              { id: 'notes' as TasksTab, label: 'Notes', short: 'Notes', icon: <BookOpen className="w-4 h-4 text-indigo-400" /> },
-              { id: 'focus' as TasksTab, label: 'Focus & Pomodoro', short: 'Focus', icon: <Flame className="w-4 h-4 text-amber-400" /> },
-              { id: 'vault' as TasksTab, label: 'Personal Vault', short: 'Vault', icon: <ShieldCheck className="w-4 h-4 text-emerald-400" /> },
-            ],
-            tasksTabOrder
+          {filterVisibleItems(
+            applyItemOrder(
+              [
+                { id: 'dashboard' as TasksTab, label: 'Dashboard', short: 'Home', icon: <LayoutDashboard className="w-4 h-4 text-indigo-400" /> },
+                { id: 'tasks' as TasksTab, label: 'Tasks', short: 'Tasks', icon: <Kanban className="w-4 h-4 text-emerald-400" /> },
+                { id: 'calendar' as TasksTab, label: 'Calendar & Reminders', short: 'Calendar', icon: <CalendarDays className="w-4 h-4 text-cyan-400" /> },
+                { id: 'checklists' as TasksTab, label: 'Checklists', short: 'Lists', icon: <ListChecks className="w-4 h-4 text-cyan-300" /> },
+                { id: 'shopping' as TasksTab, label: 'Home & Shop', short: 'Shop', icon: <ShoppingCart className="w-4 h-4 text-emerald-400" /> },
+                { id: 'lifestyle' as TasksTab, label: 'Media & Journal', short: 'Media', icon: <BookHeart className="w-4 h-4 text-pink-400" /> },
+                { id: 'goals' as TasksTab, label: 'Life Goals', short: 'Goals', icon: <Target className="w-4 h-4 text-amber-400" /> },
+                { id: 'notes' as TasksTab, label: 'Notes', short: 'Notes', icon: <BookOpen className="w-4 h-4 text-indigo-400" /> },
+                { id: 'focus' as TasksTab, label: 'Focus & Pomodoro', short: 'Focus', icon: <Flame className="w-4 h-4 text-amber-400" /> },
+                { id: 'vault' as TasksTab, label: 'Personal Vault', short: 'Vault', icon: <ShieldCheck className="w-4 h-4 text-emerald-400" /> },
+              ],
+              tasksTabOrder
+            ),
+            hiddenTasksTabs
           ).map((t) => (
             <button
               key={t.id}

@@ -55,6 +55,9 @@ export interface TabOrderPreferences {
   dockApps?: string[];
   financeTabs?: string[];
   tasksTabs?: string[];
+  hiddenDockApps?: string[];
+  hiddenFinanceTabs?: string[];
+  hiddenTasksTabs?: string[];
 }
 
 export interface DriveSyncConfig {

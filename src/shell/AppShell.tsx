@@ -41,6 +41,7 @@ import { ROLE_META, resolveOrbitUserRole, type OrbitUserRole } from '../core/rba
 import {
   applyItemOrder,
   DEFAULT_DOCK_ORDER,
+  filterVisibleItems,
   loadTabOrderPreferences,
   TAB_ORDER_EVENT,
 } from '../core/tabOrder';
@@ -89,6 +90,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 }) => {
   const isElectron = Boolean(window.orbitDesktop?.isElectron);
   const [dockOrder, setDockOrder] = useState<string[]>(DEFAULT_DOCK_ORDER);
+  const [hiddenDockApps, setHiddenDockApps] = useState<string[]>([]);
   const [pomo, setPomo] = useState<PomodoroState>(() => getPomodoroState());
   const [cloud, setCloud] = useState<CloudSyncStatus>(() => getCloudSyncStatus());
   const [userRole, setUserRole] = useState<OrbitUserRole>('local');
@@ -123,10 +125,14 @@ export const AppShell: React.FC<AppShellProps> = ({
     }
     const unsubPomo = subscribePomodoro(setPomo);
     const unsubCloud = subscribeCloudSyncStatus(setCloud);
-    loadTabOrderPreferences().then((p) => setDockOrder(p.dockApps));
+    loadTabOrderPreferences().then((p) => {
+      setDockOrder(p.dockApps);
+      setHiddenDockApps(p.hiddenDockApps);
+    });
     const onOrderChange = (e: Event) => {
       const detail = (e as CustomEvent<Required<TabOrderPreferences>>).detail;
       if (detail?.dockApps) setDockOrder(detail.dockApps);
+      if (detail?.hiddenDockApps) setHiddenDockApps(detail.hiddenDockApps);
     };
     window.addEventListener(TAB_ORDER_EVENT, onOrderChange);
     return () => {
@@ -145,16 +151,22 @@ export const AppShell: React.FC<AppShellProps> = ({
       .catch(() => setUserRole('local'));
   }, [cloud.user?.email, cloud.user?.emailVerified, activeProfile?.id, activeProfile?.role, activeProfile?.name, activeProfile?.email]);
 
-  const orderedApps = applyItemOrder(MICRO_APPS, dockOrder);
-  const currentApp = orderedApps.find((a) => a.id === activeAppId);
+  const orderedApps = filterVisibleItems(
+    applyItemOrder(MICRO_APPS, dockOrder),
+    hiddenDockApps
+  );
+  const activeOrderedApps = orderedApps.filter((a) => a.status === 'active');
+  const currentApp = MICRO_APPS.find((a) => a.id === activeAppId);
+  const mobileShortLabel = (app: (typeof MICRO_APPS)[number]) => {
+    if (app.id === 'habits') return 'Habits';
+    return app.name;
+  };
   const mobileShortTitle = (() => {
     if (activeAppId === 'hub' || !currentApp) return 'Home';
-    if (currentApp.id === 'habits') return 'Habits';
-    return currentApp.name;
+    return mobileShortLabel(currentApp);
   })();
-  const secondaryMobileApps = orderedApps.filter(
-    (a) => a.status === 'active' && !['finance', 'tasks', 'habits'].includes(a.id)
-  );
+  const primaryMobileApps = activeOrderedApps.slice(0, 3);
+  const secondaryMobileApps = activeOrderedApps.slice(3);
   const isMoreRouteActive = secondaryMobileApps.some((a) => a.id === activeAppId);
 
   const syncPill = (() => {
@@ -613,21 +625,26 @@ export const AppShell: React.FC<AppShellProps> = ({
         </main>
       </div>
 
-      {/* Mobile Floating Glass 5-Tab Island Dock (zero horizontal overflow) */}
+      {/* Mobile Floating Glass Island Dock (adapts dynamically to enabled apps & order) */}
       <div className="sm:hidden fixed bottom-0 inset-x-0 z-30 px-3 pb-[calc(0.65rem+env(safe-area-inset-bottom,0px))] pointer-events-none">
         <nav
           aria-label="Primary Mobile Navigation"
-          className="pointer-events-auto h-16 rounded-[26px] bg-orbit-sidebar/88 backdrop-blur-2xl border border-white/12 shadow-[0_14px_38px_rgba(0,0,0,0.38)] grid grid-cols-5 items-center px-1"
+          style={{
+            gridTemplateColumns: `repeat(${2 + primaryMobileApps.length}, minmax(0, 1fr))`,
+          }}
+          className="pointer-events-auto h-16 rounded-[26px] bg-orbit-sidebar/88 backdrop-blur-2xl border border-white/12 shadow-[0_14px_38px_rgba(0,0,0,0.38)] grid items-center px-1"
         >
-          {(
-            [
-              { id: 'hub', label: 'Home', icon: <Grid2X2 className="w-[19px] h-[19px]" />, active: activeAppId === 'hub', onClick: () => onSelectApp('hub') },
-              { id: 'finance', label: 'Finances', icon: renderMicroAppIcon('wallet', 'w-[19px] h-[19px]'), active: activeAppId === 'finance', onClick: () => onSelectApp('finance') },
-              { id: 'tasks', label: 'Life Desk', icon: renderMicroAppIcon('check-square', 'w-[19px] h-[19px]'), active: activeAppId === 'tasks', onClick: () => onSelectApp('tasks') },
-              { id: 'habits', label: 'Habits', icon: renderMicroAppIcon('dumbbell', 'w-[19px] h-[19px]'), active: activeAppId === 'habits', onClick: () => onSelectApp('habits') },
-              { id: 'more', label: 'More', icon: <MoreHorizontal className="w-[20px] h-[20px]" />, active: isMoreRouteActive || moreOpen, onClick: () => setMoreOpen(true) },
-            ] as const
-          ).map((item) => (
+          {[
+            { id: 'hub', label: 'Home', icon: <Grid2X2 className="w-[19px] h-[19px]" />, active: activeAppId === 'hub', onClick: () => onSelectApp('hub') },
+            ...primaryMobileApps.map((app) => ({
+              id: app.id,
+              label: mobileShortLabel(app),
+              icon: renderMicroAppIcon(app.iconName, 'w-[19px] h-[19px]'),
+              active: activeAppId === app.id,
+              onClick: () => onSelectApp(app.id),
+            })),
+            { id: 'more', label: 'More', icon: <MoreHorizontal className="w-[20px] h-[20px]" />, active: isMoreRouteActive || moreOpen, onClick: () => setMoreOpen(true) },
+          ].map((item) => (
             <button
               key={item.id}
               type="button"
@@ -712,34 +729,36 @@ export const AppShell: React.FC<AppShellProps> = ({
             )}
           </div>
 
-          <div className="space-y-2">
-            <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 px-1">
-              More Micro-Apps
+          {secondaryMobileApps.length > 0 && (
+            <div className="space-y-2">
+              <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 px-1">
+                More Micro-Apps
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {secondaryMobileApps.map((app) => {
+                  const active = activeAppId === app.id;
+                  return (
+                    <button
+                      key={app.id}
+                      type="button"
+                      onClick={() => {
+                        setMoreOpen(false);
+                        onSelectApp(app.id);
+                      }}
+                      className={`orbit-tap min-h-[72px] p-2 rounded-2xl border flex flex-col items-center justify-center gap-1.5 cursor-pointer ${
+                        active
+                          ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                          : 'bg-orbit-bg border-white/8 text-slate-200'
+                      }`}
+                    >
+                      <span style={{ color: app.accent }}>{renderMicroAppIcon(app.iconName, 'w-5 h-5')}</span>
+                      <span className="text-[11px] font-bold truncate max-w-full">{app.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <div className="grid grid-cols-3 gap-2">
-              {secondaryMobileApps.map((app) => {
-                const active = activeAppId === app.id;
-                return (
-                  <button
-                    key={app.id}
-                    type="button"
-                    onClick={() => {
-                      setMoreOpen(false);
-                      onSelectApp(app.id);
-                    }}
-                    className={`orbit-tap min-h-[72px] p-2 rounded-2xl border flex flex-col items-center justify-center gap-1.5 cursor-pointer ${
-                      active
-                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                        : 'bg-orbit-bg border-white/8 text-slate-200'
-                    }`}
-                  >
-                    <span style={{ color: app.accent }}>{renderMicroAppIcon(app.iconName, 'w-5 h-5')}</span>
-                    <span className="text-[11px] font-bold truncate max-w-full">{app.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          )}
 
           <div className="space-y-2">
             <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 px-1">

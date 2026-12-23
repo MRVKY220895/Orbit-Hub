@@ -17,12 +17,26 @@ export function useFinanceApp({ profile, onDataMutated, syncVersion, theme, font
   const persistChainRef = useRef<Promise<void>>(Promise.resolve());
   const [tab, setTab] = useState<FinanceTab>('overview');
   const [financeTabOrder, setFinanceTabOrder] = useState<string[]>(DEFAULT_FINANCE_TAB_ORDER);
+  const [hiddenFinanceTabs, setHiddenFinanceTabs] = useState<string[]>([]);
 
   useEffect(() => {
-    loadTabOrderPreferences().then((p) => setFinanceTabOrder(p.financeTabs));
+    const ensureVisible = (order: string[], hidden: string[]) => {
+      const visible = order.filter((id) => !hidden.includes(id));
+      const fallback = (visible[0] || order[0] || 'overview') as FinanceTab;
+      setTab((cur) => (hidden.includes(cur) ? fallback : cur));
+    };
+    loadTabOrderPreferences().then((p) => {
+      setFinanceTabOrder(p.financeTabs);
+      setHiddenFinanceTabs(p.hiddenFinanceTabs);
+      ensureVisible(p.financeTabs, p.hiddenFinanceTabs);
+    });
     const onOrderChange = (e: Event) => {
       const detail = (e as CustomEvent<Required<TabOrderPreferences>>).detail;
       if (detail?.financeTabs) setFinanceTabOrder(detail.financeTabs);
+      if (detail?.hiddenFinanceTabs) setHiddenFinanceTabs(detail.hiddenFinanceTabs);
+      if (detail?.financeTabs && detail?.hiddenFinanceTabs) {
+        ensureVisible(detail.financeTabs, detail.hiddenFinanceTabs);
+      }
     };
     window.addEventListener(TAB_ORDER_EVENT, onOrderChange);
     return () => window.removeEventListener(TAB_ORDER_EVENT, onOrderChange);
@@ -839,6 +853,7 @@ export function useFinanceApp({ profile, onDataMutated, syncVersion, theme, font
     editingTxn,
     filteredTransactions,
     financeTabOrder,
+    hiddenFinanceTabs,
     fontStyle,
     handleAddAccount,
     handleAddSubCategory,

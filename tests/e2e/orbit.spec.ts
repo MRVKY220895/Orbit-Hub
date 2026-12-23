@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile + bottom-left Refresh & Sync button
-    await expect(page.getByText('v3.60.0')).toBeVisible();
+    await expect(page.getByText('v3.61.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
     const refreshBtn = page.getByRole('button', { name: 'Refresh and sync now' });
     await expect(refreshBtn).toBeVisible();
@@ -1108,6 +1108,89 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
 
     expect(cspViolations).toEqual([]);
     expect(errors).toEqual([]);
+    await mobCtx.close();
+  });
+
+  test('Walkthrough Step 7 personalize + Tabs & Apps show/hide and reorder (Desktop & Mobile)', async ({ browser }) => {
+    // Desktop: Complete full walkthrough through Step 7 ("What would you like to access?")
+    const deskCtx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
+    const page = await deskCtx.newPage();
+    const { errors, cspViolations } = attachErrorGuards(page);
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await createFirstWorkspace(page, 'Custom User');
+
+    const tour = page.getByRole('dialog', { name: 'Orbit Hub App Walkthrough' });
+    await expect(tour).toBeVisible();
+    await tour.getByRole('button', { name: 'Go to step 7' }).click();
+    await expect(tour.getByText('What would you like to access?')).toBeVisible();
+    await expect(tour.getByText(/Profile → App Settings → Tabs & Apps/i)).toBeVisible();
+
+    // Pick Essentials preset (Finances + Life Desk only), then finish
+    await tour.getByRole('button', { name: /Essentials/i }).click();
+    await page.screenshot({ path: 'test-results/walkthrough-personalize-desk-v3610.png' });
+    await tour.getByRole('button', { name: 'Save & Start Orbit' }).click();
+    await expect(tour).toBeHidden();
+
+    // Sidebar + Hub should show Finances & Life Desk, and hide Arcade / Community / Habits
+    const sidebar = page.locator('aside');
+    await expect(sidebar.getByRole('button', { name: 'Finances' })).toBeVisible();
+    await expect(sidebar.getByRole('button', { name: 'Life Desk' })).toBeVisible();
+    await expect(sidebar.getByRole('button', { name: 'Arcade' })).toHaveCount(0);
+    await expect(sidebar.getByRole('button', { name: 'Community' })).toHaveCount(0);
+
+    // Open App Settings -> Tabs & Apps, verify "4 hidden" pill, re-enable Arcade & hide a Finance tab
+    await page.locator('header').getByRole('button', { name: /Custom User/i }).click();
+    await page.getByRole('button', { name: /App Settings|Settings/i }).first().click();
+    const dlg = page.getByRole('dialog', { name: 'App Settings' });
+    await expect(dlg).toBeVisible();
+    await dlg.getByRole('button', { name: /Tabs & Apps/i }).click();
+    await expect(dlg.getByText('4 hidden')).toBeVisible();
+    await dlg.getByRole('switch', { name: 'Show Arcade' }).click();
+    await page.waitForTimeout(150);
+    await expect(sidebar.getByRole('button', { name: 'Arcade' })).toBeVisible();
+    await page.screenshot({ path: 'test-results/settings-tabs-desk-v3610.png' });
+
+    // Switch to Finances section, hide Splits, confirm visible count updates to 8/9
+    await dlg.getByRole('button', { name: /Finances/i }).first().click();
+    await dlg.getByRole('switch', { name: 'Hide Splits' }).click();
+    await expect(dlg.getByText('8/9')).toBeVisible();
+    await dlg.getByRole('button', { name: 'Close Settings' }).click();
+
+    await sidebar.getByRole('button', { name: 'Finances' }).click();
+    await page.waitForTimeout(200);
+    await expect(page.getByRole('button', { name: 'Splits', exact: true })).toHaveCount(0);
+
+    expect(cspViolations).toEqual([]);
+    expect(errors).toEqual([]);
+    await deskCtx.close();
+
+    // Mobile 390×844 Light Mode check for Step 7 + Tabs & Apps editor
+    const mobCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const mPage = await mobCtx.newPage();
+    const mobGuards = attachErrorGuards(mPage);
+    await mPage.goto('/', { waitUntil: 'domcontentloaded' });
+    await createFirstWorkspace(mPage, 'Mob Custom');
+    const mTour = mPage.getByRole('dialog', { name: 'Orbit Hub App Walkthrough' });
+    await mTour.getByRole('button', { name: 'Go to step 7' }).click();
+    await expect(mTour.getByText('What would you like to access?')).toBeVisible();
+    await mPage.screenshot({ path: 'test-results/walkthrough-personalize-mob-v3610.png' });
+    await mTour.getByRole('button', { name: /Personal Life Desk/i }).click();
+    await mTour.getByRole('button', { name: 'Save & Start Orbit' }).click();
+    await mPage.waitForTimeout(200);
+    expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
+
+    // Open App Settings via More -> Switch Light -> Expand Tabs & Apps
+    await mPage.locator('nav').getByRole('button', { name: 'More' }).click();
+    await mPage.getByRole('dialog', { name: 'More' }).getByRole('button', { name: /App Settings/i }).click();
+    const mDlg = mPage.getByRole('dialog', { name: 'App Settings' });
+    await mDlg.getByRole('button', { name: 'Light', exact: true }).click();
+    await mDlg.getByRole('button', { name: /Tabs & Apps/i }).click();
+    await mPage.waitForTimeout(180);
+    expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
+    await mPage.screenshot({ path: 'test-results/settings-tabs-mob-light-v3610.png' });
+
+    expect(mobGuards.cspViolations).toEqual([]);
+    expect(mobGuards.errors).toEqual([]);
     await mobCtx.close();
   });
 });

@@ -17,10 +17,11 @@ import {
 } from 'lucide-react';
 import { loadMicroAppData } from '../core/db';
 import { MICRO_APPS } from '../core/registry';
+import { applyItemOrder, DEFAULT_DOCK_ORDER, filterVisibleItems, loadTabOrderPreferences, TAB_ORDER_EVENT } from '../core/tabOrder';
 import { OrbisCoreOrb } from './OrbisCoreOrb';
 import { WeatherPill } from './WeatherPill';
 import { MonthlyReceiptModal } from './MonthlyReceiptModal';
-import type { MicroAppDefinition, UserProfile } from '../core/types';
+import type { MicroAppDefinition, TabOrderPreferences, UserProfile } from '../core/types';
 import type { FinanceDatabase } from '../micro-apps/finance/types';
 import type { TasksDatabase } from '../micro-apps/tasks/types';
 import type { HabitsDatabase } from '../micro-apps/habits/types';
@@ -87,6 +88,30 @@ export const HubHome: React.FC<HubHomeProps> = ({
 }) => {
   const [snap, setSnap] = useState<TodaySnapshot | null>(null);
   const [receiptOpen, setReceiptOpen] = useState(false);
+  const [dockOrder, setDockOrder] = useState<string[]>(DEFAULT_DOCK_ORDER);
+  const [hiddenDockApps, setHiddenDockApps] = useState<string[]>([]);
+
+  useEffect(() => {
+    loadTabOrderPreferences().then((p) => {
+      setDockOrder(p.dockApps);
+      setHiddenDockApps(p.hiddenDockApps);
+    });
+    const onOrderChange = (e: Event) => {
+      const detail = (e as CustomEvent<Required<TabOrderPreferences>>).detail;
+      if (detail?.dockApps) setDockOrder(detail.dockApps);
+      if (detail?.hiddenDockApps) setHiddenDockApps(detail.hiddenDockApps);
+    };
+    window.addEventListener(TAB_ORDER_EVENT, onOrderChange);
+    return () => window.removeEventListener(TAB_ORDER_EVENT, onOrderChange);
+  }, []);
+
+  const visibleApps = filterVisibleItems(applyItemOrder(MICRO_APPS, dockOrder), hiddenDockApps);
+  const isAppVisible = (id: string) => visibleApps.some((a) => a.id === id);
+  const showFinance = isAppVisible('finance');
+  const showTasks = isAppVisible('tasks');
+  const showHabits = isAppVisible('habits');
+  const showTravel = isAppVisible('travel');
+  const kpiCount = [showTasks, showHabits, showTravel].filter(Boolean).length;
 
   useEffect(() => {
     let active = true;
@@ -225,101 +250,121 @@ export const HubHome: React.FC<HubHomeProps> = ({
       {/* Live Local Weather Strip (zero API key, opt-in city/GPS) */}
       <WeatherPill />
 
-      {/* Double-Bezel Hero Balance Card (full clean width) */}
-      <div className="orbit-bezel">
-        <div className="orbit-bezel-inner p-4 sm:p-5 bg-gradient-to-br from-[#151B28] to-[#11141D] flex flex-wrap items-center justify-between gap-4">
-          <div className="min-w-0">
-            <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5">
-              <Wallet className="w-3.5 h-3.5 text-emerald-400" />
-              Total Net Balance
+      {/* Double-Bezel Hero Balance Card (full clean width — shown when Finances is enabled) */}
+      {showFinance && (
+        <div className="orbit-bezel">
+          <div className="orbit-bezel-inner p-4 sm:p-5 bg-gradient-to-br from-[#151B28] to-[#11141D] flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-0">
+              <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5">
+                <Wallet className="w-3.5 h-3.5 text-emerald-400" />
+                Total Net Balance
+              </div>
+              <div className="text-3xl sm:text-4xl font-mono-num font-extrabold text-emerald-300 tracking-tight mt-1">
+                {new Intl.NumberFormat(profile.currency === 'INR' ? 'en-IN' : 'en-US', {
+                  style: 'currency',
+                  currency: profile.currency || 'INR',
+                  maximumFractionDigits: 0,
+                }).format(Math.round(snap?.totalBalance || 0))}
+              </div>
+              <div className="text-[11px] text-slate-400 mt-1">
+                Synced across all accounts &amp; savings buckets
+              </div>
             </div>
-            <div className="text-3xl sm:text-4xl font-mono-num font-extrabold text-emerald-300 tracking-tight mt-1">
-              {new Intl.NumberFormat(profile.currency === 'INR' ? 'en-IN' : 'en-US', {
-                style: 'currency',
-                currency: profile.currency || 'INR',
-                maximumFractionDigits: 0,
-              }).format(Math.round(snap?.totalBalance || 0))}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setReceiptOpen(true)}
+                className="orbit-tap inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-cyan-400/35 bg-cyan-500/12 hover:bg-cyan-500/20 text-cyan-200 font-bold text-xs cursor-pointer"
+              >
+                <ReceiptText className="w-3.5 h-3.5" />
+                Monthly Receipt
+              </button>
+              <button
+                type="button"
+                onClick={() => onSelectApp('finance')}
+                className="orbit-tap inline-flex items-center gap-2.5 pl-4 pr-1.5 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs cursor-pointer shadow-lg shadow-emerald-500/20"
+              >
+                <span>Open Finances</span>
+                <span className="w-7 h-7 rounded-full bg-slate-950/15 flex items-center justify-center">
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </span>
+              </button>
             </div>
-            <div className="text-[11px] text-slate-400 mt-1">
-              Synced across all accounts &amp; savings buckets
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setReceiptOpen(true)}
-              className="orbit-tap inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-cyan-400/35 bg-cyan-500/12 hover:bg-cyan-500/20 text-cyan-200 font-bold text-xs cursor-pointer"
-            >
-              <ReceiptText className="w-3.5 h-3.5" />
-              Monthly Receipt
-            </button>
-            <button
-              type="button"
-              onClick={() => onSelectApp('finance')}
-              className="orbit-tap inline-flex items-center gap-2.5 pl-4 pr-1.5 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs cursor-pointer shadow-lg shadow-emerald-500/20"
-            >
-              <span>Open Finances</span>
-              <span className="w-7 h-7 rounded-full bg-slate-950/15 flex items-center justify-center">
-                <ArrowRight className="w-3.5 h-3.5" />
-              </span>
-            </button>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Unified Live KPI Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
-        <button
-          type="button"
-          onClick={() => onSelectApp('tasks')}
-          className="orbit-tap orbit-hover-lift text-left rounded-2xl bg-orbit-card border border-indigo-500/25 hover:border-indigo-400/60 p-3.5 sm:p-4 transition cursor-pointer"
+      {kpiCount > 0 && (
+        <div
+          className={`grid gap-2.5 sm:gap-3.5 ${
+            kpiCount === 1
+              ? 'grid-cols-1'
+              : kpiCount === 2
+              ? 'grid-cols-2'
+              : 'grid-cols-2 sm:grid-cols-3'
+          }`}
         >
-          <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400">Tasks &amp; Due</div>
-          <div className="text-lg sm:text-xl font-mono-num font-extrabold text-white mt-1">
-            {snap?.openTasks ?? 0} open
-          </div>
-          <div className="text-[10px] text-amber-300 mt-0.5 truncate">
-            {snap?.dueTodayTasks ?? 0} due today
-          </div>
-        </button>
+          {showTasks && (
+            <button
+              type="button"
+              onClick={() => onSelectApp('tasks')}
+              className="orbit-tap orbit-hover-lift text-left rounded-2xl bg-orbit-card border border-indigo-500/25 hover:border-indigo-400/60 p-3.5 sm:p-4 transition cursor-pointer"
+            >
+              <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400">Tasks &amp; Due</div>
+              <div className="text-lg sm:text-xl font-mono-num font-extrabold text-white mt-1">
+                {snap?.openTasks ?? 0} open
+              </div>
+              <div className="text-[10px] text-amber-300 mt-0.5 truncate">
+                {snap?.dueTodayTasks ?? 0} due today
+              </div>
+            </button>
+          )}
 
-        <button
-          type="button"
-          onClick={() => onSelectApp('habits')}
-          className="orbit-tap orbit-hover-lift text-left rounded-2xl bg-orbit-card border border-amber-500/25 hover:border-amber-400/60 p-3.5 sm:p-4 transition cursor-pointer"
-        >
-          <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400">Habits &amp; Gym</div>
-          <div className="text-lg sm:text-xl font-mono-num font-extrabold text-amber-300 mt-1">
-            {snap?.habitsDone ?? 0}/{snap?.habitsTotal ?? 0}
-          </div>
-          <div className="text-[10px] text-slate-400 truncate mt-0.5">
-            {snap?.todayGymSplit ? `Gym: ${snap.todayGymSplit}` : 'Rest / Custom'}
-          </div>
-        </button>
+          {showHabits && (
+            <button
+              type="button"
+              onClick={() => onSelectApp('habits')}
+              className="orbit-tap orbit-hover-lift text-left rounded-2xl bg-orbit-card border border-amber-500/25 hover:border-amber-400/60 p-3.5 sm:p-4 transition cursor-pointer"
+            >
+              <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400">Habits &amp; Gym</div>
+              <div className="text-lg sm:text-xl font-mono-num font-extrabold text-amber-300 mt-1">
+                {snap?.habitsDone ?? 0}/{snap?.habitsTotal ?? 0}
+              </div>
+              <div className="text-[10px] text-slate-400 truncate mt-0.5">
+                {snap?.todayGymSplit ? `Gym: ${snap.todayGymSplit}` : 'Rest / Custom'}
+              </div>
+            </button>
+          )}
 
-        <button
-          type="button"
-          onClick={() => onSelectApp('travel')}
-          className="orbit-tap orbit-hover-lift col-span-2 sm:col-span-1 text-left rounded-2xl bg-orbit-card border border-cyan-500/25 hover:border-cyan-400/60 p-3.5 sm:p-4 transition cursor-pointer flex sm:flex-col items-center sm:items-stretch justify-between gap-2"
-        >
-          <div className="min-w-0">
-            <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400">Next Planned Trip</div>
-            <div className="text-base font-extrabold text-cyan-300 truncate mt-0.5 sm:mt-1">
-              {snap?.nextTrip ? snap.nextTrip.destination : 'No upcoming trip'}
-            </div>
-          </div>
-          <div className="text-[10px] text-slate-400 font-mono-num shrink-0 sm:mt-0.5">
-            {snap?.nextTrip
-              ? snap.nextTrip.daysLeft === 0
-                ? 'Starts today!'
-                : `In ${snap.nextTrip.daysLeft}d · ${snap.nextTrip.startDate}`
-              : 'Open Planner →'}
-          </div>
-        </button>
-      </div>
+          {showTravel && (
+            <button
+              type="button"
+              onClick={() => onSelectApp('travel')}
+              className={`orbit-tap orbit-hover-lift ${
+                kpiCount === 3 ? 'col-span-2 sm:col-span-1' : ''
+              } text-left rounded-2xl bg-orbit-card border border-cyan-500/25 hover:border-cyan-400/60 p-3.5 sm:p-4 transition cursor-pointer flex sm:flex-col items-center sm:items-stretch justify-between gap-2`}
+            >
+              <div className="min-w-0">
+                <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400">Next Planned Trip</div>
+                <div className="text-base font-extrabold text-cyan-300 truncate mt-0.5 sm:mt-1">
+                  {snap?.nextTrip ? snap.nextTrip.destination : 'No upcoming trip'}
+                </div>
+              </div>
+              <div className="text-[10px] text-slate-400 font-mono-num shrink-0 sm:mt-0.5">
+                {snap?.nextTrip
+                  ? snap.nextTrip.daysLeft === 0
+                    ? 'Starts today!'
+                    : `In ${snap.nextTrip.daysLeft}d · ${snap.nextTrip.startDate}`
+                  : 'Open Planner →'}
+              </div>
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Today's Reminders Strip */}
-      {snap && snap.todayReminders.length > 0 && (
+      {showTasks && snap && snap.todayReminders.length > 0 && (
         <div className="rounded-2xl bg-orbit-card border border-white/8 p-3.5 sm:p-4 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-cyan-300">
@@ -353,7 +398,7 @@ export const HubHome: React.FC<HubHomeProps> = ({
       <div className="space-y-2.5">
         <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Your Micro-Apps</h2>
         <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3.5">
-          {MICRO_APPS.map((app) => (
+          {visibleApps.map((app) => (
             <button
               key={app.id}
               onClick={() => onSelectApp(app.id)}

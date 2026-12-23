@@ -1,8 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   ALargeSmall,
-  ArrowDown,
-  ArrowUp,
   Camera,
   ChevronDown,
   ChevronRight,
@@ -14,7 +12,6 @@ import {
   Layers,
   Moon,
   Play,
-  RotateCcw,
   ShieldCheck,
   Sparkles,
   Sun,
@@ -25,16 +22,16 @@ import {
   X,
 } from 'lucide-react';
 import { OrbisSettingsTab } from './OrbisSettingsTab';
+import { TabOrderEditor } from './TabOrderEditor';
 import { APP_VERSION } from '../core/version';
 import { loadSetting, saveSetting } from '../core/db';
 import { playReminderTone, REMINDER_TONES } from '../core/reminderNotifier';
 import {
+  countVisibleItems,
+  createDefaultTabPrefs,
   DEFAULT_DOCK_ORDER,
   DEFAULT_FINANCE_TAB_ORDER,
   DEFAULT_TASKS_TAB_ORDER,
-  DOCK_LABELS,
-  FINANCE_TAB_LABELS,
-  TASKS_TAB_LABELS,
   loadTabOrderPreferences,
   saveTabOrderPreferences,
 } from '../core/tabOrder';
@@ -130,12 +127,7 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
   const [customToneName, setCustomToneName] = useState('');
   const [customToneUrl, setCustomToneUrl] = useState('');
   const [startupPage, setStartupPage] = useState('hub');
-  const [tabOrder, setTabOrder] = useState<Required<TabOrderPreferences>>({
-    dockApps: DEFAULT_DOCK_ORDER,
-    financeTabs: DEFAULT_FINANCE_TAB_ORDER,
-    tasksTabs: DEFAULT_TASKS_TAB_ORDER,
-  });
-  const [orderSection, setOrderSection] = useState<'dockApps' | 'financeTabs' | 'tasksTabs'>('financeTabs');
+  const [tabOrder, setTabOrder] = useState<Required<TabOrderPreferences>>(createDefaultTabPrefs);
   const [reorderOpen, setReorderOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -210,29 +202,32 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
     await saveSetting('startupAppId', next);
   };
 
-  const handleMoveTab = async (
-    group: 'dockApps' | 'financeTabs' | 'tasksTabs',
-    index: number,
-    delta: -1 | 1
-  ) => {
-    const list = [...tabOrder[group]];
-    const targetIdx = index + delta;
-    if (targetIdx < 0 || targetIdx >= list.length) return;
-    [list[index], list[targetIdx]] = [list[targetIdx], list[index]];
-    const next = { ...tabOrder, [group]: list };
+  const handleUpdateTabPrefs = async (next: Required<TabOrderPreferences>) => {
     setTabOrder(next);
-    await saveTabOrderPreferences(next);
+    const saved = await saveTabOrderPreferences(next);
+    setTabOrder(saved);
+    if (startupPage !== 'hub' && saved.hiddenDockApps.includes(startupPage)) {
+      setStartupPage('hub');
+      await saveSetting('startupAppId', 'hub');
+    }
   };
 
-  const handleResetTabOrder = async () => {
-    const fresh: Required<TabOrderPreferences> = {
-      dockApps: [...DEFAULT_DOCK_ORDER],
-      financeTabs: [...DEFAULT_FINANCE_TAB_ORDER],
-      tasksTabs: [...DEFAULT_TASKS_TAB_ORDER],
-    };
-    setTabOrder(fresh);
-    await saveTabOrderPreferences(fresh);
-  };
+  const visibleAppsCount = countVisibleItems(DEFAULT_DOCK_ORDER, tabOrder.hiddenDockApps);
+  const hiddenTotalCount =
+    tabOrder.hiddenDockApps.length +
+    tabOrder.hiddenFinanceTabs.length +
+    tabOrder.hiddenTasksTabs.length;
+  const visibleFinCount = countVisibleItems(DEFAULT_FINANCE_TAB_ORDER, tabOrder.hiddenFinanceTabs);
+  const visibleTaskCount = countVisibleItems(DEFAULT_TASKS_TAB_ORDER, tabOrder.hiddenTasksTabs);
+  const startupChoices = [
+    { id: 'hub', label: 'Today Command Center (Fastest)' },
+    { id: 'finance', label: 'Finances' },
+    { id: 'tasks', label: 'Life Desk' },
+    { id: 'habits', label: 'Habits & Fitness' },
+    { id: 'travel', label: 'Planner (Trips & Events)' },
+    { id: 'arcade', label: 'Arcade' },
+    { id: 'community', label: 'Community' },
+  ].filter((item) => item.id === 'hub' || !tabOrder.hiddenDockApps.includes(item.id));
 
   const pickTheme = (mode: ThemeMode) => {
     if (onSetTheme) onSetTheme(mode);
@@ -426,11 +421,11 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
                   onChange={(e) => handleStartupChange(e.target.value)}
                   className="media-select w-full h-9 px-3 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
                 >
-                  <option value="hub" className="bg-orbit-card">Today Command Center (Fastest)</option>
-                  <option value="finance" className="bg-orbit-card">Finances</option>
-                  <option value="tasks" className="bg-orbit-card">Life Desk</option>
-                  <option value="habits" className="bg-orbit-card">Habits &amp; Fitness</option>
-                  <option value="travel" className="bg-orbit-card">Planner (Trips &amp; Events)</option>
+                  {startupChoices.map((item) => (
+                    <option key={item.id} value={item.id} className="bg-orbit-card">
+                      {item.label}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -475,97 +470,31 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
                 )}
               </div>
 
-              {/* Collapsed Reorder Tabs & Apps */}
+              {/* Collapsed Tabs & Apps (Show / Hide & Reorder) */}
               <div className="pt-2 border-t border-white/8 space-y-2">
                 <button
                   type="button"
                   aria-expanded={reorderOpen}
                   onClick={() => setReorderOpen((v) => !v)}
-                  className="w-full py-1.5 flex items-center justify-between text-xs font-medium text-slate-300 hover:text-white cursor-pointer"
+                  className="w-full py-1.5 flex items-center justify-between gap-2 text-xs font-medium text-slate-300 hover:text-white cursor-pointer"
                 >
-                  <span className="inline-flex items-center gap-2">
-                    <Layers className="w-3.5 h-3.5 text-emerald-400" />
-                    Reorder Tabs &amp; Apps
+                  <span className="inline-flex items-center gap-2 min-w-0">
+                    <Layers className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span className="truncate">Tabs &amp; Apps</span>
+                    {hiddenTotalCount > 0 && (
+                      <span
+                        title={`${visibleAppsCount} apps · ${visibleFinCount} finance · ${visibleTaskCount} life desk visible`}
+                        className="px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 text-[9.5px] font-mono-num font-semibold shrink-0"
+                      >
+                        {hiddenTotalCount} hidden
+                      </span>
+                    )}
                   </span>
-                  {reorderOpen ? <ChevronDown className="w-4 h-4 text-slate-500" /> : <ChevronRight className="w-4 h-4 text-slate-500" />}
+                  {reorderOpen ? <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" /> : <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />}
                 </button>
 
                 {reorderOpen && (
-                  <div className="space-y-2 pt-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-orbit-bg border border-white/8 flex-1">
-                        {(
-                          [
-                            { id: 'financeTabs', label: 'Finances' },
-                            { id: 'tasksTabs', label: 'Life Desk' },
-                            { id: 'dockApps', label: 'Dock' },
-                          ] as const
-                        ).map((sec) => (
-                          <button
-                            key={sec.id}
-                            type="button"
-                            onClick={() => setOrderSection(sec.id)}
-                            className={`py-1 rounded-md text-[11px] font-medium cursor-pointer ${
-                              orderSection === sec.id
-                                ? 'bg-emerald-500/15 text-emerald-400 font-semibold'
-                                : 'text-slate-400'
-                            }`}
-                          >
-                            {sec.label}
-                          </button>
-                        ))}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleResetTabOrder}
-                        title="Reset order"
-                        className="p-1.5 rounded-lg border border-white/8 text-slate-400 hover:text-white cursor-pointer"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                    <div className="space-y-1 max-h-44 overflow-y-auto pr-0.5">
-                      {tabOrder[orderSection].map((id, idx, arr) => {
-                        const labelMap =
-                          orderSection === 'dockApps'
-                            ? DOCK_LABELS
-                            : orderSection === 'financeTabs'
-                            ? FINANCE_TAB_LABELS
-                            : TASKS_TAB_LABELS;
-                        return (
-                          <div
-                            key={id}
-                            className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-orbit-bg border border-white/6 text-xs"
-                          >
-                            <span className="flex items-center gap-2 text-slate-200">
-                              <span className="text-[10px] font-mono-num text-slate-500 w-4">{idx + 1}.</span>
-                              {labelMap[id] || id}
-                            </span>
-                            <div className="flex items-center gap-1">
-                              <button
-                                type="button"
-                                disabled={idx === 0}
-                                onClick={() => handleMoveTab(orderSection, idx, -1)}
-                                className="p-1 rounded text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer"
-                                aria-label="Move up"
-                              >
-                                <ArrowUp className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                disabled={idx === arr.length - 1}
-                                onClick={() => handleMoveTab(orderSection, idx, 1)}
-                                className="p-1 rounded text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer"
-                                aria-label="Move down"
-                              >
-                                <ArrowDown className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
+                  <TabOrderEditor prefs={tabOrder} onChange={handleUpdateTabPrefs} />
                 )}
               </div>
 

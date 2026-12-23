@@ -35,7 +35,8 @@ import { syncAllAppsToCalendar } from './core/crossAppSync';
 import { hasValidDriveToken, syncWithGoogleDrive, syncWithLocalFolder } from './core/driveSync';
 import { MICRO_APPS } from './core/registry';
 import { startReminderWatcher, type LiveAlertPayload } from './core/reminderNotifier';
-import type { FontStyleMode, SyncState, TextSizeMode, ThemeMode, UserProfile } from './core/types';
+import { loadTabOrderPreferences, syncTabPrefsFromLocalStorage, TAB_ORDER_EVENT } from './core/tabOrder';
+import type { FontStyleMode, SyncState, TabOrderPreferences, TextSizeMode, ThemeMode, UserProfile } from './core/types';
 import { AppShell } from './shell/AppShell';
 import { AppLockOverlay } from './shell/AppLockOverlay';
 import { AppSettingsModal } from './shell/AppSettingsModal';
@@ -127,7 +128,8 @@ export default function App() {
       loadSetting<FontStyleMode>('fontStyle', 'jakarta'),
       loadSetting<TextSizeMode>('textSize', 'default'),
       loadSetting<string>('startupAppId', 'hub'),
-    ]).then(([profs, activeId, savedTheme, savedFont, savedSize, savedStartup]) => {
+      loadTabOrderPreferences(),
+    ]).then(([profs, activeId, savedTheme, savedFont, savedSize, savedStartup, tabPrefs]) => {
       setProfiles(profs);
       setActiveId(
         activeId && profs.some((p) => p.id === activeId) ? activeId : profs[0]?.id || null
@@ -135,7 +137,10 @@ export default function App() {
       setTheme(savedTheme);
       setFontStyle(savedFont);
       setTextSize(savedSize);
-      if (savedStartup) setActiveAppId(savedStartup);
+      const hiddenApps = tabPrefs.hiddenDockApps || [];
+      if (savedStartup && (savedStartup === 'hub' || !hiddenApps.includes(savedStartup))) {
+        setActiveAppId(savedStartup);
+      }
       setProfilesLoaded(true);
     });
   }, []);
@@ -201,11 +206,20 @@ export default function App() {
       const key = (e as CustomEvent<{ key?: string }>).detail?.key;
       if (key) void persistLocalPrefForSync(key);
     };
+    const onPrefsSynced = () => {
+      void syncTabPrefsFromLocalStorage();
+    };
+    const onTabOrderChanged = (e: Event) => {
+      const hidden = (e as CustomEvent<Required<TabOrderPreferences>>).detail?.hiddenDockApps || [];
+      setActiveAppId((cur) => (cur !== 'hub' && hidden.includes(cur) ? 'hub' : cur));
+    };
     document.addEventListener('visibilitychange', onHideOrUnload);
     window.addEventListener('focus', onWindowFocus);
     window.addEventListener('pagehide', onPageHide);
     window.addEventListener('beforeunload', onPageHide);
     window.addEventListener('orbit-pref-updated', onPrefUpdated);
+    window.addEventListener('orbit-prefs-synced', onPrefsSynced);
+    window.addEventListener(TAB_ORDER_EVENT, onTabOrderChanged);
     return () => {
       unsubMutations();
       document.removeEventListener('visibilitychange', onHideOrUnload);
@@ -213,6 +227,8 @@ export default function App() {
       window.removeEventListener('pagehide', onPageHide);
       window.removeEventListener('beforeunload', onPageHide);
       window.removeEventListener('orbit-pref-updated', onPrefUpdated);
+      window.removeEventListener('orbit-prefs-synced', onPrefsSynced);
+      window.removeEventListener(TAB_ORDER_EVENT, onTabOrderChanged);
     };
   }, []);
 

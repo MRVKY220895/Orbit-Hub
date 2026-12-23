@@ -4,7 +4,7 @@ import { orbitConfirm } from '../../shell/ConfirmDialog';
 import { LayoutDashboard, ListOrdered, Landmark, Settings, Trophy, PieChart, Plus, UserCircle2, Users, Repeat } from 'lucide-react';
 import { syncAllAppsToCalendar } from '../../core/crossAppSync';
 import type { MicroAppProps } from '../../core/types';
-import { applyItemOrder } from '../../core/tabOrder';
+import { applyItemOrder, filterVisibleItems } from '../../core/tabOrder';
 import { formatDisplayTime } from './csvCodec';
 import { createEmptyFinanceDB, extractAccountsFromTransactions } from './store';
 import type { CategoryKind, CustomIconConfig, FinanceDatabase, PaydayPlan, Transaction, WealthProfile } from './types';
@@ -25,7 +25,7 @@ import type { FinanceTab } from './parts/financeMeta';
 
 export const FinanceApp: React.FC<MicroAppProps> = (props) => {
   const ctx = useFinanceApp(props);
-  const { accountNames, activeCategories, activeTransactions, archivedCategories, availableMonths, categories, computedAccounts, dateRange, db, dbRef, editingTxn, filteredTransactions, financeTabOrder, fontStyle, handleAddAccount, handleAddSubCategory, handleBulkDelete, handleBulkMoveAccount, handleBulkRecategorize, handleDeleteBudget, handleDeleteTransaction, handleDuplicateTransaction, handleExportCSV, handleImportCSV, handlePayCreditCard, handlePayLoanEmi, handlePayRecurringBill, handlePostBillCycleToSplits, handleRemoveSubCategory, handleSaveBudget, handleSaveGoals, handleSaveRecurringBills, handleSaveSplitContacts, handleSaveSplitGroups, handleSaveTransactions, handleSyncSplitReimbursement, handleUpdateAccountMeta, handleUpdateAccountNote, handleUpdateOpeningBalance, iconPicker, ledgerAccountFilter, ledgerCategoryFilter, modalOpen, modalPresetAcc, modalPresetCat, modalType, onChangeFontStyle, onChangeTextSize, onDataMutated, onToggleTheme, openPaydaySignal, persist, persistPatch, profile, setDateRange, setEditingTxn, setIconPicker, setLedgerAccountFilter, setLedgerCategoryFilter, setModalOpen, setModalPresetAcc, setModalPresetCat, setModalType, setOpenPaydaySignal, setTab, showToast, subCategoriesMap, tab, textSize, theme, toast } = ctx;
+  const { accountNames, activeCategories, activeTransactions, archivedCategories, availableMonths, categories, computedAccounts, dateRange, db, dbRef, editingTxn, filteredTransactions, financeTabOrder, hiddenFinanceTabs, fontStyle, handleAddAccount, handleAddSubCategory, handleBulkDelete, handleBulkMoveAccount, handleBulkRecategorize, handleDeleteBudget, handleDeleteTransaction, handleDuplicateTransaction, handleExportCSV, handleImportCSV, handlePayCreditCard, handlePayLoanEmi, handlePayRecurringBill, handlePostBillCycleToSplits, handleRemoveSubCategory, handleSaveBudget, handleSaveGoals, handleSaveRecurringBills, handleSaveSplitContacts, handleSaveSplitGroups, handleSaveTransactions, handleSyncSplitReimbursement, handleUpdateAccountMeta, handleUpdateAccountNote, handleUpdateOpeningBalance, iconPicker, ledgerAccountFilter, ledgerCategoryFilter, modalOpen, modalPresetAcc, modalPresetCat, modalType, onChangeFontStyle, onChangeTextSize, onDataMutated, onToggleTheme, openPaydaySignal, persist, persistPatch, profile, setDateRange, setEditingTxn, setIconPicker, setLedgerAccountFilter, setLedgerCategoryFilter, setModalOpen, setModalPresetAcc, setModalPresetCat, setModalType, setOpenPaydaySignal, setTab, showToast, subCategoriesMap, tab, textSize, theme, toast } = ctx;
   const handleExportFullFinanceJSON = () => {
     if (!db) return;
     const payload = {
@@ -265,30 +265,22 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
     showToast(config ? `Icon updated for ${iconPicker.name}` : `Reset icon for ${iconPicker.name}`);
   };
 
-  // Power-user keyboard shortcuts: 1-8 to jump tabs (when not typing in an input)
+  // Power-user keyboard shortcuts: 1-9 to jump across visible tabs in user's order
   useEffect(() => {
-    const tabOrder: FinanceTab[] = [
-      'overview',
-      'ledger',
-      'splits',
-      'accounts',
-      'budgets',
-      'analytics',
-      'profile',
-      'settings',
-    ];
+    const visibleIds = financeTabOrder.filter((id) => !hiddenFinanceTabs.includes(id)) as FinanceTab[];
+    const tabList = visibleIds.length > 0 ? visibleIds : (financeTabOrder as FinanceTab[]);
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       const idx = parseInt(e.key, 10) - 1;
-      if (idx >= 0 && idx < tabOrder.length) {
-        setTab(tabOrder[idx]);
+      if (idx >= 0 && idx < tabList.length) {
+        setTab(tabList[idx]);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [financeTabOrder, hiddenFinanceTabs, setTab]);
 
   if (!db) {
     return (
@@ -317,7 +309,10 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
     { id: 'settings', label: 'Settings', shortcut: '9', icon: <Settings className="w-4 h-4" /> },
   ];
 
-  const tabs = applyItemOrder(baseTabs, financeTabOrder).map((t, idx) => ({
+  const tabs = filterVisibleItems(
+    applyItemOrder(baseTabs, financeTabOrder),
+    hiddenFinanceTabs
+  ).map((t, idx) => ({
     ...t,
     shortcut: String(idx + 1),
   }));
