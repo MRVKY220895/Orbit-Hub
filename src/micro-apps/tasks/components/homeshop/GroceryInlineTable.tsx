@@ -365,7 +365,7 @@ export const GroceryInlineTable: React.FC<GroceryInlineTableProps> = ({
                   <td className="py-1.5 px-2">
                     <div className="flex items-center gap-1.5 min-w-0">
                       {item.imageUrl && (
-                        <img
+                        <img loading="lazy" decoding="async"
                           src={item.imageUrl}
                           alt={item.name}
                           className="w-6 h-6 rounded-md object-cover border border-white/10 shrink-0"
@@ -421,7 +421,7 @@ export const GroceryInlineTable: React.FC<GroceryInlineTableProps> = ({
                             qty: formatQuantifiedQty(nextVal, pq.qtyUnit),
                           });
                         }}
-                        placeholder="—"
+                        placeholder="â€”"
                         aria-label={`Quantity for ${item.name}`}
                         className="w-16 px-2 py-1 rounded-lg bg-transparent hover:bg-orbit-bg focus:bg-orbit-bg border border-transparent hover:border-white/10 focus:border-emerald-500/50 text-xs font-mono text-slate-200 focus:outline-none"
                       />
@@ -461,7 +461,7 @@ export const GroceryInlineTable: React.FC<GroceryInlineTableProps> = ({
                             estPrice: nextPrice && nextPrice > 0 ? nextPrice : undefined,
                           });
                         }}
-                        placeholder="—"
+                        placeholder="â€”"
                         aria-label={`Price for ${item.name}`}
                         className="w-16 px-1.5 py-1 rounded-lg bg-transparent hover:bg-orbit-bg focus:bg-orbit-bg border border-transparent hover:border-white/10 focus:border-emerald-500/50 text-xs font-mono text-emerald-300 focus:outline-none"
                       />

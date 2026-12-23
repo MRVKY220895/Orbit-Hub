@@ -198,7 +198,7 @@ export const MediaCollectionList: React.FC<MediaCollectionListProps> = ({
                     className={`w-16 h-24 rounded-md overflow-hidden shrink-0 shadow-md border-0 p-0 cursor-pointer ${itemCaseClass(item)}`}
                   >
                     {item.posterUrl ? (
-                      <img src={item.posterUrl} alt={item.title} className="w-full h-full object-cover" />
+                      <img loading="lazy" decoding="async" src={item.posterUrl} alt={item.title} className="w-full h-full object-cover" />
                     ) : (
                       <div
                         style={{ backgroundColor: itemSpineColor(item) }}
@@ -243,8 +243,8 @@ export const MediaCollectionList: React.FC<MediaCollectionListProps> = ({
                       </div>
                     </div>
                     <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-1">
-                      {item.author && <span>{item.author} ·</span>}
-                      {item.releaseYear && <span>{item.releaseYear} ·</span>}
+                      {item.author && <span>{item.author} Â·</span>}
+                      {item.releaseYear && <span>{item.releaseYear} Â·</span>}
                       <span className="font-mono-num">{itemSizeBadge(item)}</span>
                     </div>
                     <div className="flex flex-wrap gap-1">
@@ -253,7 +253,7 @@ export const MediaCollectionList: React.FC<MediaCollectionListProps> = ({
                       </span>
                       {item.tmdbRating ? (
                         <span className="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-amber-500/15 text-amber-300">
-                          TMDB ★ {item.tmdbRating}
+                          TMDB â˜… {item.tmdbRating}
                         </span>
                       ) : null}
                       {item.recommendedBy && (
@@ -263,7 +263,7 @@ export const MediaCollectionList: React.FC<MediaCollectionListProps> = ({
                       )}
                       {(item.reCount || 0) > 1 && (
                         <span className="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-emerald-500/15 text-emerald-300">
-                          {isBook ? 'Re-read' : 'Re-watch'} {item.reCount}×
+                          {isBook ? 'Re-read' : 'Re-watch'} {item.reCount}Ã—
                         </span>
                       )}
                     </div>
@@ -462,7 +462,7 @@ export const MediaCollectionList: React.FC<MediaCollectionListProps> = ({
                       }}
                       className="px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-[11px] font-bold text-slate-300 cursor-pointer"
                     >
-                      ↻ +1
+                      â†» +1
                     </button>
                     {item.link && (
                       <a
@@ -481,7 +481,7 @@ export const MediaCollectionList: React.FC<MediaCollectionListProps> = ({
                     onClick={() => onShareItem(item.id)}
                     className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-[11px] cursor-pointer"
                   >
-                    ✨ Share Review
+                    âœ¨ Share Review
                   </button>
                 </div>
               </div>

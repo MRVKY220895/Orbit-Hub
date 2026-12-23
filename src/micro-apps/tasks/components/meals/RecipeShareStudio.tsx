@@ -166,7 +166,7 @@ export const RecipeShareStudio: React.FC<RecipeShareStudioProps> = ({
             {format === 'carousel' && slide === 2 ? (
               <div className="space-y-2 text-xs">
                 <div className="uppercase tracking-widest font-bold" style={{ color: previewPal.accent }}>
-                  02 / Ingredients · {recipe.servings}s
+                  02 / Ingredients Â· {recipe.servings}s
                 </div>
                 <div className="space-y-1.5">
                   {recipe.ingredients.slice(0, 8).map((i, idx) => (
@@ -200,16 +200,16 @@ export const RecipeShareStudio: React.FC<RecipeShareStudioProps> = ({
                   04 / Verdict
                 </div>
                 <div className="text-2xl font-bold" style={{ color: previewPal.accent }}>
-                  {'★'.repeat(Math.round(recipe.rating || 5))} {recipe.rating || '5.0'}
+                  {'â˜…'.repeat(Math.round(recipe.rating || 5))} {recipe.rating || '5.0'}
                 </div>
                 <p className="italic leading-relaxed">
-                  &ldquo;{recipe.myTweaks || `Cooked ${recipe.cookCount || 1}× in Orbit Hub Kitchen.`}&rdquo;
+                  &ldquo;{recipe.myTweaks || `Cooked ${recipe.cookCount || 1}Ã— in Orbit Hub Kitchen.`}&rdquo;
                 </p>
               </div>
             ) : (
               <div className="space-y-2.5">
                 {recipe.imageUrl && (
-                  <img
+                  <img loading="lazy" decoding="async"
                     src={recipe.imageUrl}
                     alt={recipe.name}
                     className={`w-full ${format === 'story' ? 'h-32' : 'h-24'} object-cover rounded-2xl`}
@@ -225,15 +225,15 @@ export const RecipeShareStudio: React.FC<RecipeShareStudioProps> = ({
                 </div>
                 <h4 className="text-xl font-extrabold leading-tight">{recipe.name}</h4>
                 <div className="text-[11px] font-mono-num" style={{ color: previewPal.sub }}>
-                  Prep {recipe.prepMins}m · Cook {recipe.cookMins || 0}m · {recipe.servings}s
+                  Prep {recipe.prepMins}m Â· Cook {recipe.cookMins || 0}m Â· {recipe.servings}s
                 </div>
                 <div
                   className="p-2.5 rounded-2xl text-[11px]"
                   style={{ backgroundColor: previewPal.chip }}
                 >
                   {format === 'story'
-                    ? recipe.ingredients.slice(0, 6).map((i) => i.name).join(' · ')
-                    : 'Swipe for Ingredients, Method & Tweaks →'}
+                    ? recipe.ingredients.slice(0, 6).map((i) => i.name).join(' Â· ')
+                    : 'Swipe for Ingredients, Method & Tweaks â†’'}
                 </div>
               </div>
             )}
@@ -382,7 +382,7 @@ export const RecipeShareStudio: React.FC<RecipeShareStudioProps> = ({
       )}
 
       <SocialShareBar
-        title={`${recipe.name} — Orbit Hub Recipe`}
+        title={`${recipe.name} â€” Orbit Hub Recipe`}
         text={buildIgCaption(recipe, handle.trim(), recipeShareUrl)}
         url={recipeShareUrl}
         hashtags={['orbithub', 'homecooking', 'mealprep']}

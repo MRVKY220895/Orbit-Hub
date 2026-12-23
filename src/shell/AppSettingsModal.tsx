@@ -65,14 +65,14 @@ interface AppSettingsModalProps {
 }
 
 const FONT_OPTIONS: Array<{ id: FontStyleMode; label: string }> = [
-  { id: 'jakarta', label: 'Plus Jakarta Sans — Balanced' },
-  { id: 'inter', label: 'Inter — Crisp UI' },
-  { id: 'outfit', label: 'Outfit — Geometric' },
-  { id: 'dm-sans', label: 'DM Sans — Clean Minimal' },
-  { id: 'manrope', label: 'Manrope — Soft Modern' },
-  { id: 'space', label: 'Space Grotesk — Tech' },
-  { id: 'editorial', label: 'Newsreader — Editorial Serif' },
-  { id: 'mono', label: 'JetBrains Mono — Developer' },
+  { id: 'jakarta', label: 'Plus Jakarta Sans â€” Balanced' },
+  { id: 'inter', label: 'Inter â€” Crisp UI' },
+  { id: 'outfit', label: 'Outfit â€” Geometric' },
+  { id: 'dm-sans', label: 'DM Sans â€” Clean Minimal' },
+  { id: 'manrope', label: 'Manrope â€” Soft Modern' },
+  { id: 'space', label: 'Space Grotesk â€” Tech' },
+  { id: 'editorial', label: 'Newsreader â€” Editorial Serif' },
+  { id: 'mono', label: 'JetBrains Mono â€” Developer' },
 ];
 
 const TEXT_SIZE_ORDER: TextSizeMode[] = ['compact', 'default', 'large'];
@@ -311,7 +311,7 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
                       className="relative group cursor-pointer shrink-0 block"
                     >
                       {profile.avatarDataUrl ? (
-                        <img
+                        <img loading="lazy" decoding="async"
                           src={profile.avatarDataUrl}
                           alt={profile.name}
                           className="w-12 h-12 rounded-full object-cover border border-white/15"
@@ -402,7 +402,7 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
                   <button
                     type="button"
                     onClick={handleCycleTextSize}
-                    title={`Text size: ${textSize} (tap to cycle S → M → L)`}
+                    title={`Text size: ${textSize} (tap to cycle S â†’ M â†’ L)`}
                     aria-label={`Text size ${textSize}, click to change`}
                     className="h-9 px-3 rounded-xl bg-orbit-bg border border-white/10 hover:border-emerald-500/45 text-xs font-semibold text-white inline-flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-[0.96] transition"
                   >
@@ -485,7 +485,7 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
                     <span className="truncate">Tabs &amp; Apps</span>
                     {hiddenTotalCount > 0 && (
                       <span
-                        title={`${visibleAppsCount} apps · ${visibleFinCount} finance · ${visibleTaskCount} life desk visible`}
+                        title={`${visibleAppsCount} apps Â· ${visibleFinCount} finance Â· ${visibleTaskCount} life desk visible`}
                         className="px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 text-[9.5px] font-mono-num font-semibold shrink-0"
                       >
                         {hiddenTotalCount} hidden
@@ -500,7 +500,7 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
                 )}
               </div>
 
-              {/* Advanced Settings — ONLY clickable "i About" trigger revealing About info */}
+              {/* Advanced Settings â€” ONLY clickable "i About" trigger revealing About info */}
               <div className="pt-1 border-t border-white/6">
                 <button
                   type="button"
@@ -525,13 +525,13 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
                       className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-400 hover:underline cursor-pointer"
                     >
                       <Info className="w-3.5 h-3.5" />
-                      About Orbit Hub · v{APP_VERSION}
+                      About Orbit Hub Â· v{APP_VERSION}
                     </button>
 
                     {aboutOpen && (
                       <div className="p-3.5 rounded-xl bg-orbit-bg border border-white/8 space-y-3 text-xs">
                         <p className="text-slate-300 leading-relaxed">
-                          <strong className="text-white">Orbit Hub</strong> is a privacy-first personal OS for Finances, Life Desk, Habits, Planner, Arcade, and Community — running locally or syncing with Zero-Knowledge AES-256-GCM encryption across Web, Windows &amp; macOS.
+                          <strong className="text-white">Orbit Hub</strong> is a privacy-first personal OS for Finances, Life Desk, Habits, Planner, Arcade, and Community â€” running locally or syncing with Zero-Knowledge AES-256-GCM encryption across Web, Windows &amp; macOS.
                         </p>
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/6">
                           <div>
@@ -552,8 +552,8 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
                         </div>
                         <div className="pt-2 border-t border-white/6">
                           <SocialShareBar
-                            title="Orbit Hub — Your Private Personal OS"
-                            text="I use Orbit Hub for Finances, Meals, Books, Movies, Trips & Habits — 100% private & free!"
+                            title="Orbit Hub â€” Your Private Personal OS"
+                            text="I use Orbit Hub for Finances, Meals, Books, Movies, Trips & Habits â€” 100% private & free!"
                             url={buildOrbitDeepLink({ ref: 'about-share' })}
                             hashtags={['orbithub', 'productivity', 'personalfinance']}
                             label="Share Orbit Hub"

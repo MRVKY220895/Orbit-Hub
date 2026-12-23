@@ -176,7 +176,7 @@ export const RecipeImportModal: React.FC<RecipeImportModalProps> = ({
             rows={5}
             value={rawText}
             onChange={(e) => setRawText(e.target.value)}
-            placeholder={'Optional for YouTube URLs with Gemini — paste transcript/caption for Instagram Reels or local Parse Free:\n\nChettinad Pepper Chicken by @madras.kitchen\nIngredients:\nChicken - 500g\nShallots - 150g\nSalt - to taste\nSteps:\n1. Roast pepper & fennel 2 min.\n2. Simmer chicken 15 min.'}
+            placeholder={'Optional for YouTube URLs with Gemini â€” paste transcript/caption for Instagram Reels or local Parse Free:\n\nChettinad Pepper Chicken by @madras.kitchen\nIngredients:\nChicken - 500g\nShallots - 150g\nSalt - to taste\nSteps:\n1. Roast pepper & fennel 2 min.\n2. Simmer chicken 15 min.'}
             className="w-full p-3 rounded-xl bg-orbit-bg border border-white/10 text-slate-200"
           />
         </div>
@@ -189,7 +189,7 @@ export const RecipeImportModal: React.FC<RecipeImportModalProps> = ({
             {pdfFileName ? `Loaded: ${pdfFileName}` : 'Choose Recipe PDF / e-Cookbook'}
           </div>
           <div className="text-[11px] text-slate-400">
-            Extracted 100% locally via bundled pdfjs-dist — zero upload.
+            Extracted 100% locally via bundled pdfjs-dist â€” zero upload.
           </div>
           <input
             type="file"
@@ -218,7 +218,7 @@ export const RecipeImportModal: React.FC<RecipeImportModalProps> = ({
             />
           </label>
           {photoDataUrl && (
-            <img
+            <img loading="lazy" decoding="async"
               src={photoDataUrl}
               alt="Recipe source preview"
               className="max-h-40 mx-auto rounded-xl border border-white/10"
@@ -275,7 +275,7 @@ export const RecipeImportModal: React.FC<RecipeImportModalProps> = ({
             </div>
             <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
               <MealLogo meal={draft.mealType} className="w-3 h-3" />
-              {draft.mealType} · {draft.prepMins}m + {draft.cookMins}m · {draft.servings}s
+              {draft.mealType} Â· {draft.prepMins}m + {draft.cookMins}m Â· {draft.servings}s
             </span>
           </div>
 
@@ -291,13 +291,13 @@ export const RecipeImportModal: React.FC<RecipeImportModalProps> = ({
 
           {duplicateHit && (
             <div className="p-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[11px]">
-              Similar recipe already exists (&ldquo;{duplicateHit.name}&rdquo;) — saving creates a new copy.
+              Similar recipe already exists (&ldquo;{duplicateHit.name}&rdquo;) â€” saving creates a new copy.
             </div>
           )}
 
           {draft.vibeQtyCount > 0 && (
             <div className="text-[11px] text-amber-300">
-              {draft.vibeQtyCount} approximate quantity item{draft.vibeQtyCount > 1 ? 's' : ''} locked as non-scalable so 2× never breaks.
+              {draft.vibeQtyCount} approximate quantity item{draft.vibeQtyCount > 1 ? 's' : ''} locked as non-scalable so 2Ã— never breaks.
             </div>
           )}
 
@@ -342,7 +342,7 @@ export const RecipeImportModal: React.FC<RecipeImportModalProps> = ({
           })()}
 
           <div className="text-[11px] text-slate-400">
-            {draft.stepItems.length} step{draft.stepItems.length === 1 ? '' : 's'} extracted ·{' '}
+            {draft.stepItems.length} step{draft.stepItems.length === 1 ? '' : 's'} extracted Â·{' '}
             {draft.stepItems.filter((s) => s.timerMins).length} step timer(s) auto-detected
           </div>
 
@@ -405,7 +405,7 @@ export const RecipeImportModal: React.FC<RecipeImportModalProps> = ({
           <div>
             <h3 className="text-sm font-bold text-white">Smart Recipe Import</h3>
             <p className="text-[11px] text-slate-400">
-              Reels/Shorts caption · Local PDF · Photo Vision · Raw Notes
+              Reels/Shorts caption Â· Local PDF Â· Photo Vision Â· Raw Notes
             </p>
           </div>
           <button

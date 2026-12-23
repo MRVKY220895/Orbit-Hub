@@ -20,7 +20,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
                 {encryptedVault ? 'Encrypted Personal Vault' : 'Set Up Your Personal Vault'}
               </h3>
               <p className="text-xs text-slate-400">
-                AES-256-GCM encrypted · Stored only as ciphertext · Viewable only inside Orbit Hub
+                AES-256-GCM encrypted Â· Stored only as ciphertext Â· Viewable only inside Orbit Hub
               </p>
             </div>
           </div>
@@ -120,7 +120,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
               </span>
             </h3>
             <p className="text-[11px] text-slate-400">
-              Click any field to copy immediately · Saved encrypted on disk &amp; sync
+              Click any field to copy immediately Â· Saved encrypted on disk &amp; sync
             </p>
           </div>
         </div>
@@ -529,7 +529,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
                             {f.label}
                           </span>
                           <span className="block text-xs font-mono-num text-slate-100 truncate">
-                            {isMasked ? '••••••••••••' : f.value || '—'}
+                            {isMasked ? 'â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢' : f.value || 'â€”'}
                           </span>
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
@@ -617,7 +617,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
             </div>
             <div className="p-4 max-h-[75vh] overflow-auto flex items-center justify-center bg-orbit-bg">
               {previewAttachment.mimeType.startsWith('image/') ? (
-                <img
+                <img loading="lazy" decoding="async"
                   src={previewAttachment.dataUrl}
                   alt={previewAttachment.name}
                   className="max-w-full max-h-[68vh] rounded-xl object-contain"

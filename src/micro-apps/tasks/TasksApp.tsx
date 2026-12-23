@@ -148,7 +148,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
                 <div className="text-[10px] uppercase font-bold text-slate-400">Open Tasks</div>
                 <div className="text-2xl font-mono-num font-extrabold text-white mt-1">{stats.open}</div>
                 <div className="text-[10px] text-amber-300 mt-0.5">
-                  {stats.inProgress} in progress · {stats.urgentOrOverdue} due/overdue
+                  {stats.inProgress} in progress Â· {stats.urgentOrOverdue} due/overdue
                 </div>
               </button>
               <button
@@ -185,7 +185,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
                   {(db.notePages || []).length} notes
                 </div>
                 <div className="text-[10px] text-slate-500 mt-0.5">
-                  Vault: {db.encryptedVault ? 'AES-256 Encrypted ✓' : 'Not set up'}
+                  Vault: {db.encryptedVault ? 'AES-256 Encrypted âœ“' : 'Not set up'}
                 </div>
               </button>
             </div>
@@ -256,7 +256,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
                     onClick={() => setTab('calendar')}
                     className="text-[11px] font-semibold text-cyan-300 hover:underline"
                   >
-                    Open Calendar →
+                    Open Calendar â†’
                   </button>
                 </div>
                 {(db.reminders || []).filter((r) => !r.done).length === 0 ? (
@@ -291,7 +291,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
                               {photo && (
-                                <img
+                                <img loading="lazy" decoding="async"
                                   src={photo}
                                   alt={r.title}
                                   className={`${
@@ -305,7 +305,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
                               </div>
                             </div>
                             <span className="text-[10px] font-mono-num text-cyan-300 shrink-0">
-                              {r.date} {r.time ? `· ${r.time}` : ''}
+                              {r.date} {r.time ? `Â· ${r.time}` : ''}
                             </span>
                           </div>
                         );
@@ -848,7 +848,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
                                 >
                                   <div className="text-xs font-semibold text-white truncate">{task.title}</div>
                                   <div className="text-[10px] text-slate-500">
-                                    {task.workspace === 'work' ? 'Work' : 'Personal'} · {task.dueDate || 'No date'}
+                                    {task.workspace === 'work' ? 'Work' : 'Personal'} Â· {task.dueDate || 'No date'}
                                     {task.dueTime ? ` at ${task.dueTime}` : ''}
                                   </div>
                                 </button>

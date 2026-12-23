@@ -278,7 +278,7 @@ export const MediaSearchTab: React.FC<MediaSearchTabProps> = ({
             </div>
           ) : quotaLeft ? (
             <div className="text-[10.5px] text-slate-400 font-mono-num">
-              Quota remaining today: {quotaLeft} · Book data by Big Book API
+              Quota remaining today: {quotaLeft} Â· Book data by Big Book API
             </div>
           ) : null}
         </div>
@@ -435,7 +435,7 @@ export const MediaSearchTab: React.FC<MediaSearchTabProps> = ({
             <span className="text-[10px] font-bold uppercase text-slate-400">Cover Photo</span>
             <span className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-300 cursor-pointer hover:border-emerald-500/40">
               <Upload className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">{manCover ? 'Cover attached ✓' : 'Upload cover'}</span>
+              <span className="truncate">{manCover ? 'Cover attached âœ“' : 'Upload cover'}</span>
               <input type="file" accept="image/*" onChange={handleManualCover} className="sr-only" />
             </span>
           </label>
@@ -468,16 +468,16 @@ export const MediaSearchTab: React.FC<MediaSearchTabProps> = ({
               className="p-2.5 rounded-xl bg-orbit-bg border border-white/10 flex gap-2.5 items-center hover:border-emerald-500/40 transition"
             >
               {hit.coverUrl ? (
-                <img src={hit.coverUrl} alt={hit.title} className="w-12 h-18 rounded-md object-cover shrink-0" />
+                <img loading="lazy" decoding="async" src={hit.coverUrl} alt={hit.title} className="w-12 h-18 rounded-md object-cover shrink-0" />
               ) : (
                 <div className="w-12 h-18 rounded-md bg-white/5 flex items-center justify-center text-lg shrink-0">
-                  {hit.kind === 'book' ? '📖' : '🎬'}
+                  {hit.kind === 'book' ? 'ðŸ“–' : 'ðŸŽ¬'}
                 </div>
               )}
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="text-xs font-extrabold text-white truncate">{hit.title}</div>
                 <div className="text-[10.5px] text-slate-400 font-mono-num truncate">
-                  {hit.creator} {hit.year ? `· ${hit.year}` : ''} ·{' '}
+                  {hit.creator} {hit.year ? `Â· ${hit.year}` : ''} Â·{' '}
                   {hit.kind === 'book' ? `${hit.sizeVal}p` : `${hit.sizeVal}h`}
                 </div>
                 <button

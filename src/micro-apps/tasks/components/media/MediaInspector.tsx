@@ -50,11 +50,11 @@ export const MediaInspector: React.FC<MediaInspectorProps> = ({
     return (
       <div className="flex-1 flex flex-col items-center justify-center text-center gap-3 px-4 py-12 text-slate-400">
         <div className="w-14 h-20 rounded-lg border-2 border-dashed border-white/15 bg-orbit-bg flex items-center justify-center text-2xl opacity-75">
-          📖
+          ðŸ“–
         </div>
         <strong className="text-sm text-white">Select a Book or Movie</strong>
         <p className="text-xs leading-relaxed">
-          Click any title in the cupboard to turn it 90° face-out, log start/complete dates &amp; records, edit reviews, or share a review card.
+          Click any title in the cupboard to turn it 90Â° face-out, log start/complete dates &amp; records, edit reviews, or share a review card.
         </p>
         <div className="flex flex-wrap gap-2 justify-center pt-1">
           <button
@@ -88,13 +88,13 @@ export const MediaInspector: React.FC<MediaInspectorProps> = ({
     <button
       type="button"
       onClick={() => setPreviewSpine((s) => !s)}
-      title="Tap to preview cover ⇄ spine"
+      title="Tap to preview cover â‡„ spine"
       className={`media-detail-3d ${isSheet ? 'sm' : ''} block border-0 bg-transparent p-0`}
     >
       <div className={`media-detail-3d-box ${previewSpine ? 'is-spine' : 'is-face'}`}>
         <div className={`media-detail-3d-face ${itemCaseClass(item)}`}>
           {item.posterUrl ? (
-            <img src={item.posterUrl} alt={item.title} className="w-full h-full object-cover" />
+            <img loading="lazy" decoding="async" src={item.posterUrl} alt={item.title} className="w-full h-full object-cover" />
           ) : (
             <div
               style={{ backgroundColor: spineColor }}
@@ -219,7 +219,7 @@ export const MediaInspector: React.FC<MediaInspectorProps> = ({
             </div>
             <h3 className="text-[15px] font-extrabold text-white leading-tight break-words">{item.title}</h3>
             <div className="text-[11px] text-slate-400">
-              {item.author || item.genre || item.releaseYear || item.kind} · {item.platform} · Slot #{slotIndex + 1}
+              {item.author || item.genre || item.releaseYear || item.kind} Â· {item.platform} Â· Slot #{slotIndex + 1}
             </div>
           </div>
           <button
@@ -261,7 +261,7 @@ export const MediaInspector: React.FC<MediaInspectorProps> = ({
             </div>
             <h3 className="text-[15.5px] font-extrabold text-white leading-tight break-words">{item.title}</h3>
             <div className="text-[11px] text-slate-400">
-              {item.author || item.releaseYear || item.kind} · {item.platform} · Slot #{slotIndex + 1}
+              {item.author || item.releaseYear || item.kind} Â· {item.platform} Â· Slot #{slotIndex + 1}
             </div>
           </div>
         </>
@@ -278,7 +278,7 @@ export const MediaInspector: React.FC<MediaInspectorProps> = ({
               faceOut: nextPin,
               updatedAt: new Date().toISOString(),
             }));
-            onNotify(nextPin ? 'Pinned Face-Out!' : 'Unpinned — tucks spine-in when closed');
+            onNotify(nextPin ? 'Pinned Face-Out!' : 'Unpinned â€” tucks spine-in when closed');
           }}
           className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
             item.faceOut
@@ -286,7 +286,7 @@ export const MediaInspector: React.FC<MediaInspectorProps> = ({
               : 'bg-orbit-bg border-white/10 text-slate-200 hover:border-emerald-500/40'
           }`}
         >
-          {item.faceOut ? '📌 Pinned' : '↻ Pin Face-Out'}
+          {item.faceOut ? 'ðŸ“Œ Pinned' : 'â†» Pin Face-Out'}
         </button>
         <button
           type="button"
@@ -295,7 +295,7 @@ export const MediaInspector: React.FC<MediaInspectorProps> = ({
           className="px-2 py-1 rounded-lg text-[11px] font-bold border border-white/10 bg-orbit-bg text-slate-300 disabled:opacity-35 cursor-pointer"
           title="Move left"
         >
-          ←
+          â†
         </button>
         <button
           type="button"
@@ -304,7 +304,7 @@ export const MediaInspector: React.FC<MediaInspectorProps> = ({
           className="px-2 py-1 rounded-lg text-[11px] font-bold border border-white/10 bg-orbit-bg text-slate-300 disabled:opacity-35 cursor-pointer"
           title="Move right"
         >
-          →
+          â†’
         </button>
         <button
           type="button"
@@ -319,7 +319,7 @@ export const MediaInspector: React.FC<MediaInspectorProps> = ({
           onClick={() => onOpenCollection(book ? 'books' : 'movies')}
           className="px-2 py-1 rounded-lg text-[11px] font-bold border border-white/10 bg-orbit-bg text-slate-300 hover:border-emerald-500/40 cursor-pointer"
         >
-          List ↗
+          List â†—
         </button>
         <button
           type="button"
@@ -435,7 +435,7 @@ export const MediaInspector: React.FC<MediaInspectorProps> = ({
           }}
           className="ml-auto px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-[10.5px] font-bold text-slate-300 hover:border-emerald-500/40 cursor-pointer"
         >
-          ↻ {item.reCount || 0}×
+          â†» {item.reCount || 0}Ã—
         </button>
       </div>
 
@@ -449,7 +449,7 @@ export const MediaInspector: React.FC<MediaInspectorProps> = ({
               rating: val,
               updatedAt: new Date().toISOString(),
             }));
-            onNotify(val > 0 ? `Rated ${val.toFixed(1)}★` : 'Rating cleared');
+            onNotify(val > 0 ? `Rated ${val.toFixed(1)}â˜…` : 'Rating cleared');
           }}
         />
       </div>

@@ -89,6 +89,7 @@ export function useCommunityApp({ profile, onDataMutated }: MicroAppProps) {
   const [submitting, setSubmitting] = useState(false);
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [postComments, setPostComments] = useState<Record<string, CommunityComment[]>>({});
+  const [activeCommentShareId, setActiveCommentShareId] = useState<string | null>(null);
   const [releaseDrafts, setReleaseDrafts] = useState<Record<string, string>>({});
 
   const isAdmin = resolvedRole === 'admin';
@@ -197,31 +198,26 @@ export function useCommunityApp({ profile, onDataMutated }: MicroAppProps) {
     };
   }, []);
 
-  // Live subcollection comments for /communityShares
-  const shareIdKey = useMemo(() => shares.map((s) => s.id).join(','), [shares]);
+  // On-demand single listener for /communityShares/{id}/comments (eliminates N+1 live listeners!)
   useEffect(() => {
-    if (!shareIdKey || !isFirebaseConfigured()) {
-      setShareComments({});
-      return;
-    }
+    if (!activeCommentShareId || !isFirebaseConfigured()) return;
     const { db } = getFirebaseInstances();
-    const unsubs = shareIdKey.split(',').filter(Boolean).map((sid) =>
-      onSnapshot(
-        query(collection(db, 'communityShares', sid, 'comments'), orderBy('createdAt', 'asc')),
-        (snap) => {
-          const list = snap.docs.map((d) => ({
-            id: d.id,
-            ...(d.data() as Omit<CommunityShareComment, 'id'>),
-          }));
-          setShareComments((prev) => ({ ...prev, [sid]: list }));
-        },
-        (err) => logDiagnostic('community.shareComments', err)
-      )
+    const unsub = onSnapshot(
+      query(
+        collection(db, 'communityShares', activeCommentShareId, 'comments'),
+        orderBy('createdAt', 'asc')
+      ),
+      (snap) => {
+        const list = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<CommunityShareComment, 'id'>),
+        }));
+        setShareComments((prev) => ({ ...prev, [activeCommentShareId]: list }));
+      },
+      (err) => logDiagnostic('community.shareComments', err)
     );
-    return () => {
-      unsubs.forEach((u) => u());
-    };
-  }, [shareIdKey]);
+    return () => unsub();
+  }, [activeCommentShareId]);
 
   // Live subscription to /communityPosts and /communityThreads
   useEffect(() => {
@@ -279,31 +275,42 @@ export function useCommunityApp({ profile, onDataMutated }: MicroAppProps) {
     });
   }, [activeThreadId]);
 
-  // Live subscription to subcollection comments for each visible community post (no 100-comment cap, zero write races)
+  // Fetch /communityPosts subcollection comments only when Issues tab is open (one-shot parallel, zero N+1 persistent listeners!)
   const postIdKey = useMemo(() => posts.map((p) => p.id).join(','), [posts]);
   useEffect(() => {
-    if (!postIdKey || !isFirebaseConfigured()) {
-      setPostComments({});
-      return;
-    }
+    if (section !== 'issues' || !postIdKey || !isFirebaseConfigured()) return;
+    let cancelled = false;
     const { db } = getFirebaseInstances();
-    const unsubs = postIdKey.split(',').filter(Boolean).map((pid) =>
-      onSnapshot(
-        query(collection(db, 'communityPosts', pid, 'comments'), orderBy('createdAt', 'asc')),
-        (snap) => {
-          const list = snap.docs.map((d) => ({
-            id: d.id,
-            ...(d.data() as Omit<CommunityComment, 'id'>),
-          }));
-          setPostComments((prev) => ({ ...prev, [pid]: list }));
-        },
-        (err) => logDiagnostic('community.postComments', err)
-      )
-    );
+    const ids = postIdKey.split(',').filter(Boolean);
+    Promise.all(
+      ids.map(async (pid) => {
+        try {
+          const snap = await getDocs(
+            query(collection(db, 'communityPosts', pid, 'comments'), orderBy('createdAt', 'asc'))
+          );
+          return [
+            pid,
+            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<CommunityComment, 'id'>) })),
+          ] as const;
+        } catch (err) {
+          logDiagnostic('community.postComments', err);
+          return null;
+        }
+      })
+    ).then((entries) => {
+      if (cancelled) return;
+      setPostComments((prev) => {
+        const next = { ...prev };
+        for (const e of entries) {
+          if (e) next[e[0]] = e[1];
+        }
+        return next;
+      });
+    });
     return () => {
-      unsubs.forEach((u) => u());
+      cancelled = true;
     };
-  }, [postIdKey]);
+  }, [section, postIdKey]);
 
   const activeThread = useMemo(
     () => threads.find((t) => t.id === activeThreadId) || null,
@@ -578,29 +585,66 @@ export function useCommunityApp({ profile, onDataMutated }: MicroAppProps) {
 
   const handleToggleUpvote = async (post: CommunityPost) => {
     if (!canPost || !cloud.user) return;
-    const { db } = getFirebaseInstances();
-    const hasVoted = (post.upvoterUids || []).includes(cloud.user.uid);
-    await updateDoc(doc(db, 'communityPosts', post.id), {
-      upvoterUids: hasVoted ? arrayRemove(cloud.user.uid) : arrayUnion(cloud.user.uid),
-    });
+    const uid = cloud.user.uid;
+    const prevVotes = post.upvoterUids || [];
+    const hasVoted = prevVotes.includes(uid);
+    const nextVotes = hasVoted ? prevVotes.filter((id) => id !== uid) : [...prevVotes, uid];
+    // Optimistic UI update — instant feedback before server responds
+    setPosts((curr) =>
+      curr.map((p) => (p.id === post.id ? { ...p, upvoterUids: nextVotes } : p))
+    );
+    try {
+      const { db } = getFirebaseInstances();
+      await updateDoc(doc(db, 'communityPosts', post.id), {
+        upvoterUids: hasVoted ? arrayRemove(uid) : arrayUnion(uid),
+      });
+    } catch (err) {
+      setPosts((curr) =>
+        curr.map((p) => (p.id === post.id ? { ...p, upvoterUids: prevVotes } : p))
+      );
+      setError(err instanceof Error ? err.message : 'Failed to update vote.');
+    }
   };
 
   const handleAddComment = async (post: CommunityPost) => {
     if (!canPost || !cloud.user) return;
     const text = (commentDrafts[post.id] || '').trim();
     if (!text) return;
+    const tempId = `opt_${Date.now()}`;
+    const optimisticComment: CommunityComment = {
+      id: tempId,
+      authorUid: cloud.user.uid,
+      authorName: isAdmin ? ADMIN_DISPLAY_NAME : profile?.name || cloud.user.email?.split('@')[0] || 'User',
+      isAdmin,
+      isModerator: isModerator && !isAdmin,
+      text: text.slice(0, 1000),
+      createdAt: new Date().toISOString(),
+    };
+    setCommentDrafts((prev) => ({ ...prev, [post.id]: '' }));
+    setPostComments((prev) => ({
+      ...prev,
+      [post.id]: [...(prev[post.id] || []), optimisticComment],
+    }));
     try {
       const { db } = getFirebaseInstances();
-      await addDoc(collection(db, 'communityPosts', post.id, 'comments'), {
-        authorUid: cloud.user.uid,
-        authorName: isAdmin ? ADMIN_DISPLAY_NAME : profile?.name || cloud.user.email?.split('@')[0] || 'User',
-        isAdmin,
-        isModerator: isModerator && !isAdmin,
-        text: text.slice(0, 1000),
-        createdAt: new Date().toISOString(),
+      const ref = await addDoc(collection(db, 'communityPosts', post.id, 'comments'), {
+        authorUid: optimisticComment.authorUid,
+        authorName: optimisticComment.authorName,
+        isAdmin: optimisticComment.isAdmin,
+        isModerator: optimisticComment.isModerator,
+        text: optimisticComment.text,
+        createdAt: optimisticComment.createdAt,
       });
-      setCommentDrafts((prev) => ({ ...prev, [post.id]: '' }));
+      setPostComments((prev) => ({
+        ...prev,
+        [post.id]: (prev[post.id] || []).map((c) => (c.id === tempId ? { ...c, id: ref.id } : c)),
+      }));
     } catch (err) {
+      setPostComments((prev) => ({
+        ...prev,
+        [post.id]: (prev[post.id] || []).filter((c) => c.id !== tempId),
+      }));
+      setCommentDrafts((prev) => ({ ...prev, [post.id]: text }));
       setError(err instanceof Error ? err.message : 'Failed to post reply.');
     }
   };
@@ -683,9 +727,32 @@ export function useCommunityApp({ profile, onDataMutated }: MicroAppProps) {
       return;
     }
     const uid = cloud.user.uid;
-    const { db } = getFirebaseInstances();
     const hasLike = share.likerUids.includes(uid);
     const hasUnlike = share.unlikerUids.includes(uid);
+    const prevLikes = share.likerUids;
+    const prevUnlikes = share.unlikerUids;
+    const nextLikes =
+      dir === 'like'
+        ? hasLike
+          ? prevLikes.filter((id) => id !== uid)
+          : [...prevLikes, uid]
+        : !hasUnlike && hasLike
+        ? prevLikes.filter((id) => id !== uid)
+        : prevLikes;
+    const nextUnlikes =
+      dir === 'unlike'
+        ? hasUnlike
+          ? prevUnlikes.filter((id) => id !== uid)
+          : [...prevUnlikes, uid]
+        : !hasLike && hasUnlike
+        ? prevUnlikes.filter((id) => id !== uid)
+        : prevUnlikes;
+    // Optimistic UI update
+    setShares((curr) =>
+      curr.map((s) =>
+        s.id === share.id ? { ...s, likerUids: nextLikes, unlikerUids: nextUnlikes } : s
+      )
+    );
     const updates: Record<string, unknown> = { updatedAt: new Date().toISOString() };
     if (dir === 'like') {
       updates.likerUids = hasLike ? arrayRemove(uid) : arrayUnion(uid);
@@ -694,7 +761,18 @@ export function useCommunityApp({ profile, onDataMutated }: MicroAppProps) {
       updates.unlikerUids = hasUnlike ? arrayRemove(uid) : arrayUnion(uid);
       if (!hasUnlike && hasLike) updates.likerUids = arrayRemove(uid);
     }
-    await updateDoc(doc(db, 'communityShares', share.id), updates);
+    try {
+      const { db } = getFirebaseInstances();
+      await updateDoc(doc(db, 'communityShares', share.id), updates);
+    } catch (err) {
+      setShares((curr) =>
+        curr.map((s) =>
+          s.id === share.id ? { ...s, likerUids: prevLikes, unlikerUids: prevUnlikes } : s
+        )
+      );
+      showToast('Vote failed — reverted.');
+      logDiagnostic('community.shareVote', err);
+    }
   };
 
   const handleToggleShareSave = async (share: CommunityShare) => {
@@ -704,30 +782,76 @@ export function useCommunityApp({ profile, onDataMutated }: MicroAppProps) {
       return;
     }
     const uid = cloud.user.uid;
-    const { db } = getFirebaseInstances();
     const saved = share.saverUids.includes(uid);
-    await updateDoc(doc(db, 'communityShares', share.id), {
-      saverUids: saved ? arrayRemove(uid) : arrayUnion(uid),
-      updatedAt: new Date().toISOString(),
-    });
+    const prevSavers = share.saverUids;
+    const nextSavers = saved ? prevSavers.filter((id) => id !== uid) : [...prevSavers, uid];
+    // Optimistic UI update
+    setShares((curr) =>
+      curr.map((s) => (s.id === share.id ? { ...s, saverUids: nextSavers } : s))
+    );
     showToast(saved ? 'Removed from saved.' : 'Bookmarked.');
+    try {
+      const { db } = getFirebaseInstances();
+      await updateDoc(doc(db, 'communityShares', share.id), {
+        saverUids: saved ? arrayRemove(uid) : arrayUnion(uid),
+        updatedAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      setShares((curr) =>
+        curr.map((s) => (s.id === share.id ? { ...s, saverUids: prevSavers } : s))
+      );
+      showToast('Bookmark failed — reverted.');
+      logDiagnostic('community.shareSave', err);
+    }
   };
 
   const handleAddShareComment = async (shareId: string, text: string) => {
     if (!canPost || !cloud.user || !text.trim()) return;
-    const { db } = getFirebaseInstances();
     const nowIso = new Date().toISOString();
-    await addDoc(collection(db, 'communityShares', shareId, 'comments'), {
+    const tempId = `opt_${Date.now()}`;
+    const commentObj: CommunityShareComment = {
+      id: tempId,
       authorUid: cloud.user.uid,
       authorName: isAdmin ? ADMIN_DISPLAY_NAME : profile.name || cloud.user.displayName || 'Orbit User',
       isAdmin,
       text: text.trim().slice(0, 800),
       createdAt: nowIso,
-    });
-    await updateDoc(doc(db, 'communityShares', shareId), {
-      commentCount: increment(1),
-      updatedAt: nowIso,
-    });
+    };
+    setShareComments((prev) => ({
+      ...prev,
+      [shareId]: [...(prev[shareId] || []), commentObj],
+    }));
+    setShares((curr) =>
+      curr.map((s) =>
+        s.id === shareId ? { ...s, commentCount: (s.commentCount || 0) + 1 } : s
+      )
+    );
+    try {
+      const { db } = getFirebaseInstances();
+      await addDoc(collection(db, 'communityShares', shareId, 'comments'), {
+        authorUid: commentObj.authorUid,
+        authorName: commentObj.authorName,
+        isAdmin: commentObj.isAdmin,
+        text: commentObj.text,
+        createdAt: commentObj.createdAt,
+      });
+      await updateDoc(doc(db, 'communityShares', shareId), {
+        commentCount: increment(1),
+        updatedAt: nowIso,
+      });
+    } catch (err) {
+      setShareComments((prev) => ({
+        ...prev,
+        [shareId]: (prev[shareId] || []).filter((c) => c.id !== tempId),
+      }));
+      setShares((curr) =>
+        curr.map((s) =>
+          s.id === shareId ? { ...s, commentCount: Math.max(0, (s.commentCount || 1) - 1) } : s
+        )
+      );
+      showToast('Comment failed — reverted.');
+      logDiagnostic('community.shareCommentAdd', err);
+    }
   };
 
   const handleCloneShare = async (share: CommunityShare) => {
@@ -777,9 +901,32 @@ export function useCommunityApp({ profile, onDataMutated }: MicroAppProps) {
       return;
     }
     const uid = cloud.user.uid;
-    const { db } = getFirebaseInstances();
     const hasLike = game.likerUids.includes(uid);
     const hasUnlike = game.unlikerUids.includes(uid);
+    const prevLikes = game.likerUids;
+    const prevUnlikes = game.unlikerUids;
+    const nextLikes =
+      dir === 'like'
+        ? hasLike
+          ? prevLikes.filter((id) => id !== uid)
+          : [...prevLikes, uid]
+        : !hasUnlike && hasLike
+        ? prevLikes.filter((id) => id !== uid)
+        : prevLikes;
+    const nextUnlikes =
+      dir === 'unlike'
+        ? hasUnlike
+          ? prevUnlikes.filter((id) => id !== uid)
+          : [...prevUnlikes, uid]
+        : !hasLike && hasUnlike
+        ? prevUnlikes.filter((id) => id !== uid)
+        : prevUnlikes;
+    // Optimistic UI update
+    setGameSuggestions((curr) =>
+      curr.map((g) =>
+        g.id === game.id ? { ...g, likerUids: nextLikes, unlikerUids: nextUnlikes } : g
+      )
+    );
     const updates: Record<string, unknown> = { updatedAt: new Date().toISOString() };
     if (dir === 'like') {
       updates.likerUids = hasLike ? arrayRemove(uid) : arrayUnion(uid);
@@ -788,7 +935,18 @@ export function useCommunityApp({ profile, onDataMutated }: MicroAppProps) {
       updates.unlikerUids = hasUnlike ? arrayRemove(uid) : arrayUnion(uid);
       if (!hasUnlike && hasLike) updates.likerUids = arrayRemove(uid);
     }
-    await updateDoc(doc(db, 'gameSuggestions', game.id), updates);
+    try {
+      const { db } = getFirebaseInstances();
+      await updateDoc(doc(db, 'gameSuggestions', game.id), updates);
+    } catch (err) {
+      setGameSuggestions((curr) =>
+        curr.map((g) =>
+          g.id === game.id ? { ...g, likerUids: prevLikes, unlikerUids: prevUnlikes } : g
+        )
+      );
+      showToast('Vote failed — reverted.');
+      logDiagnostic('community.gameVote', err);
+    }
   };
 
   const handleDeleteGame = async (gameId: string) => {
@@ -885,6 +1043,7 @@ export function useCommunityApp({ profile, onDataMutated }: MicroAppProps) {
     setRoleName,
     setSearchQuery,
     setSection,
+    setActiveCommentShareId,
     setSeverity,
     setShareModalOpen,
     setShowAuthCard,

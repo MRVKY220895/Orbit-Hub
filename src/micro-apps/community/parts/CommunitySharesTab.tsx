@@ -85,7 +85,7 @@ function ShareEmbed({ share }: { share: CommunityShare }) {
             {mp.mealType || 'Meal'}
           </span>
           <span className="font-mono-num">
-            {(mp.prepMins || 0) + (mp.cookMins || 0)} min · {mp.servings} servings
+            {(mp.prepMins || 0) + (mp.cookMins || 0)} min Â· {mp.servings} servings
           </span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-white/6">
@@ -119,7 +119,7 @@ function ShareEmbed({ share }: { share: CommunityShare }) {
     return (
       <div className="rounded-xl bg-orbit-bg border border-white/6 p-3 flex items-center gap-3.5">
         {md.posterUrl ? (
-          <img
+          <img loading="lazy" decoding="async"
             src={md.posterUrl}
             alt={md.title}
             className="w-12 h-18 rounded-md object-cover shrink-0 border border-white/10"
@@ -132,16 +132,16 @@ function ShareEmbed({ share }: { share: CommunityShare }) {
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex flex-wrap items-center gap-1.5 text-[11.5px] text-slate-400">
             {md.rating ? (
-              <span className="font-mono-num font-semibold text-amber-400">★ {md.rating.toFixed(1)}</span>
+              <span className="font-mono-num font-semibold text-amber-400">â˜… {md.rating.toFixed(1)}</span>
             ) : null}
-            {md.author && <span>· {md.author}</span>}
-            {md.pages ? <span className="font-mono-num">· {md.pages}p</span> : null}
-            {md.hours ? <span className="font-mono-num">· {md.hours}h</span> : null}
-            {md.spanLabel && <span className="font-mono-num">· {md.spanLabel}</span>}
+            {md.author && <span>Â· {md.author}</span>}
+            {md.pages ? <span className="font-mono-num">Â· {md.pages}p</span> : null}
+            {md.hours ? <span className="font-mono-num">Â· {md.hours}h</span> : null}
+            {md.spanLabel && <span className="font-mono-num">Â· {md.spanLabel}</span>}
           </div>
           {md.quote && (
             <p className="border-l-2 border-emerald-500/50 pl-2.5 font-serif italic text-xs text-slate-300 leading-snug">
-              “{md.quote}”
+              â€œ{md.quote}â€
             </p>
           )}
         </div>
@@ -154,7 +154,7 @@ function ShareEmbed({ share }: { share: CommunityShare }) {
     return (
       <div className="rounded-xl bg-orbit-bg border border-white/6 overflow-hidden">
         <div className="px-3.5 py-2 border-b border-white/6 flex items-center justify-between text-[11.5px]">
-          <strong className="text-slate-200 font-semibold">{tp.numDays} days · {tp.destination}</strong>
+          <strong className="text-slate-200 font-semibold">{tp.numDays} days Â· {tp.destination}</strong>
           {tp.budgetPerPerson && <span className="font-mono-num text-slate-400">{tp.budgetPerPerson}</span>}
         </div>
         <div className="px-3.5 py-2.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-slate-300">
@@ -166,7 +166,7 @@ function ShareEmbed({ share }: { share: CommunityShare }) {
                 </span>
                 {st}
               </span>
-              {i < arr.length - 1 && <span className="text-slate-600 text-[11px]">→</span>}
+              {i < arr.length - 1 && <span className="text-slate-600 text-[11px]">â†’</span>}
             </React.Fragment>
           ))}
         </div>
@@ -195,6 +195,7 @@ export const CommunitySharesTab: React.FC<{ ctx: CommunityAppController }> = ({ 
     handleToggleGameVote,
     openShareModal,
     setSection,
+    setActiveCommentShareId,
   } = ctx;
 
   const [catFilter, setCatFilter] = useState<'all' | CommunityShareKind>('all');
@@ -346,9 +347,9 @@ export const CommunitySharesTab: React.FC<{ ctx: CommunityAppController }> = ({ 
                           </span>
                         )}
                       </span>
-                      <span className="text-slate-600">·</span>
+                      <span className="text-slate-600">Â·</span>
                       <span className="text-slate-400 shrink-0">{s.createdAt.slice(0, 10)}</span>
-                      <span className="text-slate-600">·</span>
+                      <span className="text-slate-600">Â·</span>
                       <span className="text-slate-300 font-medium shrink-0">{meta.label}</span>
                     </div>
 
@@ -422,7 +423,11 @@ export const CommunitySharesTab: React.FC<{ ctx: CommunityAppController }> = ({ 
                       <button
                         type="button"
                         onClick={() =>
-                          setOpenCommentShareId((curr) => (curr === s.id ? null : s.id))
+                          setOpenCommentShareId((curr) => {
+                            const next = curr === s.id ? null : s.id;
+                            setActiveCommentShareId(next);
+                            return next;
+                          })
                         }
                         className="h-8 px-2 rounded-lg text-xs font-mono-num text-slate-400 hover:text-white hover:bg-white/[0.04] inline-flex items-center gap-1.5 cursor-pointer"
                       >
@@ -460,7 +465,7 @@ export const CommunitySharesTab: React.FC<{ ctx: CommunityAppController }> = ({ 
                     <div className="rounded-xl bg-orbit-bg border border-white/8 p-2.5">
                       <SocialShareBar
                         compact
-                        title={`${s.title} — Orbit Hub Community`}
+                        title={`${s.title} â€” Orbit Hub Community`}
                         text={`Check out "${s.title}" on Orbit Hub Community (${meta.label})`}
                         url={buildOrbitDeepLink({ app: 'community', ref: `share-${s.kind}` })}
                         hashtags={['orbithub', 'productivity']}
@@ -472,7 +477,7 @@ export const CommunitySharesTab: React.FC<{ ctx: CommunityAppController }> = ({ 
                   {openCommentShareId === s.id && (
                     <div className="rounded-xl bg-orbit-bg border border-white/6 p-3 space-y-2">
                       {comments.length === 0 ? (
-                        <div className="text-xs text-slate-500">No notes yet — share a tip or variation.</div>
+                        <div className="text-xs text-slate-500">No notes yet â€” share a tip or variation.</div>
                       ) : (
                         <div className="divide-y divide-white/6">
                           {comments.map((c) => (

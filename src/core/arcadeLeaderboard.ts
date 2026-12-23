@@ -2,6 +2,8 @@ import {
   collection,
   doc,
   getDocs,
+  limit,
+  orderBy,
   query,
   setDoc,
   where,
@@ -76,7 +78,8 @@ export async function submitArcadeHighScore(
 }
 
 /**
- * Loads global leaderboard rows (sorted descending client-side so zero composite index is required).
+ * Loads top 100 global leaderboard rows using server-side composite index (gameId + score DESC),
+ * gracefully falling back to client sort if an index is still building in a fresh Firebase project.
  */
 export async function fetchArcadeLeaderboard(
   gameId?: ArcadeGameId
@@ -85,9 +88,16 @@ export async function fetchArcadeLeaderboard(
   try {
     const { db } = getFirebaseInstances();
     const ref = collection(db, COLLECTION_NAME);
-    const snap = gameId
-      ? await getDocs(query(ref, where('gameId', '==', gameId)))
-      : await getDocs(ref);
+    let snap;
+    try {
+      snap = gameId
+        ? await getDocs(query(ref, where('gameId', '==', gameId), orderBy('score', 'desc'), limit(100)))
+        : await getDocs(query(ref, orderBy('score', 'desc'), limit(100)));
+    } catch {
+      snap = gameId
+        ? await getDocs(query(ref, where('gameId', '==', gameId)))
+        : await getDocs(ref);
+    }
 
     const rows: LeaderboardEntry[] = [];
     snap.forEach((d) => {

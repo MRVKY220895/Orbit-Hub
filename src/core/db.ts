@@ -21,6 +21,22 @@ interface OrbitDBSchema {
 }
 
 let dbPromise: Promise<IDBPDatabase<OrbitDBSchema>> | null = null;
+// Write-through in-memory cache for rarely changing settings/menus/profiles (0ms repeated reads)
+const settingsCache = new Map<string, unknown>();
+const SETTINGS_MISS = Symbol('settings_miss');
+
+function cacheGetSetting(key: string): unknown {
+  return settingsCache.has(key) ? settingsCache.get(key) : SETTINGS_MISS;
+}
+
+function cacheSetSetting(key: string, value: unknown): void {
+  settingsCache.set(key, value);
+}
+
+export function clearSettingsCache(key?: string): void {
+  if (key) settingsCache.delete(key);
+  else settingsCache.clear();
+}
 
 function getDB() {
   if (!dbPromise) {
@@ -91,6 +107,7 @@ export async function loadProfiles(): Promise<UserProfile[]> {
 export async function saveProfiles(profiles: UserProfile[]): Promise<void> {
   const db = await getDB();
   await db.put('settings', profiles, 'userProfiles');
+  cacheSetSetting('userProfiles', profiles);
 }
 
 export async function createProfile(name: string, currency = 'INR', email?: string): Promise<UserProfile> {
@@ -150,6 +167,7 @@ export async function getActiveProfileId(): Promise<string | null> {
 export async function setActiveProfileId(profileId: string): Promise<void> {
   const db = await getDB();
   await db.put('settings', profileId, 'activeProfileId');
+  cacheSetSetting('activeProfileId', profileId);
 }
 
 export async function loadMicroAppData<T>(profileId: string, appId: string): Promise<T | null> {
@@ -321,20 +339,28 @@ export async function loadSyncConfig(profileId: string): Promise<DriveSyncConfig
 export async function saveSyncConfig(profileId: string, config: DriveSyncConfig): Promise<void> {
   const db = await getDB();
   await db.put('settings', config, `driveSyncConfig::${profileId}`);
+  cacheSetSetting(`driveSyncConfig::${profileId}`, config);
   if (config.clientId.trim()) {
     await db.put('settings', config.clientId.trim(), 'sharedOAuthClientId');
+    cacheSetSetting('sharedOAuthClientId', config.clientId.trim());
   }
 }
 
 export async function loadSetting<T>(key: string, fallback: T): Promise<T> {
+  const cached = cacheGetSetting(key);
+  if (cached !== SETTINGS_MISS) {
+    return (cached !== undefined ? cached : fallback) as T;
+  }
   const db = await getDB();
   const val = await db.get('settings', key);
+  cacheSetSetting(key, val);
   return val !== undefined ? (val as T) : fallback;
 }
 
 export async function saveSetting<T>(key: string, value: T): Promise<void> {
   const db = await getDB();
   await db.put('settings', value, key);
+  cacheSetSetting(key, value);
 }
 
 /**
@@ -362,11 +388,15 @@ export async function persistLocalPrefForSync(key: string): Promise<void> {
 
 export async function exportCompleteOrbitSnapshot(appVersion: string): Promise<string> {
   const db = await getDB();
-  const microApps = await db.getAll('microApps');
-  const settingKeys = await db.getAllKeys('settings');
+  const [microApps, settingKeys] = await Promise.all([
+    db.getAll('microApps'),
+    db.getAllKeys('settings'),
+  ]);
+  // Read all settings in parallel instead of sequential N+1 awaiting inside a loop
+  const settingValues = await Promise.all(settingKeys.map((key) => db.get('settings', key)));
   const settings: Record<string, unknown> = {};
-  for (const key of settingKeys) {
-    settings[String(key)] = await db.get('settings', key);
+  for (let i = 0; i < settingKeys.length; i++) {
+    settings[String(settingKeys[i])] = settingValues[i];
   }
   if (typeof localStorage !== 'undefined') {
     for (const prefKey of SYNCED_PREF_KEYS) {
@@ -505,8 +535,10 @@ export async function restoreCompleteOrbitSnapshot(
         }
       }
       await db.put('settings', v, k);
+      cacheSetSetting(k, v);
     }
   }
+  clearSettingsCache();
   if (syncedPrefsApplied && typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('orbit-prefs-synced'));
   }

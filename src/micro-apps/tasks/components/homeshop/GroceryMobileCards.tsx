@@ -94,7 +94,7 @@ export const GroceryMobileCards: React.FC<GroceryMobileCardsProps> = ({
               </button>
 
               {item.imageUrl && (
-                <img
+                <img loading="lazy" decoding="async"
                   src={item.imageUrl}
                   alt={item.name}
                   className="w-10 h-10 rounded-xl object-cover border border-white/10 shrink-0"
@@ -131,7 +131,7 @@ export const GroceryMobileCards: React.FC<GroceryMobileCardsProps> = ({
                   )}
                   {item.lastCheckedOn && (
                     <span className="font-mono-num text-[10px] text-slate-500">
-                      · {item.lastCheckedOn}
+                      Â· {item.lastCheckedOn}
                     </span>
                   )}
                 </div>
@@ -161,7 +161,7 @@ export const GroceryMobileCards: React.FC<GroceryMobileCardsProps> = ({
                       qty: nextQty,
                     });
                   }}
-                  placeholder="—"
+                  placeholder="â€”"
                   className="w-full h-10 px-2.5 rounded-xl bg-orbit-bg border border-white/10 text-white font-mono-num focus:outline-none focus:border-emerald-500/50"
                 />
               </label>

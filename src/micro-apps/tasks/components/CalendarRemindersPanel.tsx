@@ -170,7 +170,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
               >
                 {datePhoto && (
                   <>
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={datePhoto}
                       alt=""
                       className="absolute inset-0 w-full h-full object-cover pointer-events-none"
@@ -251,7 +251,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
                         </div>
                         <div className="text-[10px] text-slate-400">
                           {item.label}
-                          {item.reminder.time ? ` · ${item.reminder.time}` : ''}
+                          {item.reminder.time ? ` Â· ${item.reminder.time}` : ''}
                         </div>
                       </div>
                     </div>
@@ -283,7 +283,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
           {/* Date Photo Preview */}
           {calendarImages[selectedDate] && (
             <div className="relative rounded-xl overflow-hidden border border-white/10 h-32">
-              <img
+              <img loading="lazy" decoding="async"
                 src={calendarImages[selectedDate]}
                 alt="Calendar date photo"
                 className="w-full h-full object-cover"
@@ -525,7 +525,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
                         type="button"
                         onClick={() => handleToggleDone(rem, selectedDate)}
                         className="mt-0.5 text-slate-400 hover:text-teal-300 shrink-0"
-                        title={done ? 'Completed — click to mark open' : 'Mark completed'}
+                        title={done ? 'Completed â€” click to mark open' : 'Mark completed'}
                       >
                         {done ? (
                           <CheckCircle2 className="w-4 h-4 text-teal-400" />
