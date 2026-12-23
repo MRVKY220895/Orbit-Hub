@@ -341,6 +341,24 @@ export async function saveSetting<T>(key: string, value: T): Promise<void> {
  * Export 100% of Orbit Hub (all profiles, all micro-app databases, all settings & preferences)
  * into a single portable JSON snapshot for full system backup / migration to a new PC.
  */
+export const SYNCED_PREF_KEYS = [
+  'orbitWeatherLocation_v1',
+  'orbitWeatherUnit_v1',
+  'orbit_cupboard_align',
+] as const;
+
+export async function persistLocalPrefForSync(key: string): Promise<void> {
+  try {
+    const val = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+    if (val === null || val === '') return;
+    const db = await getDB();
+    await db.put('settings', val, `pref::${key}`);
+    notifyLocalDataMutated();
+  } catch (err) {
+    logDiagnostic('db.persistLocalPrefForSync', err);
+  }
+}
+
 export async function exportCompleteOrbitSnapshot(appVersion: string): Promise<string> {
   const db = await getDB();
   const microApps = await db.getAll('microApps');
@@ -348,6 +366,18 @@ export async function exportCompleteOrbitSnapshot(appVersion: string): Promise<s
   const settings: Record<string, unknown> = {};
   for (const key of settingKeys) {
     settings[String(key)] = await db.get('settings', key);
+  }
+  if (typeof localStorage !== 'undefined') {
+    for (const prefKey of SYNCED_PREF_KEYS) {
+      try {
+        const val = localStorage.getItem(prefKey);
+        if (val !== null && val !== '') {
+          settings[`pref::${prefKey}`] = val;
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
   }
   return JSON.stringify(
     {
@@ -432,8 +462,27 @@ export async function restoreCompleteOrbitSnapshot(
       await db.put('microApps', row);
     }
   }
+  let syncedPrefsApplied = false;
   if (parsed.settings && typeof parsed.settings === 'object') {
     for (const [k, v] of Object.entries(parsed.settings)) {
+      if (k.startsWith('pref::')) {
+        const realKey = k.slice(6);
+        if (typeof v === 'string' && v !== '') {
+          await db.put('settings', v, k);
+          if (typeof localStorage !== 'undefined') {
+            try {
+              const prev = localStorage.getItem(realKey);
+              if (prev !== v) {
+                localStorage.setItem(realKey, v);
+                syncedPrefsApplied = true;
+              }
+            } catch {
+              // ignore storage errors
+            }
+          }
+        }
+        continue;
+      }
       if (options?.preserveNewerRows && k === 'userProfiles' && Array.isArray(v)) {
         // Union-merge profiles by ID so Desktop & Web never silently lose a profile during sync
         const existingProfiles = (await db.get('settings', 'userProfiles')) as UserProfile[] | undefined;
@@ -456,6 +505,9 @@ export async function restoreCompleteOrbitSnapshot(
       }
       await db.put('settings', v, k);
     }
+  }
+  if (syncedPrefsApplied && typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('orbit-prefs-synced'));
   }
   const profiles = Array.isArray(parsed.settings?.userProfiles) ? parsed.settings.userProfiles : [];
   return {

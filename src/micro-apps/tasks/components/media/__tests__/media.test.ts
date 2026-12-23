@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { SYNCED_PREF_KEYS } from '../../../../../core/db';
 import { countModulePayloadRecords } from '../../../../../core/firebaseSync';
+import { formatRelativeTime, isUserOnline, ONLINE_WINDOW_MS } from '../../../../../core/presence';
 import { mergeTasksDatabases } from '../../../store';
 import type { TasksDatabase, WatchlistItem } from '../../../types';
+import { getItemQuotes } from '../MediaQuotesReview';
 import { mapOpenLibraryDocs } from '../mediaApi';
 import {
   bookMetrics,
@@ -176,5 +179,23 @@ describe('Media & Journal Cupboard (v3.56.0)', () => {
     const merged = mergeTasksDatabases(desktopWithTask, webWithBookOnly);
     expect(merged.tasks.map((t) => t.id)).toEqual(['t1']);
     expect(merged.watchlist?.map((w) => w.id)).toEqual(['b_web']);
+  });
+
+  it('reads multi-quotes with legacy quote fallback, checks presence window, and syncs weather prefs', () => {
+    expect(getItemQuotes(makeBook({ quote: 'Single line' }))).toEqual(['Single line']);
+    expect(getItemQuotes(makeBook({ quote: 'Old', quotes: ['First', 'Second'] }))).toEqual(['First', 'Second']);
+    expect(SYNCED_PREF_KEYS).toContain('orbitWeatherLocation_v1');
+    expect(SYNCED_PREF_KEYS).toContain('orbitWeatherUnit_v1');
+    expect(SYNCED_PREF_KEYS).toContain('orbit_cupboard_align');
+
+    const now = 1_700_000_000_000;
+    const onlineRec = {
+      uid: 'u1', displayName: 'Vignesh', email: 'v@test.com', device: 'Desktop' as const,
+      platform: 'Windows', appVersion: '3.58.0', currentModule: 'hub',
+      lastSeenAt: new Date(now - 60_000).toISOString(), lastSeenMs: now - 60_000,
+    };
+    expect(isUserOnline(onlineRec, now)).toBe(true);
+    expect(isUserOnline({ ...onlineRec, lastSeenMs: now - ONLINE_WINDOW_MS - 5000 }, now)).toBe(false);
+    expect(formatRelativeTime(now - 120_000, now)).toBe('2m ago');
   });
 });

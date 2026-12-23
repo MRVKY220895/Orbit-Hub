@@ -5,14 +5,41 @@ import { logDiagnostic } from '../../../core/diagnostics';
 import { orbitConfirm } from '../../../shell/ConfirmDialog';
 import { clearRoleCache, isPrimaryCloudAdmin, resolveOrbitUserRole } from '../../../core/rbac';
 import type { OrbitUserRole } from '../../../core/rbac';
+import { subscribePresenceAdmin, type PresenceRecord } from '../../../core/presence';
 import { getCloudSyncStatus, subscribeCloudSyncStatus, signInWithEmail, signUpWithEmail, signInWithGoogleCloud, refreshAuthUser, requestPasswordReset } from '../../../core/firebaseSync';
 import type { CloudSyncStatus } from '../../../core/firebaseSync';
 import type { MicroAppProps } from '../../../core/types';
-import { ADMIN_DISPLAY_NAME, ADMIN_EMAIL, CommunityPost, CommunityThread, ThreadMessage, CommunityRoleDoc, CommunityPostType, CommunityComment, CommunityPostStatus } from './communityMeta';
+import {
+  ADMIN_DISPLAY_NAME,
+  ADMIN_EMAIL,
+  type CommunityPost,
+  type CommunityThread,
+  type ThreadMessage,
+  type CommunityRoleDoc,
+  type CommunityPostType,
+  type CommunityComment,
+  type CommunityPostStatus,
+  type CommunityShare,
+  type CommunityShareComment,
+  type CommunityShareKind,
+  type CommunityShareMealPayload,
+  type CommunityShareMediaPayload,
+  type CommunityShareTripPayload,
+  type CommunityShareTemplatePayload,
+  type GameSuggestion,
+} from './communityMeta';
+import { cloneCommunityShareToProfile } from './communityClone';
+import type { ShareComposerMode } from './CommunityShareModal';
 
-export function useCommunityApp({ profile }: MicroAppProps) {
+export function useCommunityApp({ profile, onDataMutated }: MicroAppProps) {
   const [cloud, setCloud] = useState<CloudSyncStatus>(() => getCloudSyncStatus());
-  const [section, setSection] = useState<'threads' | 'issues' | 'leaderboard' | 'roles'>('threads');
+  const [section, setSection] = useState<'shares' | 'issues' | 'leaderboard' | 'threads' | 'admin' | 'roles'>('shares');
+  const [shares, setShares] = useState<CommunityShare[]>([]);
+  const [shareComments, setShareComments] = useState<Record<string, CommunityShareComment[]>>({});
+  const [gameSuggestions, setGameSuggestions] = useState<GameSuggestion[]>([]);
+  const [presenceRecords, setPresenceRecords] = useState<PresenceRecord[]>([]);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [shareModalMode, setShareModalMode] = useState<ShareComposerMode>('meal');
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [threads, setThreads] = useState<CommunityThread[]>([]);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
@@ -90,17 +117,111 @@ export function useCommunityApp({ profile }: MicroAppProps) {
       .catch(() => setResolvedRole('local'));
   }, [cloud.user?.email, cloud.user?.emailVerified, profile?.id, profile?.role, profile?.name, profile?.email]);
 
-  // Admin-only live subscription to /communityRoles
+  // Admin-only live subscription to /communityRoles and /presence
   useEffect(() => {
     if (!isAdmin || !isFirebaseConfigured()) {
       setRolesList([]);
+      setPresenceRecords([]);
       return;
     }
     const { db } = getFirebaseInstances();
-    return onSnapshot(collection(db, 'communityRoles'), (snap) => {
+    const unsubRoles = onSnapshot(collection(db, 'communityRoles'), (snap) => {
       setRolesList(snap.docs.map((d) => d.data() as CommunityRoleDoc));
     });
+    const unsubPresence = subscribePresenceAdmin(isAdmin, setPresenceRecords);
+    return () => {
+      unsubRoles();
+      unsubPresence();
+    };
   }, [isAdmin]);
+
+  // Live subscription to /communityShares and /gameSuggestions
+  useEffect(() => {
+    if (!isFirebaseConfigured()) return;
+    const { db } = getFirebaseInstances();
+    const unsubShares = onSnapshot(
+      query(collection(db, 'communityShares'), orderBy('createdAt', 'desc')),
+      (snap) => {
+        setShares(
+          snap.docs.map((d) => {
+            const raw = d.data() as Partial<CommunityShare>;
+            return {
+              id: d.id,
+              kind: raw.kind || 'tip',
+              title: raw.title || '',
+              body: raw.body || '',
+              authorUid: raw.authorUid || '',
+              authorName: raw.authorName || 'Orbit User',
+              authorIsAdmin: Boolean(raw.authorIsAdmin),
+              likerUids: Array.isArray(raw.likerUids) ? raw.likerUids : [],
+              unlikerUids: Array.isArray(raw.unlikerUids) ? raw.unlikerUids : [],
+              saverUids: Array.isArray(raw.saverUids) ? raw.saverUids : [],
+              commentCount: Number(raw.commentCount || 0),
+              mealPayload: raw.mealPayload,
+              mediaPayload: raw.mediaPayload,
+              tripPayload: raw.tripPayload,
+              templatePayload: raw.templatePayload,
+              createdAt: raw.createdAt || new Date().toISOString(),
+              updatedAt: raw.updatedAt || raw.createdAt || new Date().toISOString(),
+            };
+          })
+        );
+      },
+      (err) => logDiagnostic('community.sharesSnapshot', err)
+    );
+    const unsubGames = onSnapshot(
+      query(collection(db, 'gameSuggestions'), orderBy('createdAt', 'desc')),
+      (snap) => {
+        setGameSuggestions(
+          snap.docs.map((d) => {
+            const raw = d.data() as Partial<GameSuggestion>;
+            return {
+              id: d.id,
+              title: raw.title || '',
+              category: raw.category || 'Puzzle',
+              authorUid: raw.authorUid || '',
+              authorName: raw.authorName || 'Orbit User',
+              likerUids: Array.isArray(raw.likerUids) ? raw.likerUids : [],
+              unlikerUids: Array.isArray(raw.unlikerUids) ? raw.unlikerUids : [],
+              createdAt: raw.createdAt || new Date().toISOString(),
+              updatedAt: raw.updatedAt || raw.createdAt || new Date().toISOString(),
+            };
+          })
+        );
+      },
+      (err) => logDiagnostic('community.gameSuggestionsSnapshot', err)
+    );
+    return () => {
+      unsubShares();
+      unsubGames();
+    };
+  }, []);
+
+  // Live subcollection comments for /communityShares
+  const shareIdKey = useMemo(() => shares.map((s) => s.id).join(','), [shares]);
+  useEffect(() => {
+    if (!shareIdKey || !isFirebaseConfigured()) {
+      setShareComments({});
+      return;
+    }
+    const { db } = getFirebaseInstances();
+    const unsubs = shareIdKey.split(',').filter(Boolean).map((sid) =>
+      onSnapshot(
+        query(collection(db, 'communityShares', sid, 'comments'), orderBy('createdAt', 'asc')),
+        (snap) => {
+          const list = snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<CommunityShareComment, 'id'>),
+          }));
+          setShareComments((prev) => ({ ...prev, [sid]: list }));
+        },
+        (err) => logDiagnostic('community.shareComments', err)
+      )
+    );
+    return () => {
+      unsubs.forEach((u) => u());
+    };
+  }, [shareIdKey]);
 
   // Live subscription to /communityPosts and /communityThreads
   useEffect(() => {
@@ -508,6 +629,178 @@ export function useCommunityApp({ profile }: MicroAppProps) {
       setError(err instanceof Error ? err.message : 'Failed to delete post.');
     }
   };
+
+  // ---- Useful Shares & Game Suggestions Handlers ----
+  const openShareModal = (mode: ShareComposerMode = 'meal') => {
+    if (!canPost) {
+      setShowAuthCard(true);
+      showToast('Sign in to share with the community.');
+      return;
+    }
+    setShareModalMode(mode);
+    setShareModalOpen(true);
+  };
+
+  const handleSubmitShare = async (payload: {
+    kind: CommunityShareKind;
+    title: string;
+    body: string;
+    mealPayload?: CommunityShareMealPayload;
+    mediaPayload?: CommunityShareMediaPayload;
+    tripPayload?: CommunityShareTripPayload;
+    templatePayload?: CommunityShareTemplatePayload;
+  }) => {
+    if (!canPost || !cloud.user) return;
+    const { db } = getFirebaseInstances();
+    const nowIso = new Date().toISOString();
+    const docData: Record<string, unknown> = {
+      kind: payload.kind,
+      title: payload.title.slice(0, 140),
+      body: payload.body.slice(0, 1200),
+      authorUid: cloud.user.uid,
+      authorName: isAdmin ? ADMIN_DISPLAY_NAME : profile.name || cloud.user.displayName || 'Orbit User',
+      authorIsAdmin: isAdmin,
+      likerUids: [cloud.user.uid],
+      unlikerUids: [],
+      saverUids: [],
+      commentCount: 0,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    if (payload.mealPayload) docData.mealPayload = payload.mealPayload;
+    if (payload.mediaPayload) docData.mediaPayload = payload.mediaPayload;
+    if (payload.tripPayload) docData.tripPayload = payload.tripPayload;
+    if (payload.templatePayload) docData.templatePayload = payload.templatePayload;
+    await addDoc(collection(db, 'communityShares'), docData);
+    setSection('shares');
+    showToast('Shared with the community.');
+  };
+
+  const handleToggleShareVote = async (share: CommunityShare, dir: 'like' | 'unlike') => {
+    if (!canPost || !cloud.user) {
+      setShowAuthCard(true);
+      showToast('Sign in to vote.');
+      return;
+    }
+    const uid = cloud.user.uid;
+    const { db } = getFirebaseInstances();
+    const hasLike = share.likerUids.includes(uid);
+    const hasUnlike = share.unlikerUids.includes(uid);
+    const updates: Record<string, unknown> = { updatedAt: new Date().toISOString() };
+    if (dir === 'like') {
+      updates.likerUids = hasLike ? arrayRemove(uid) : arrayUnion(uid);
+      if (!hasLike && hasUnlike) updates.unlikerUids = arrayRemove(uid);
+    } else {
+      updates.unlikerUids = hasUnlike ? arrayRemove(uid) : arrayUnion(uid);
+      if (!hasUnlike && hasLike) updates.likerUids = arrayRemove(uid);
+    }
+    await updateDoc(doc(db, 'communityShares', share.id), updates);
+  };
+
+  const handleToggleShareSave = async (share: CommunityShare) => {
+    if (!canPost || !cloud.user) {
+      setShowAuthCard(true);
+      showToast('Sign in to bookmark shares.');
+      return;
+    }
+    const uid = cloud.user.uid;
+    const { db } = getFirebaseInstances();
+    const saved = share.saverUids.includes(uid);
+    await updateDoc(doc(db, 'communityShares', share.id), {
+      saverUids: saved ? arrayRemove(uid) : arrayUnion(uid),
+      updatedAt: new Date().toISOString(),
+    });
+    showToast(saved ? 'Removed from saved.' : 'Bookmarked.');
+  };
+
+  const handleAddShareComment = async (shareId: string, text: string) => {
+    if (!canPost || !cloud.user || !text.trim()) return;
+    const { db } = getFirebaseInstances();
+    const nowIso = new Date().toISOString();
+    await addDoc(collection(db, 'communityShares', shareId, 'comments'), {
+      authorUid: cloud.user.uid,
+      authorName: isAdmin ? ADMIN_DISPLAY_NAME : profile.name || cloud.user.displayName || 'Orbit User',
+      isAdmin,
+      text: text.trim().slice(0, 800),
+      createdAt: nowIso,
+    });
+    await updateDoc(doc(db, 'communityShares', shareId), {
+      commentCount: increment(1),
+      updatedAt: nowIso,
+    });
+  };
+
+  const handleCloneShare = async (share: CommunityShare) => {
+    try {
+      const res = await cloneCommunityShareToProfile(profile.id, share);
+      onDataMutated();
+      showToast(res.message);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save item.');
+    }
+  };
+
+  const handleDeleteShare = async (shareId: string) => {
+    if (!(await orbitConfirm({ title: 'Delete share?', message: 'Remove this community share and its comments permanently?', tone: 'danger' }))) return;
+    try {
+      const { db } = getFirebaseInstances();
+      await cascadeDeleteSubcollection(db, 'communityShares', shareId, 'comments');
+      await deleteDoc(doc(db, 'communityShares', shareId));
+      showToast('Share deleted.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete share.');
+    }
+  };
+
+  const handleSubmitGame = async (gameTitle: string, category: string) => {
+    if (!canPost || !cloud.user) return;
+    const { db } = getFirebaseInstances();
+    const nowIso = new Date().toISOString();
+    await addDoc(collection(db, 'gameSuggestions'), {
+      title: gameTitle.slice(0, 100),
+      category: category.slice(0, 32),
+      authorUid: cloud.user.uid,
+      authorName: isAdmin ? ADMIN_DISPLAY_NAME : profile.name || cloud.user.displayName || 'Orbit User',
+      likerUids: [cloud.user.uid],
+      unlikerUids: [],
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+    setSection('leaderboard');
+    showToast('Game suggestion posted!');
+  };
+
+  const handleToggleGameVote = async (game: GameSuggestion, dir: 'like' | 'unlike') => {
+    if (!canPost || !cloud.user) {
+      setShowAuthCard(true);
+      showToast('Sign in to vote.');
+      return;
+    }
+    const uid = cloud.user.uid;
+    const { db } = getFirebaseInstances();
+    const hasLike = game.likerUids.includes(uid);
+    const hasUnlike = game.unlikerUids.includes(uid);
+    const updates: Record<string, unknown> = { updatedAt: new Date().toISOString() };
+    if (dir === 'like') {
+      updates.likerUids = hasLike ? arrayRemove(uid) : arrayUnion(uid);
+      if (!hasLike && hasUnlike) updates.unlikerUids = arrayRemove(uid);
+    } else {
+      updates.unlikerUids = hasUnlike ? arrayRemove(uid) : arrayUnion(uid);
+      if (!hasUnlike && hasLike) updates.likerUids = arrayRemove(uid);
+    }
+    await updateDoc(doc(db, 'gameSuggestions', game.id), updates);
+  };
+
+  const handleDeleteGame = async (gameId: string) => {
+    try {
+      const { db } = getFirebaseInstances();
+      await deleteDoc(doc(db, 'gameSuggestions', gameId));
+      showToast('Removed suggestion.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to remove suggestion.');
+    }
+  };
+
   return {
     activeThread,
     activeThreadId,
@@ -525,13 +818,18 @@ export function useCommunityApp({ profile }: MicroAppProps) {
     filterTab,
     filteredPosts,
     filteredThreads,
+    gameSuggestions,
     handleAddComment,
+    handleAddShareComment,
     handleAdminUpdate,
     handleAssignModerator,
+    handleCloneShare,
     handleCreatePost,
     handleCreateThread,
+    handleDeleteGame,
     handleDeleteMessage,
     handleDeletePost,
+    handleDeleteShare,
     handleDeleteThread,
     handleInlineAuthSubmit,
     handleInlineGoogleSignIn,
@@ -539,7 +837,12 @@ export function useCommunityApp({ profile }: MicroAppProps) {
     handleInlineRefreshVerification,
     handleRevokeModerator,
     handleSendThreadMessage,
+    handleSubmitGame,
+    handleSubmitShare,
+    handleToggleGameVote,
     handleToggleLockThread,
+    handleToggleShareSave,
+    handleToggleShareVote,
     handleToggleUpvote,
     isAdmin,
     isModerator,
@@ -548,10 +851,12 @@ export function useCommunityApp({ profile }: MicroAppProps) {
     moduleName,
     newThreadTitle,
     newThreadTopic,
+    openShareModal,
     platform,
     postComments,
     postType,
     posts,
+    presenceRecords,
     profile,
     releaseDrafts,
     roleEmail,
@@ -581,9 +886,14 @@ export function useCommunityApp({ profile }: MicroAppProps) {
     setSearchQuery,
     setSection,
     setSeverity,
+    setShareModalOpen,
     setShowAuthCard,
     setTitle,
     severity,
+    shareComments,
+    shareModalMode,
+    shareModalOpen,
+    shares,
     showAuthCard,
     showToast,
     submitting,

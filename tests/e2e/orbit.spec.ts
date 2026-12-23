@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile + bottom-left Refresh & Sync button
-    await expect(page.getByText('v3.57.1')).toBeVisible();
+    await expect(page.getByText('v3.58.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
     const refreshBtn = page.getByRole('button', { name: 'Refresh and sync now' });
     await expect(refreshBtn).toBeVisible();
@@ -286,18 +286,19 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.waitForTimeout(350);
     await assertNoOverflow('Community');
 
-    const ranksTab = page.getByRole('button', { name: /Ranks|Arcade Leaderboard/i });
+    const ranksTab = page.getByRole('button', { name: /Arcade/i });
     await expect(ranksTab).toBeVisible();
     await ranksTab.click();
     await page.waitForTimeout(250);
-    await expect(page.getByText('Global Arcade Leaderboard')).toBeVisible();
+    await expect(page.getByText('Global leaderboard')).toBeVisible();
+    await expect(page.getByText('Vote next game')).toBeVisible();
     await assertNoOverflow('Community Leaderboard');
     await page.screenshot({ path: 'test-results/community-leaderboard.png' });
 
-    const coffeeLink = page.getByRole('link', { name: /Buy Me a Coffee/i });
+    const coffeeLink = page.getByRole('link', { name: /Support|Buy Me a Coffee/i });
     await expect(coffeeLink).toBeVisible();
     const box = await coffeeLink.boundingBox();
-    expect(box, 'Buy Me a Coffee boundingBox').not.toBeNull();
+    expect(box, 'Support link boundingBox').not.toBeNull();
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
 
     // Activate ORBIS from Hub Home ("Try ORBIS") on mobile
@@ -758,13 +759,13 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(page.getByText('Chettinad Pepper Chicken').first()).toBeVisible();
     await expect(page.getByRole('button', { name: /^IG$/i })).toHaveCount(0);
 
-    // Open recipe card on Desktop -> detail opens AT THE TOP above search bar!
+    // Open recipe card on Desktop -> detail opens BELOW the search bar & recipe cards!
     await page.getByText('Chettinad Pepper Chicken').first().click();
-    await page.waitForTimeout(200);
+    await page.waitForTimeout(250);
     await expect(page.getByRole('button', { name: /Start Cook Mode/i })).toBeVisible();
     const detailBox = await page.getByRole('button', { name: /Start Cook Mode/i }).boundingBox();
     const searchBox = await page.getByPlaceholder(/Search recipe/i).boundingBox();
-    expect(detailBox && searchBox && detailBox.y < searchBox.y).toBe(true);
+    expect(detailBox && searchBox && detailBox.y > searchBox.y).toBe(true);
 
     // Dark screenshot of Vault with top detail panel
     await page.screenshot({ path: 'test-results/meals-vault-dark-v3550.png' });
@@ -929,6 +930,13 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.getByRole('button', { name: 'Save Record' }).click();
     await page.waitForTimeout(200);
     await expect(page.getByText('Best Tamil classic read')).toBeVisible();
+
+    // Verify Quotes · What I Liked & My Review are separated + Edit Details works
+    await expect(page.getByText(/Quotes · What I Liked/i)).toBeVisible();
+    await expect(page.getByText(/My Review/i)).toBeVisible();
+    await page.getByRole('button', { name: /^Edit$/i }).first().click();
+    await expect(page.getByText(/Edit Book Details/i)).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel' }).click();
 
     await page.screenshot({ path: 'test-results/media-cupboard-dark-v3560.png' });
 

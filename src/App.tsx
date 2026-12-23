@@ -7,6 +7,7 @@ import {
   loadProfiles,
   loadSetting,
   loadSyncConfig,
+  persistLocalPrefForSync,
   registerMicroAppMerger,
   saveSetting,
   saveSyncConfig,
@@ -29,6 +30,7 @@ import type { FinanceDatabase } from './micro-apps/finance/types';
 import { TASKS_APP_ID, mergeTasksDatabases } from './micro-apps/tasks/store';
 import type { TasksDatabase } from './micro-apps/tasks/types';
 import { isConfiguredAdminProfile, isPrimaryCloudAdmin } from './core/rbac';
+import { pingPresence } from './core/presence';
 import { syncAllAppsToCalendar } from './core/crossAppSync';
 import { hasValidDriveToken, syncWithGoogleDrive, syncWithLocalFolder } from './core/driveSync';
 import { MICRO_APPS } from './core/registry';
@@ -195,18 +197,37 @@ export default function App() {
       });
     };
     const onPageHide = () => flushPendingCloudPush();
+    const onPrefUpdated = (e: Event) => {
+      const key = (e as CustomEvent<{ key?: string }>).detail?.key;
+      if (key) void persistLocalPrefForSync(key);
+    };
     document.addEventListener('visibilitychange', onHideOrUnload);
     window.addEventListener('focus', onWindowFocus);
     window.addEventListener('pagehide', onPageHide);
     window.addEventListener('beforeunload', onPageHide);
+    window.addEventListener('orbit-pref-updated', onPrefUpdated);
     return () => {
       unsubMutations();
       document.removeEventListener('visibilitychange', onHideOrUnload);
       window.removeEventListener('focus', onWindowFocus);
       window.removeEventListener('pagehide', onPageHide);
       window.removeEventListener('beforeunload', onPageHide);
+      window.removeEventListener('orbit-pref-updated', onPrefUpdated);
     };
   }, []);
+
+  // Lightweight Admin-visible presence heartbeat (verified Cloud users only; every 2 min while visible)
+  useEffect(() => {
+    const sendPing = (force = false) => {
+      if (document.visibilityState !== 'visible') return;
+      const st = getCloudSyncStatus();
+      if (!st.user || !st.user.emailVerified) return;
+      void pingPresence(st.user, activeProfile?.name || '', activeAppId, force);
+    };
+    sendPing(true);
+    const id = window.setInterval(() => sendPing(true), 120_000);
+    return () => window.clearInterval(id);
+  }, [activeAppId, activeProfile?.name]);
 
   // Optional App Lock idle auto-lock timer
   useEffect(() => {

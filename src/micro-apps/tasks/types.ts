@@ -416,6 +416,8 @@ export interface WatchlistItem {
   shelfOrder?: number;
   faceOut?: boolean;
   quote?: string;
+  /** Multiple saved favourite quotes / lines I liked (quote mirrors quotes[0] for backward compatibility) */
+  quotes?: string[];
   reCount?: number;
   /** YYYY-MM-DD started reading/watching */
   startDate?: string;

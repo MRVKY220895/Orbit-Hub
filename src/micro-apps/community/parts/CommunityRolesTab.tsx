@@ -3,11 +3,14 @@ import { ShieldCheck } from 'lucide-react';
 import { ADMIN_DISPLAY_NAME, ADMIN_EMAIL } from './communityMeta';
 import type { CommunityAppController } from './useCommunityApp';
 
-export const CommunityRolesTab: React.FC<{ ctx: CommunityAppController }> = ({ ctx }) => {
+export const CommunityRolesTab: React.FC<{ ctx: CommunityAppController; forceVisible?: boolean }> = ({
+  ctx,
+  forceVisible = false,
+}) => {
   const { handleAssignModerator, handleRevokeModerator, isPrimaryOwner, roleEmail, roleGrantType, roleName, rolesList, section, setRoleEmail, setRoleGrantType, setRoleName } = ctx;
   return (
     <>
-      {section === 'roles' && isPrimaryOwner && (
+      {(forceVisible || section === 'roles') && isPrimaryOwner && (
         <div className="p-5 rounded-2xl bg-orbit-card border border-amber-500/30 space-y-4">
           <div>
             <div className="text-sm font-extrabold text-amber-300 flex items-center gap-2">

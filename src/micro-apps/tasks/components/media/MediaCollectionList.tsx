@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, BookOpen, ExternalLink, Film, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, BookOpen, ExternalLink, Film, Pencil, Plus, Trash2 } from 'lucide-react';
 import { orbitConfirm } from '../../../../shell/ConfirmDialog';
 import type { WatchlistItem } from '../../types';
 import { HalfStarRating } from './HalfStarRating';
+import { MediaEditModal } from './MediaEditModal';
+import { MediaQuotesReview } from './MediaQuotesReview';
 import { MediaRecordsBlock } from './MediaRecordsBlock';
 import {
   buildTimelineOptions,
@@ -45,7 +47,9 @@ export const MediaCollectionList: React.FC<MediaCollectionListProps> = ({
 }) => {
   const isBook = collectionKind === 'books';
   const [statusFilter, setStatusFilter] = useState<'all' | WatchlistItem['status']>('all');
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const today = todayIsoLocal();
+  const editingItem = editingItemId ? items.find((i) => i.id === editingItemId) || null : null;
 
   const timelineOptions = useMemo(() => buildTimelineOptions(items), [items]);
   const rawList = useMemo(
@@ -210,22 +214,33 @@ export const MediaCollectionList: React.FC<MediaCollectionListProps> = ({
                       <h3 className="text-sm font-extrabold text-white leading-snug break-words">
                         {item.title}
                       </h3>
-                      <button
-                        type="button"
-                        aria-label={`Delete ${item.title}`}
-                        onClick={async () => {
-                          const ok = await orbitConfirm({
-                            title: `Remove "${item.title}"?`,
-                            message: 'This deletes the title and all its captured records.',
-                            confirmLabel: 'Remove',
-                            tone: 'danger',
-                          });
-                          if (ok) onDeleteItem(item.id);
-                        }}
-                        className="p-1 text-slate-500 hover:text-rose-400 cursor-pointer shrink-0"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button
+                          type="button"
+                          aria-label={`Edit ${item.title}`}
+                          title="Edit details"
+                          onClick={() => setEditingItemId(item.id)}
+                          className="p-1 text-slate-400 hover:text-emerald-300 cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Delete ${item.title}`}
+                          onClick={async () => {
+                            const ok = await orbitConfirm({
+                              title: `Remove "${item.title}"?`,
+                              message: 'This deletes the title and all its captured records.',
+                              confirmLabel: 'Remove',
+                              tone: 'danger',
+                            });
+                            if (ok) onDeleteItem(item.id);
+                          }}
+                          className="p-1 text-slate-500 hover:text-rose-400 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                     <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-1">
                       {item.author && <span>{item.author} ·</span>}
@@ -342,32 +357,12 @@ export const MediaCollectionList: React.FC<MediaCollectionListProps> = ({
                   </div>
                 )}
 
-                {item.quote && (
-                  <div className="border-l-[3px] border-emerald-500 bg-orbit-bg px-2.5 py-1.5 rounded-r-lg font-serif italic text-xs text-slate-200">
-                    “{item.quote}”
-                  </div>
-                )}
-
-                {item.review ? (
-                  <p className="text-xs text-slate-300 leading-relaxed">{item.review}</p>
-                ) : (
-                  <input
-                    type="text"
-                    placeholder="+ Add your short review..."
-                    onBlur={(e) => {
-                      const val = e.target.value.trim();
-                      if (val) {
-                        onUpdateItem(item.id, (curr) => ({
-                          ...curr,
-                          review: val,
-                          updatedAt: new Date().toISOString(),
-                        }));
-                        onNotify('Review saved!');
-                      }
-                    }}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/10 text-[11.5px] text-white"
-                  />
-                )}
+                <MediaQuotesReview
+                  item={item}
+                  compact
+                  onUpdateItem={onUpdateItem}
+                  onNotify={onNotify}
+                />
 
                 <MediaRecordsBlock item={item} onUpdateItem={onUpdateItem} onNotify={onNotify} />
 
@@ -493,6 +488,17 @@ export const MediaCollectionList: React.FC<MediaCollectionListProps> = ({
             );
           })}
         </div>
+      )}
+
+      {editingItem && (
+        <MediaEditModal
+          item={editingItem}
+          onClose={() => setEditingItemId(null)}
+          onSave={(patch) => {
+            onUpdateItem(editingItem.id, patch);
+            onNotify('Details updated!');
+          }}
+        />
       )}
     </div>
   );

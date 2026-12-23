@@ -64,6 +64,9 @@ export function loadSavedWeatherUnit(): 'C' | 'F' {
 export function saveWeatherUnit(unit: 'C' | 'F'): void {
   try {
     localStorage.setItem(UNIT_KEY, unit);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('orbit-pref-updated', { detail: { key: UNIT_KEY } }));
+    }
   } catch {
     // ignore
   }
@@ -91,6 +94,9 @@ export function loadSavedWeatherLocation(): WeatherLocation | null {
 export function saveWeatherLocation(loc: WeatherLocation): void {
   try {
     localStorage.setItem(LOC_KEY, JSON.stringify(loc));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('orbit-pref-updated', { detail: { key: LOC_KEY } }));
+    }
   } catch {
     // ignore
   }

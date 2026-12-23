@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { FileDown, Plus, Search } from 'lucide-react';
 import type { GroceryPantryItem, RecipeItem } from '../../types';
 import { computePantryMatch } from './ingredientAliases';
@@ -38,6 +38,7 @@ export const RecipesVaultPanel: React.FC<RecipesVaultPanelProps> = ({
   const [mealFilter, setMealFilter] = useState<'all' | 'break' | 'lunch' | 'dinner' | 'snack'>('all');
   const [dietFilter, setDietFilter] = useState<'all' | 'veg' | 'vegan' | 'egg' | 'non-veg' | 'ready'>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const detailRef = useRef<HTMLDivElement | null>(null);
 
   const activeRecipes = useMemo(() => recipes.filter((r) => !r.deletedAt), [recipes]);
 
@@ -69,30 +70,20 @@ export const RecipesVaultPanel: React.FC<RecipesVaultPanelProps> = ({
     if (isMobile) {
       onOpenDetailMobile(r);
     } else {
-      setSelectedId((prev) => (prev === r.id ? null : r.id));
+      setSelectedId((prev) => {
+        const next = prev === r.id ? null : r.id;
+        if (next) {
+          requestAnimationFrame(() => {
+            detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          });
+        }
+        return next;
+      });
     }
   };
 
   return (
     <div className="space-y-3.5">
-      {/* Desktop: Selected Recipe Detail opens ABOVE the Search Bar */}
-      {!isMobile && selectedRecipe && (
-        <RecipeDetailPanel
-          recipe={selectedRecipe}
-          groceryItems={groceryItems}
-          onClose={() => setSelectedId(null)}
-          onStartCook={onStartCook}
-          onEditAll={onEditAll}
-          onDuplicate={onDuplicate}
-          onExportPdf={onExportPdfSingle}
-          onDelete={(r) => {
-            setSelectedId(null);
-            onDelete(r);
-          }}
-          onMissingToGrocery={onMissingToGrocery}
-        />
-      )}
-
       {/* Search + Compact Meal/Diet Dropdown Filters + Import/PDF Actions */}
       <div className="p-3 rounded-2xl bg-orbit-card border border-white/8 space-y-2.5 sm:space-y-0 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
         <div className="relative flex-1 min-w-[200px]">
@@ -227,12 +218,32 @@ export const RecipesVaultPanel: React.FC<RecipesVaultPanelProps> = ({
                       isSelected ? 'text-emerald-400' : 'text-indigo-300'
                     }`}
                   >
-                    {isMobile ? 'Open →' : isSelected ? 'Viewing above ↑' : 'View details'}
+                    {isMobile ? 'Open →' : isSelected ? 'Viewing below ↓' : 'View details'}
                   </span>
                 </div>
               </button>
             );
           })}
+        </div>
+      )}
+
+      {/* Desktop: Selected Recipe Detail opens BELOW the search bar & recipe cards */}
+      {!isMobile && selectedRecipe && (
+        <div ref={detailRef}>
+          <RecipeDetailPanel
+            recipe={selectedRecipe}
+            groceryItems={groceryItems}
+            onClose={() => setSelectedId(null)}
+            onStartCook={onStartCook}
+            onEditAll={onEditAll}
+            onDuplicate={onDuplicate}
+            onExportPdf={onExportPdfSingle}
+            onDelete={(r) => {
+              setSelectedId(null);
+              onDelete(r);
+            }}
+            onMissingToGrocery={onMissingToGrocery}
+          />
         </div>
       )}
     </div>

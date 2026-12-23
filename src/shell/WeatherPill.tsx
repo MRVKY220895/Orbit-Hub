@@ -66,6 +66,28 @@ export const WeatherPill: React.FC = () => {
     }
   }, []);
 
+  // Reload weather automatically when synced prefs arrive from Cloud (Desktop / Web / Mobile parity)
+  useEffect(() => {
+    const onPrefsSynced = () => {
+      const nextUnit = loadSavedWeatherUnit();
+      setUnit(nextUnit);
+      const syncedLoc = loadSavedWeatherLocation();
+      if (syncedLoc) {
+        const cached = loadCachedWeather();
+        if (
+          !cached ||
+          cached.location.lat.toFixed(2) !== syncedLoc.lat.toFixed(2) ||
+          cached.location.lon.toFixed(2) !== syncedLoc.lon.toFixed(2) ||
+          !isWeatherCacheFresh(cached)
+        ) {
+          loadFor(syncedLoc, false);
+        }
+      }
+    };
+    window.addEventListener('orbit-prefs-synced', onPrefsSynced);
+    return () => window.removeEventListener('orbit-prefs-synced', onPrefsSynced);
+  }, [loadFor]);
+
   // Only auto-fetch on load when the user already picked a city OR already granted geolocation.
   // Never triggers unsolicited browser permission prompts on first visit!
   useEffect(() => {

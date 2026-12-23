@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
 import type { JournalEntry, WatchlistItem } from '../../types';
+import { getItemQuotes } from './MediaQuotesReview';
 import {
   dateRangeLabel,
   formatHalfStarsText,
@@ -94,6 +95,7 @@ export const MediaShareStudio: React.FC<MediaShareStudioProps> = ({
   const curMonth = todayIsoLocal().slice(0, 7);
   const theme = SHARE_THEMES.find((t) => t.id === themeId) || SHARE_THEMES[0];
   const activeItem = items.find((x) => x.id === selectedId) || items[0] || null;
+  const activeQuote = activeItem ? getItemQuotes(activeItem)[0] || '' : '';
 
   const pickerItems = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -131,7 +133,7 @@ export const MediaShareStudio: React.FC<MediaShareStudioProps> = ({
       return [
         `${isBookItem(activeItem) ? '📖' : '🎬'} ${activeItem.title}${activeItem.releaseYear ? ` (${activeItem.releaseYear})` : ''}`,
         showRating && activeItem.rating ? `${formatHalfStarsText(activeItem.rating)} (${activeItem.rating.toFixed(1)}/5)` : '',
-        showQuote && activeItem.quote ? `“${activeItem.quote}”` : '',
+        showQuote && activeQuote ? `“${activeQuote}”` : '',
         showReview && activeItem.review ? activeItem.review : '',
         showDate ? dateRangeLabel(activeItem) : '',
         `${handle} · Orbit Hub`,
@@ -223,10 +225,10 @@ export const MediaShareStudio: React.FC<MediaShareStudioProps> = ({
           ctx.fillText(`${formatHalfStarsText(activeItem.rating)}  ${activeItem.rating.toFixed(1)}`, W / 2, y + 18);
           y += 72;
         }
-        if (showQuote && activeItem.quote) {
+        if (showQuote && activeQuote) {
           ctx.fillStyle = theme.mutedColor;
           ctx.font = 'italic 400 28px Georgia, serif';
-          y = drawWrappedText(ctx, `“${activeItem.quote}”`, W / 2, y + 20, W - 200, 40, 2);
+          y = drawWrappedText(ctx, `“${activeQuote}”`, W / 2, y + 20, W - 200, 40, 2);
         }
         if (showReview && activeItem.review) {
           ctx.fillStyle = theme.textColor;
@@ -612,8 +614,8 @@ export const MediaShareStudio: React.FC<MediaShareStudioProps> = ({
                   {formatHalfStarsText(activeItem.rating)} {activeItem.rating.toFixed(1)}
                 </div>
               ) : null}
-              {showQuote && activeItem.quote && (
-                <div className="font-serif italic text-[11px] opacity-85">“{activeItem.quote}”</div>
+              {showQuote && activeQuote && (
+                <div className="font-serif italic text-[11px] opacity-85">“{activeQuote}”</div>
               )}
               {showReview && activeItem.review && (
                 <div className="text-[11px] opacity-90 leading-snug line-clamp-3">{activeItem.review}</div>

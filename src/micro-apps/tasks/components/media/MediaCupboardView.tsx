@@ -62,10 +62,24 @@ export const MediaCupboardView: React.FC<MediaCupboardViewProps> = ({
     setShelfAlign(next);
     try {
       localStorage.setItem('orbit_cupboard_align', next);
+      window.dispatchEvent(new CustomEvent('orbit-pref-updated', { detail: { key: 'orbit_cupboard_align' } }));
     } catch {
       // ignore
     }
   };
+
+  React.useEffect(() => {
+    const onSynced = () => {
+      try {
+        const saved = localStorage.getItem('orbit_cupboard_align');
+        if (saved === 'left' || saved === 'center' || saved === 'right') setShelfAlign(saved);
+      } catch {
+        // ignore
+      }
+    };
+    window.addEventListener('orbit-prefs-synced', onSynced);
+    return () => window.removeEventListener('orbit-prefs-synced', onSynced);
+  }, []);
   const justifyCls =
     shelfAlign === 'left'
       ? '!justify-start'

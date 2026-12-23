@@ -72,6 +72,99 @@ export interface CommunityRoleDoc {
   updatedAt: string;
 }
 
+export type CommunityShareKind = 'meal' | 'media' | 'trip' | 'template' | 'tip';
+
+export interface CommunityShareMealPayload {
+  name: string;
+  mealType: 'Breakfast' | 'Lunch' | 'Dinner' | 'Snack' | 'Festive' | 'Drink / Dessert';
+  diet: 'veg' | 'non-veg' | 'egg' | 'vegan';
+  prepMins?: number;
+  cookMins?: number;
+  servings: number;
+  summary?: string;
+  servingNote?: string;
+  ingredients: Array<{ name: string; qty: string; unit?: string; group?: string; note?: string }>;
+  stepItems?: Array<{ title?: string; text: string; timerMins?: number }>;
+}
+
+export interface CommunityShareMediaPayload {
+  title: string;
+  kind: 'movie' | 'series' | 'anime' | 'documentary' | 'book';
+  author?: string;
+  format?: string;
+  pages?: number;
+  hours?: number;
+  rating?: number;
+  posterUrl?: string;
+  quote?: string;
+  review?: string;
+  spanLabel?: string;
+}
+
+export interface CommunityShareTripPayload {
+  title: string;
+  destination: string;
+  numDays: number;
+  budgetPerPerson?: string;
+  stops: string[];
+}
+
+export interface CommunityShareTemplatePayload {
+  name: string;
+  itemCount: number;
+  groups: Array<{ name: string; count: number }>;
+  items: Array<{ name: string; qty: string; category: string }>;
+}
+
+export interface CommunityShare {
+  id: string;
+  kind: CommunityShareKind;
+  title: string;
+  body: string;
+  authorUid: string;
+  authorName: string;
+  authorIsAdmin: boolean;
+  likerUids: string[];
+  unlikerUids: string[];
+  saverUids: string[];
+  commentCount: number;
+  mealPayload?: CommunityShareMealPayload;
+  mediaPayload?: CommunityShareMediaPayload;
+  tripPayload?: CommunityShareTripPayload;
+  templatePayload?: CommunityShareTemplatePayload;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CommunityShareComment {
+  id: string;
+  authorUid: string;
+  authorName: string;
+  isAdmin: boolean;
+  text: string;
+  createdAt: string;
+}
+
+export interface GameSuggestion {
+  id: string;
+  title: string;
+  category: string;
+  authorUid: string;
+  authorName: string;
+  likerUids: string[];
+  unlikerUids: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const SHARE_KIND_META: Record<CommunityShareKind, { label: string; cloneLabel: string }> = {
+  meal: { label: 'Recipe', cloneLabel: 'Save recipe' },
+  media: { label: 'Review', cloneLabel: 'Add to shelf' },
+  trip: { label: 'Trip route', cloneLabel: 'Clone trip' },
+  template: { label: 'Template', cloneLabel: 'Use template' },
+  tip: { label: 'Tip', cloneLabel: 'Copy tip' },
+};
+
 export const STATUS_META: Record<CommunityPostStatus, { label: string; cls: string }> = {
   open: { label: 'Open', cls: 'bg-slate-500/20 text-slate-300 border-slate-500/30' },
   investigating: { label: 'Investigating', cls: 'bg-amber-500/20 text-amber-300 border-amber-500/30' },

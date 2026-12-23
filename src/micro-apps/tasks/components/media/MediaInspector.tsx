@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import { BookOpen, Film, Sparkles, Trash2, X } from 'lucide-react';
+import { BookOpen, Film, Pencil, Sparkles, Trash2, X } from 'lucide-react';
 import { orbitConfirm } from '../../../../shell/ConfirmDialog';
 import type { WatchlistItem } from '../../types';
 import { HalfStarRating } from './HalfStarRating';
+import { MediaEditModal } from './MediaEditModal';
+import { MediaQuotesReview } from './MediaQuotesReview';
 import { MediaRecordsBlock } from './MediaRecordsBlock';
 import {
   dateSpanDays,
@@ -42,6 +44,7 @@ export const MediaInspector: React.FC<MediaInspectorProps> = ({
   onNotify,
 }) => {
   const [previewSpine, setPreviewSpine] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
 
   if (!item) {
     return (
@@ -305,6 +308,14 @@ export const MediaInspector: React.FC<MediaInspectorProps> = ({
         </button>
         <button
           type="button"
+          onClick={() => setEditOpen(true)}
+          className="px-2 py-1 rounded-lg text-[11px] font-bold border border-white/10 bg-orbit-bg text-slate-200 hover:border-emerald-500/40 inline-flex items-center gap-1 cursor-pointer"
+          title="Edit details"
+        >
+          <Pencil className="w-3 h-3" /> Edit
+        </button>
+        <button
+          type="button"
           onClick={() => onOpenCollection(book ? 'books' : 'movies')}
           className="px-2 py-1 rounded-lg text-[11px] font-bold border border-white/10 bg-orbit-bg text-slate-300 hover:border-emerald-500/40 cursor-pointer"
         >
@@ -443,55 +454,8 @@ export const MediaInspector: React.FC<MediaInspectorProps> = ({
         />
       </div>
 
-      {/* Editable Quote */}
-      <label className="block space-y-1">
-        <span className="block text-[9.5px] font-extrabold uppercase tracking-wider text-slate-400">
-          Favourite Quote
-        </span>
-        <input
-          type="text"
-          defaultValue={item.quote || ''}
-          key={`q_${item.id}_${item.quote || ''}`}
-          onBlur={(e) => {
-            const val = e.target.value.trim();
-            if (val !== (item.quote || '')) {
-              onUpdateItem(item.id, (curr) => ({
-                ...curr,
-                quote: val || undefined,
-                updatedAt: new Date().toISOString(),
-              }));
-              onNotify('Quote saved!');
-            }
-          }}
-          placeholder="Capture a memorable line..."
-          className="w-full px-2.5 py-1.5 rounded-r-lg border-l-[3px] border-l-emerald-500 bg-orbit-bg border border-white/10 text-[11.5px] italic font-serif text-white"
-        />
-      </label>
-
-      {/* Editable Review */}
-      <label className="block space-y-1">
-        <span className="block text-[9.5px] font-extrabold uppercase tracking-wider text-slate-400">
-          Review / Notes
-        </span>
-        <textarea
-          rows={2}
-          defaultValue={item.review || ''}
-          key={`r_${item.id}_${item.review || ''}`}
-          onBlur={(e) => {
-            const val = e.target.value.trim();
-            if (val !== (item.review || '')) {
-              onUpdateItem(item.id, (curr) => ({
-                ...curr,
-                review: val || undefined,
-                updatedAt: new Date().toISOString(),
-              }));
-              onNotify('Review saved!');
-            }
-          }}
-          placeholder="Write your full review or thoughts..."
-          className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/10 text-[11.5px] text-white leading-relaxed resize-y"
-        />
-      </label>
+      {/* Separate Quotes (What I Liked) & My Review */}
+      <MediaQuotesReview item={item} onUpdateItem={onUpdateItem} onNotify={onNotify} />
 
       {/* Records Capture Log */}
       <MediaRecordsBlock item={item} onUpdateItem={onUpdateItem} onNotify={onNotify} />
@@ -503,6 +467,17 @@ export const MediaInspector: React.FC<MediaInspectorProps> = ({
       >
         <Sparkles className="w-3.5 h-3.5" /> Share Review Card
       </button>
+
+      {editOpen && (
+        <MediaEditModal
+          item={item}
+          onClose={() => setEditOpen(false)}
+          onSave={(patch) => {
+            onUpdateItem(item.id, patch);
+            onNotify('Details updated!');
+          }}
+        />
+      )}
     </div>
   );
 };
