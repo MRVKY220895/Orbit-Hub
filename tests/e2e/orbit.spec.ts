@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile + bottom-left Refresh & Sync button
-    await expect(page.getByText('v3.59.0')).toBeVisible();
+    await expect(page.getByText('v3.60.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
     const refreshBtn = page.getByRole('button', { name: 'Refresh and sync now' });
     await expect(refreshBtn).toBeVisible();
@@ -418,7 +418,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await dialog.getByRole('button', { name: 'Open ORBIS Settings' }).click();
     await expect(page.getByRole('button', { name: 'ORBIS AI' })).toBeVisible();
     await expect(page.getByText('AI Brain')).toBeVisible();
-    await expect(page.getByText(/Speak Daily Summary on App Open/i)).toBeVisible();
+    await expect(page.getByText(/Daily Summary on Open/i)).toBeVisible();
     // Advanced Settings collapsed by default (clean non-confusing UI)
     const advBtn = page.getByRole('button', { name: /Advanced Settings/i });
     await expect(advBtn).toHaveAttribute('aria-expanded', 'false');
@@ -427,7 +427,10 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await advBtn.click();
     await expect(advBtn).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByLabel('Gemini API key')).toBeVisible();
-    await expect(page.getByText(/Use Real Gemini Voice/i)).toBeVisible();
+    await page.getByLabel('Gemini API key').fill('AIzaTestKeyForUiCheck1234567890');
+    await page.getByRole('switch', { name: 'Toggle voice replies' }).click();
+    await expect(page.getByText('Voice Engine')).toBeVisible();
+    await page.getByRole('button', { name: 'Gemini', exact: true }).last().click();
     await expect(page.getByLabel('Gemini voice')).toHaveValue('Charon');
     await page.screenshot({ path: 'test-results/orbis-settings-advanced.png' });
 
@@ -1056,6 +1059,55 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
 
     expect(mobGuards.cspViolations).toEqual([]);
     expect(mobGuards.errors).toEqual([]);
+    await mobCtx.close();
+  });
+
+  test('App Settings & ORBIS AI redesign (Light mode, 8 fonts, 1-icon text size cycle, i About under Advanced)', async ({ browser }) => {
+    const mobCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await mobCtx.newPage();
+    const { errors, cspViolations } = attachErrorGuards(page);
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await createFirstWorkspace(page, 'Vignesh R');
+    await dismissWalkthroughIfOpen(page);
+
+    // Open App Settings directly via Mobile More sheet (exact real-user flow)
+    await page.locator('nav').getByRole('button', { name: 'More' }).click();
+    const moreDlg = page.getByRole('dialog', { name: 'More' });
+    await expect(moreDlg).toBeVisible();
+    await moreDlg.getByRole('button', { name: /App Settings|Settings/i }).first().click();
+    const dlg = page.getByRole('dialog', { name: 'App Settings' });
+    await expect(dlg).toBeVisible();
+    await dlg.getByRole('button', { name: 'Light', exact: true }).click();
+    await page.waitForTimeout(150);
+
+    // Verify 1-icon text size cycles S -> M -> L -> S
+    const sizeBtn = dlg.getByRole('button', { name: /Text size/i });
+    await expect(sizeBtn).toContainText('M');
+    await sizeBtn.click();
+    await expect(sizeBtn).toContainText('L');
+    await sizeBtn.click();
+    await expect(sizeBtn).toContainText('S');
+
+    // Verify 8 font options present
+    const fontOptCount = await dlg.getByLabel('Font style').locator('option').count();
+    expect(fontOptCount).toBe(8);
+
+    // Verify About is hidden until Advanced Settings -> i About clicked
+    await expect(dlg.getByText(/privacy-first personal OS/i)).toBeHidden();
+    await page.screenshot({ path: 'test-results/settings-general-mob-light-v3600.png' });
+
+    await dlg.getByRole('button', { name: 'Advanced Settings' }).click();
+    await dlg.getByRole('button', { name: /About Orbit Hub/i }).click();
+    await expect(dlg.getByText(/privacy-first personal OS/i)).toBeVisible();
+
+    // Switch to ORBIS AI tab & screenshot
+    await dlg.getByRole('button', { name: /ORBIS AI/i }).click();
+    await page.waitForTimeout(180);
+    await expect(dlg.getByText('Voice Replies')).toBeVisible();
+    await page.screenshot({ path: 'test-results/settings-orbis-mob-light-v3600.png' });
+
+    expect(cspViolations).toEqual([]);
+    expect(errors).toEqual([]);
     await mobCtx.close();
   });
 });

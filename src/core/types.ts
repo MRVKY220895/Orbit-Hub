@@ -2,7 +2,15 @@ import type { ComponentType } from 'react';
 
 export type SyncState = 'disconnected' | 'idle' | 'syncing' | 'synced' | 'error' | 'offline';
 export type ThemeMode = 'dark' | 'light' | 'jarvis';
-export type FontStyleMode = 'jakarta' | 'outfit' | 'editorial' | 'mono';
+export type FontStyleMode =
+  | 'jakarta'
+  | 'inter'
+  | 'outfit'
+  | 'dm-sans'
+  | 'manrope'
+  | 'space'
+  | 'editorial'
+  | 'mono';
 export type TextSizeMode = 'compact' | 'default' | 'large';
 export type AccentThemeMode = 'emerald' | 'indigo' | 'cyan' | 'amber' | 'rose';
 export type ReminderToneId = 'chime' | 'bell' | 'pulse' | 'alarm' | 'harp' | 'custom';

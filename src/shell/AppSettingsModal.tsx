@@ -1,5 +1,29 @@
 import React, { useEffect, useState } from 'react';
-import { X, Camera, Sun, Moon, Type, Volume2, Upload, Trash2, Home, ArrowUp, ArrowDown, RotateCcw, Layers, Info, Coffee, ExternalLink, ShieldCheck, Sparkles, Cpu } from 'lucide-react';
+import {
+  ALargeSmall,
+  ArrowDown,
+  ArrowUp,
+  Camera,
+  ChevronDown,
+  ChevronRight,
+  Coffee,
+  Cpu,
+  ExternalLink,
+  Home,
+  Info,
+  Layers,
+  Moon,
+  Play,
+  RotateCcw,
+  ShieldCheck,
+  Sparkles,
+  Sun,
+  Trash2,
+  Type,
+  Upload,
+  Volume2,
+  X,
+} from 'lucide-react';
 import { OrbisSettingsTab } from './OrbisSettingsTab';
 import { APP_VERSION } from '../core/version';
 import { loadSetting, saveSetting } from '../core/db';
@@ -40,6 +64,24 @@ interface AppSettingsModalProps {
   orbisWakeEnabled?: boolean;
   onToggleOrbisWake?: (next: boolean) => void;
 }
+
+const FONT_OPTIONS: Array<{ id: FontStyleMode; label: string }> = [
+  { id: 'jakarta', label: 'Plus Jakarta Sans — Balanced' },
+  { id: 'inter', label: 'Inter — Crisp UI' },
+  { id: 'outfit', label: 'Outfit — Geometric' },
+  { id: 'dm-sans', label: 'DM Sans — Clean Minimal' },
+  { id: 'manrope', label: 'Manrope — Soft Modern' },
+  { id: 'space', label: 'Space Grotesk — Tech' },
+  { id: 'editorial', label: 'Newsreader — Editorial Serif' },
+  { id: 'mono', label: 'JetBrains Mono — Developer' },
+];
+
+const TEXT_SIZE_ORDER: TextSizeMode[] = ['compact', 'default', 'large'];
+const TEXT_SIZE_BADGE: Record<TextSizeMode, string> = {
+  compact: 'S',
+  default: 'M',
+  large: 'L',
+};
 
 function resizeAvatar(file: File, maxDim = 220): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -94,10 +136,16 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
     tasksTabs: DEFAULT_TASKS_TAB_ORDER,
   });
   const [orderSection, setOrderSection] = useState<'dockApps' | 'financeTabs' | 'tasksTabs'>('financeTabs');
+  const [reorderOpen, setReorderOpen] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
     setActiveTab(initialSection);
+    setReorderOpen(false);
+    setAdvancedOpen(false);
+    setAboutOpen(false);
     Promise.all([
       loadSetting<ReminderToneId>('reminderTone', 'chime'),
       loadSetting<string>('customReminderToneName', ''),
@@ -111,7 +159,7 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
       setStartupPage(sp);
       setTabOrder(ord);
     });
-  }, [isOpen]);
+  }, [isOpen, initialSection]);
 
   if (!isOpen) return null;
 
@@ -125,6 +173,12 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
     } catch {
       // ignore
     }
+  };
+
+  const handleCycleTextSize = () => {
+    const idx = TEXT_SIZE_ORDER.indexOf(textSize);
+    const next = TEXT_SIZE_ORDER[(idx + 1) % TEXT_SIZE_ORDER.length];
+    onChangeTextSize(next);
   };
 
   const handleToneChange = async (next: ReminderToneId) => {
@@ -180,53 +234,69 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
     await saveTabOrderPreferences(fresh);
   };
 
+  const pickTheme = (mode: ThemeMode) => {
+    if (onSetTheme) onSetTheme(mode);
+    else if (theme !== mode) onToggleTheme();
+  };
+
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl bg-orbit-card border border-white/12 shadow-2xl overflow-hidden max-h-[90dvh] sm:max-h-[88vh] flex flex-col"
+        role="dialog"
+        aria-label="App Settings"
+        className="w-full sm:max-w-[440px] rounded-t-2xl sm:rounded-2xl bg-orbit-card border border-white/10 shadow-2xl overflow-hidden max-h-[92dvh] sm:max-h-[86vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-3.5 border-b border-white/8 flex items-center justify-between gap-2">
+        {/* Minimal Header */}
+        <div className="px-5 py-3.5 border-b border-white/8 flex items-center justify-between gap-2 shrink-0">
           <div>
-            <h2 className="text-sm font-extrabold text-white">App Settings</h2>
+            <h2 className="text-[15px] font-semibold text-white">App Settings</h2>
             <p className="text-[11px] text-slate-400">Applies globally across Orbit Hub</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close Settings" className="p-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close Settings"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer"
+          >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Clean 2-tab switch: General | ORBIS AI */}
-        <div className="px-5 pt-3 pb-1 border-b border-white/6 flex gap-2">
+        {/* Clean 2-tab underline switcher */}
+        <div className="px-5 border-b border-white/8 flex items-center gap-4 shrink-0">
           <button
             type="button"
             onClick={() => setActiveTab('general')}
-            className={`pb-2 px-1 text-xs font-bold border-b-2 transition cursor-pointer ${
-              activeTab === 'general'
-                ? 'border-emerald-400 text-emerald-400'
-                : 'border-transparent text-slate-400 hover:text-white'
+            className={`relative py-2.5 text-xs font-semibold cursor-pointer transition ${
+              activeTab === 'general' ? 'text-white' : 'text-slate-400 hover:text-slate-200'
             }`}
           >
             General
+            {activeTab === 'general' && (
+              <span className="absolute left-0 right-0 bottom-0 h-[2px] bg-emerald-400 rounded-t-full" />
+            )}
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('orbis')}
-            className={`pb-2 px-1 text-xs font-bold border-b-2 transition inline-flex items-center gap-1.5 cursor-pointer ${
-              activeTab === 'orbis'
-                ? 'border-cyan-400 text-cyan-400'
-                : 'border-transparent text-slate-400 hover:text-white'
+            className={`relative py-2.5 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition ${
+              activeTab === 'orbis' ? 'text-white' : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
             ORBIS AI
+            {activeTab === 'orbis' && (
+              <span className="absolute left-0 right-0 bottom-0 h-[2px] bg-cyan-400 rounded-t-full" />
+            )}
           </button>
         </div>
 
-        <div className="p-5 space-y-5 overflow-y-auto">
+        {/* Content */}
+        <div className="p-5 space-y-4 overflow-y-auto">
           {activeTab === 'orbis' ? (
             <OrbisSettingsTab
               profile={profile}
@@ -235,313 +305,345 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
             />
           ) : (
             <>
-          {/* Profile Photo */}
-          {profile && (
-            <div className="space-y-2.5">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                Profile Photo ({profile.name})
-              </div>
-              <div className="flex items-center gap-4 p-3 rounded-xl bg-orbit-bg border border-white/8">
-                {profile.avatarDataUrl ? (
-                  <img
-                    src={profile.avatarDataUrl}
-                    alt={profile.name}
-                    className="w-14 h-14 rounded-full object-cover border-2 border-emerald-500/50 shrink-0"
-                  />
-                ) : (
-                  <div
-                    className="w-14 h-14 rounded-full flex items-center justify-center text-base font-extrabold text-slate-950 shrink-0"
-                    style={{ backgroundColor: profile.avatarColor }}
-                  >
-                    {profile.name.slice(0, 2).toUpperCase()}
+              {/* Clickable Profile Avatar (click photo directly to change) */}
+              {profile && (
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <label
+                      title="Click to change profile photo"
+                      className="relative group cursor-pointer shrink-0 block"
+                    >
+                      {profile.avatarDataUrl ? (
+                        <img
+                          src={profile.avatarDataUrl}
+                          alt={profile.name}
+                          className="w-12 h-12 rounded-full object-cover border border-white/15"
+                        />
+                      ) : (
+                        <div
+                          className="w-12 h-12 rounded-full flex items-center justify-center text-sm font-bold text-slate-950"
+                          style={{ backgroundColor: profile.avatarColor }}
+                        >
+                          {profile.name.slice(0, 2).toUpperCase()}
+                        </div>
+                      )}
+                      <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-orbit-card border border-white/15 flex items-center justify-center text-slate-200 group-hover:text-emerald-400 transition">
+                        <Camera className="w-2.5 h-2.5" />
+                      </span>
+                      <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
+                    </label>
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-white truncate">{profile.name}</div>
+                      <div className="text-[11px] text-slate-400">Tap photo to change</div>
+                    </div>
                   </div>
-                )}
-                <div className="flex flex-wrap items-center gap-2">
-                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-bold text-slate-950 cursor-pointer">
-                    <Camera className="w-3.5 h-3.5" /> Upload Photo
-                    <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
-                  </label>
                   {profile.avatarDataUrl && (
                     <button
                       type="button"
                       onClick={() => onUpdateProfilePhoto(undefined)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-rose-500/20 text-xs text-slate-300 hover:text-rose-300"
+                      title="Remove photo"
+                      aria-label="Remove profile photo"
+                      className="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer shrink-0"
                     >
-                      <Trash2 className="w-3.5 h-3.5" /> Remove
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </div>
-              </div>
-            </div>
-          )}
+              )}
 
-          {/* Theme (Dark / Light / JARVIS HUD) */}
-          <div className="space-y-2">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Theme</div>
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => (onSetTheme ? onSetTheme('dark') : theme !== 'dark' && onToggleTheme())}
-                className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl border text-xs font-bold transition cursor-pointer ${
-                  theme === 'dark'
-                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                    : 'bg-orbit-bg border-white/8 text-slate-400'
-                }`}
-              >
-                <Moon className="w-3.5 h-3.5" /> Dark
-              </button>
-              <button
-                type="button"
-                onClick={() => (onSetTheme ? onSetTheme('light') : theme !== 'light' && onToggleTheme())}
-                className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl border text-xs font-bold transition cursor-pointer ${
-                  theme === 'light'
-                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                    : 'bg-orbit-bg border-white/8 text-slate-400'
-                }`}
-              >
-                <Sun className="w-3.5 h-3.5" /> Light
-              </button>
-              <button
-                type="button"
-                onClick={() => (onSetTheme ? onSetTheme('jarvis') : theme !== 'jarvis' && onToggleTheme())}
-                className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl border text-xs font-bold transition cursor-pointer ${
-                  theme === 'jarvis'
-                    ? 'bg-cyan-500/18 border-cyan-400/55 text-cyan-300'
-                    : 'bg-orbit-bg border-white/8 text-slate-400'
-                }`}
-              >
-                <Cpu className="w-3.5 h-3.5" /> JARVIS
-              </button>
-            </div>
-          </div>
-
-          {/* Font Family & Text Size */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
-                <Type className="w-3.5 h-3.5" /> Font Style
-              </div>
-              <select
-                value={fontStyle}
-                onChange={(e) => onChangeFontStyle(e.target.value as FontStyleMode)}
-                className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
-              >
-                <option value="jakarta" className="bg-orbit-card">Plus Jakarta Sans</option>
-                <option value="outfit" className="bg-orbit-card">Outfit Geometric</option>
-                <option value="editorial" className="bg-orbit-card">Editorial Serif</option>
-                <option value="mono" className="bg-orbit-card">JetBrains Mono</option>
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Text Size</div>
-              <div className="grid grid-cols-3 gap-1">
-                {(['compact', 'default', 'large'] as TextSizeMode[]).map((sz) => (
-                  <button
-                    key={sz}
-                    type="button"
-                    onClick={() => onChangeTextSize(sz)}
-                    className={`py-2 rounded-xl border text-xs font-semibold capitalize transition ${
-                      textSize === sz
-                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                        : 'bg-orbit-bg border-white/8 text-slate-400'
-                    }`}
-                  >
-                    {sz}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Startup Page */}
-          <div className="space-y-1.5">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
-              <Home className="w-3.5 h-3.5" /> Default Startup Page (Faster Launch)
-            </div>
-            <select
-              value={startupPage}
-              onChange={(e) => handleStartupChange(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
-            >
-              <option value="hub" className="bg-orbit-card">Today Command Center (Fastest)</option>
-              <option value="finance" className="bg-orbit-card">Finances</option>
-              <option value="tasks" className="bg-orbit-card">Life Desk</option>
-              <option value="habits" className="bg-orbit-card">Habits & Fitness</option>
-              <option value="travel" className="bg-orbit-card">Planner (Trips & Events)</option>
-            </select>
-          </div>
-
-          {/* Default Reminder Alert Tone + Custom Upload */}
-          <div className="space-y-2">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
-              <Volume2 className="w-3.5 h-3.5" /> Default Reminder Alert Tone
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <select
-                value={defaultTone}
-                onChange={(e) => handleToneChange(e.target.value as ReminderToneId)}
-                className="flex-1 min-w-[160px] px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
-              >
-                {REMINDER_TONES.map((t) => (
-                  <option key={t.id} value={t.id} className="bg-orbit-card">
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => playReminderTone(defaultTone, customToneUrl || undefined)}
-                className="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-xs font-semibold text-amber-300"
-              >
-                Test Tone
-              </button>
-              <label className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-200 cursor-pointer">
-                <Upload className="w-3.5 h-3.5" /> Custom MP3/WAV
-                <input type="file" accept="audio/*" onChange={handleCustomAudioUpload} className="hidden" />
-              </label>
-            </div>
-            {customToneName && (
-              <div className="text-[10px] text-emerald-300">Custom tone loaded: {customToneName}</div>
-            )}
-          </div>
-
-          {/* Customize Tab & App Order Across Orbit */}
-          <div className="space-y-2.5 pt-2 border-t border-white/8">
-            <div className="flex items-center justify-between gap-2">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                <Layers className="w-3.5 h-3.5 text-emerald-400" /> Reorder Tabs & Apps
-              </div>
-              <button
-                type="button"
-                onClick={handleResetTabOrder}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[10px] font-semibold text-slate-300"
-              >
-                <RotateCcw className="w-3 h-3" /> Reset Order
-              </button>
-            </div>
-
-            <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-orbit-bg border border-white/8">
-              {(
-                [
-                  { id: 'financeTabs', short: 'Finances', label: 'Finances Tabs' },
-                  { id: 'tasksTabs', short: 'Life Desk', label: 'Life Desk Tabs' },
-                  { id: 'dockApps', short: 'Dock', label: 'Main Dock Apps' },
-                ] as const
-              ).map((sec) => (
-                <button
-                  key={sec.id}
-                  type="button"
-                  onClick={() => setOrderSection(sec.id)}
-                  className={`py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap transition ${
-                    orderSection === sec.id
-                      ? 'bg-emerald-500/20 text-emerald-300'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  <span className="sm:hidden">{sec.short}</span>
-                  <span className="hidden sm:inline">{sec.label}</span>
-                </button>
-              ))}
-            </div>
-
-            <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
-              {tabOrder[orderSection].map((id, idx, arr) => {
-                const labelMap =
-                  orderSection === 'dockApps'
-                    ? DOCK_LABELS
-                    : orderSection === 'financeTabs'
-                      ? FINANCE_TAB_LABELS
-                      : TASKS_TAB_LABELS;
-                return (
-                  <div
-                    key={id}
-                    className="flex items-center justify-between px-3 py-2 rounded-xl bg-orbit-bg border border-white/6 text-xs"
-                  >
-                    <span className="flex items-center gap-2 text-slate-200 font-medium">
-                      <span className="text-[10px] font-mono-num text-slate-500 w-4">{idx + 1}.</span>
-                      {labelMap[id] || id}
-                    </span>
-                    <div className="flex items-center gap-1">
+              {/* Theme Segmented Toggle */}
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-medium text-slate-400">Theme</div>
+                <div className="grid grid-cols-3 p-1 gap-1 rounded-xl bg-orbit-bg border border-white/8">
+                  {(
+                    [
+                      { id: 'dark', label: 'Dark', Icon: Moon },
+                      { id: 'light', label: 'Light', Icon: Sun },
+                      { id: 'jarvis', label: 'JARVIS', Icon: Cpu },
+                    ] as const
+                  ).map(({ id, label, Icon }) => {
+                    const active = theme === id;
+                    return (
                       <button
+                        key={id}
                         type="button"
-                        disabled={idx === 0}
-                        onClick={() => handleMoveTab(orderSection, idx, -1)}
-                        className="p-1 rounded-lg bg-white/5 hover:bg-white/12 disabled:opacity-25 text-slate-300"
-                        title="Move up"
+                        onClick={() => pickTheme(id)}
+                        className={`h-8 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                          active
+                            ? id === 'jarvis'
+                              ? 'bg-cyan-500/20 text-cyan-300 font-semibold'
+                              : 'bg-emerald-500/15 text-emerald-400 font-semibold'
+                            : 'text-slate-400 hover:text-white'
+                        }`}
                       >
-                        <ArrowUp className="w-3.5 h-3.5" />
+                        <Icon className="w-3.5 h-3.5" />
+                        {label}
                       </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Font Style Dropdown + 1-Icon Cycling Text Size Button */}
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-medium text-slate-400 flex items-center gap-1.5">
+                  <Type className="w-3 h-3" /> Font Style &amp; Text Size
+                </div>
+                <div className="flex items-center gap-2">
+                  <select
+                    aria-label="Font style"
+                    value={fontStyle}
+                    onChange={(e) => onChangeFontStyle(e.target.value as FontStyleMode)}
+                    className="media-select flex-1 min-w-0 h-9 px-3 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
+                  >
+                    {FONT_OPTIONS.map((f) => (
+                      <option key={f.id} value={f.id} className="bg-orbit-card">
+                        {f.label}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={handleCycleTextSize}
+                    title={`Text size: ${textSize} (tap to cycle S → M → L)`}
+                    aria-label={`Text size ${textSize}, click to change`}
+                    className="h-9 px-3 rounded-xl bg-orbit-bg border border-white/10 hover:border-emerald-500/45 text-xs font-semibold text-white inline-flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-[0.96] transition"
+                  >
+                    <ALargeSmall className="w-4 h-4 text-emerald-400" />
+                    <span className="font-mono-num w-3 text-center">{TEXT_SIZE_BADGE[textSize]}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Default Startup Page */}
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-medium text-slate-400 flex items-center gap-1.5">
+                  <Home className="w-3 h-3" /> Default Startup Page (Faster Launch)
+                </div>
+                <select
+                  aria-label="Default startup page"
+                  value={startupPage}
+                  onChange={(e) => handleStartupChange(e.target.value)}
+                  className="media-select w-full h-9 px-3 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
+                >
+                  <option value="hub" className="bg-orbit-card">Today Command Center (Fastest)</option>
+                  <option value="finance" className="bg-orbit-card">Finances</option>
+                  <option value="tasks" className="bg-orbit-card">Life Desk</option>
+                  <option value="habits" className="bg-orbit-card">Habits &amp; Fitness</option>
+                  <option value="travel" className="bg-orbit-card">Planner (Trips &amp; Events)</option>
+                </select>
+              </div>
+
+              {/* Default Reminder Alert Tone */}
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-medium text-slate-400 flex items-center gap-1.5">
+                  <Volume2 className="w-3 h-3" /> Default Reminder Alert Tone
+                </div>
+                <div className="flex items-center gap-2">
+                  <select
+                    aria-label="Default reminder alert tone"
+                    value={defaultTone}
+                    onChange={(e) => handleToneChange(e.target.value as ReminderToneId)}
+                    className="media-select flex-1 min-w-0 h-9 px-3 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
+                  >
+                    {REMINDER_TONES.map((t) => (
+                      <option key={t.id} value={t.id} className="bg-orbit-card">
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => playReminderTone(defaultTone, customToneUrl || undefined)}
+                    aria-label="Test reminder tone"
+                    title="Preview tone"
+                    className="w-9 h-9 rounded-xl bg-amber-500/12 hover:bg-amber-500/22 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0 cursor-pointer"
+                  >
+                    <Play className="w-3.5 h-3.5" />
+                  </button>
+                  <label
+                    title="Upload custom MP3/WAV"
+                    aria-label="Upload custom tone"
+                    className="w-9 h-9 rounded-xl bg-orbit-bg hover:bg-white/[0.06] border border-white/10 text-slate-300 flex items-center justify-center shrink-0 cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <input type="file" accept="audio/*" onChange={handleCustomAudioUpload} className="hidden" />
+                  </label>
+                </div>
+                {customToneName && (
+                  <div className="text-[10.5px] text-emerald-400 truncate">Custom: {customToneName}</div>
+                )}
+              </div>
+
+              {/* Collapsed Reorder Tabs & Apps */}
+              <div className="pt-2 border-t border-white/8 space-y-2">
+                <button
+                  type="button"
+                  aria-expanded={reorderOpen}
+                  onClick={() => setReorderOpen((v) => !v)}
+                  className="w-full py-1.5 flex items-center justify-between text-xs font-medium text-slate-300 hover:text-white cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Layers className="w-3.5 h-3.5 text-emerald-400" />
+                    Reorder Tabs &amp; Apps
+                  </span>
+                  {reorderOpen ? <ChevronDown className="w-4 h-4 text-slate-500" /> : <ChevronRight className="w-4 h-4 text-slate-500" />}
+                </button>
+
+                {reorderOpen && (
+                  <div className="space-y-2 pt-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-orbit-bg border border-white/8 flex-1">
+                        {(
+                          [
+                            { id: 'financeTabs', label: 'Finances' },
+                            { id: 'tasksTabs', label: 'Life Desk' },
+                            { id: 'dockApps', label: 'Dock' },
+                          ] as const
+                        ).map((sec) => (
+                          <button
+                            key={sec.id}
+                            type="button"
+                            onClick={() => setOrderSection(sec.id)}
+                            className={`py-1 rounded-md text-[11px] font-medium cursor-pointer ${
+                              orderSection === sec.id
+                                ? 'bg-emerald-500/15 text-emerald-400 font-semibold'
+                                : 'text-slate-400'
+                            }`}
+                          >
+                            {sec.label}
+                          </button>
+                        ))}
+                      </div>
                       <button
                         type="button"
-                        disabled={idx === arr.length - 1}
-                        onClick={() => handleMoveTab(orderSection, idx, 1)}
-                        className="p-1 rounded-lg bg-white/5 hover:bg-white/12 disabled:opacity-25 text-slate-300"
-                        title="Move down"
+                        onClick={handleResetTabOrder}
+                        title="Reset order"
+                        className="p-1.5 rounded-lg border border-white/8 text-slate-400 hover:text-white cursor-pointer"
                       >
-                        <ArrowDown className="w-3.5 h-3.5" />
+                        <RotateCcw className="w-3.5 h-3.5" />
                       </button>
                     </div>
+                    <div className="space-y-1 max-h-44 overflow-y-auto pr-0.5">
+                      {tabOrder[orderSection].map((id, idx, arr) => {
+                        const labelMap =
+                          orderSection === 'dockApps'
+                            ? DOCK_LABELS
+                            : orderSection === 'financeTabs'
+                            ? FINANCE_TAB_LABELS
+                            : TASKS_TAB_LABELS;
+                        return (
+                          <div
+                            key={id}
+                            className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-orbit-bg border border-white/6 text-xs"
+                          >
+                            <span className="flex items-center gap-2 text-slate-200">
+                              <span className="text-[10px] font-mono-num text-slate-500 w-4">{idx + 1}.</span>
+                              {labelMap[id] || id}
+                            </span>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={() => handleMoveTab(orderSection, idx, -1)}
+                                className="p-1 rounded text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer"
+                                aria-label="Move up"
+                              >
+                                <ArrowUp className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === arr.length - 1}
+                                onClick={() => handleMoveTab(orderSection, idx, 1)}
+                                className="p-1 rounded text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer"
+                                aria-label="Move down"
+                              >
+                                <ArrowDown className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
-                );
-              })}
-            </div>
-          </div>
+                )}
+              </div>
 
-          {/* About Orbit Hub Section */}
-          <div className="p-4 rounded-2xl bg-gradient-to-br from-orbit-bg to-emerald-500/5 border border-white/10 space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-300">
-                <Info className="w-4 h-4" />
-                About Orbit Hub
-              </div>
-              <span className="px-2 py-0.5 rounded-full bg-white/8 text-[10px] font-mono text-slate-300">
-                v{APP_VERSION}
-              </span>
-            </div>
-            <p className="text-xs text-slate-300 leading-relaxed">
-              <strong>Orbit Hub</strong> is a privacy-first, modular personal OS for Finances, Life Desk, Habits, Planner, Arcade, and Open Community — built to run 100% locally or sync in real time with Zero-Knowledge AES-256-GCM encryption across Web, Windows &amp; macOS.
-            </p>
-            <div className="p-3 rounded-xl bg-orbit-card border border-white/8 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div>
-                <div className="font-bold text-white flex items-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                  Creator &amp; Admin: Vignesh R
-                </div>
-                <div className="text-[11px] text-slate-400">vickykalam34@gmail.com</div>
-              </div>
-              <a
-                href="https://buymeacoffee.com/vickykalamg"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-[11px] transition"
-              >
-                <Coffee className="w-3.5 h-3.5" />
-                Buy Me a Coffee
-                <ExternalLink className="w-3 h-3" />
-              </a>
-            </div>
-            <div className="flex flex-wrap items-center gap-3 text-[11px] text-indigo-300">
-              <a href="https://orbit-hub-66a1c.web.app" target="_blank" rel="noreferrer" className="hover:underline flex items-center gap-1">
-                Web App <ExternalLink className="w-3 h-3" />
-              </a>
-              <a href="https://github.com/MRVKY220895/Orbit-Hub/releases/latest" target="_blank" rel="noreferrer" className="hover:underline flex items-center gap-1">
-                Latest Desktop Releases <ExternalLink className="w-3 h-3" />
-              </a>
-              {onStartWalkthrough && (
+              {/* Advanced Settings — ONLY clickable "i About" trigger revealing About info */}
+              <div className="pt-1 border-t border-white/6">
                 <button
                   type="button"
+                  aria-expanded={advancedOpen}
                   onClick={() => {
-                    onClose();
-                    onStartWalkthrough();
+                    setAdvancedOpen((v) => {
+                      if (v) setAboutOpen(false);
+                      return !v;
+                    });
                   }}
-                  className="ml-auto px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold text-[11px] cursor-pointer"
+                  className="w-full py-1.5 flex items-center justify-between text-xs font-medium text-slate-400 hover:text-white cursor-pointer"
                 >
-                  Replay Walkthrough
+                  <span>Advanced Settings</span>
+                  {advancedOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
                 </button>
-              )}
-            </div>
-          </div>
+
+                {advancedOpen && (
+                  <div className="pt-1.5 space-y-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setAboutOpen((v) => !v)}
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-400 hover:underline cursor-pointer"
+                    >
+                      <Info className="w-3.5 h-3.5" />
+                      About Orbit Hub · v{APP_VERSION}
+                    </button>
+
+                    {aboutOpen && (
+                      <div className="p-3.5 rounded-xl bg-orbit-bg border border-white/8 space-y-3 text-xs">
+                        <p className="text-slate-300 leading-relaxed">
+                          <strong className="text-white">Orbit Hub</strong> is a privacy-first personal OS for Finances, Life Desk, Habits, Planner, Arcade, and Community — running locally or syncing with Zero-Knowledge AES-256-GCM encryption across Web, Windows &amp; macOS.
+                        </p>
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/6">
+                          <div>
+                            <div className="font-semibold text-white inline-flex items-center gap-1">
+                              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                              Vignesh R
+                            </div>
+                            <div className="text-[11px] text-slate-400">vickykalam34@gmail.com</div>
+                          </div>
+                          <a
+                            href="https://buymeacoffee.com/vickykalamg"
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-[11px]"
+                          >
+                            <Coffee className="w-3 h-3" /> Support
+                          </a>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+                          <a href="https://orbit-hub-66a1c.web.app" target="_blank" rel="noreferrer" className="hover:text-white inline-flex items-center gap-1">
+                            Web App <ExternalLink className="w-2.5 h-2.5" />
+                          </a>
+                          <a href="https://github.com/MRVKY220895/Orbit-Hub/releases/latest" target="_blank" rel="noreferrer" className="hover:text-white inline-flex items-center gap-1">
+                            Releases <ExternalLink className="w-2.5 h-2.5" />
+                          </a>
+                          {onStartWalkthrough && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onClose();
+                                onStartWalkthrough();
+                              }}
+                              className="ml-auto text-emerald-400 hover:underline font-medium cursor-pointer"
+                            >
+                              Replay Walkthrough
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             </>
           )}
         </div>
