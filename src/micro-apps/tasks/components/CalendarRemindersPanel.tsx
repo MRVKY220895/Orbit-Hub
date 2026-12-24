@@ -1,12 +1,31 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Bell, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Plus, CheckCircle2, Circle, Trash2, Clock, Repeat, CheckSquare, Palmtree, Dumbbell, PartyPopper, Target, Cake, ImagePlus, Volume2, MessageCircle, Sparkles, ShieldCheck, Upload, Download, RefreshCw, Edit3, Check, Utensils } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Bell,
+  Calendar as CalendarIcon,
+  Check,
+  CheckCircle2,
+  CheckSquare,
+  ChevronLeft,
+  ChevronRight,
+  Circle,
+  Clock,
+  Download,
+  Edit3,
+  MessageCircle,
+  MoreHorizontal,
+  Plus,
+  RefreshCw,
+  Repeat,
+  Sparkles,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import { loadMicroAppData, saveMicroAppData } from '../../../core/db';
 import { compressImageFileToDataUrl } from '../../../core/imageCompress';
+import { buildWhatsAppUrl } from '../../../core/reminderNotifier';
 import type { CalTrackFoodItem, HabitsDatabase } from '../../habits/types';
-import { buildWhatsAppUrl, playReminderTone, REMINDER_TONES } from '../../../core/reminderNotifier';
-import type { ReminderToneId } from '../../../core/types';
 import type { ReminderCategory, ReminderRepeat } from '../types';
-import { useCalendarReminders, type CalendarRemindersPanelProps } from './calendar/useCalendarReminders';
+import { AddReminderDrawer } from './calendar/AddReminderDrawer';
 import { CATEGORY_META, WEEKDAYS, resolveIconType } from './calendar/calendarMeta';
 import {
   DEFAULT_CALENDAR_LAYERS,
@@ -17,14 +36,33 @@ import {
   type DayPhotoSlot,
 } from './calendar/dayPhotoAggregator';
 import { DayQuadrantCard } from './calendar/DayQuadrantCard';
+import { useCalendarReminders, type CalendarRemindersPanelProps } from './calendar/useCalendarReminders';
 
 export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (props) => {
   const ctx = useCalendarReminders(props);
-  const { bulkMsg, calendarCells, calendarImages, category, editCategory, editDate, editNotes, editRepeat, editTime, editTitle, editingRemId, getIconStyle, handleAddReminder, handleDeleteReminder, handleDownloadFestivalTemplate, handleExportReminders, handleImportFestivalsFile, handleQuickLoadFestivals, handleRemoveDateImage, handleSaveEditedReminder, handleSyncAppsClick, handleToggleDone, handleUploadDateImage, isReminderDoneOn, jumpToDate, month, monthLabel, notes, onMarkTaskDone, onSaveCalendarImages, onSyncAcrossApps, reminderOccursOn, reminders, repeat, selectedDate, selectedDayReminders, selectedDayTasks, selectedLabel, setCategory, setEditCategory, setEditDate, setEditNotes, setEditRepeat, setEditTime, setEditTitle, setEditingRemId, setNotes, setRepeat, setSelectedDate, setTime, setTitle, setTone, setViewDate, setWaAutoOpen, setWaEnabled, setWaMsg, setWaPhone, startEditReminder, syncingApps, tasksByDate, time, title, todayKey, tone, upcomingReminders, waAutoOpen, waEnabled, waMsg, waPhone, year } = ctx;
+  const {
+    bulkMsg, calendarCells, calendarImages, category, editCategory, editDate, editNotes,
+    editRepeat, editTime, editTitle, editingRemId, getIconStyle, handleAddReminder,
+    handleDeleteReminder, handleDownloadFestivalTemplate, handleExportReminders,
+    handleImportFestivalsFile, handleQuickLoadFestivals, handleRemoveDateImage,
+    handleSaveEditedReminder, handleSyncAppsClick, handleToggleDone, isReminderDoneOn,
+    jumpToDate, month, monthLabel, notes, onMarkTaskDone, onSaveCalendarImages,
+    onSyncAcrossApps, reminderOccursOn, reminders, repeat, selectedDate,
+    selectedDayReminders, selectedDayTasks, selectedLabel, setCategory, setEditCategory,
+    setEditDate, setEditNotes, setEditRepeat, setEditTime, setEditTitle, setEditingRemId,
+    setNotes, setRepeat, setSelectedDate, setTime, setTitle, setTone, setViewDate,
+    setWaAutoOpen, setWaEnabled, setWaMsg, setWaPhone, startEditReminder, syncingApps,
+    tasksByDate, time, title, todayKey, tone, upcomingReminders, waAutoOpen, waEnabled,
+    waMsg, waPhone, year,
+  } = ctx;
 
   const [habitsDb, setHabitsDb] = useState<HabitsDatabase | null>(null);
   const [habitsTick, setHabitsTick] = useState(0);
   const [layers, setLayers] = useState<CalendarLayerState>(DEFAULT_CALENDAR_LAYERS);
+  const [showEvents, setShowEvents] = useState(true);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
   const reloadHabits = useCallback(() => {
     if (!props.profileId) return;
@@ -45,9 +83,41 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
     return () => window.removeEventListener('focus', onFocus);
   }, [reloadHabits]);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [menuOpen]);
+
   const toggleLayer = (id: CalendarLayerId) => {
     setLayers((prev) => ({ ...prev, [id]: !prev[id] }));
   };
+
+  const passEventsToggle = useCallback(
+    (r: (typeof reminders)[number]) => {
+      if (!filterReminderByLayers(r, layers)) return false;
+      if (!showEvents) {
+        const icon = resolveIconType(r);
+        if (icon === 'bill' || icon === 'vacation' || icon === 'event' || icon === 'goal' || icon === 'shield') {
+          return false;
+        }
+      }
+      return true;
+    },
+    [layers, showEvents]
+  );
 
   const selectedQuadrant = useMemo(
     () =>
@@ -62,13 +132,13 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
   );
 
   const visibleSelectedReminders = useMemo(
-    () => selectedDayReminders.filter((r) => filterReminderByLayers(r, layers)),
-    [selectedDayReminders, layers]
+    () => selectedDayReminders.filter(passEventsToggle),
+    [selectedDayReminders, passEventsToggle]
   );
 
   const visibleUpcomingReminders = useMemo(
-    () => upcomingReminders.filter((item) => filterReminderByLayers(item.reminder, layers)),
-    [upcomingReminders, layers]
+    () => upcomingReminders.filter((item) => passEventsToggle(item.reminder)),
+    [upcomingReminders, passEventsToggle]
   );
 
   const handleUploadSlotPhoto = async (
@@ -80,11 +150,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
       quality: 0.78,
       preferWebP: true,
     });
-    if (target === 'occasion') {
-      onSaveCalendarImages({ ...calendarImages, [selectedDate]: compressed.dataUrl });
-      return;
-    }
-    if (!props.profileId) {
+    if (target === 'occasion' || !props.profileId) {
       onSaveCalendarImages({ ...calendarImages, [selectedDate]: compressed.dataUrl });
       return;
     }
@@ -121,163 +187,181 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
     setHabitsDb(nextDb);
     setHabitsTick((t) => t + 1);
   };
+
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-      {/* Left: Interactive Monthly Calendar with Pastel Highlights & Small Icons */}
-      <div className="lg:col-span-7 rounded-2xl bg-orbit-card border border-white/8 p-4 sm:p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <CalendarIcon className="w-4 h-4 text-emerald-400" />
-            <h2 className="text-sm font-bold text-white">{monthLabel}</h2>
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:gap-5 items-start">
+      {/* LEFT: Compact Month Calendar (fits ALL 5 weeks above the fold on 390×844!) */}
+      <div className="lg:col-span-7 rounded-2xl bg-orbit-card border border-white/10 p-3 sm:p-5 space-y-2.5 sm:space-y-3.5 relative">
+        {/* Row 1: Crisp Month Header + ⋯ Actions Popover */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <CalendarIcon className="w-4 h-4 text-emerald-400 shrink-0" />
+            <h2 className="text-sm sm:text-base font-extrabold text-white truncate">
+              {monthLabel}
+            </h2>
           </div>
-          <div className="flex items-center gap-1.5">
+
+          <div className="flex items-center gap-1 shrink-0" ref={menuRef}>
             <button
               type="button"
               onClick={() => jumpToDate(todayKey)}
-              className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-semibold text-slate-300"
+              className="orbit-tap px-2.5 h-8 rounded-xl bg-orbit-bg border border-white/10 hover:border-emerald-500/40 text-[11px] font-bold text-slate-200 cursor-pointer"
             >
               Today
             </button>
             <button
               type="button"
               onClick={() => setViewDate(new Date(year, month - 1, 1))}
-              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300"
+              aria-label="Previous month"
+              className="orbit-tap w-8 h-8 rounded-xl bg-orbit-bg border border-white/10 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
             <button
               type="button"
               onClick={() => setViewDate(new Date(year, month + 1, 1))}
-              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300"
+              aria-label="Next month"
+              className="orbit-tap w-8 h-8 rounded-xl bg-orbit-bg border border-white/10 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
+
+            <div className="relative">
+              <button
+                type="button"
+                aria-label="Calendar actions"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((v) => !v)}
+                className="orbit-tap w-8 h-8 rounded-xl bg-orbit-bg border border-white/10 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer"
+              >
+                <MoreHorizontal className="w-4 h-4" />
+              </button>
+
+              {menuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Calendar actions menu"
+                  className="orbit-popover-in absolute right-0 top-10 w-56 z-30 rounded-2xl bg-orbit-card border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.45)] p-1.5 space-y-0.5"
+                >
+                  {onSyncAcrossApps && (
+                    <button
+                      type="button"
+                      disabled={syncingApps}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        void handleSyncAppsClick();
+                      }}
+                      className="orbit-tap w-full px-3 py-2 rounded-xl hover:bg-orbit-bg text-left text-xs font-semibold text-emerald-300 flex items-center gap-2 cursor-pointer"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${syncingApps ? 'animate-spin' : ''}`} />
+                      <span>Sync All Apps</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      handleQuickLoadFestivals();
+                    }}
+                    className="orbit-tap w-full px-3 py-2 rounded-xl hover:bg-orbit-bg text-left text-xs font-semibold text-fuchsia-300 flex items-center gap-2 cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Shashti &amp; Festivals + Art</span>
+                  </button>
+                  <div className="my-1 border-t border-white/8" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      handleDownloadFestivalTemplate();
+                    }}
+                    className="orbit-tap w-full px-3 py-2 rounded-xl hover:bg-orbit-bg text-left text-xs text-slate-200 flex items-center gap-2 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5 text-slate-400" />
+                    <span>CSV Template</span>
+                  </button>
+                  <label className="orbit-tap w-full px-3 py-2 rounded-xl hover:bg-orbit-bg text-left text-xs text-slate-200 flex items-center gap-2 cursor-pointer">
+                    <Upload className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Import CSV</span>
+                    <input
+                      type="file"
+                      accept=".csv,text/csv"
+                      onChange={(e) => {
+                        setMenuOpen(false);
+                        void handleImportFestivalsFile(e);
+                      }}
+                      className="hidden"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      handleExportReminders();
+                    }}
+                    className="orbit-tap w-full px-3 py-2 rounded-xl hover:bg-orbit-bg text-left text-xs text-slate-200 flex items-center gap-2 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5 text-slate-400" />
+                    <span>Export CSV</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
-        {/* Layer Toggle Strip (Shashti, Birthdays, Diet, Workout) */}
-        <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mr-1">
-            Show:
-          </span>
+        {/* Row 2: Single-Line Unified Filter + Color Legend Strip (never wraps!) */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
           {(
             [
-              { id: 'shashti', label: 'Shashti', icon: Sparkles, activeCls: 'bg-fuchsia-500/20 border-fuchsia-500/45 text-fuchsia-300' },
-              { id: 'birthday', label: 'Birthdays', icon: Cake, activeCls: 'bg-pink-500/20 border-pink-500/45 text-pink-300' },
-              { id: 'diet', label: 'Diet', icon: Utensils, activeCls: 'bg-emerald-500/20 border-emerald-500/45 text-emerald-300' },
-              { id: 'workout', label: 'Workout', icon: Dumbbell, activeCls: 'bg-cyan-500/20 border-cyan-500/45 text-cyan-300' },
-            ] as const
-          ).map(({ id, label, icon: Icon, activeCls }) => {
-            const on = layers[id];
-            return (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={on}
-                onClick={() => toggleLayer(id)}
-                className={`orbit-tap inline-flex items-center gap-1 px-2.5 py-1 rounded-full border font-semibold transition cursor-pointer ${
-                  on
-                    ? activeCls
-                    : 'bg-orbit-bg border-white/10 text-slate-500 line-through'
-                }`}
-              >
-                <Icon className="w-3 h-3" />
-                <span>{label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Legend Strip */}
-        <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-400">
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-fuchsia-500/15 text-fuchsia-300">
-            <Sparkles className="w-3 h-3" /> Festival
-          </span>
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300">
-            <ShieldCheck className="w-3 h-3" /> Insurance
-          </span>
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300">
-            <Palmtree className="w-3 h-3" /> Trip
-          </span>
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300">
-            <Dumbbell className="w-3 h-3" /> Gym
-          </span>
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300">
-            <PartyPopper className="w-3 h-3" /> Event
-          </span>
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300">
-            <Target className="w-3 h-3" /> Goal / Bill
-          </span>
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-pink-500/15 text-pink-300">
-            <Cake className="w-3 h-3" /> Birthday
-          </span>
-        </div>
-
-        {/* Bulk Festivals Import / Export & Cross-App Sync Bar */}
-        <div className="flex flex-wrap items-center gap-1.5 p-2.5 rounded-xl bg-orbit-bg border border-white/6">
-          {onSyncAcrossApps && (
+              { id: 'shashti' as const, label: 'Shashti', dot: '#D946EF', on: layers.shashti, onCls: 'bg-fuchsia-500/18 border-fuchsia-500/45 text-fuchsia-300', toggle: () => toggleLayer('shashti') },
+              { id: 'birthday' as const, label: 'Birthdays', dot: '#EC4899', on: layers.birthday, onCls: 'bg-pink-500/18 border-pink-500/45 text-pink-300', toggle: () => toggleLayer('birthday') },
+              { id: 'diet' as const, label: 'Diet', dot: '#10B981', on: layers.diet, onCls: 'bg-emerald-500/18 border-emerald-500/45 text-emerald-300', toggle: () => toggleLayer('diet') },
+              { id: 'workout' as const, label: 'Workout', dot: '#38BDF8', on: layers.workout, onCls: 'bg-sky-500/18 border-sky-500/45 text-sky-300', toggle: () => toggleLayer('workout') },
+              { id: 'events' as const, label: 'Events & Bills', dot: '#F59E0B', on: showEvents, onCls: 'bg-amber-500/18 border-amber-500/45 text-amber-300', toggle: () => setShowEvents((v) => !v) },
+            ]
+          ).map((p) => (
             <button
+              key={p.id}
               type="button"
-              disabled={syncingApps}
-              onClick={handleSyncAppsClick}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-[11px] font-semibold text-emerald-300 transition"
-              title="Pull Insurances, Recurring Bills, SIPs, Loans, Goals, Trips & Events into Calendar"
+              aria-pressed={p.on}
+              onClick={p.toggle}
+              className={`orbit-tap shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border text-[11px] font-bold transition cursor-pointer ${
+                p.on ? p.onCls : 'bg-orbit-bg border-white/10 text-slate-500 line-through opacity-70'
+              }`}
             >
-              <RefreshCw className={`w-3 h-3 ${syncingApps ? 'animate-spin' : ''}`} />
-              Sync All Apps
+              <span
+                className="w-2 h-2 rounded-full shrink-0"
+                style={{ backgroundColor: p.dot }}
+              />
+              <span>{p.label}</span>
             </button>
-          )}
-          <button
-            type="button"
-            onClick={handleQuickLoadFestivals}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-fuchsia-500/15 hover:bg-fuchsia-500/25 border border-fuchsia-500/30 text-[11px] font-semibold text-fuchsia-300 transition"
-            title="Load 2026-2027 Monthly Shashti (Murugan image) & Major Festivals with artwork"
-          >
-            <Sparkles className="w-3 h-3" /> Shashti & Festivals + Art
-          </button>
-          <button
-            type="button"
-            onClick={handleDownloadFestivalTemplate}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-medium text-slate-300 transition"
-          >
-            <Download className="w-3 h-3" /> CSV Template
-          </button>
-          <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-medium text-slate-200 cursor-pointer transition">
-            <Upload className="w-3 h-3 text-emerald-400" /> Import CSV
-            <input type="file" accept=".csv,text/csv" onChange={handleImportFestivalsFile} className="hidden" />
-          </label>
-          <button
-            type="button"
-            onClick={handleExportReminders}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-medium text-slate-300 transition ml-auto"
-          >
-            <Download className="w-3 h-3" /> Export CSV
-          </button>
+          ))}
         </div>
 
         {bulkMsg && (
-          <div className="px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-300">
+          <div className="orbit-enter-card px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-semibold text-emerald-300">
             {bulkMsg}
           </div>
         )}
 
         {/* Weekday Headers */}
-        <div className="grid grid-cols-7 gap-1.5 text-center">
+        <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center pt-0.5">
           {WEEKDAYS.map((w) => (
-            <div key={w} className="text-[10px] font-bold uppercase tracking-wider text-slate-500 py-1">
+            <div key={w} className="text-[9.5px] sm:text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
               {w}
             </div>
           ))}
         </div>
 
-        {/* Days Grid */}
-        <div className="grid grid-cols-7 gap-1.5">
+        {/* Balanced Calendar Grid: h-12 on Mobile (all 5 weeks above fold!), h-20 on Desktop */}
+        <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
           {calendarCells.map((cell, idx) => {
             if (!cell.dateKey) {
-              return <div key={`empty_${idx}`} className="h-18 sm:h-20 rounded-xl bg-white/[0.01]" />;
+              return <div key={`empty_${idx}`} className="h-12 sm:h-20 rounded-xl" />;
             }
             const rawDayRems = reminders.filter((r) => reminderOccursOn(r, cell.dateKey!));
-            const dayRems = rawDayRems.filter((r) => filterReminderByLayers(r, layers));
+            const dayRems = rawDayRems.filter(passEventsToggle);
             const dayTasks = tasksByDate.get(cell.dateKey) || [];
             const dayQuad = buildDayVisualQuadrant({
               dateKey: cell.dateKey,
@@ -292,40 +376,44 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
               dayRems.filter((r) => !isReminderDoneOn(r, cell.dateKey!)).length +
               dayTasks.filter((t) => t.status !== 'done').length;
 
-            // Highlight cell with distinct Completed emerald-teal color when all events on this day are done
             const allCompletedOnDay = dayRems.length > 0 && openCount === 0;
             const primaryIcon =
               dayRems.length > 0 ? resolveIconType(dayRems[0]) : dayTasks.length > 0 ? 'work' : null;
             const highlightCls = allCompletedOnDay
-              ? 'bg-teal-500/18 border-teal-400/50'
+              ? 'bg-teal-500/15 border-teal-400/45'
               : primaryIcon
                 ? getIconStyle(primaryIcon).cellBg
-                : 'bg-orbit-bg border-white/6';
+                : 'bg-orbit-bg border-white/8';
 
-            // Unique icons for this day
-            const iconBadges = Array.from(
-              new Map(dayRems.map((r) => [resolveIconType(r), getIconStyle(resolveIconType(r))])).entries()
-            );
             const thumbs = dayQuad.cellThumbs;
             const hasPhoto = thumbs.length > 0;
+            const dotColors: string[] = [];
+            if (layers.shashti && dayQuad.hasShashti) dotColors.push('#D946EF');
+            if (layers.birthday && dayQuad.hasBirthday) dotColors.push('#EC4899');
+            if (layers.workout && dayQuad.hasWorkout) dotColors.push('#38BDF8');
+            if (showEvents && dayRems.some((r) => !['festival', 'birthday'].includes(r.category))) {
+              dotColors.push('#F59E0B');
+            }
+            if (dayTasks.length > 0 && !dotColors.includes('#F59E0B')) dotColors.push('#F59E0B');
 
             return (
               <button
                 key={cell.dateKey}
                 type="button"
+                aria-label={`${cell.day}${dayQuad.totalKcal > 0 ? `, ${dayQuad.totalKcal} kcal` : ''}${openCount > 0 ? `, ${openCount} open` : ''}`}
                 onClick={() => setSelectedDate(cell.dateKey!)}
-                className={`relative overflow-hidden h-18 sm:h-20 rounded-xl p-1.5 flex flex-col justify-between text-left border transition cursor-pointer ${
+                className={`orbit-tap relative overflow-hidden h-12 sm:h-20 rounded-xl p-1 sm:p-1.5 flex flex-col justify-between text-left border transition cursor-pointer ${
                   isSelected
-                    ? 'bg-emerald-500/20 border-emerald-500 ring-2 ring-emerald-500/40'
+                    ? 'bg-emerald-500/18 border-emerald-500 ring-2 ring-emerald-500/35'
                     : isToday
-                    ? `${highlightCls} ring-1 ring-indigo-500/60`
+                    ? `${highlightCls} ring-1 ring-indigo-500/65`
                     : `${highlightCls} hover:border-white/30`
                 }`}
               >
                 {hasPhoto && (
                   <>
                     {thumbs.length >= 2 ? (
-                      <div className="absolute inset-0 grid grid-cols-2 grid-rows-2 gap-[1px] bg-black/50 pointer-events-none">
+                      <div className="absolute inset-0 grid grid-cols-2 grid-rows-2 gap-[1px] bg-black/55 pointer-events-none">
                         {thumbs.slice(0, 4).map((th, ti) => (
                           <img
                             key={`${cell.dateKey}_th_${ti}`}
@@ -349,11 +437,12 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
                     <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/15 to-black/70 pointer-events-none" />
                   </>
                 )}
-                <div className="relative z-10 flex items-center justify-between">
+
+                <div className={`relative z-10 flex items-center justify-between w-full ${hasPhoto ? 'dark-surface' : ''}`}>
                   <span
-                    className={`text-xs font-mono-num font-bold ${
+                    className={`text-[10.5px] sm:text-xs font-mono-num font-bold leading-none ${
                       hasPhoto
-                        ? 'text-white drop-shadow'
+                        ? 'text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]'
                         : isSelected
                         ? 'text-emerald-300'
                         : isToday
@@ -364,39 +453,39 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
                     {cell.day}
                   </span>
                   {openCount > 0 && (
-                    <span className="text-[9px] font-mono-num font-bold px-1 rounded bg-black/45 text-white">
+                    <span
+                      className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0 shadow sm:hidden"
+                      aria-hidden="true"
+                    />
+                  )}
+                  {openCount > 0 && (
+                    <span className="hidden sm:inline text-[9px] font-mono-num font-bold px-1 rounded bg-black/45 text-white leading-tight">
                       {openCount}
                     </span>
                   )}
                 </div>
 
-                {/* Small Icons Strip */}
-                <div className="relative z-10 flex flex-wrap items-center gap-0.5">
-                  {iconBadges.slice(0, 2).map(([k, meta]) => (
-                    <span
-                      key={k}
-                      className={`p-0.5 rounded-md inline-flex items-center justify-center ${meta.chipCls}`}
-                    >
-                      {meta.el}
-                    </span>
-                  ))}
-                  {dayTasks.length > 0 && (
-                    <span className="p-0.5 rounded-md inline-flex items-center justify-center bg-amber-500/20 text-amber-300">
-                      <CheckSquare className="w-3 h-3" />
-                    </span>
-                  )}
-                  {layers.workout && dayQuad.hasWorkout && (
-                    <span
-                      title="Workout logged"
-                      className="p-0.5 rounded-md inline-flex items-center justify-center bg-cyan-500/25 text-cyan-200"
-                    >
-                      <Dumbbell className="w-2.5 h-2.5" />
-                    </span>
-                  )}
+                <div className="relative z-10 flex items-center justify-between gap-0.5 w-full">
+                  <div className="flex items-center gap-[3px]">
+                    {dotColors.slice(0, 3).map((c, di) => (
+                      <span
+                        key={di}
+                        className="w-1.5 h-1.5 rounded-full shrink-0"
+                        style={{ backgroundColor: c }}
+                      />
+                    ))}
+                    {layers.diet && dayQuad.totalKcal > 0 && (
+                      <span className="sm:hidden w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                    )}
+                  </div>
                   {layers.diet && dayQuad.totalKcal > 0 && (
                     <span
                       title={`${dayQuad.totalKcal} kcal · ${dayQuad.totalProteinG}g protein`}
-                      className="px-1 rounded bg-emerald-500/25 text-emerald-200 font-mono-num text-[8.5px] font-bold"
+                      className={`hidden sm:inline px-1 rounded font-mono-num text-[8.5px] font-bold leading-tight ${
+                        hasPhoto
+                          ? 'bg-emerald-500/80 text-slate-950'
+                          : 'bg-emerald-500/20 text-emerald-300'
+                      }`}
                     >
                       {dayQuad.totalKcal}
                     </span>
@@ -407,42 +496,42 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
           })}
         </div>
 
-        {/* Upcoming 14 Days Strip */}
-        <div className="pt-3 border-t border-white/8 space-y-2">
-          <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            <Bell className="w-3.5 h-3.5 text-amber-400" /> Upcoming Reminders & Events ({visibleUpcomingReminders.length})
+        {/* Upcoming 14 Days Strip (desktop/tablet compact below grid) */}
+        <div className="hidden sm:block pt-3 border-t border-white/8 space-y-2">
+          <div className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+            <Bell className="w-3.5 h-3.5 text-amber-400" />
+            Upcoming 14 Days ({visibleUpcomingReminders.length})
           </div>
           {visibleUpcomingReminders.length === 0 ? (
             <p className="text-xs text-slate-500">No upcoming reminders scheduled for the next 14 days.</p>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {visibleUpcomingReminders.slice(0, 8).map((item) => {
+              {visibleUpcomingReminders.slice(0, 6).map((item) => {
                 const iconMeta = getIconStyle(resolveIconType(item.reminder));
                 return (
-                  <div
+                  <button
                     key={`${item.dateKey}_${item.reminder.id}`}
+                    type="button"
                     onClick={() => jumpToDate(item.dateKey)}
-                    className="p-2.5 rounded-xl bg-orbit-bg border border-white/6 hover:border-emerald-500/40 cursor-pointer flex items-center justify-between gap-2"
+                    className="orbit-tap p-2.5 rounded-xl bg-orbit-bg border border-white/8 hover:border-emerald-500/40 cursor-pointer flex items-center gap-2 text-left"
                   >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className={`p-1.5 rounded-lg shrink-0 ${iconMeta.chipCls}`}>
-                        {iconMeta.el}
-                      </span>
-                      <div className="min-w-0">
-                        <div
-                          className={`text-xs font-semibold truncate ${
-                            item.done ? 'line-through text-slate-500' : 'text-white'
-                          }`}
-                        >
-                          {item.reminder.title}
-                        </div>
-                        <div className="text-[10px] text-slate-400">
-                          {item.label}
-                          {item.reminder.time ? ` Â· ${item.reminder.time}` : ''}
-                        </div>
+                    <span className={`p-1.5 rounded-lg shrink-0 ${iconMeta.chipCls}`}>
+                      {iconMeta.el}
+                    </span>
+                    <div className="min-w-0">
+                      <div
+                        className={`text-xs font-semibold truncate ${
+                          item.done ? 'line-through text-slate-500' : 'text-white'
+                        }`}
+                      >
+                        {item.reminder.title}
+                      </div>
+                      <div className="text-[10px] text-slate-400">
+                        {item.label}
+                        {item.reminder.time ? ` · ${item.reminder.time}` : ''}
                       </div>
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -450,161 +539,73 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
         </div>
       </div>
 
-      {/* Right: Selected Day Details + Quick Add Reminder */}
-      <div className="lg:col-span-5 space-y-4">
-        <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 sm:p-5 space-y-3.5">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-                Selected Date
-              </div>
-              <h3 className="text-sm font-bold text-white">{selectedLabel}</h3>
+      {/* RIGHT: Selected Day (Photos + Agenda FIRST, collapsible + Add drawer!) */}
+      <div className="lg:col-span-5 rounded-2xl bg-orbit-card border border-white/10 p-3.5 sm:p-5 space-y-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-[9.5px] font-extrabold uppercase tracking-wider text-emerald-400">
+              Selected Day
             </div>
-            <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-cyan-300 cursor-pointer shrink-0">
-              <ImagePlus className="w-3.5 h-3.5" />
-              {calendarImages[selectedDate] ? 'Change Photo' : 'Add Photo'}
-              <input type="file" accept="image/*" onChange={handleUploadDateImage} className="hidden" />
-            </label>
+            <h3 className="text-sm sm:text-base font-extrabold text-white truncate">
+              {selectedLabel}
+            </h3>
           </div>
-
-          {/* Day Visual Quadrant: Morning | Lunch | Diet/Dinner | Workout/Occasion */}
-          <DayQuadrantCard
-            quadrant={selectedQuadrant}
-            dateLabel={selectedLabel}
-            onUploadSlotPhoto={(target, file) => void handleUploadSlotPhoto(target, file)}
-            onRemoveOccasionPhoto={() => handleRemoveDateImage(selectedDate)}
-          />
-
-          <form onSubmit={handleAddReminder} className="space-y-2.5 pt-1">
-            <input
-              type="text"
-              placeholder="Add reminder (e.g., Pay rent, Doctor visit, Birthday...)"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500/60 focus:outline-none"
-            />
-            <div className="grid grid-cols-3 gap-2">
-              <input
-                type="time"
-                value={time}
-                onChange={(e) => setTime(e.target.value)}
-                className="px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-slate-200 focus:outline-none"
-              />
-              <select
-                value={repeat}
-                onChange={(e) => setRepeat(e.target.value as ReminderRepeat)}
-                className="px-2 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200 focus:outline-none"
-              >
-                <option value="none" className="bg-orbit-card">Once</option>
-                <option value="daily" className="bg-orbit-card">Daily</option>
-                <option value="weekly" className="bg-orbit-card">Weekly</option>
-                <option value="monthly" className="bg-orbit-card">Monthly</option>
-                <option value="yearly" className="bg-orbit-card">Yearly</option>
-              </select>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value as ReminderCategory)}
-                className="px-2 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200 focus:outline-none"
-              >
-                {(Object.keys(CATEGORY_META) as ReminderCategory[]).map((k) => (
-                  <option key={k} value={k} className="bg-orbit-card">
-                    {CATEGORY_META[k].label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Alert Tone Selector + Test */}
-            <div className="flex items-center gap-2">
-              <select
-                value={tone}
-                onChange={(e) => setTone(e.target.value as ReminderToneId)}
-                className="flex-1 px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200 focus:outline-none"
-              >
-                {REMINDER_TONES.map((rt) => (
-                  <option key={rt.id} value={rt.id} className="bg-orbit-card">
-                    Tone: {rt.label}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => playReminderTone(tone)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-amber-300"
-              >
-                <Volume2 className="w-3.5 h-3.5" /> Test
-              </button>
-              <button
-                type="button"
-                onClick={() => setWaEnabled((v) => !v)}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition ${
-                  waEnabled
-                    ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
-                    : 'bg-white/5 border-white/10 text-slate-300'
-                }`}
-              >
-                <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
-              </button>
-            </div>
-
-            {/* Scheduled WhatsApp Message Fields */}
-            {waEnabled && (
-              <div className="p-2.5 rounded-xl bg-orbit-bg border border-emerald-500/30 space-y-2">
-                <input
-                  type="text"
-                  placeholder="Recipient WhatsApp phone with country code (e.g. 919876543210, optional)"
-                  value={waPhone}
-                  onChange={(e) => setWaPhone(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-[11px] font-mono-num text-white"
-                />
-                <textarea
-                  rows={2}
-                  placeholder="Scheduled WhatsApp message to send at reminder time..."
-                  value={waMsg}
-                  onChange={(e) => setWaMsg(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white"
-                />
-                <label className="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={waAutoOpen}
-                    onChange={(e) => setWaAutoOpen(e.target.checked)}
-                    className="accent-emerald-500"
-                  />
-                  Auto-open WhatsApp chat when scheduled time hits
-                </label>
-              </div>
-            )}
-
-            <div className="flex gap-2">
-              <input
-                type="text"
-                placeholder="Optional note..."
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                className="flex-1 px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white placeholder:text-slate-500 focus:outline-none"
-              />
-              <button
-                type="submit"
-                disabled={!title.trim()}
-                className="flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-55 text-xs font-semibold text-slate-950 transition"
-              >
-                <Plus className="w-3.5 h-3.5" /> Add
-              </button>
-            </div>
-          </form>
+          <button
+            type="button"
+            onClick={() => setAddOpen((v) => !v)}
+            className="orbit-tap px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs inline-flex items-center gap-1 cursor-pointer shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>{addOpen ? 'Close' : 'Add'}</span>
+          </button>
         </div>
 
-        {/* Reminders on Selected Date */}
-        <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-2.5">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            Reminders & Synced Events ({visibleSelectedReminders.length})
+        {/* 2×2 Photo Quadrant: Morning | Lunch | Diet / Dinner | Workout / Occasion */}
+        <DayQuadrantCard
+          quadrant={selectedQuadrant}
+          dateLabel={selectedLabel}
+          onUploadSlotPhoto={(target, file) => void handleUploadSlotPhoto(target, file)}
+          onRemoveOccasionPhoto={() => handleRemoveDateImage(selectedDate)}
+        />
+
+        {/* Collapsible Quick Add Reminder Drawer */}
+        {addOpen && (
+          <AddReminderDrawer
+            title={title}
+            time={time}
+            repeat={repeat}
+            category={category}
+            tone={tone}
+            notes={notes}
+            waEnabled={waEnabled}
+            waPhone={waPhone}
+            waMsg={waMsg}
+            waAutoOpen={waAutoOpen}
+            setTitle={setTitle}
+            setTime={setTime}
+            setRepeat={setRepeat}
+            setCategory={setCategory}
+            setTone={setTone}
+            setNotes={setNotes}
+            setWaEnabled={setWaEnabled}
+            setWaPhone={setWaPhone}
+            setWaMsg={setWaMsg}
+            setWaAutoOpen={setWaAutoOpen}
+            onSubmit={handleAddReminder}
+            onClose={() => setAddOpen(false)}
+          />
+        )}
+
+        {/* Agenda (Reminders & Synced Events) */}
+        <div className="space-y-2 pt-1 border-t border-white/8">
+          <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+            Agenda ({visibleSelectedReminders.length})
           </div>
           {visibleSelectedReminders.length === 0 ? (
-            <p className="text-xs text-slate-500 py-3">
+            <p className="text-xs text-slate-500 py-1.5">
               {selectedDayReminders.length > 0
-                ? 'Filtered out by active layer toggles above.'
-                : 'No reminders for this date.'}
+                ? 'Hidden by active filter pills above.'
+                : 'Quiet day — tap + Add or any photo quadrant above.'}
             </p>
           ) : (
             <div className="space-y-2">
@@ -625,25 +626,25 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
                         required
                         value={editTitle}
                         onChange={(e) => setEditTitle(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
+                        className="w-full px-2.5 py-2 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
                       />
                       <div className="grid grid-cols-3 gap-1.5">
                         <input
                           type="date"
                           value={editDate}
                           onChange={(e) => setEditDate(e.target.value)}
-                          className="px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-[11px] text-slate-200"
+                          className="px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-[11px] text-slate-200"
                         />
                         <input
                           type="time"
                           value={editTime}
                           onChange={(e) => setEditTime(e.target.value)}
-                          className="px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-[11px] font-mono-num text-slate-200"
+                          className="px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-[11px] font-mono-num text-slate-200"
                         />
                         <select
                           value={editRepeat}
                           onChange={(e) => setEditRepeat(e.target.value as ReminderRepeat)}
-                          className="px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-[11px] text-slate-200"
+                          className="px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-[11px] text-slate-200"
                         >
                           <option value="none" className="bg-orbit-card">Once</option>
                           <option value="daily" className="bg-orbit-card">Daily</option>
@@ -656,7 +657,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
                         <select
                           value={editCategory}
                           onChange={(e) => setEditCategory(e.target.value as ReminderCategory)}
-                          className="px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-[11px] text-slate-200"
+                          className="px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-[11px] text-slate-200"
                         >
                           {(Object.keys(CATEGORY_META) as ReminderCategory[]).map((k) => (
                             <option key={k} value={k} className="bg-orbit-card">
@@ -669,20 +670,20 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
                           placeholder="Notes..."
                           value={editNotes}
                           onChange={(e) => setEditNotes(e.target.value)}
-                          className="px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-[11px] text-slate-200"
+                          className="px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-[11px] text-slate-200"
                         />
                       </div>
                       <div className="flex justify-end gap-1.5">
                         <button
                           type="button"
                           onClick={() => setEditingRemId(null)}
-                          className="px-2.5 py-1 rounded-lg bg-white/5 text-[11px] text-slate-400"
+                          className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-[11px] text-slate-400 cursor-pointer"
                         >
                           Cancel
                         </button>
                         <button
                           type="submit"
-                          className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 font-semibold text-[11px]"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-bold text-[11px] cursor-pointer"
                         >
                           <Check className="w-3 h-3" /> Save
                         </button>
@@ -694,18 +695,16 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
                 return (
                   <div
                     key={rem.id}
-                    className={`p-3 rounded-xl border flex items-start justify-between gap-2.5 transition ${
-                      done
-                        ? 'bg-teal-500/12 border-teal-400/40'
-                        : 'bg-orbit-bg border-white/6'
+                    className={`p-3 rounded-xl border flex items-start justify-between gap-2 transition ${
+                      done ? 'bg-teal-500/12 border-teal-400/40' : 'bg-orbit-bg border-white/8'
                     }`}
                   >
                     <div className="flex items-start gap-2.5 min-w-0">
                       <button
                         type="button"
                         onClick={() => handleToggleDone(rem, selectedDate)}
-                        className="mt-0.5 text-slate-400 hover:text-teal-300 shrink-0"
-                        title={done ? 'Completed â€” click to mark open' : 'Mark completed'}
+                        className="mt-0.5 text-slate-400 hover:text-teal-300 shrink-0 cursor-pointer"
+                        title={done ? 'Completed — click to reopen' : 'Mark completed'}
                       >
                         {done ? (
                           <CheckCircle2 className="w-4 h-4 text-teal-400" />
@@ -725,11 +724,6 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
                           >
                             {rem.title}
                           </span>
-                          {done && (
-                            <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-teal-500/25 text-teal-200 border border-teal-400/30">
-                              Completed
-                            </span>
-                          )}
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[10px]">
                           {rem.time && (
@@ -738,7 +732,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
                             </span>
                           )}
                           {rem.repeat !== 'none' && (
-                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white/5 text-slate-300 capitalize">
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-orbit-card text-slate-300 capitalize">
                               <Repeat className="w-2.5 h-2.5" /> {rem.repeat}
                             </span>
                           )}
@@ -748,24 +742,19 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
                         </div>
                         {rem.notes && <p className="text-[11px] text-slate-400 mt-1">{rem.notes}</p>}
                         {rem.whatsappMessage && (
-                          <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                window.open(
-                                  buildWhatsAppUrl(rem.whatsappPhone, rem.whatsappMessage!),
-                                  '_blank',
-                                  'noopener'
-                                )
-                              }
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-[10px] font-bold text-emerald-300"
-                            >
-                              <MessageCircle className="w-3 h-3" /> Send WhatsApp Now
-                            </button>
-                            <span className="text-[10px] text-slate-400 truncate max-w-[180px]">
-                              "{rem.whatsappMessage}"
-                            </span>
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              window.open(
+                                buildWhatsAppUrl(rem.whatsappPhone, rem.whatsappMessage!),
+                                '_blank',
+                                'noopener'
+                              )
+                            }
+                            className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-[10px] font-bold text-emerald-300 cursor-pointer"
+                          >
+                            <MessageCircle className="w-3 h-3" /> Send WhatsApp
+                          </button>
                         )}
                       </div>
                     </div>
@@ -773,16 +762,16 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
                       <button
                         type="button"
                         onClick={() => startEditReminder(rem)}
-                        title="Edit reminder or synced event"
-                        className="p-1 rounded-lg text-slate-400 hover:text-emerald-400 hover:bg-white/5"
+                        aria-label={`Edit ${rem.title}`}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-400 cursor-pointer"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                       </button>
                       <button
                         type="button"
                         onClick={() => handleDeleteReminder(rem.id)}
-                        title="Delete reminder"
-                        className="p-1 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10"
+                        aria-label={`Delete ${rem.title}`}
+                        className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -794,9 +783,9 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
           )}
 
           {selectedDayTasks.length > 0 && (
-            <div className="pt-3 border-t border-white/8 space-y-2">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                <CheckSquare className="w-3.5 h-3.5" /> Tasks Due This Day ({selectedDayTasks.length})
+            <div className="pt-2.5 border-t border-white/8 space-y-2">
+              <div className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-amber-300">
+                <CheckSquare className="w-3.5 h-3.5" /> Tasks Due ({selectedDayTasks.length})
               </div>
               {selectedDayTasks.map((t) => (
                 <div
@@ -807,7 +796,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
                     <button
                       type="button"
                       onClick={() => onMarkTaskDone(t.id)}
-                      className="text-slate-400 hover:text-emerald-400"
+                      className="text-slate-400 hover:text-emerald-400 cursor-pointer"
                     >
                       {t.status === 'done' ? (
                         <CheckCircle2 className="w-4 h-4 text-emerald-400" />
@@ -829,6 +818,38 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
             </div>
           )}
         </div>
+
+        {/* Mobile Upcoming 14 Days (sits cleanly AFTER Selected Day quadrant!) */}
+        {visibleUpcomingReminders.length > 0 && (
+          <div className="sm:hidden pt-2.5 border-t border-white/8 space-y-2">
+            <div className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+              <Bell className="w-3.5 h-3.5 text-amber-400" /> Upcoming 14 Days ({visibleUpcomingReminders.length})
+            </div>
+            <div className="space-y-1.5">
+              {visibleUpcomingReminders.slice(0, 5).map((item) => {
+                const iconMeta = getIconStyle(resolveIconType(item.reminder));
+                return (
+                  <button
+                    key={`m_${item.dateKey}_${item.reminder.id}`}
+                    type="button"
+                    onClick={() => jumpToDate(item.dateKey)}
+                    className="orbit-tap w-full p-2.5 rounded-xl bg-orbit-bg border border-white/8 flex items-center gap-2 text-left cursor-pointer"
+                  >
+                    <span className={`p-1.5 rounded-lg shrink-0 ${iconMeta.chipCls}`}>
+                      {iconMeta.el}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-white truncate">
+                        {item.reminder.title}
+                      </div>
+                      <div className="text-[10px] text-slate-400">{item.label}</div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

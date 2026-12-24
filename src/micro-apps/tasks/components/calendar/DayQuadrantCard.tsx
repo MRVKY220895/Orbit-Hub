@@ -64,51 +64,56 @@ export const DayQuadrantCard: React.FC<DayQuadrantCardProps> = ({
         {slots.map((slot) => (
           <div
             key={slot.id}
-            className="group relative h-24 rounded-xl overflow-hidden bg-orbit-bg border border-white/10"
+            className={`group relative h-[92px] sm:h-[104px] rounded-xl overflow-hidden border transition ${
+              slot.photoUrl
+                ? 'bg-orbit-bg border-white/10'
+                : 'bg-orbit-bg border-dashed border-white/15 hover:border-emerald-500/45'
+            }`}
           >
             {slot.photoUrl ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setLightboxSlot(slot)}
-                  aria-label={`Inspect ${slot.label} photo`}
-                  className="absolute inset-0 w-full h-full cursor-pointer"
-                >
-                  <img
-                    src={slot.photoUrl}
-                    alt={`${slot.label}: ${slot.subtitle}`}
-                    loading="lazy"
-                    decoding="async"
-                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-black/35" />
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => setLightboxSlot(slot)}
+                aria-label={`Inspect ${slot.label} photo`}
+                className="absolute inset-0 w-full h-full cursor-pointer"
+              >
+                <img
+                  src={slot.photoUrl}
+                  alt={`${slot.label}: ${slot.subtitle}`}
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-black/35" />
+              </button>
             ) : (
-              <div className="absolute inset-0 flex flex-col items-center justify-center p-2 text-center">
-                {slot.uploadTarget && (
-                  <label className="orbit-tap inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-orbit-card border border-white/10 hover:border-emerald-500/40 text-[10px] font-semibold text-slate-300 cursor-pointer">
-                    <Camera className="w-3 h-3 text-emerald-400" />
-                    <span>+ Photo</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        e.target.value = '';
-                        if (file && slot.uploadTarget) {
-                          onUploadSlotPhoto(slot.uploadTarget, file);
-                        }
-                      }}
-                    />
-                  </label>
-                )}
-              </div>
+              slot.uploadTarget && (
+                <label
+                  aria-label={`Upload ${slot.label} photo`}
+                  className="orbit-tap absolute inset-0 flex flex-col items-center justify-center p-2 pt-7 text-center gap-1 cursor-pointer"
+                >
+                  <Camera className="w-3.5 h-3.5 text-slate-500" />
+                  <span className="text-[10px] font-medium text-slate-400 truncate max-w-full">
+                    {slot.subtitle || 'Tap to add photo'}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (file && slot.uploadTarget) {
+                        onUploadSlotPhoto(slot.uploadTarget, file);
+                      }
+                    }}
+                  />
+                </label>
+              )
             )}
 
             {/* Top Label + Metric Chip */}
-            <div className="relative z-10 pointer-events-none p-1.5 flex items-center justify-between gap-1">
+            <div className={`relative z-10 pointer-events-none p-1.5 flex items-center justify-between gap-1 ${slot.photoUrl ? 'dark-surface' : ''}`}>
               <span
                 className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9.5px] font-bold border ${
                   slot.photoUrl
@@ -128,20 +133,20 @@ export const DayQuadrantCard: React.FC<DayQuadrantCardProps> = ({
 
             {/* Bottom Caption */}
             {slot.photoUrl && (
-              <div className="absolute bottom-1.5 left-1.5 right-1.5 z-10 flex items-end justify-between gap-1 pointer-events-none">
+              <div className="dark-surface absolute bottom-1.5 left-1.5 right-1.5 z-10 flex items-end justify-between gap-1 pointer-events-none">
                 <span className="text-[10px] font-semibold text-white truncate drop-shadow">
                   {slot.subtitle}
                 </span>
               </div>
             )}
 
-            {/* Quick change photo button when populated */}
+            {/* Touch-always-accessible change photo button when populated */}
             {slot.photoUrl && slot.uploadTarget && (
               <label
                 title={`Change ${slot.label} photo`}
-                className="absolute bottom-1.5 right-1.5 z-20 p-1 rounded-full bg-black/65 hover:bg-black/85 text-white opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition cursor-pointer"
+                className="orbit-tap absolute bottom-1.5 right-1.5 z-20 w-7 h-7 rounded-full bg-black/65 hover:bg-black/85 text-white flex items-center justify-center transition cursor-pointer"
               >
-                <Camera className="w-2.5 h-2.5" />
+                <Camera className="w-3 h-3" />
                 <input
                   type="file"
                   accept="image/*"
@@ -172,7 +177,7 @@ export const DayQuadrantCard: React.FC<DayQuadrantCardProps> = ({
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-md rounded-2xl bg-orbit-card border border-white/10 overflow-hidden shadow-2xl orbit-sheet-in"
           >
-            <div className="relative h-64 bg-black">
+            <div className="dark-surface relative h-64 bg-black">
               <img
                 src={lightboxSlot.photoUrl}
                 alt={lightboxSlot.subtitle}

@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile + bottom-left Refresh & Sync button
-    await expect(page.getByText('v3.68.0')).toBeVisible();
+    await expect(page.getByText('v3.69.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
     const refreshBtn = page.getByRole('button', { name: 'Refresh and sync now' });
     await expect(refreshBtn).toBeVisible();
@@ -1500,20 +1500,27 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(page.getByText('Lunch', { exact: true })).toBeVisible();
     await expect(page.getByText('Diet / Dinner', { exact: true })).toBeVisible();
 
-    // Load Shashti & Festivals + Art -> verify Murugan art renders & Shashti toggle hides/shows it
+    // Load Shashti & Festivals + Art via clean ⋯ Calendar actions menu -> verify toggle hides/shows it
+    await page.getByRole('button', { name: 'Calendar actions' }).click();
+    await expect(page.getByRole('menu', { name: 'Calendar actions menu' })).toBeVisible();
     await page.getByRole('button', { name: /Shashti & Festivals \+ Art/i }).click();
     await page.waitForTimeout(250);
+    await expect(page.getByRole('button', { name: 'Events & Bills', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Shashti', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Shashti', exact: true })).toHaveAttribute('aria-pressed', 'false');
     await page.getByRole('button', { name: 'Shashti', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Shashti', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await page.screenshot({ path: 'test-results/calendar-quadrant-desk-dark-v3680.png' });
+    // Collapsible Quick Add drawer opens cleanly
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(page.getByText('Quick Add Reminder')).toBeVisible();
+    await page.getByRole('button', { name: 'Close reminder form' }).click();
+    await page.screenshot({ path: 'test-results/calendar-quadrant-desk-dark-v3690.png' });
 
     expect(cspViolations).toEqual([]);
     expect(errors).toEqual([]);
     await deskCtx.close();
 
-    // Mobile 390x844 Light Mode check on Calendar Quadrant & Log Food AI Sheet
+    // Mobile 390x844 Light Mode check on Calendar Quadrant (all 5 weeks compact above fold!)
     const mobCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const mPage = await mobCtx.newPage();
     const mobGuards = attachErrorGuards(mPage);
@@ -1531,11 +1538,12 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await mPage.waitForTimeout(250);
     await mPage.getByRole('button', { name: /Calendar/i }).first().click();
     await mPage.waitForTimeout(300);
+    await mPage.getByRole('button', { name: 'Calendar actions' }).click();
     await mPage.getByRole('button', { name: /Shashti & Festivals \+ Art/i }).click();
     await mPage.waitForTimeout(250);
     await expect(mPage.getByText('Day Photo Quadrant')).toBeVisible();
     expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
-    await mPage.screenshot({ path: 'test-results/calendar-quadrant-mob-light-v3680.png' });
+    await mPage.screenshot({ path: 'test-results/calendar-quadrant-mob-light-v3690.png' });
 
     expect(mobGuards.cspViolations).toEqual([]);
     expect(mobGuards.errors).toEqual([]);
