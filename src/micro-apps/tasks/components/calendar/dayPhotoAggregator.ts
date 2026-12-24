@@ -17,6 +17,49 @@ export const DEFAULT_CALENDAR_LAYERS: CalendarLayerState = {
   workout: true,
 };
 
+export interface SavedCalendarViewPrefs extends CalendarLayerState {
+  events: boolean;
+}
+
+export const CALENDAR_VIEW_STORAGE_KEY = 'orbitCalendarLayers_v1';
+
+export const DEFAULT_SAVED_CALENDAR_VIEW: SavedCalendarViewPrefs = {
+  ...DEFAULT_CALENDAR_LAYERS,
+  events: true,
+};
+
+/** Loads persisted Calendar layer filter toggles safely (defaults to all visible). */
+export function loadSavedCalendarView(): SavedCalendarViewPrefs {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(CALENDAR_VIEW_STORAGE_KEY) : null;
+    if (!raw) return { ...DEFAULT_SAVED_CALENDAR_VIEW };
+    const parsed = JSON.parse(raw) as Partial<SavedCalendarViewPrefs>;
+    return {
+      shashti: typeof parsed.shashti === 'boolean' ? parsed.shashti : true,
+      birthday: typeof parsed.birthday === 'boolean' ? parsed.birthday : true,
+      diet: typeof parsed.diet === 'boolean' ? parsed.diet : true,
+      workout: typeof parsed.workout === 'boolean' ? parsed.workout : true,
+      events: typeof parsed.events === 'boolean' ? parsed.events : true,
+    };
+  } catch {
+    return { ...DEFAULT_SAVED_CALENDAR_VIEW };
+  }
+}
+
+/** Saves Calendar layer filter toggles locally and notifies Orbit Cloud pref sync. */
+export function saveCalendarView(prefs: SavedCalendarViewPrefs): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(CALENDAR_VIEW_STORAGE_KEY, JSON.stringify(prefs));
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('orbit-pref-updated', { detail: { key: CALENDAR_VIEW_STORAGE_KEY } }));
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 export interface DayPhotoSlot {
   id: 'morning' | 'lunch' | 'diet' | 'workout';
   label: string;

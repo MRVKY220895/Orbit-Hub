@@ -425,6 +425,7 @@ export const SYNCED_PREF_KEYS = [
   'orbitWeatherUnit_v1',
   'orbit_cupboard_align',
   'orbitTabOrderPrefs',
+  'orbitCalendarLayers_v1',
 ] as const;
 
 export async function persistLocalPrefForSync(key: string): Promise<void> {

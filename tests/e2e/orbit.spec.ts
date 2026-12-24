@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile + bottom-left Refresh & Sync button
-    await expect(page.getByText('v3.74.0')).toBeVisible();
+    await expect(page.getByText('v3.75.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
     const refreshBtn = page.getByRole('button', { name: 'Refresh and sync now' });
     await expect(refreshBtn).toBeVisible();
@@ -327,17 +327,29 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await createFirstWorkspace(page, 'Orbis Tester');
     await dismissWalkthroughIfOpen(page);
 
-    // Confirm Hub shows ONLY the pure rotating ORBIS icon + clean Add Local Weather strip
+    // Confirm Hub shows pure rotating ORBIS icon + minimal Weather symbol (no wide banner!)
     const orbisBtn = page.getByRole('button', { name: 'Try ORBIS Local AI' });
     await expect(orbisBtn).toBeVisible();
     await expect(page.getByRole('button', { name: 'Talk to ORBIS' })).toHaveCount(0);
-    await expect(page.getByText('Add Local Weather')).toBeVisible();
-    await page.getByRole('button', { name: 'Set City' }).click();
-    const weatherDialog = page.getByRole('dialog', { name: 'Weather location picker' });
-    await expect(weatherDialog).toBeVisible();
-    await weatherDialog.getByRole('button', { name: 'Close weather picker' }).click();
-    await expect(weatherDialog).toBeHidden();
+    await expect(page.getByText('Add Local Weather')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Monthly Receipt' })).toHaveCount(0);
     await page.screenshot({ path: 'test-results/hub-orbis-dark.png' });
+
+    // Click minimal Weather symbol -> reveals corner Edit icon -> navigates to App Settings Weather Location
+    await page.getByRole('button', { name: /^Local Weather|^Weather:/i }).click();
+    const weatherDialog = page.getByRole('dialog', { name: 'Local Weather Details' });
+    await expect(weatherDialog).toBeVisible();
+    const editWeatherBtn = weatherDialog.getByRole('button', { name: 'Edit weather location' });
+    await expect(editWeatherBtn).toBeVisible();
+    await page.waitForTimeout(260);
+    await page.screenshot({ path: 'test-results/weather-popover-v3750.png' });
+    await editWeatherBtn.click();
+    const setDlg = page.getByRole('dialog', { name: 'App Settings' });
+    await expect(setDlg).toBeVisible();
+    await expect(setDlg.getByLabel('Weather city search')).toBeVisible();
+    await page.screenshot({ path: 'test-results/settings-weather-v3750.png' });
+    await setDlg.getByRole('button', { name: 'Close Settings' }).click();
+    await expect(setDlg).toBeHidden();
 
     // Capture Light Mode Hub readability check, then cycle to JARVIS HUD theme!
     await page.getByRole('button', { name: 'Toggle Theme' }).click();
@@ -440,9 +452,12 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
 
-    // Summon ORBIS from inside Finances using Alt+O
+    // Summon ORBIS from inside Finances using Alt+O & confirm Search Ctrl K stays left of breadcrumb!
     await page.locator('aside').getByRole('button', { name: /^Finances/i }).first().click();
     await page.waitForTimeout(300);
+    const searchBox = await page.locator('header [data-tour="search"]').boundingBox();
+    const crumbBox = await page.locator('header').getByText('Finances', { exact: true }).last().boundingBox();
+    expect(Boolean(searchBox && crumbBox && searchBox.x < crumbBox.x)).toBe(true);
     await page.keyboard.press('Alt+o');
     await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');
@@ -452,7 +467,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     expect(errors).toEqual([]);
   });
 
-  test('viral growth surfaces: Monthly Receipt 9:16 card, zero-login trip.html, and shop.html WhatsApp CTA', async ({
+  test('viral growth surfaces: Monthly Receipt removed, zero-login trip.html, and shop.html WhatsApp CTA', async ({
     page,
   }) => {
     const { errors, cspViolations } = attachErrorGuards(page);
@@ -460,16 +475,9 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await createFirstWorkspace(page, 'Viral Tester');
     await dismissWalkthroughIfOpen(page);
 
-    // Open Monthly Receipt & Roast modal from Hub Home
-    await page.getByRole('button', { name: 'Monthly Receipt' }).click();
-    const receiptDialog = page.getByRole('dialog', { name: 'Orbit Monthly Receipt Card' });
-    await expect(receiptDialog).toBeVisible();
-    await expect(receiptDialog.getByText('Amounts Hidden')).toBeVisible();
-    await expect(receiptDialog.locator('canvas')).toBeVisible();
-    await page.waitForTimeout(250);
-    await page.screenshot({ path: 'test-results/monthly-receipt.png' });
-    await receiptDialog.getByRole('button', { name: 'Close Monthly Receipt' }).click();
-    await expect(receiptDialog).toBeHidden();
+    // Confirm Monthly Receipt & Roast has been removed from Hub Home
+    await expect(page.getByRole('button', { name: /Monthly Receipt/i })).toHaveCount(0);
+    await expect(page.getByText(/Monthly Receipt & Roast/i)).toHaveCount(0);
 
     // Standalone zero-login trip.html with compact inline payload
     const sampleTripPayload = Buffer.from(
@@ -1674,7 +1682,22 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(page.getByRole('button', { name: 'Events & Bills', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Shashti', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Shashti', exact: true })).toHaveAttribute('aria-pressed', 'false');
+    await page.getByRole('button', { name: 'Events & Bills', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Events & Bills', exact: true })).toHaveAttribute('aria-pressed', 'false');
+
+    // Reload and verify Calendar layer filters remain persisted!
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('aside').getByRole('button', { name: /^Life Desk/i }).first().click();
+    await page.waitForTimeout(250);
+    await page.getByRole('button', { name: /Calendar/i }).first().click();
+    await page.waitForTimeout(300);
+    await expect(page.getByRole('button', { name: 'Shashti', exact: true })).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByRole('button', { name: 'Events & Bills', exact: true })).toHaveAttribute('aria-pressed', 'false');
+    await page.screenshot({ path: 'test-results/calendar-persisted-v3750.png' });
+
+    // Restore both ON before continuing
     await page.getByRole('button', { name: 'Shashti', exact: true }).click();
+    await page.getByRole('button', { name: 'Events & Bills', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Shashti', exact: true })).toHaveAttribute('aria-pressed', 'true');
     // Collapsible Quick Add drawer opens cleanly
     await page.getByRole('button', { name: 'Add', exact: true }).click();
@@ -1686,7 +1709,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     expect(errors).toEqual([]);
     await deskCtx.close();
 
-    // Mobile 390x844 Light Mode check on Calendar Quadrant (all 5 weeks compact above fold!)
+    // Mobile 390x844 Light Mode check on Hub Home + Calendar Quadrant (all 5 weeks compact above fold!)
     const mobCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const mPage = await mobCtx.newPage();
     const mobGuards = attachErrorGuards(mPage);
@@ -1699,6 +1722,9 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     const mSet = mPage.getByRole('dialog', { name: 'App Settings' });
     await mSet.getByRole('button', { name: 'Light', exact: true }).click();
     await mSet.getByRole('button', { name: 'Close Settings' }).click();
+    await mPage.waitForTimeout(200);
+    expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
+    await mPage.screenshot({ path: 'test-results/hub-mob-light-v3750.png' });
 
     await mPage.locator('nav').getByRole('button', { name: 'Life Desk' }).click();
     await mPage.waitForTimeout(250);

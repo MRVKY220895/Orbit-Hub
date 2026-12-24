@@ -234,8 +234,8 @@ export const AppShell: React.FC<AppShellProps> = ({
     <div className="h-dvh w-full max-w-full flex flex-col bg-orbit-bg text-slate-100 overflow-hidden">
       {/* Top Bar (Frameless Windows Desktop Titlebar + Clean Mobile Header with safe-area) */}
       <header className="pt-safe shrink-0 bg-orbit-sidebar border-b border-white/6 app-drag select-none">
-        <div className="h-[52px] sm:h-12 flex items-center justify-between px-3.5 sm:px-4 gap-2">
-        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 app-no-drag">
+        <div className="h-[52px] sm:h-12 flex items-center justify-between px-3 sm:px-3.5 gap-2">
+        <div className="flex items-center gap-2 min-w-0 app-no-drag">
           <button
             type="button"
             onClick={() => onSelectApp('hub')}
@@ -248,52 +248,51 @@ export const AppShell: React.FC<AppShellProps> = ({
           <span className="sm:hidden text-[15px] font-extrabold tracking-tight text-white truncate">
             {mobileShortTitle}
           </span>
-          {currentApp && (
-            <>
-              <span className="hidden sm:inline text-slate-600 text-xs">/</span>
-              <span className="hidden sm:inline text-xs font-semibold text-slate-300">{currentApp.name}</span>
-            </>
-          )}
           <button
             data-tour="search"
             onClick={onOpenCommandPalette}
             title="Quick Search & Jump (Ctrl+K)"
-            className="hidden sm:inline-flex items-center gap-1.5 ml-1 px-2.5 py-1 rounded-lg border border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-emerald-500/40 text-[11px] transition cursor-pointer"
+            className="hidden sm:inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-emerald-500/40 text-[11px] transition cursor-pointer shrink-0"
           >
-            <Search className="w-3.5 h-3.5" />
+            <Search className="w-3 h-3" />
             <span>Search</span>
             <kbd className="px-1 py-0.2 rounded bg-white/8 text-[9px] font-mono-num">Ctrl K</kbd>
           </button>
+          {currentApp && (
+            <>
+              <span className="hidden sm:inline text-slate-600 text-xs">/</span>
+              <span className="hidden sm:inline text-xs font-semibold text-slate-300 truncate">{currentApp.name}</span>
+            </>
+          )}
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-2 app-no-drag relative shrink-0">
-          {/* Mobile Search (previously hidden on <640px) */}
+        <div className="flex items-center gap-1.5 sm:gap-2 app-no-drag relative shrink-0">
+          {/* Mobile Search */}
           <button
             type="button"
             onClick={onOpenCommandPalette}
             aria-label="Search Orbit"
-            className="orbit-tap sm:hidden w-10 h-10 rounded-xl border border-white/10 bg-white/[0.04] text-slate-200 flex items-center justify-center cursor-pointer"
+            className="orbit-tap sm:hidden w-8 h-8 rounded-full border border-white/10 bg-white/[0.04] text-slate-200 flex items-center justify-center cursor-pointer"
           >
-            <Search className="w-4 h-4" />
+            <Search className="w-3.5 h-3.5" />
           </button>
 
-          {/* Live Internet Connected / Offline Icon (desktop only; shown as dot + More sheet on mobile) */}
-          <span
-            title={isOnline ? 'Online — Internet Connected' : 'Offline — No Internet Connection'}
-            className={`hidden sm:inline-flex p-1.5 rounded-lg border items-center justify-center ${
-              isOnline
-                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
-                : 'border-amber-500/35 bg-amber-500/15 text-amber-300'
-            }`}
-          >
-            {isOnline ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
-          </span>
+          {/* Show Offline pill only when disconnected (Online state is reflected cleanly by the Cloud dot) */}
+          {!isOnline && (
+            <span
+              title="Offline — No Internet Connection"
+              className="hidden sm:inline-flex items-center gap-1 h-7 px-2 rounded-full border border-amber-500/35 bg-amber-500/15 text-amber-300 text-[10.5px] font-semibold"
+            >
+              <WifiOff className="w-3 h-3" />
+              <span className="hidden lg:inline">Offline</span>
+            </span>
+          )}
 
           {pomo.running && (
             <button
               onClick={() => onSelectApp('tasks')}
               title="Pomodoro running in background — click to return to Life Desk"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-amber-500/40 bg-amber-500/15 text-amber-300 text-[11px] font-mono-num font-bold hover:bg-amber-500/25 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border border-amber-500/40 bg-amber-500/15 text-amber-300 text-[11px] font-mono-num font-bold hover:bg-amber-500/25 transition cursor-pointer"
             >
               <Hourglass className="w-3 h-3 animate-pulse" />
               {String(Math.floor(pomo.secondsLeft / 60)).padStart(2, '0')}:
@@ -301,100 +300,111 @@ export const AppShell: React.FC<AppShellProps> = ({
             </button>
           )}
 
-          <button
-            onClick={onTogglePrivacyBlur}
-            title={privacyBlur ? 'Disable Privacy Blur (Ctrl+Shift+L)' : 'Enable Privacy Blur — Hide Numbers (Ctrl+Shift+L)'}
-            className={`hidden sm:inline-flex p-1.5 rounded-lg border transition cursor-pointer ${
-              privacyBlur
-                ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
-                : 'border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-amber-500/40'
-            }`}
-            aria-label="Toggle Privacy Blur"
-          >
-            {privacyBlur ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-          </button>
+          {/* Unified sleek top-right utility capsule */}
+          <div className="flex items-center gap-0.5 p-0.5 rounded-full border border-white/8 bg-white/[0.03]">
+            <button
+              type="button"
+              onClick={onTogglePrivacyBlur}
+              title={privacyBlur ? 'Disable Privacy Blur (Ctrl+Shift+L)' : 'Enable Privacy Blur — Hide Numbers (Ctrl+Shift+L)'}
+              className={`orbit-tap hidden sm:inline-flex w-7 h-7 rounded-full items-center justify-center transition cursor-pointer ${
+                privacyBlur
+                  ? 'bg-amber-500/20 text-amber-300'
+                  : 'text-slate-400 hover:text-white hover:bg-white/[0.08]'
+              }`}
+              aria-label="Toggle Privacy Blur"
+            >
+              {privacyBlur ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+            </button>
 
-          <button
-            onClick={onToggleTheme}
-            title={
-              theme === 'dark'
-                ? 'Switch to Light Mode'
-                : theme === 'light'
-                ? 'Switch to JARVIS HUD Theme'
-                : 'Switch to Dark Mode'
-            }
-            className="hidden sm:inline-flex p-1.5 rounded-lg border border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-cyan-400/45 transition cursor-pointer"
-            aria-label="Toggle Theme"
-          >
-            {theme === 'dark' ? (
-              <Sun className="w-3.5 h-3.5 text-amber-400" />
-            ) : theme === 'light' ? (
-              <Cpu className="w-3.5 h-3.5 text-cyan-500" />
-            ) : (
-              <Moon className="w-3.5 h-3.5 text-cyan-300" />
-            )}
-          </button>
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              title={
+                theme === 'dark'
+                  ? 'Switch to Light Mode'
+                  : theme === 'light'
+                  ? 'Switch to JARVIS HUD Theme'
+                  : 'Switch to Dark Mode'
+              }
+              className="orbit-tap hidden sm:inline-flex w-7 h-7 rounded-full items-center justify-center text-slate-400 hover:text-white hover:bg-white/[0.08] transition cursor-pointer"
+              aria-label="Toggle Theme"
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-3.5 h-3.5 text-amber-400" />
+              ) : theme === 'light' ? (
+                <Cpu className="w-3.5 h-3.5 text-cyan-500" />
+              ) : (
+                <Moon className="w-3.5 h-3.5 text-cyan-300" />
+              )}
+            </button>
 
-          {/* Global Gemini AI Token Usage Ring & Notification Bell */}
-          <NotificationBell />
-          <GeminiUsageRing onOpenAiSettings={onOpenAiSettings || onOpenSettings} />
+            <NotificationBell />
+            <GeminiUsageRing onOpenAiSettings={onOpenAiSettings || onOpenSettings} />
 
-          {/* Cloud Sync / Sign In Control */}
-          <button
-            data-tour="sync"
-            onClick={onOpenSync}
-            title={`Orbit Cloud Sync: ${syncPill.label}`}
-            aria-label={`Orbit Cloud Sync: ${syncPill.label}`}
-            className={`orbit-tap relative w-10 h-10 sm:w-auto sm:h-auto sm:px-2 sm:py-1.5 rounded-xl sm:rounded-lg border inline-flex items-center justify-center gap-1.5 cursor-pointer ${syncPill.cls}`}
-          >
-            {cloud.syncing || syncState === 'syncing' ? (
-              <RefreshCw className="w-4 h-4 sm:w-3.5 sm:h-3.5 animate-spin text-emerald-400" />
-            ) : (
-              <Cloud
-                className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${
-                  cloud.user && !cloud.unlocked
-                    ? 'text-amber-400'
+            <button
+              type="button"
+              data-tour="sync"
+              onClick={onOpenSync}
+              title={`Orbit Cloud Sync: ${syncPill.label}${isOnline ? ' · Online' : ' · Offline'}`}
+              aria-label={`Orbit Cloud Sync: ${syncPill.label}`}
+              className={`orbit-tap relative h-8 sm:h-7 rounded-full inline-flex items-center justify-center gap-1 transition cursor-pointer ${
+                !cloud.user
+                  ? 'px-2 lg:px-2.5 text-emerald-400 hover:bg-emerald-500/12'
+                  : 'w-8 sm:w-7 hover:bg-white/[0.08]'
+              }`}
+            >
+              {cloud.syncing || syncState === 'syncing' ? (
+                <RefreshCw className="w-3.5 h-3.5 animate-spin text-emerald-400" />
+              ) : (
+                <Cloud
+                  className={`w-3.5 h-3.5 ${
+                    cloud.user && !cloud.unlocked
+                      ? 'text-amber-400'
+                      : syncState === 'error' || Boolean(cloud.user && cloud.unlocked && cloud.lastError)
+                      ? 'text-rose-400'
+                      : cloud.user && cloud.unlocked
+                      ? 'text-emerald-400'
+                      : 'text-slate-300'
+                  }`}
+                />
+              )}
+              {!cloud.user && (
+                <span className="hidden lg:inline text-[11px] font-semibold">Sign In</span>
+              )}
+              <span
+                className={`absolute top-1.5 right-1.5 sm:top-1 sm:right-1 w-1.5 h-1.5 rounded-full ring-1 ring-orbit-sidebar ${
+                  !isOnline || (cloud.user && !cloud.unlocked)
+                    ? 'bg-amber-400'
                     : syncState === 'error' || Boolean(cloud.user && cloud.unlocked && cloud.lastError)
-                    ? 'text-rose-400'
-                    : 'text-emerald-400'
+                    ? 'bg-rose-400'
+                    : cloud.user && cloud.unlocked
+                    ? cloud.liveConnected
+                      ? 'bg-emerald-400'
+                      : 'bg-amber-400'
+                    : 'bg-emerald-400/70'
                 }`}
               />
-            )}
-            {!cloud.user && (
-              <span className="hidden lg:inline text-[11px] font-bold">Sign In</span>
-            )}
-            <span
-              className={`sm:hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full border border-orbit-sidebar ${
-                !isOnline || (cloud.user && !cloud.unlocked)
-                  ? 'bg-amber-400'
-                  : syncState === 'error' || Boolean(cloud.user && cloud.unlocked && cloud.lastError)
-                  ? 'bg-rose-400'
-                  : cloud.user && cloud.unlocked
-                  ? cloud.liveConnected
-                    ? 'bg-emerald-400'
-                    : 'bg-amber-400'
-                  : 'bg-slate-400/70'
-              }`}
-            />
-          </button>
+            </button>
+          </div>
 
-          {/* Global Profile Switcher Avatar Pill (fixed circular padding on mobile!) */}
+          {/* Sleek Profile Switcher Avatar Pill (role & sync details live in tooltip + Profile modal) */}
           {activeProfile && (
             <button
+              type="button"
               data-tour="profile"
               onClick={onOpenProfiles}
-              title={`Active Profile: ${activeProfile.name} (Click to switch or create profile)`}
-              className="orbit-tap flex items-center gap-1.5 p-0.5 sm:pl-1 sm:pr-2.5 sm:py-0.5 rounded-full border border-white/10 bg-white/[0.04] hover:border-emerald-500/40 cursor-pointer"
+              title={`Active Profile: ${activeProfile.name} (${ROLE_META[userRole].label})${cloud.user ? ` · ${cloud.user.email}` : ''}`}
+              className="orbit-tap h-8 flex items-center gap-1.5 p-0.5 md:pr-2.5 rounded-full border border-white/10 bg-white/[0.04] hover:border-emerald-500/40 transition cursor-pointer shrink-0"
             >
               {activeProfile.avatarDataUrl ? (
                 <img
                   src={activeProfile.avatarDataUrl}
                   alt={activeProfile.name}
-                  className="w-8 h-8 sm:w-5 sm:h-5 rounded-full object-cover shrink-0"
+                  className="w-7 h-7 sm:w-6 sm:h-6 rounded-full object-cover shrink-0"
                 />
               ) : (
                 <span
-                  className="w-8 h-8 sm:w-5 sm:h-5 rounded-full flex items-center justify-center text-xs sm:text-[10px] font-bold text-slate-950 shrink-0"
+                  className="w-7 h-7 sm:w-6 sm:h-6 rounded-full flex items-center justify-center text-[10px] font-bold text-slate-950 shrink-0"
                   style={{ backgroundColor: activeProfile.avatarColor }}
                 >
                   {activeProfile.name
@@ -405,26 +415,14 @@ export const AppShell: React.FC<AppShellProps> = ({
                     .slice(0, 2)}
                 </span>
               )}
-              <span className="text-[11px] font-semibold text-slate-200 max-w-[84px] truncate hidden sm:inline">
+              <span className="text-[11px] font-semibold text-slate-200 max-w-[78px] truncate hidden md:inline">
                 {activeProfile.name}
               </span>
-              <span
-                className={`hidden md:inline-flex px-1.5 py-0.2 rounded-full border text-[9px] font-bold uppercase ${ROLE_META[userRole].badgeCls}`}
-                title={`Role: ${ROLE_META[userRole].label} — ${ROLE_META[userRole].description}`}
-              >
-                {ROLE_META[userRole].shortLabel}
-              </span>
-              {cloud.user && cloud.unlocked && (
-                <span
-                  className="hidden sm:inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"
-                  title={`Synced globally as ${cloud.user.email}`}
-                />
-              )}
             </button>
           )}
 
           {isElectron && (
-            <div className="flex items-center ml-2 border-l border-white/8 pl-2">
+            <div className="flex items-center ml-0.5 border-l border-white/8 pl-1.5">
               <button
                 onClick={() => window.orbitDesktop?.minimize()}
                 className="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-white/8 transition"

@@ -73,6 +73,7 @@ export default function App() {
   const [downloadsModalOpen, setDownloadsModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<'general' | 'orbis'>('general');
+  const [settingsFocusWeather, setSettingsFocusWeather] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [orbisOpen, setOrbisOpen] = useState(false);
   const [orbisThinking, setOrbisThinking] = useState(false);
@@ -621,10 +622,12 @@ export default function App() {
         onTogglePrivacyBlur={() => setPrivacyBlur((v) => !v)}
         onOpenCommandPalette={() => setCommandPaletteOpen(true)}
         onOpenSettings={() => {
+          setSettingsFocusWeather(false);
           setSettingsSection('general');
           setSettingsModalOpen(true);
         }}
         onOpenAiSettings={() => {
+          setSettingsFocusWeather(false);
           setSettingsSection('orbis');
           setSettingsModalOpen(true);
         }}
@@ -649,6 +652,11 @@ export default function App() {
             onSelectApp={setActiveAppId}
             onOpenSync={() => setSyncModalOpen(true)}
             onOpenSearch={() => setCommandPaletteOpen(true)}
+            onOpenWeatherSettings={() => {
+              setSettingsSection('general');
+              setSettingsFocusWeather(true);
+              setSettingsModalOpen(true);
+            }}
             onOpenOrbis={(opts) => {
               setOrbisOpen(true);
               if (opts?.autoListen) setOrbisAutoListenNonce((n) => n + 1);
@@ -697,6 +705,7 @@ export default function App() {
         onConsumePendingCommand={() => setOrbisPendingVoiceCmd(null)}
         onClose={() => setOrbisOpen(false)}
         onOpenSettings={() => {
+          setSettingsFocusWeather(false);
           setSettingsSection('orbis');
           setSettingsModalOpen(true);
         }}
@@ -764,13 +773,17 @@ export default function App() {
       <AppSettingsModal
         isOpen={settingsModalOpen}
         initialSection={settingsSection}
+        focusWeather={settingsFocusWeather}
         orbisWakeEnabled={orbisWakeEnabled}
         onToggleOrbisWake={setOrbisWakeEnabled}
         profile={activeProfile}
         theme={theme}
         fontStyle={fontStyle}
         textSize={textSize}
-        onClose={() => setSettingsModalOpen(false)}
+        onClose={() => {
+          setSettingsFocusWeather(false);
+          setSettingsModalOpen(false);
+        }}
         onToggleTheme={handleToggleTheme}
         onSetTheme={handleSetTheme}
         onChangeFontStyle={handleChangeFontStyle}

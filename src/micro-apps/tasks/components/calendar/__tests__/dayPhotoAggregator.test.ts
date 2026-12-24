@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CALENDAR_VIEW_STORAGE_KEY,
   DEFAULT_CALENDAR_LAYERS,
+  DEFAULT_SAVED_CALENDAR_VIEW,
   buildDayVisualQuadrant,
   filterReminderByLayers,
   isBirthdayReminder,
   isShashtiReminder,
+  loadSavedCalendarView,
+  saveCalendarView,
 } from '../dayPhotoAggregator';
 import type { CalendarReminder } from '../../../types';
 import type { HabitsDatabase } from '../../../../habits/types';
@@ -128,5 +132,43 @@ describe('Calendar Day Photo Quadrant & Layer Filters', () => {
     expect(qFiltered.lunch.photoUrl).toBeUndefined();
     expect(qFiltered.workout.sourceKind).toBe('occasion');
     expect(qFiltered.cellThumbs.map((t) => t.kind)).toEqual(['shashti']);
+  });
+
+  it('persists and restores calendar layer filter preferences via localStorage', () => {
+    const store = new Map<string, string>();
+    const prevLS = (globalThis as { localStorage?: Storage }).localStorage;
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => void store.set(k, v),
+        removeItem: (k: string) => void store.delete(k),
+        clear: () => store.clear(),
+        key: () => null,
+        length: 0,
+      },
+    });
+    try {
+      expect(loadSavedCalendarView()).toEqual(DEFAULT_SAVED_CALENDAR_VIEW);
+      saveCalendarView({
+        shashti: false,
+        birthday: true,
+        diet: false,
+        workout: true,
+        events: false,
+      });
+      expect(store.has(CALENDAR_VIEW_STORAGE_KEY)).toBe(true);
+      expect(loadSavedCalendarView()).toEqual({
+        shashti: false,
+        birthday: true,
+        diet: false,
+        workout: true,
+        events: false,
+      });
+      store.set(CALENDAR_VIEW_STORAGE_KEY, '{bad-json');
+      expect(loadSavedCalendarView()).toEqual(DEFAULT_SAVED_CALENDAR_VIEW);
+    } finally {
+      Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: prevLS });
+    }
   });
 });

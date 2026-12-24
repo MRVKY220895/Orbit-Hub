@@ -90,16 +90,16 @@ export const GeminiUsageRing: React.FC<GeminiUsageRingProps> = ({ onOpenAiSettin
             ? `Gemini AI (${aiCfg.geminiModel}) · ${formatCompactTokens(usage.todayTotalTokens)} / ${formatCompactTokens(usage.dailyBudgetTokens)} tokens today`
             : 'Gemini AI — Tap to view token usage or connect API key'
         }
-        className="orbit-tap relative w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-white/[0.04] hover:bg-white/[0.08] flex items-center justify-center cursor-pointer"
+        className="orbit-tap relative w-8 h-8 sm:w-7 sm:h-7 rounded-full hover:bg-white/[0.08] flex items-center justify-center transition cursor-pointer"
       >
-        <svg viewBox="0 0 32 32" className="w-9 h-9 sm:w-8 sm:h-8 -rotate-90" aria-hidden="true">
+        <svg viewBox="0 0 32 32" className="w-7 h-7 sm:w-[26px] sm:h-[26px] -rotate-90" aria-hidden="true">
           <circle
             cx="16"
             cy="16"
             r={RING_R}
             fill="none"
             stroke="rgba(148,163,184,0.22)"
-            strokeWidth="2.6"
+            strokeWidth="2.4"
           />
           <circle
             cx="16"
@@ -107,7 +107,7 @@ export const GeminiUsageRing: React.FC<GeminiUsageRingProps> = ({ onOpenAiSettin
             r={RING_R}
             fill="none"
             stroke={ringColor}
-            strokeWidth="2.6"
+            strokeWidth="2.4"
             strokeLinecap="round"
             strokeDasharray={RING_C}
             strokeDashoffset={configured || usage.todayTotalTokens > 0 ? dashOffset : RING_C}
@@ -115,7 +115,7 @@ export const GeminiUsageRing: React.FC<GeminiUsageRingProps> = ({ onOpenAiSettin
           />
         </svg>
         <Sparkles
-          className="w-3.5 h-3.5 absolute"
+          className="w-3 h-3 absolute"
           style={{ color: configured ? ringColor : '#94A3B8' }}
         />
       </button>

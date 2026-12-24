@@ -72,17 +72,17 @@ export const NotificationBell: React.FC = () => {
         aria-label={unread > 0 ? `Notifications (${unread} unread)` : 'Notifications'}
         aria-expanded={open}
         title="Notifications & Alerts"
-        className="orbit-tap relative w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-white/[0.04] hover:bg-white/[0.08] flex items-center justify-center text-slate-300 hover:text-white cursor-pointer"
+        className="orbit-tap relative w-8 h-8 sm:w-7 sm:h-7 rounded-full hover:bg-white/[0.08] flex items-center justify-center text-slate-400 hover:text-white transition cursor-pointer"
       >
         {perm === 'denied' ? (
-          <BellOff className="w-4 h-4 text-rose-400" />
+          <BellOff className="w-3.5 h-3.5 text-rose-400" />
         ) : unread > 0 ? (
-          <BellRing className="w-4 h-4 text-amber-400" />
+          <BellRing className="w-3.5 h-3.5 text-amber-400" />
         ) : (
-          <Bell className="w-4 h-4" />
+          <Bell className="w-3.5 h-3.5" />
         )}
         {unread > 0 && (
-          <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-400 ring-2 ring-orbit-card" />
+          <span className="absolute top-1.5 right-1.5 sm:top-1 sm:right-1 w-1.5 h-1.5 rounded-full bg-amber-400 ring-1 ring-orbit-sidebar" />
         )}
       </button>
 

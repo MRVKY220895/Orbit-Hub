@@ -10,6 +10,7 @@ import {
   Home,
   Info,
   Layers,
+  MapPin,
   Moon,
   Play,
   ShieldCheck,
@@ -24,7 +25,9 @@ import {
 import { OrbisSettingsTab } from './OrbisSettingsTab';
 import { TabOrderEditor } from './TabOrderEditor';
 import { SocialShareBar } from './SocialShareBar';
+import { WeatherLocationEditor } from './WeatherPill';
 import { buildOrbitDeepLink } from '../core/socialShare';
+import { loadSavedWeatherLocation, loadSavedWeatherUnit, formatTemp, loadCachedWeather } from '../core/weather';
 import { APP_VERSION } from '../core/version';
 import { loadSetting, saveSetting } from '../core/db';
 import { playReminderTone, REMINDER_TONES } from '../core/reminderNotifier';
@@ -60,6 +63,7 @@ interface AppSettingsModalProps {
   onUpdateProfilePhoto: (dataUrl: string | undefined) => Promise<void>;
   onStartWalkthrough?: () => void;
   initialSection?: 'general' | 'orbis';
+  focusWeather?: boolean;
   orbisWakeEnabled?: boolean;
   onToggleOrbisWake?: (next: boolean) => void;
 }
@@ -121,6 +125,7 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
   onUpdateProfilePhoto,
   onStartWalkthrough,
   initialSection = 'general',
+  focusWeather = false,
   orbisWakeEnabled = false,
   onToggleOrbisWake,
 }) => {
@@ -131,13 +136,30 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
   const [startupPage, setStartupPage] = useState('hub');
   const [tabOrder, setTabOrder] = useState<Required<TabOrderPreferences>>(createDefaultTabPrefs);
   const [reorderOpen, setReorderOpen] = useState(false);
+  const [weatherOpen, setWeatherOpen] = useState(false);
+  const [weatherLabel, setWeatherLabel] = useState('');
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+
+  const syncWeatherLabel = () => {
+    const loc = loadSavedWeatherLocation();
+    const cached = loadCachedWeather();
+    const unit = loadSavedWeatherUnit();
+    if (loc && cached && cached.location.name === loc.name) {
+      setWeatherLabel(`${loc.name} · ${formatTemp(cached.tempC, unit)}`);
+    } else if (loc) {
+      setWeatherLabel(loc.name);
+    } else {
+      setWeatherLabel('Not set');
+    }
+  };
 
   useEffect(() => {
     if (!isOpen) return;
     setActiveTab(initialSection);
     setReorderOpen(false);
+    setWeatherOpen(Boolean(focusWeather));
+    syncWeatherLabel();
     setAdvancedOpen(false);
     setAboutOpen(false);
     Promise.all([
@@ -153,7 +175,7 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
       setStartupPage(sp);
       setTabOrder(ord);
     });
-  }, [isOpen, initialSection]);
+  }, [isOpen, initialSection, focusWeather]);
 
   if (!isOpen) return null;
 
@@ -469,6 +491,40 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
                 </div>
                 {customToneName && (
                   <div className="text-[10.5px] text-emerald-400 truncate">Custom: {customToneName}</div>
+                )}
+              </div>
+
+              {/* Weather Location (opened directly from Weather symbol's corner Edit button) */}
+              <div className="space-y-1.5">
+                <button
+                  type="button"
+                  aria-expanded={weatherOpen}
+                  onClick={() => setWeatherOpen((v) => !v)}
+                  className="w-full h-9 px-3 rounded-xl bg-orbit-bg border border-white/10 hover:border-emerald-500/40 flex items-center justify-between gap-2 text-xs cursor-pointer transition"
+                >
+                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-300">
+                    <MapPin className="w-3.5 h-3.5 text-sky-400" />
+                    Weather Location
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                    <span className="text-[11px] font-semibold text-white truncate max-w-[140px]">
+                      {weatherLabel || 'Not set'}
+                    </span>
+                    {weatherOpen ? (
+                      <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    ) : (
+                      <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    )}
+                  </span>
+                </button>
+                {weatherOpen && (
+                  <div className="orbit-enter-card">
+                    <WeatherLocationEditor
+                      autoFocusInput={Boolean(focusWeather)}
+                      onUpdated={() => syncWeatherLabel()}
+                      onClose={() => setWeatherOpen(false)}
+                    />
+                  </div>
                 )}
               </div>
 

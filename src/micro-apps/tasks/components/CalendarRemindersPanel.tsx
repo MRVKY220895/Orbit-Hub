@@ -28,12 +28,13 @@ import type { ReminderCategory, ReminderRepeat } from '../types';
 import { AddReminderDrawer } from './calendar/AddReminderDrawer';
 import { CATEGORY_META, WEEKDAYS, resolveIconType } from './calendar/calendarMeta';
 import {
-  DEFAULT_CALENDAR_LAYERS,
   buildDayVisualQuadrant,
   filterReminderByLayers,
+  loadSavedCalendarView,
+  saveCalendarView,
   type CalendarLayerId,
-  type CalendarLayerState,
   type DayPhotoSlot,
+  type SavedCalendarViewPrefs,
 } from './calendar/dayPhotoAggregator';
 import { DayQuadrantCard } from './calendar/DayQuadrantCard';
 import { useCalendarReminders, type CalendarRemindersPanelProps } from './calendar/useCalendarReminders';
@@ -58,11 +59,26 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
 
   const [habitsDb, setHabitsDb] = useState<HabitsDatabase | null>(null);
   const [habitsTick, setHabitsTick] = useState(0);
-  const [layers, setLayers] = useState<CalendarLayerState>(DEFAULT_CALENDAR_LAYERS);
-  const [showEvents, setShowEvents] = useState(true);
+  const [viewPrefs, setViewPrefs] = useState<SavedCalendarViewPrefs>(() => loadSavedCalendarView());
+  const layers = useMemo(
+    () => ({
+      shashti: viewPrefs.shashti,
+      birthday: viewPrefs.birthday,
+      diet: viewPrefs.diet,
+      workout: viewPrefs.workout,
+    }),
+    [viewPrefs.shashti, viewPrefs.birthday, viewPrefs.diet, viewPrefs.workout]
+  );
+  const showEvents = viewPrefs.events;
   const [menuOpen, setMenuOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const onPrefsSynced = () => setViewPrefs(loadSavedCalendarView());
+    window.addEventListener('orbit-prefs-synced', onPrefsSynced);
+    return () => window.removeEventListener('orbit-prefs-synced', onPrefsSynced);
+  }, []);
 
   const reloadHabits = useCallback(() => {
     if (!props.profileId) return;
@@ -102,7 +118,19 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
   }, [menuOpen]);
 
   const toggleLayer = (id: CalendarLayerId) => {
-    setLayers((prev) => ({ ...prev, [id]: !prev[id] }));
+    setViewPrefs((prev) => {
+      const next: SavedCalendarViewPrefs = { ...prev, [id]: !prev[id] };
+      saveCalendarView(next);
+      return next;
+    });
+  };
+
+  const toggleEvents = () => {
+    setViewPrefs((prev) => {
+      const next: SavedCalendarViewPrefs = { ...prev, events: !prev.events };
+      saveCalendarView(next);
+      return next;
+    });
   };
 
   const passEventsToggle = useCallback(
@@ -318,7 +346,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
               { id: 'birthday' as const, label: 'Birthdays', dot: '#EC4899', on: layers.birthday, onCls: 'bg-pink-500/18 border-pink-500/45 text-pink-300', toggle: () => toggleLayer('birthday') },
               { id: 'diet' as const, label: 'Diet', dot: '#10B981', on: layers.diet, onCls: 'bg-emerald-500/18 border-emerald-500/45 text-emerald-300', toggle: () => toggleLayer('diet') },
               { id: 'workout' as const, label: 'Workout', dot: '#38BDF8', on: layers.workout, onCls: 'bg-sky-500/18 border-sky-500/45 text-sky-300', toggle: () => toggleLayer('workout') },
-              { id: 'events' as const, label: 'Events & Bills', dot: '#F59E0B', on: showEvents, onCls: 'bg-amber-500/18 border-amber-500/45 text-amber-300', toggle: () => setShowEvents((v) => !v) },
+              { id: 'events' as const, label: 'Events & Bills', dot: '#F59E0B', on: showEvents, onCls: 'bg-amber-500/18 border-amber-500/45 text-amber-300', toggle: toggleEvents },
             ]
           ).map((p) => (
             <button

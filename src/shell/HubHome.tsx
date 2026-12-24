@@ -13,14 +13,12 @@ import {
   Bell,
   Calendar,
   MessageSquareHeart,
-  ReceiptText,
 } from 'lucide-react';
 import { loadMicroAppData } from '../core/db';
 import { MICRO_APPS } from '../core/registry';
 import { applyItemOrder, DEFAULT_DOCK_ORDER, filterVisibleItems, loadTabOrderPreferences, TAB_ORDER_EVENT } from '../core/tabOrder';
 import { OrbisCoreOrb } from './OrbisCoreOrb';
 import { WeatherPill } from './WeatherPill';
-import { MonthlyReceiptModal } from './MonthlyReceiptModal';
 import type { MicroAppDefinition, TabOrderPreferences, UserProfile } from '../core/types';
 import type { FinanceDatabase } from '../micro-apps/finance/types';
 import type { TasksDatabase } from '../micro-apps/tasks/types';
@@ -37,6 +35,7 @@ interface HubHomeProps {
   onSelectApp: (appId: string) => void;
   onOpenSync: () => void;
   onOpenSearch: () => void;
+  onOpenWeatherSettings?: () => void;
   onOpenOrbis?: (opts?: { autoListen?: boolean; initialPrompt?: string }) => void;
 }
 
@@ -84,10 +83,10 @@ export const HubHome: React.FC<HubHomeProps> = ({
   orbisNeuralActive = false,
   wakeListening = false,
   onSelectApp,
+  onOpenWeatherSettings,
   onOpenOrbis,
 }) => {
   const [snap, setSnap] = useState<TodaySnapshot | null>(null);
-  const [receiptOpen, setReceiptOpen] = useState(false);
   const [dockOrder, setDockOrder] = useState<string[]>(DEFAULT_DOCK_ORDER);
   const [hiddenDockApps, setHiddenDockApps] = useState<string[]>([]);
 
@@ -222,33 +221,33 @@ export const HubHome: React.FC<HubHomeProps> = ({
           </h1>
         </div>
 
-        <button
-          type="button"
-          data-tour="orbis"
-          data-orbis-active={orbisOpen || orbisThinking || wakeListening ? 'true' : 'false'}
-          onClick={() => onOpenOrbis?.()}
-          aria-label="Try ORBIS Local AI"
-          title="ORBIS — Local AI (Alt+O)"
-          className="orbit-tap rounded-full shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 transition-transform hover:scale-105"
-        >
-          <OrbisCoreOrb
-            size="md"
-            neuralActive={orbisNeuralActive}
-            mode={
-              orbisThinking
-                ? 'thinking'
-                : wakeListening
-                ? 'listening'
-                : orbisOpen
-                ? 'active'
-                : 'idle'
-            }
-          />
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <WeatherPill onOpenSettings={onOpenWeatherSettings} />
+          <button
+            type="button"
+            data-tour="orbis"
+            data-orbis-active={orbisOpen || orbisThinking || wakeListening ? 'true' : 'false'}
+            onClick={() => onOpenOrbis?.()}
+            aria-label="Try ORBIS Local AI"
+            title="ORBIS — Local AI (Alt+O)"
+            className="orbit-tap rounded-full shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 transition-transform hover:scale-105"
+          >
+            <OrbisCoreOrb
+              size="md"
+              neuralActive={orbisNeuralActive}
+              mode={
+                orbisThinking
+                  ? 'thinking'
+                  : wakeListening
+                  ? 'listening'
+                  : orbisOpen
+                  ? 'active'
+                  : 'idle'
+              }
+            />
+          </button>
+        </div>
       </div>
-
-      {/* Live Local Weather Strip (zero API key, opt-in city/GPS) */}
-      <WeatherPill />
 
       {/* Double-Bezel Hero Balance Card (full clean width — shown when Finances is enabled) */}
       {showFinance && (
@@ -271,14 +270,6 @@ export const HubHome: React.FC<HubHomeProps> = ({
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setReceiptOpen(true)}
-                className="orbit-tap inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-cyan-400/35 bg-cyan-500/12 hover:bg-cyan-500/20 text-cyan-200 font-bold text-xs cursor-pointer"
-              >
-                <ReceiptText className="w-3.5 h-3.5" />
-                Monthly Receipt
-              </button>
               <button
                 type="button"
                 onClick={() => onSelectApp('finance')}
@@ -421,11 +412,6 @@ export const HubHome: React.FC<HubHomeProps> = ({
           ))}
         </div>
       </div>
-      <MonthlyReceiptModal
-        isOpen={receiptOpen}
-        profile={profile}
-        onClose={() => setReceiptOpen(false)}
-      />
     </div>
   );
 };
