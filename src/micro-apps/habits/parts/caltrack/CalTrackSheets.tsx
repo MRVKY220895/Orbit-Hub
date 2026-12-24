@@ -508,8 +508,37 @@ const SummaryBody: React.FC<{ ct: CalTrackController }> = ({ ct }) => {
     }
   };
 
+  if (coachTip) {
+    return (
+      <div key="summary_coach" className="orbit-stage-next space-y-3.5">
+        <button
+          type="button"
+          onClick={() => setCoachTip('')}
+          className="orbit-tap inline-flex items-center gap-1.5 text-xs font-semibold text-cyan-400 hover:underline cursor-pointer"
+        >
+          ← Back to daily totals
+        </button>
+        <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/30 p-4 space-y-2">
+          <div className="text-xs font-bold text-emerald-400 inline-flex items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5" /> Gemini AI Next-Meal Tip
+          </div>
+          <p className="text-xs text-slate-200 leading-relaxed whitespace-pre-line">{coachTip}</p>
+        </div>
+        <button
+          type="button"
+          disabled={loadingTip}
+          onClick={() => void askCoach()}
+          className="orbit-tap w-full py-2.5 rounded-xl bg-orbit-bg border border-white/10 text-slate-200 font-semibold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+        >
+          {loadingTip ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-indigo-400" />}
+          {loadingTip ? 'Refreshing...' : 'Generate Another Tip'}
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-3.5">
+    <div key="summary_totals" className="orbit-stage-prev space-y-3.5">
       <div className="rounded-2xl bg-orbit-bg border border-white/8 p-4 grid grid-cols-4 divide-x divide-white/10 text-center font-mono-num">
         <div><div className="text-[10px] text-slate-400">Eaten</div><div className="font-bold text-sm text-white mt-0.5">{dayTotals.kcal}</div></div>
         <div><div className="text-[10px] text-slate-400">Protein</div><div className="font-bold text-sm text-emerald-400 mt-0.5">{dayTotals.proteinG}g</div></div>
@@ -540,12 +569,6 @@ const SummaryBody: React.FC<{ ct: CalTrackController }> = ({ ct }) => {
         {loadingTip ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
         {loadingTip ? 'Asking Gemini Coach...' : 'Get Gemini AI Next-Meal Tip'}
       </button>
-
-      {coachTip && (
-        <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/30 p-3.5 text-xs text-emerald-200 leading-relaxed orbit-enter-card">
-          {coachTip}
-        </div>
-      )}
     </div>
   );
 };

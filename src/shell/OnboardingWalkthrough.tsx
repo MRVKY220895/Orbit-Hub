@@ -107,7 +107,7 @@ const STEPS: WalkthroughStep[] = [
     bullets: [
       'Top-left Search (Ctrl+K) jumps straight to any task, bill, movie, note, or app.',
       'Top-right icons: Online status, Privacy Blur (Ctrl+Shift+L), Theme, Cloud Sync & Profile.',
-      'App Settings, Tabs & Apps visibility, and Profile live inside your Profile pill.',
+      'App Settings, Advanced Settings → Tabs & Apps visibility, and Profile live inside your Profile pill.',
     ],
     tip: 'Press Ctrl+Shift+L in public to instantly blur all financial numbers.',
     icon: <Sparkles className="w-5 h-5" />,
@@ -544,7 +544,7 @@ export const OnboardingWalkthrough: React.FC<OnboardingWalkthroughProps> = ({
                 <Settings className="w-3.5 h-3.5 text-cyan-400 shrink-0 mt-0.5" />
                 <span>
                   You can enable, hide, or reorder any app or tab anytime in{' '}
-                  <strong className="text-white">Profile → App Settings → Tabs &amp; Apps</strong>.
+                  <strong className="text-white">Profile → App Settings → Advanced Settings → Tabs &amp; Apps</strong>.
                 </span>
               </div>
             </div>

@@ -210,7 +210,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({
       </div>
 
       {parseNotice && (
-        <div className="rounded-xl bg-indigo-500/10 border border-indigo-500/30 px-3.5 py-2.5 text-xs text-indigo-300 flex items-center justify-between gap-2">
+        <div className="orbit-stage-next rounded-xl bg-indigo-500/10 border border-indigo-500/30 px-3.5 py-2.5 text-xs text-indigo-300 flex items-center justify-between gap-2">
           <span className="flex items-center gap-2">
             <FileText className="w-4 h-4 shrink-0" />
             {parseNotice}
@@ -225,7 +225,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({
       {showForm && (
         <form
           onSubmit={handleSaveForm}
-          className="rounded-2xl bg-orbit-bg border border-indigo-500/35 p-4 space-y-3.5"
+          className="orbit-stage-next rounded-2xl bg-orbit-bg border border-indigo-500/35 p-4 space-y-3.5"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-white">

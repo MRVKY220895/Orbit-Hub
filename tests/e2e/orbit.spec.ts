@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile + bottom-left Refresh & Sync button
-    await expect(page.getByText('v3.71.0')).toBeVisible();
+    await expect(page.getByText('v3.72.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
     const refreshBtn = page.getByRole('button', { name: 'Refresh and sync now' });
     await expect(refreshBtn).toBeVisible();
@@ -423,10 +423,11 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     const advBtn = page.getByRole('button', { name: /Advanced Settings/i });
     await expect(advBtn).toHaveAttribute('aria-expanded', 'false');
 
-    // Expand Advanced Settings -> Gemini key + Real Gemini Voice (Neural TTS) + Local GPU
-    await advBtn.click();
+    // Switch to Gemini brain -> Advanced Settings auto-opens with Gemini API Key ONLY (no WebGPU clutter!)
+    await page.getByRole('button', { name: /Gemini\s*Cloud/i }).click();
     await expect(advBtn).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByLabel('Gemini API key')).toBeVisible();
+    await expect(page.getByText('Local GPU Model (WebGPU)')).toHaveCount(0);
     await page.getByLabel('Gemini API key').fill('AIzaTestKeyForUiCheck1234567890');
     await page.getByRole('switch', { name: 'Toggle voice replies' }).click();
     await expect(page.getByText('Voice Engine')).toBeVisible();
@@ -755,6 +756,8 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
       '2. Simmer chicken in masala for 15 min until oil separates.',
     ].join('\n'));
     await page.getByRole('button', { name: /Parse Free/i }).click();
+    // Auto-slides to Stage 2 ('2. Review Recipe') — input textarea hidden!
+    await expect(page.getByRole('button', { name: /Edit Source/i })).toBeVisible();
     await page.getByRole('button', { name: /Save to Recipes Vault/i }).click();
     await page.waitForTimeout(250);
 
@@ -1100,11 +1103,31 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await dlg.getByRole('button', { name: /About Orbit Hub/i }).click();
     await expect(dlg.getByText(/privacy-first personal OS/i)).toBeVisible();
 
-    // Switch to ORBIS AI tab & screenshot
+    // Switch to ORBIS AI tab -> verify live brain card + strictly brain-contextual Advanced Settings
     await dlg.getByRole('button', { name: /ORBIS AI/i }).click();
-    await page.waitForTimeout(180);
+    await page.waitForTimeout(200);
+    await expect(dlg.getByText('Core Brain')).toBeVisible();
     await expect(dlg.getByText('Voice Replies')).toBeVisible();
-    await page.screenshot({ path: 'test-results/settings-orbis-mob-light-v3600.png' });
+    await dlg.getByRole('button', { name: /Advanced Settings/i }).click();
+    await page.waitForTimeout(180);
+    // Core brain must NOT show Gemini API Key or Local GPU WebGPU downloader!
+    await expect(dlg.getByLabel('Gemini API key')).toHaveCount(0);
+    await expect(dlg.getByText('Local GPU Model (WebGPU)')).toHaveCount(0);
+    await expect(dlg.getByLabel('Voice speed')).toBeVisible();
+    await page.screenshot({ path: 'test-results/orbis-core-mob-light-v3720.png' });
+
+    // Switch to Local GPU -> shows WebGPU model cards, hides Gemini API key
+    await dlg.getByRole('button', { name: /Local GPU/i }).click();
+    await page.waitForTimeout(200);
+    await expect(dlg.getByText('Local GPU Model (WebGPU)')).toBeVisible();
+    await expect(dlg.getByLabel('Gemini API key')).toHaveCount(0);
+
+    // Switch to Gemini -> shows Gemini API key, hides Local GPU model cards
+    await dlg.getByRole('button', { name: /Gemini/i }).first().click();
+    await page.waitForTimeout(200);
+    await expect(dlg.getByLabel('Gemini API key')).toBeVisible();
+    await expect(dlg.getByText('Local GPU Model (WebGPU)')).toHaveCount(0);
+    await page.screenshot({ path: 'test-results/orbis-gemini-mob-light-v3720.png' });
 
     expect(cspViolations).toEqual([]);
     expect(errors).toEqual([]);
@@ -1123,7 +1146,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(tour).toBeVisible();
     await tour.getByRole('button', { name: 'Go to step 7' }).click();
     await expect(tour.getByText('What would you like to access?')).toBeVisible();
-    await expect(tour.getByText(/Profile → App Settings → Tabs & Apps/i)).toBeVisible();
+    await expect(tour.getByText(/Profile → App Settings → Advanced Settings → Tabs & Apps/i)).toBeVisible();
 
     // Pick Essentials preset (Finances + Life Desk only), then finish
     await tour.getByRole('button', { name: /Essentials/i }).click();
@@ -1138,13 +1161,15 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(sidebar.getByRole('button', { name: 'Arcade' })).toHaveCount(0);
     await expect(sidebar.getByRole('button', { name: 'Community' })).toHaveCount(0);
 
-    // Open App Settings -> Tabs & Apps, verify "4 hidden" pill, re-enable Arcade & hide a Finance tab
+    // Open App Settings -> Advanced Settings -> Tabs & Apps, verify "4 hidden" pill, re-enable Arcade & hide a Finance tab
     await page.locator('header').getByRole('button', { name: /Custom User/i }).click();
     await page.getByRole('button', { name: /App Settings|Settings/i }).first().click();
     const dlg = page.getByRole('dialog', { name: 'App Settings' });
     await expect(dlg).toBeVisible();
+    await expect(dlg.getByRole('button', { name: /Tabs & Apps/i })).toHaveCount(0);
+    await dlg.getByRole('button', { name: /Advanced Settings/i }).click();
     await dlg.getByRole('button', { name: /Tabs & Apps/i }).click();
-    await expect(dlg.getByText('4 hidden')).toBeVisible();
+    await expect(dlg.getByText('4 hidden').first()).toBeVisible();
     await dlg.getByRole('switch', { name: 'Show Arcade' }).click();
     await page.waitForTimeout(150);
     await expect(sidebar.getByRole('button', { name: 'Arcade' })).toBeVisible();
@@ -1179,15 +1204,16 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await mPage.waitForTimeout(200);
     expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
 
-    // Open App Settings via More -> Switch Light -> Expand Tabs & Apps
+    // Open App Settings via More -> Switch Light -> Expand Advanced Settings -> Tabs & Apps
     await mPage.locator('nav').getByRole('button', { name: 'More' }).click();
     await mPage.getByRole('dialog', { name: 'More' }).getByRole('button', { name: /App Settings/i }).click();
     const mDlg = mPage.getByRole('dialog', { name: 'App Settings' });
     await mDlg.getByRole('button', { name: 'Light', exact: true }).click();
+    await mDlg.getByRole('button', { name: /Advanced Settings/i }).click();
     await mDlg.getByRole('button', { name: /Tabs & Apps/i }).click();
     await mPage.waitForTimeout(180);
     expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
-    await mPage.screenshot({ path: 'test-results/settings-tabs-mob-light-v3610.png' });
+    await mPage.screenshot({ path: 'test-results/settings-tabs-mob-light-v3720.png' });
 
     expect(mobGuards.cspViolations).toEqual([]);
     expect(mobGuards.errors).toEqual([]);
@@ -1289,7 +1315,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     ]);
     expect(gymDl.suggestedFilename()).toMatch(/^orbit-gym-workouts-.*\.csv$/);
 
-    // Open Plan Architect -> pick Fat Loss -> Generate Smart Plan -> Edit targets -> Screenshot Light + Save
+    // Open Plan Architect -> pick Fat Loss -> Generate Smart Plan -> AUTO-TRANSITIONS to Stage 2 (Plan & Edit)!
     await page.getByRole('button', { name: /Devise Plan/i }).click();
     const architect = page.getByRole('dialog', { name: 'Devise & Edit Fitness Plan' });
     await expect(architect).toBeVisible();
@@ -1297,11 +1323,14 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await architect.getByLabel('Goal weight kg').fill('71');
     await architect.getByLabel('Height cm').fill('176');
     await architect.getByRole('button', { name: /Generate Smart Plan/i }).click();
+    // Confirm Stage 2 opens cleanly WITHOUT Setup inputs stacked above!
+    await expect(architect.getByText('Your generated plan')).toBeVisible();
+    await expect(architect.getByLabel('Current weight kg')).toHaveCount(0);
     await architect.getByLabel('Plan weekly workouts').fill('5');
     await architect.getByLabel('Plan weekly run km').fill('18');
     await page.evaluate(() => document.documentElement.classList.add('light'));
-    await page.waitForTimeout(200);
-    await page.screenshot({ path: 'test-results/plan-architect-desk-light-v3710.png' });
+    await page.waitForTimeout(260);
+    await page.screenshot({ path: 'test-results/plan-architect-desk-light-v3720.png' });
     await page.evaluate(() => document.documentElement.classList.remove('light'));
     await architect.getByRole('button', { name: /Save Editable Plan/i }).click();
     await page.waitForTimeout(250);
@@ -1378,9 +1407,12 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await mPage.screenshot({ path: 'test-results/habits-plan-ai-mob-light-v3660.png' });
     await mArch.getByRole('button', { name: 'Smart', exact: true }).click();
     await mArch.getByRole('button', { name: /Generate Smart Plan/i }).click();
-    await mPage.waitForTimeout(180);
+    await expect(mArch.getByText('Your generated plan')).toBeVisible();
+    await mPage.waitForTimeout(260);
     expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
-    await mPage.screenshot({ path: 'test-results/plan-architect-mob-light-v3710.png' });
+    await mPage.screenshot({ path: 'test-results/plan-architect-mob-light-v3720.png' });
+    await mArch.getByRole('button', { name: /Edit Inputs/i }).click();
+    await expect(mArch.getByText('Choose your goal')).toBeVisible();
     await mArch.getByRole('button', { name: 'Close modal' }).click();
 
     expect(mobGuards.cspViolations).toEqual([]);
@@ -1514,12 +1546,14 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dlg).toBeVisible();
     await expect(dlg.getByRole('button', { name: 'AI & Smart' })).toBeVisible();
     await expect(dlg.getByRole('button', { name: 'Reuse History' })).toBeVisible();
-    await expect(dlg.getByRole('button', { name: 'Manual' })).toBeVisible();
+    await expect(dlg.getByRole('button', { name: 'Manual', exact: true })).toBeVisible();
 
     await dlg.getByLabel('Meal or recipe name').fill('Idli with Sambar');
     await dlg.getByLabel('Ingredients and prep notes').fill('3 idli, 1 sambar, 1 tbsp coconut chutney');
     await dlg.getByRole('button', { name: /Re-check & Calibrate/i }).click();
-    await page.waitForTimeout(220);
+    await page.waitForTimeout(260);
+    // Automatically slid to Stage 2 ('review')!
+    await expect(dlg.getByRole('button', { name: /Edit photo \/ ingredients/i })).toBeVisible();
     // Macros auto-filled from recipe + ingredients (3*58 + 120 + 48 = 342 kcal)
     await expect(dlg.getByLabel('Calories per serving')).toHaveValue('342');
     await expect(dlg.getByText(/Offline check matched/i)).toBeVisible();

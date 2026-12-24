@@ -1250,10 +1250,65 @@ html.light .media-cover-ink * {
   100% { transform: scale(1); }
 }
 
+@keyframes orbitStageNext {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes orbitStagePrev {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes orbitOrbPulse {
+  0%, 100% {
+    transform: scale(0.92);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.18);
+    opacity: 0.12;
+  }
+}
+
+@keyframes orbitEqBar {
+  0%, 100% { transform: scaleY(0.32); }
+  50% { transform: scaleY(1); }
+}
+
 /* Use `backwards` (never `forwards`/`both`) so finished animations release `transform`
    and never trap `position: fixed` modals/sheets inside a nested stacking context. */
 .orbit-view-enter {
   animation: orbitViewEnter 200ms var(--ease-out-strong) backwards;
+}
+
+.orbit-stage-next {
+  animation: orbitStageNext 240ms var(--ease-out-strong) backwards;
+}
+
+.orbit-stage-prev {
+  animation: orbitStagePrev 240ms var(--ease-out-strong) backwards;
+}
+
+.orbit-orb-pulse {
+  animation: orbitOrbPulse 2.4s ease-in-out infinite;
+}
+
+.orbit-eq-bar {
+  transform-origin: bottom center;
+  animation: orbitEqBar 560ms ease-in-out infinite;
 }
 
 .orbit-enter-card {
@@ -1306,6 +1361,8 @@ html.light .media-cover-ink * {
 
 @media (prefers-reduced-motion: reduce) {
   .orbit-view-enter,
+  .orbit-stage-next,
+  .orbit-stage-prev,
   .orbit-enter-card,
   .orbit-stagger-1,
   .orbit-stagger-2,
@@ -1316,6 +1373,10 @@ html.light .media-cover-ink * {
   .orbit-cup-pop {
     animation: orbitBackdropIn 140ms ease !important;
     transform: none !important;
+  }
+  .orbit-orb-pulse,
+  .orbit-eq-bar {
+    animation: none !important;
   }
   .orbit-arc-smooth,
   .orbit-bar-fill,
