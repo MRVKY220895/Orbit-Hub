@@ -1,4 +1,5 @@
 import { loadOrbisAiConfig } from '../../../../core/orbis/geminiEngine';
+import { recordGeminiUsage, type GeminiUsageMetaPayload } from '../../../../core/orbis/geminiUsage';
 import type {
   RecipeIngredient,
   RecipeItem,
@@ -400,10 +401,18 @@ async function callGeminiJson(parts: Array<Record<string, unknown>>): Promise<Ge
   });
   const data = (await res.json()) as {
     candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    usageMetadata?: GeminiUsageMetaPayload;
     error?: { message?: string };
   };
   if (!res.ok) throw new Error(data.error?.message || `Gemini request failed (${res.status})`);
   const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+  recordGeminiUsage({
+    feature: 'recipe_extract',
+    model: cfg.geminiModel || 'gemini-3.5-flash-lite',
+    usageMetadata: data.usageMetadata,
+    fallbackInputChars: RECIPE_EXTRACTOR_SYSTEM_INSTRUCTION.length + JSON.stringify(parts).length,
+    fallbackOutputChars: text.length,
+  });
   return JSON.parse(text) as GeminiStructuredRecipe;
 }
 

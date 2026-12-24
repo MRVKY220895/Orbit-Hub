@@ -642,6 +642,62 @@ export function computeGoalPlanVsAchieved(
         status: cals <= 0 ? 'no_data' : Math.abs(diff) <= 180 ? 'ahead' : 'on_track',
       });
     }
+  } else if (todayWellness && (todayWellness.caloriesKcal || todayWellness.proteinG || todayWellness.waterL)) {
+    // Auto-surface CalTrack nutrition & hydration check-ins even before a custom Fitness Plan is created
+    if (typeof todayWellness.proteinG === 'number' && todayWellness.proteinG > 0) {
+      const defaultP = Math.round((latestWeight || 74) * meta.proteinPerKg);
+      pushRow(
+        'protein',
+        'Protein Today',
+        'daily',
+        'CalTrack sync',
+        defaultP,
+        `${defaultP} g`,
+        todayWellness.proteinG,
+        `${todayWellness.proteinG} g`,
+        ' g',
+        true
+      );
+    }
+    if (typeof todayWellness.waterL === 'number' && todayWellness.waterL > 0) {
+      const defaultWater = 2;
+      pushRow(
+        'water',
+        'Water Today',
+        'daily',
+        'Hydration',
+        defaultWater,
+        `${defaultWater} L`,
+        todayWellness.waterL,
+        `${todayWellness.waterL} L`,
+        ' L',
+        true
+      );
+    }
+    if (typeof todayWellness.caloriesKcal === 'number' && todayWellness.caloriesKcal > 0) {
+      const defaultCals = 2174;
+      const cals = todayWellness.caloriesKcal;
+      const diff = cals - defaultCals;
+      const pct = Math.min(100, Math.round((1 - Math.abs(diff) / defaultCals) * 100));
+      rows.push({
+        id: 'calories',
+        label: 'Calories Today',
+        category: 'daily',
+        goalText: 'CalTrack sync',
+        planValue: defaultCals,
+        planText: `${defaultCals.toLocaleString()} kcal`,
+        achievedValue: cals,
+        achievedText: `${cals.toLocaleString()} kcal`,
+        pct,
+        deltaText:
+          Math.abs(diff) <= 100
+            ? 'On target'
+            : diff > 0
+            ? `+${diff} kcal over`
+            : `${Math.abs(diff)} kcal left`,
+        status: Math.abs(diff) <= 180 ? 'ahead' : 'on_track',
+      });
+    }
   }
 
   // Overall attainment across active core rows (training + habits)

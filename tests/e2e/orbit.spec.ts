@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile + bottom-left Refresh & Sync button
-    await expect(page.getByText('v3.66.0')).toBeVisible();
+    await expect(page.getByText('v3.67.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
     const refreshBtn = page.getByRole('button', { name: 'Refresh and sync now' });
     await expect(refreshBtn).toBeVisible();
@@ -1229,7 +1229,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await picker.getByLabel('Manual exercise name').fill('Cable Bulgarian Split Squat');
     await picker.getByLabel('Manual exercise muscle group').selectOption('Quads');
     await picker.getByRole('button', { name: /Add Exercise Manually/i }).click();
-    await expect(page.getByText('Cable Bulgarian Split Squat')).toBeVisible();
+    await expect(page.getByText('Cable Bulgarian Split Squat', { exact: true })).toBeVisible();
     await page.screenshot({ path: 'test-results/habits-manual-ex-desk-v3660.png' });
 
     // Start Live Workout, enter weight, check set -> Rest Dock pops -> Finish
@@ -1342,6 +1342,87 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await mPage.waitForTimeout(180);
     expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
     await mArch.getByRole('button', { name: 'Close modal' }).click();
+
+    expect(mobGuards.cspViolations).toEqual([]);
+    expect(mobGuards.errors).toEqual([]);
+    await mobCtx.close();
+  });
+
+  test('CalTrack Diet + Gemini Token Usage Ring + Rich Motion on Desktop & Mobile 390x844', async ({
+    browser,
+  }) => {
+    const deskCtx = await browser.newContext({ viewport: { width: 1366, height: 860 } });
+    const page = await deskCtx.newPage();
+    const { errors, cspViolations } = attachErrorGuards(page);
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await createFirstWorkspace(page, 'Diet Tester');
+    await dismissWalkthroughIfOpen(page);
+
+    // Top bar Gemini AI Token Usage Circle popover
+    const ringBtn = page.getByRole('button', { name: /Gemini AI token usage/i });
+    await expect(ringBtn).toBeVisible();
+    await ringBtn.click();
+    const ringDlg = page.getByRole('dialog', { name: 'Gemini AI Token Usage' });
+    await expect(ringDlg).toBeVisible();
+    await expect(ringDlg.getByText('Breakdown Today')).toBeVisible();
+    await page.waitForTimeout(260);
+    await page.screenshot({ path: 'test-results/gemini-ring-desk-dark-v3670.png' });
+    await ringDlg.getByRole('button', { name: 'Close token usage' }).click();
+
+    // Open Habits -> Diet (CalTrack)
+    await page.locator('aside').getByRole('button', { name: /^Habits & Fitness/i }).first().click();
+    await page.waitForTimeout(250);
+    await page.getByRole('button', { name: 'Diet', exact: true }).click();
+    await page.waitForTimeout(300);
+    await expect(page.getByText('kcal remaining')).toBeVisible();
+    await expect(page.getByText('Quick Re-Log')).toBeVisible();
+
+    // Fill water cup & quick-relog a saved meal -> check totals update live!
+    await page.getByRole('button', { name: 'Water cup 4' }).click();
+    await page.getByRole('button', { name: /Grilled Chicken Rice Bowl/i }).click();
+    await page.waitForTimeout(250);
+    await expect(page.getByText('620 kcal · 48g P').first()).toBeVisible();
+    await page.screenshot({ path: 'test-results/caltrack-diet-desk-dark-v3670.png' });
+
+    // Confirm Stats -> Goals vs Plan vs Achieved auto-received the 620 kcal & 48g protein!
+    await page.getByRole('button', { name: 'Stats', exact: true }).click();
+    await page.waitForTimeout(250);
+    await expect(page.getByRole('cell', { name: '620 kcal' })).toBeVisible();
+
+    expect(cspViolations).toEqual([]);
+    expect(errors).toEqual([]);
+    await deskCtx.close();
+
+    // Mobile 390×844 Light Mode check (zero overflow!)
+    const mobCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const mPage = await mobCtx.newPage();
+    const mobGuards = attachErrorGuards(mPage);
+    await mPage.goto('/', { waitUntil: 'domcontentloaded' });
+    await createFirstWorkspace(mPage, 'Mob Diet');
+    await dismissWalkthroughIfOpen(mPage);
+
+    await mPage.locator('nav').getByRole('button', { name: 'More' }).click();
+    await mPage.getByRole('dialog', { name: 'More' }).getByRole('button', { name: /App Settings/i }).click();
+    const mSet = mPage.getByRole('dialog', { name: 'App Settings' });
+    await mSet.getByRole('button', { name: 'Light', exact: true }).click();
+    await mSet.getByRole('button', { name: 'Close Settings' }).click();
+
+    await mPage.locator('nav').getByRole('button', { name: 'Habits' }).click();
+    await mPage.waitForTimeout(250);
+    await mPage.getByRole('button', { name: 'Diet', exact: true }).click();
+    await mPage.waitForTimeout(300);
+    await expect(mPage.getByText('kcal remaining')).toBeVisible();
+    await mPage.getByRole('button', { name: 'Water cup 5' }).click();
+    await mPage.waitForTimeout(180);
+    expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
+    await mPage.screenshot({ path: 'test-results/caltrack-diet-mob-light-v3670.png' });
+
+    // Open Gemini Ring popover on Mobile 390x844
+    await mPage.getByRole('button', { name: /Gemini AI token usage/i }).click();
+    await expect(mPage.getByRole('dialog', { name: 'Gemini AI Token Usage' })).toBeVisible();
+    await mPage.waitForTimeout(260);
+    expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
+    await mPage.screenshot({ path: 'test-results/gemini-ring-mob-light-v3670.png' });
 
     expect(mobGuards.cspViolations).toEqual([]);
     expect(mobGuards.errors).toEqual([]);

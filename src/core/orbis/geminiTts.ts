@@ -144,6 +144,8 @@ function decodePcm16ToBuffer(
   return buffer;
 }
 
+import { recordGeminiUsage, type GeminiUsageMetaPayload } from './geminiUsage';
+
 interface GeminiTtsResponse {
   candidates?: Array<{
     content?: {
@@ -152,6 +154,7 @@ interface GeminiTtsResponse {
       }>;
     };
   }>;
+  usageMetadata?: GeminiUsageMetaPayload;
   error?: { message?: string };
 }
 
@@ -214,6 +217,13 @@ export async function speakWithGeminiTts(options: {
   if (!inline?.data) {
     throw new Error('Gemini TTS returned no audio data.');
   }
+  recordGeminiUsage({
+    feature: 'gemini_tts',
+    model,
+    usageMetadata: payload.usageMetadata,
+    fallbackInputChars: cleanText.length,
+    fallbackOutputChars: Math.round(inline.data.length / 40),
+  });
 
   const graph = ensureAudioGraph();
   if (!graph) {

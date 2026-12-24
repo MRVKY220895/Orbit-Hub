@@ -263,7 +263,7 @@ export interface ApplyRowResult {
 }
 
 const REAL_RECORD_KEYS = [
-  'transactions', 'accounts', 'tasks', 'habits', 'workoutSessions', 'bodyWeights', 'runs',
+  'transactions', 'accounts', 'tasks', 'habits', 'workoutSessions', 'bodyWeights', 'runs', 'calTrackLogs',
   'events', 'reminders',
   'trips', 'homeStaff', 'subscriptions', 'groceryItems', 'groceryMasterItems',
   'recipes', 'mealPlanEntries', 'watchlist', 'journalEntries', 'goals',

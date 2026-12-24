@@ -1,5 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Bell, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Plus, CheckCircle2, Circle, Trash2, Clock, Repeat, CheckSquare, Palmtree, Dumbbell, PartyPopper, Target, Cake, ImagePlus, Volume2, MessageCircle, X, Sparkles, ShieldCheck, Upload, Download, RefreshCw, Edit3, Check } from 'lucide-react';
+import { loadMicroAppData } from '../../../core/db';
+import type { HabitsDatabase } from '../../habits/types';
 import { buildWhatsAppUrl, playReminderTone, REMINDER_TONES } from '../../../core/reminderNotifier';
 import type { ReminderToneId } from '../../../core/types';
 import type { ReminderCategory, ReminderRepeat } from '../types';
@@ -8,6 +10,30 @@ import { CATEGORY_META, WEEKDAYS, resolveIconType } from './calendar/calendarMet
 
 export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (props) => {
   const ctx = useCalendarReminders(props);
+  const [dietKcalByDate, setDietKcalByDate] = useState<Record<string, { kcal: number; proteinG: number }>>({});
+
+  useEffect(() => {
+    if (!props.profileId) return;
+    let active = true;
+    loadMicroAppData<HabitsDatabase>(props.profileId, 'habits')
+      .then((hdb) => {
+        if (!active || !hdb?.calTrackLogs) return;
+        const map: Record<string, { kcal: number; proteinG: number }> = {};
+        for (const it of hdb.calTrackLogs) {
+          const m = it.qty > 0 ? it.qty : 1;
+          const prev = map[it.date] || { kcal: 0, proteinG: 0 };
+          map[it.date] = {
+            kcal: prev.kcal + Math.round(it.kcal * m),
+            proteinG: prev.proteinG + Math.round(it.proteinG * m),
+          };
+        }
+        setDietKcalByDate(map);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [props.profileId, props.reminders.length]);
   const { bulkMsg, calendarCells, calendarImages, category, editCategory, editDate, editNotes, editRepeat, editTime, editTitle, editingRemId, getIconStyle, handleAddReminder, handleDeleteReminder, handleDownloadFestivalTemplate, handleExportReminders, handleImportFestivalsFile, handleQuickLoadFestivals, handleRemoveDateImage, handleSaveEditedReminder, handleSyncAppsClick, handleToggleDone, handleUploadDateImage, isReminderDoneOn, jumpToDate, month, monthLabel, notes, onMarkTaskDone, onSyncAcrossApps, reminderOccursOn, reminders, repeat, selectedDate, selectedDayReminders, selectedDayTasks, selectedLabel, setCategory, setEditCategory, setEditDate, setEditNotes, setEditRepeat, setEditTime, setEditTitle, setEditingRemId, setNotes, setRepeat, setSelectedDate, setTime, setTitle, setTone, setViewDate, setWaAutoOpen, setWaEnabled, setWaMsg, setWaPhone, startEditReminder, syncingApps, tasksByDate, time, title, todayKey, tone, upcomingReminders, waAutoOpen, waEnabled, waMsg, waPhone, year } = ctx;
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -212,6 +238,14 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
                   {dayTasks.length > 0 && (
                     <span className="p-0.5 rounded-md inline-flex items-center justify-center bg-amber-500/20 text-amber-300">
                       <CheckSquare className="w-3 h-3" />
+                    </span>
+                  )}
+                  {dietKcalByDate[cell.dateKey]?.kcal > 0 && (
+                    <span
+                      title={`${dietKcalByDate[cell.dateKey].kcal} kcal · ${dietKcalByDate[cell.dateKey].proteinG}g protein`}
+                      className="px-1 rounded bg-emerald-500/20 text-emerald-300 font-mono-num text-[8.5px] font-bold"
+                    >
+                      {dietKcalByDate[cell.dateKey].kcal}
                     </span>
                   )}
                 </div>

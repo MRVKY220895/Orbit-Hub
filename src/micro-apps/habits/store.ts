@@ -85,6 +85,9 @@ export async function loadHabitsDB(profileId: string): Promise<HabitsDatabase> {
         ...(existing.bodyStats || {}),
       },
       dailyWellness: existing.dailyWellness || {},
+      calTrackLogs: Array.isArray(existing.calTrackLogs) ? existing.calTrackLogs : [],
+      calTrackWaterCups: existing.calTrackWaterCups || {},
+      calTrackSettings: existing.calTrackSettings,
     };
   }
   const clean = createEmptyHabitsDB();

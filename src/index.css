@@ -261,12 +261,14 @@ html.light .border-white\/5,
 html.light .border-white\/6,
 html.light .border-white\/8,
 html.light .border-white\/10,
+html.light .border-white\/12,
 html.light .border-white\/15 {
   border-color: rgba(15, 23, 42, 0.1) !important;
 }
 
 html.light .divide-white\/5 > :not(:last-child),
-html.light .divide-white\/6 > :not(:last-child) {
+html.light .divide-white\/6 > :not(:last-child),
+html.light .divide-white\/8 > :not(:last-child) {
   border-color: rgba(15, 23, 42, 0.08) !important;
 }
 
@@ -1127,4 +1129,145 @@ html.light .media-cover-ink * {
 }
 .orbit-gym-snap > * {
   scroll-snap-align: start;
+}
+
+/* ============================================================================
+   ORBIT MOTION LANGUAGE v2 (Emil Design Engineering Principles)
+   GPU-composited transform/opacity/stroke transitions, origin-aware popovers,
+   subtle stagger cascades, zero scale(0), strict prefers-reduced-motion.
+   ============================================================================ */
+:root {
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring-soft: cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+@keyframes orbitViewEnter {
+  from {
+    opacity: 0;
+    transform: translateY(7px) scale(0.994);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes orbitRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes orbitPopoverIn {
+  from {
+    opacity: 0;
+    transform: translateY(-5px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes orbitBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes orbitSheetIn {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes orbitCupPop {
+  0% { transform: scale(0.92); }
+  55% { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+
+/* Use `backwards` (never `forwards`/`both`) so finished animations release `transform`
+   and never trap `position: fixed` modals/sheets inside a nested stacking context. */
+.orbit-view-enter {
+  animation: orbitViewEnter 200ms var(--ease-out-strong) backwards;
+}
+
+.orbit-enter-card {
+  animation: orbitRise 220ms var(--ease-out-strong) backwards;
+}
+
+.orbit-stagger-1 { animation: orbitRise 240ms var(--ease-out-strong) 0ms backwards; }
+.orbit-stagger-2 { animation: orbitRise 240ms var(--ease-out-strong) 45ms backwards; }
+.orbit-stagger-3 { animation: orbitRise 240ms var(--ease-out-strong) 90ms backwards; }
+.orbit-stagger-4 { animation: orbitRise 240ms var(--ease-out-strong) 135ms backwards; }
+
+.orbit-popover-in {
+  transform-origin: top right;
+  animation: orbitPopoverIn 170ms var(--ease-out-strong) backwards;
+}
+
+.orbit-backdrop-in {
+  animation: orbitBackdropIn 180ms ease-out backwards;
+}
+
+.orbit-sheet-in {
+  animation: orbitSheetIn 250ms var(--ease-drawer) backwards;
+}
+
+.orbit-cup-pop {
+  animation: orbitCupPop 240ms var(--ease-spring-soft) backwards;
+}
+
+.orbit-arc-smooth {
+  transition: stroke-dashoffset 520ms var(--ease-out-strong), stroke 220ms ease;
+}
+
+.orbit-bar-fill {
+  transition: width 420ms var(--ease-out-strong), background-color 220ms ease;
+}
+
+.orbit-toggle-thumb {
+  transition: transform 200ms var(--ease-spring-soft);
+}
+
+.orbit-card-lift {
+  transition: transform 160ms var(--ease-out-strong), border-color 180ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .orbit-card-lift:hover {
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbit-view-enter,
+  .orbit-enter-card,
+  .orbit-stagger-1,
+  .orbit-stagger-2,
+  .orbit-stagger-3,
+  .orbit-stagger-4,
+  .orbit-popover-in,
+  .orbit-sheet-in,
+  .orbit-cup-pop {
+    animation: orbitBackdropIn 140ms ease !important;
+    transform: none !important;
+  }
+  .orbit-arc-smooth,
+  .orbit-bar-fill,
+  .orbit-toggle-thumb,
+  .orbit-card-lift {
+    transition: none !important;
+  }
 }

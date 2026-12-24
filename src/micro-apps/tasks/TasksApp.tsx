@@ -400,6 +400,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
           />
         ) : tab === 'calendar' ? (
           <CalendarRemindersPanel
+            profileId={profile.id}
             reminders={db.reminders || []}
             calendarImages={db.calendarImages || {}}
             tasks={activeTasks}

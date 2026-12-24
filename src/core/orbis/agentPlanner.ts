@@ -15,6 +15,7 @@ import {
   buildOfflineTrip,
   buildOfflineWorkoutPlan,
 } from './planTemplates';
+import { recordGeminiUsage, type GeminiUsageMetaPayload } from './geminiUsage';
 import type { OrbisAiConfig } from './types';
 
 export type PlanDomain = 'trip' | 'event' | 'workout' | 'budget' | 'checklist' | 'grocery';
@@ -235,9 +236,17 @@ async function generateGeminiTrip(
   if (!res.ok) return null;
   const data = (await res.json().catch(() => ({}))) as {
     candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    usageMetadata?: GeminiUsageMetaPayload;
   };
   const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
   if (!raw) return null;
+  recordGeminiUsage({
+    feature: 'trip_plan',
+    model: aiCfg.geminiModel,
+    usageMetadata: data.usageMetadata,
+    fallbackInputChars: prompt.length,
+    fallbackOutputChars: raw.length,
+  });
 
   try {
     const parsed = JSON.parse(cleanJsonBlock(raw)) as {

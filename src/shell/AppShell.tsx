@@ -29,6 +29,7 @@ import {
   LogOut,
 } from 'lucide-react';
 import { MobileSheet } from './MobileSheet';
+import { GeminiUsageRing } from './GeminiUsageRing';
 import { MICRO_APPS } from '../core/registry';
 import { getPomodoroState, subscribePomodoro, type PomodoroState } from '../core/pomodoroEngine';
 import {
@@ -59,6 +60,7 @@ interface AppShellProps {
   onTogglePrivacyBlur: () => void;
   onOpenCommandPalette: () => void;
   onOpenSettings: () => void;
+  onOpenAiSettings?: () => void;
   onSelectApp: (appId: string) => void;
   onOpenSync: () => void;
   onRefreshSync: () => void;
@@ -79,6 +81,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   onTogglePrivacyBlur,
   onOpenCommandPalette,
   onOpenSettings,
+  onOpenAiSettings,
   onSelectApp,
   onOpenSync,
   onRefreshSync,
@@ -330,6 +333,9 @@ export const AppShell: React.FC<AppShellProps> = ({
               <Moon className="w-3.5 h-3.5 text-cyan-300" />
             )}
           </button>
+
+          {/* Global Gemini AI Token Usage Ring */}
+          <GeminiUsageRing onOpenAiSettings={onOpenAiSettings || onOpenSettings} />
 
           {/* Cloud Sync / Sign In Control */}
           <button

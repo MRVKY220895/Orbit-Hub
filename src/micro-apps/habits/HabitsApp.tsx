@@ -8,6 +8,7 @@ import {
   Footprints,
   LayoutDashboard,
   Search,
+  Utensils,
   X,
 } from 'lucide-react';
 import type { MicroAppProps } from '../../core/types';
@@ -27,10 +28,13 @@ import { HabitsListTab } from './parts/HabitsListTab';
 import { HabitsRunningTab } from './parts/HabitsRunningTab';
 import { PlanArchitectSheet } from './parts/PlanArchitectSheet';
 import { PlateCalculatorModal } from './parts/PlateCalculatorModal';
+import { CalTrackDietTab } from './parts/caltrack/CalTrackDietTab';
+import { useCalTrack } from './parts/caltrack/useCalTrack';
 import { useHabitsApp } from './parts/useHabitsApp';
 
 const TABS = [
   { id: 'gym', label: 'Gym', icon: Dumbbell, color: 'text-emerald-400' },
+  { id: 'diet', label: 'Diet', icon: Utensils, color: 'text-sky-400' },
   { id: 'habits', label: 'Habits', icon: Flame, color: 'text-amber-400' },
   { id: 'running', label: 'Run', icon: Footprints, color: 'text-cyan-400' },
   { id: 'analytics', label: 'Stats', icon: BarChart3, color: 'text-indigo-400' },
@@ -56,6 +60,7 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
     handleSyncFullCatalog,
     latestWeight,
     onNavigate,
+    persistPatch,
     resolveCatalogFor,
     restSeconds,
     selectedDayDateKey,
@@ -69,6 +74,14 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
     weeklySchedule,
     weeklyTrend,
   } = ctx;
+
+  const calTrack = useCalTrack({
+    profileId: props.profile.id,
+    db,
+    persistPatch,
+    showToast,
+    latestWeightKg: latestWeight?.weightKg,
+  });
 
   if (!db) {
     return (
@@ -116,8 +129,8 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
   return (
     <div className="flex flex-col h-full w-full max-w-full relative">
       {/* Slim Segmented Header Bar — Fits cleanly on 390px Mobile */}
-      <div className="sticky top-0 z-20 bg-orbit-bg/92 backdrop-blur-md border-b border-white/6 px-2.5 sm:px-6 py-2 flex items-center justify-between gap-1.5 w-full max-w-full">
-        <div className="grid grid-cols-5 sm:flex items-center gap-0.5 sm:gap-1 flex-1 sm:flex-initial min-w-0">
+      <div className="sticky top-0 z-20 bg-orbit-bg/92 backdrop-blur-md border-b border-white/6 px-2 sm:px-6 py-2 flex items-center justify-between gap-1.5 w-full max-w-full">
+        <div className="grid grid-cols-6 sm:flex items-center gap-0.5 sm:gap-1 flex-1 sm:flex-initial min-w-0">
           {TABS.map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;
@@ -172,11 +185,21 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
 
       {/* Main Content */}
       <div className="flex-1 overflow-y-auto px-3 sm:px-6 py-3.5 sm:py-5 pb-32 sm:pb-16 max-w-7xl w-full mx-auto space-y-4">
-        <HabitsGymTab ctx={ctx} />
-        <HabitsListTab ctx={ctx} />
-        <HabitsRunningTab ctx={ctx} />
-        <HabitsAnalyticsTab ctx={ctx} />
-        <HabitsDashboardTab ctx={ctx} />
+        <div key={tab} className="orbit-view-enter space-y-4">
+          <HabitsGymTab ctx={ctx} />
+          {tab === 'diet' && (
+            <CalTrackDietTab
+              ct={calTrack}
+              goalWeightKg={db.bodyStats?.goalWeightKg}
+              heightCm={db.bodyStats?.heightCm}
+              onOpenCalendar={onNavigate ? () => onNavigate('tasks') : undefined}
+            />
+          )}
+          <HabitsListTab ctx={ctx} />
+          <HabitsRunningTab ctx={ctx} />
+          <HabitsAnalyticsTab ctx={ctx} />
+          <HabitsDashboardTab ctx={ctx} />
+        </div>
       </div>
 
       {/* Floating Rest Timer Dock */}
@@ -324,7 +347,7 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
       {toast && (
         <div
           role="status"
-          className="fixed bottom-[calc(8.5rem+env(safe-area-inset-bottom,0px))] sm:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-emerald-500 text-slate-950 font-semibold text-xs shadow-xl whitespace-nowrap"
+          className="pointer-events-none fixed top-[calc(env(safe-area-inset-top,0px)+4rem)] sm:top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-emerald-500 text-slate-950 font-semibold text-xs shadow-xl whitespace-nowrap"
         >
           {toast}
         </div>

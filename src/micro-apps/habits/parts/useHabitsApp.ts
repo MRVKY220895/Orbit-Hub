@@ -975,7 +975,7 @@ export function useHabitsApp({ profile, onDataMutated, syncVersion, onNavigate }
     handleSyncAllSplitsToCalendar, handleSyncFullCatalog, handleToggleHabitDate,
     heatmapDays, historyByExercise, isDayOverridden, last7Days, lastExerciseMap,
     lastSetsMap, latestWeight, muscleRecovery, newHabitColor, newHabitName,
-    newHabitTarget, onDataMutated, onNavigate, profile, resolveCatalogFor,
+    newHabitTarget, onDataMutated, onNavigate, persistPatch, profile, resolveCatalogFor,
     restSeconds, runDate, runDist, runDur, runEffort, runNotes, runRoute, runStats,
     selectedDayDateKey, selectedDow, selectedPlan, setActiveWorkout,
     setEditWeightDate, setEditWeightVal, setEditingWeightId, setNewHabitColor,

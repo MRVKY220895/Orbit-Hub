@@ -6,6 +6,7 @@ import type { CalendarReminder, ReminderCategory, ReminderRepeat, TaskItem } fro
 import { getIconStyle, isReminderDoneOn, reminderOccursOn, resizeImageToDataUrl, toDateKey } from './calendarMeta';
 
 export interface CalendarRemindersPanelProps {
+  profileId?: string;
   reminders: CalendarReminder[];
   calendarImages: Record<string, string>;
   tasks: TaskItem[];

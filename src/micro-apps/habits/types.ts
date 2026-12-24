@@ -130,6 +130,61 @@ export interface DailyWellnessLog {
   caloriesKcal?: number;
 }
 
+export type MealSlotDiet = 'Breakfast' | 'Lunch' | 'Dinner' | 'Snack';
+export type DietGoalModeId = 'cut' | 'abs' | 'maintain' | 'bulk' | 'gain';
+
+export interface CalTrackFoodItem {
+  id: string;
+  date: string; // YYYY-MM-DD
+  meal: MealSlotDiet;
+  name: string;
+  qty: number;
+  kcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  fiberG: number;
+  sugarG?: number;
+  sodiumMg?: number;
+  time?: string;
+  /** Optional compressed WebP/JPEG thumbnail data URL */
+  photoDataUrl?: string;
+  source?: 'manual' | 'saved' | 'gemini_photo' | 'gemini_text' | 'meal_planner';
+  createdAt: string;
+}
+
+export interface CalTrackSavedFood {
+  id: string;
+  name: string;
+  meal: MealSlotDiet;
+  kcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  fiberG: number;
+  sugarG?: number;
+  sodiumMg?: number;
+}
+
+export interface CalTrackIntervalReminder {
+  id: string;
+  title: string;
+  mode: 'interval' | 'fixed';
+  everyMin: number;
+  time?: string; // HH:mm for fixed reminders
+  tone: 'chime' | 'bell' | 'pulse' | 'harp';
+  enabled: boolean;
+  lastTriggeredAt?: string;
+}
+
+export interface CalTrackSettings {
+  goalModeId: DietGoalModeId;
+  waterTargetCups: number; // each cup = 250 ml (default 8 = 2.0L, 12 = 3.0L, etc.)
+  customFoods?: CalTrackSavedFood[];
+  reminders?: CalTrackIntervalReminder[];
+  syncWaterToHabits?: boolean;
+}
+
 export interface BodyStatsGoals {
   heightCm?: number;
   goalWeightKg?: number;
@@ -182,5 +237,11 @@ export interface HabitsDatabase {
   bodyStats?: BodyStatsGoals;
   /** Optional daily check-ins (YYYY-MM-DD -> steps, protein, water, calories) */
   dailyWellness?: Record<string, DailyWellnessLog>;
+  /** CalTrack Diet logs (food items, macros, micros, photos) */
+  calTrackLogs?: CalTrackFoodItem[];
+  /** CalTrack hydration cups per date (YYYY-MM-DD -> count of 250ml cups) */
+  calTrackWaterCups?: Record<string, number>;
+  /** CalTrack goal mode, custom saved foods & interval reminders */
+  calTrackSettings?: CalTrackSettings;
   updatedAt: string;
 }

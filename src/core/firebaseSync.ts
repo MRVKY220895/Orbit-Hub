@@ -76,6 +76,7 @@ export function countModulePayloadRecords(payload: unknown): number {
   if (Array.isArray(p.workoutSessions)) score += p.workoutSessions.length * 2;
   if (Array.isArray(p.bodyWeights)) score += p.bodyWeights.length;
   if (Array.isArray(p.runs)) score += p.runs.length;
+  if (Array.isArray(p.calTrackLogs)) score += p.calTrackLogs.length;
   if (p.dailyWellness && typeof p.dailyWellness === 'object') {
     score += Object.keys(p.dailyWellness as Record<string, unknown>).length;
   }

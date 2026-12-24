@@ -1,4 +1,5 @@
 import { loadOrbisAiConfig } from '../../core/orbis/geminiEngine';
+import { recordGeminiUsage, type GeminiUsageMetaPayload } from '../../core/orbis/geminiUsage';
 import {
   generateLocalNeuralCompletion,
   isNeuralReady,
@@ -213,6 +214,7 @@ export async function generateGeminiFitnessPlan(
 
   const data = (await res.json().catch(() => ({}))) as {
     candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
+    usageMetadata?: GeminiUsageMetaPayload;
     error?: { message?: string };
   };
   if (!res.ok) {
@@ -224,6 +226,13 @@ export async function generateGeminiFitnessPlan(
       .map((p) => p.text || '')
       .join('')
       .trim() || '';
+  recordGeminiUsage({
+    feature: 'fitness_plan',
+    model: cfg.geminiModel,
+    usageMetadata: data.usageMetadata,
+    fallbackInputChars: systemPrompt.length + userPrompt.length,
+    fallbackOutputChars: text.length,
+  });
 
   return mergeAndValidateAiPlan(text, input, `Gemini (${cfg.geminiModel})`);
 }

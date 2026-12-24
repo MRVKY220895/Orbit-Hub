@@ -623,6 +623,10 @@ export default function App() {
           setSettingsSection('general');
           setSettingsModalOpen(true);
         }}
+        onOpenAiSettings={() => {
+          setSettingsSection('orbis');
+          setSettingsModalOpen(true);
+        }}
         onSelectApp={setActiveAppId}
         onOpenSync={() => setSyncModalOpen(true)}
         onRefreshSync={() => void handleManualRefreshSync()}
@@ -654,27 +658,29 @@ export default function App() {
           />
         ) : (
           <ErrorBoundary appName={activeApp?.name}>
-            <Suspense
-              fallback={
-                <div className="flex-1 flex items-center justify-center text-xs text-slate-400">
-                  Loading {activeApp?.name || 'module'}...
-                </div>
-              }
-            >
-              <ActiveComponent
-                key={activeProfile.id}
-                profile={activeProfile}
-                onDataMutated={handleDataMutated}
-                syncVersion={syncVersion}
-                theme={theme}
-                fontStyle={fontStyle}
-                textSize={textSize}
-                onToggleTheme={handleToggleTheme}
-                onChangeFontStyle={handleChangeFontStyle}
-                onChangeTextSize={handleChangeTextSize}
-                onNavigate={setActiveAppId}
-              />
-            </Suspense>
+            <div key={activeAppId} className="flex-1 flex flex-col min-h-0 overflow-hidden orbit-view-enter">
+              <Suspense
+                fallback={
+                  <div className="flex-1 flex items-center justify-center text-xs text-slate-400">
+                    Loading {activeApp?.name || 'module'}...
+                  </div>
+                }
+              >
+                <ActiveComponent
+                  key={activeProfile.id}
+                  profile={activeProfile}
+                  onDataMutated={handleDataMutated}
+                  syncVersion={syncVersion}
+                  theme={theme}
+                  fontStyle={fontStyle}
+                  textSize={textSize}
+                  onToggleTheme={handleToggleTheme}
+                  onChangeFontStyle={handleChangeFontStyle}
+                  onChangeTextSize={handleChangeTextSize}
+                  onNavigate={setActiveAppId}
+                />
+              </Suspense>
+            </div>
           </ErrorBoundary>
         )}
       </AppShell>

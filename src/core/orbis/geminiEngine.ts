@@ -1,5 +1,6 @@
 import type { OrbisAiConfig } from './types';
 import { DEFAULT_GEMINI_TTS_MODEL, DEFAULT_GEMINI_VOICE } from './geminiTts';
+import { recordGeminiUsage, type GeminiUsageMetaPayload } from './geminiUsage';
 
 export const AI_CONFIG_KEY = 'orbisAiConfig_v1';
 
@@ -95,6 +96,7 @@ interface GeminiResponsePayload {
       parts?: Array<{ text?: string; thought?: boolean }>;
     };
   }>;
+  usageMetadata?: GeminiUsageMetaPayload;
   error?: { message?: string };
 }
 
@@ -175,6 +177,13 @@ export async function askGeminiOrbis(
   if (!text) {
     throw new Error('Gemini returned an empty response. Try asking again.');
   }
+  recordGeminiUsage({
+    feature: 'orbis_chat',
+    model: config.geminiModel,
+    usageMetadata: data.usageMetadata,
+    fallbackInputChars: systemText.length + userText.length,
+    fallbackOutputChars: text.length,
+  });
   return text;
 }
 

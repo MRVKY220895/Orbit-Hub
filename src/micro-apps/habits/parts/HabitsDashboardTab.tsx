@@ -46,8 +46,15 @@ export const HabitsDashboardTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
+            onClick={() => setTab('diet')}
+            className="orbit-tap inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-500/15 border border-sky-500/35 text-xs font-semibold text-sky-300 cursor-pointer"
+          >
+            Diet
+          </button>
+          <button
+            type="button"
             onClick={() => setTab('analytics')}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs font-semibold text-cyan-300 cursor-pointer"
+            className="orbit-tap inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs font-semibold text-cyan-300 cursor-pointer"
           >
             <BarChart3 className="w-3.5 h-3.5" /> Analytics
           </button>
