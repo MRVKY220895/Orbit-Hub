@@ -1,28 +1,20 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
-  Camera,
   Loader2,
-  Plus,
   Sparkles,
-  Trash2,
   Volume2,
   X,
 } from 'lucide-react';
-import { compressImageFileToDataUrl } from '../../../../core/imageCompress';
-import { loadOrbisAiConfig } from '../../../../core/orbis/geminiEngine';
 import { playReminderTone } from '../../../../core/reminderNotifier';
 import {
   CALTRACK_GOAL_MODES,
-  DEFAULT_SAVED_FOODS,
   MEAL_SLOTS,
+  type ReusableFoodEntry,
 } from '../../caltrackEngine';
-import {
-  analyzeMealPhotoWithGemini,
-  analyzeMealTextWithGeminiOrOffline,
-  askGeminiNutritionCoach,
-  type AnalyzedMealDraft,
-} from '../../caltrackAi';
+import { askGeminiNutritionCoach } from '../../caltrackAi';
 import type { CalTrackIntervalReminder, MealSlotDiet } from '../../types';
+import { CalTrackMealComposer, type ComposedMealPayload } from './CalTrackMealComposer';
+import { CalTrackReusePicker } from './CalTrackReusePicker';
 import type { CalTrackController } from './useCalTrack';
 
 export const CalTrackSheets: React.FC<{ ct: CalTrackController }> = ({ ct }) => {
@@ -33,11 +25,12 @@ export const CalTrackSheets: React.FC<{ ct: CalTrackController }> = ({ ct }) => 
     goalSpec,
     logFoodItem,
     plannerRecipes,
-    savedFoods,
+    reusableLibrary,
     setCalSheet,
     setGoalMode,
     settings,
     updateBmiProfile,
+    updateFoodItem,
     updateReminders,
     updateSettings,
   } = ct;
@@ -50,6 +43,8 @@ export const CalTrackSheets: React.FC<{ ct: CalTrackController }> = ({ ct }) => 
         return 'AI Meal Scan & Smart Log';
       case 'add_food':
         return `Log Food (${calSheet.defaultSlot || 'Meal'})`;
+      case 'edit_food':
+        return 'Edit & AI Calibrate Meal';
       case 'goals':
         return 'Physique Goal Mode';
       case 'micros':
@@ -63,6 +58,11 @@ export const CalTrackSheets: React.FC<{ ct: CalTrackController }> = ({ ct }) => 
     }
   })();
 
+  const handleLog = async (payload: ComposedMealPayload, saveFav: boolean) => {
+    await logFoodItem(payload, saveFav);
+    setCalSheet(null);
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4 orbit-backdrop-in"
@@ -72,7 +72,7 @@ export const CalTrackSheets: React.FC<{ ct: CalTrackController }> = ({ ct }) => 
         role="dialog"
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-lg max-h-[86vh] rounded-t-3xl sm:rounded-2xl bg-orbit-card border-t sm:border border-white/12 shadow-2xl flex flex-col overflow-hidden orbit-sheet-in"
+        className="w-full sm:max-w-lg max-h-[88vh] rounded-t-3xl sm:rounded-2xl bg-orbit-card border-t sm:border border-white/10 shadow-2xl flex flex-col overflow-hidden orbit-sheet-in"
       >
         <div className="px-5 py-3.5 border-b border-white/8 flex items-center justify-between gap-2 shrink-0">
           <h3 className="text-sm font-bold text-white truncate">{title}</h3>
@@ -88,34 +88,30 @@ export const CalTrackSheets: React.FC<{ ct: CalTrackController }> = ({ ct }) => 
 
         <div className="p-4 sm:p-5 overflow-y-auto flex-1 text-xs space-y-4">
           {calSheet.kind === 'scan' && (
-            <ScanMealBody
-              onLogged={async (draft, photoDataUrl, mult) => {
-                await logFoodItem({
-                  meal: draft.meal,
-                  name: draft.title,
-                  qty: mult,
-                  kcal: draft.kcal,
-                  proteinG: draft.proteinG,
-                  carbsG: draft.carbsG,
-                  fatG: draft.fatG,
-                  fiberG: draft.fiberG,
-                  sugarG: draft.sugarG,
-                  sodiumMg: draft.sodiumMg,
-                  photoDataUrl,
-                  source: draft.source,
-                });
-                setCalSheet(null);
-              }}
+            <CalTrackMealComposer
+              defaultSlot={calSheet.defaultSlot || 'Lunch'}
+              showAiBanner
+              onSubmit={handleLog}
             />
           )}
 
           {calSheet.kind === 'add_food' && (
-            <AddFoodBody
+            <AddFoodTabbedBody
               defaultSlot={calSheet.defaultSlot || 'Lunch'}
-              savedFoods={savedFoods}
+              initialTab={calSheet.initialTab || (calSheet.prefillItem ? 'manual' : 'ai')}
+              initialPrefill={calSheet.prefillItem}
+              library={reusableLibrary}
               plannerRecipes={plannerRecipes}
-              onAdd={async (item, fav) => {
-                await logFoodItem(item, fav);
+              onSubmit={handleLog}
+            />
+          )}
+
+          {calSheet.kind === 'edit_food' && (
+            <CalTrackMealComposer
+              defaultSlot={calSheet.item.meal}
+              editingItem={calSheet.item}
+              onSubmit={async (payload, saveFav) => {
+                await updateFoodItem(calSheet.item.id, payload, saveFav);
                 setCalSheet(null);
               }}
             />
@@ -179,7 +175,7 @@ export const CalTrackSheets: React.FC<{ ct: CalTrackController }> = ({ ct }) => 
                 );
               })}
               <p className="py-3 text-[11px] text-slate-400">
-                Tip: Gemini Photo Scan &amp; Smart Text Log estimate fiber, sugar, and sodium automatically for every meal.
+                Tip: Gemini Photo Scan &amp; AI Re-check estimate fiber, sugar, and sodium automatically for every meal.
               </p>
             </div>
           )}
@@ -187,7 +183,7 @@ export const CalTrackSheets: React.FC<{ ct: CalTrackController }> = ({ ct }) => 
           {calSheet.kind === 'bmi' && (
             <BmiBody
               activeWeight={activeWeight}
-              heightCm={goalSpec.bmr ? Math.round(((goalSpec.bmr - 5 + 140 - 10 * activeWeight) / 6.25)) : 174}
+              heightCm={goalSpec.bmr ? Math.round((goalSpec.bmr - 5 + 140 - 10 * activeWeight) / 6.25) : 174}
               goalSpec={goalSpec}
               onSave={(patch) => void updateBmiProfile(patch)}
             />
@@ -204,423 +200,89 @@ export const CalTrackSheets: React.FC<{ ct: CalTrackController }> = ({ ct }) => 
             />
           )}
 
-          {calSheet.kind === 'summary' && (
-            <SummaryBody ct={ct} />
-          )}
+          {calSheet.kind === 'summary' && <SummaryBody ct={ct} />}
         </div>
       </div>
     </div>
   );
 };
 
-const ScanMealBody: React.FC<{
-  onLogged: (draft: AnalyzedMealDraft, photoDataUrl: string | undefined, mult: number) => Promise<void>;
-}> = ({ onLogged }) => {
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const [photoUrl, setPhotoUrl] = useState<string>('');
-  const [textInput, setTextInput] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  const [mult, setMult] = useState(1);
-  const [draft, setDraft] = useState<AnalyzedMealDraft | null>(null);
-  const hasGemini = Boolean(loadOrbisAiConfig().geminiApiKey.trim());
-
-  const handlePhoto = async (file?: File) => {
-    if (!file) return;
-    setErr('');
-    const compressed = await compressImageFileToDataUrl(file, {
-      maxDim: 840,
-      quality: 0.78,
-      preferWebP: true,
-    });
-    setPhotoUrl(compressed.dataUrl);
-    if (hasGemini) {
-      setBusy(true);
-      try {
-        const res = await analyzeMealPhotoWithGemini(compressed.dataUrl, textInput);
-        setDraft(res);
-      } catch (e) {
-        setErr(e instanceof Error ? e.message : 'Photo scan failed.');
-      } finally {
-        setBusy(false);
-      }
-    }
-  };
-
-  const handleAnalyzeText = async () => {
-    if (!textInput.trim()) return;
-    setErr('');
-    setBusy(true);
-    try {
-      const res = await analyzeMealTextWithGeminiOrOffline(textInput);
-      setDraft(res);
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Meal analysis failed.');
-    } finally {
-      setBusy(false);
-    }
-  };
+const AddFoodTabbedBody: React.FC<{
+  defaultSlot: MealSlotDiet;
+  initialTab: 'ai' | 'reuse' | 'manual';
+  initialPrefill?: ReusableFoodEntry;
+  library: ReusableFoodEntry[];
+  plannerRecipes: Array<{ id: string; name: string; meal: MealSlotDiet; estKcal: number; estProtein: number }>;
+  onSubmit: (payload: ComposedMealPayload, saveFav: boolean) => Promise<void>;
+}> = ({ defaultSlot, initialTab, initialPrefill, library, plannerRecipes, onSubmit }) => {
+  const [subTab, setSubTab] = useState<'ai' | 'reuse' | 'manual'>(initialTab);
+  const [prefill, setPrefill] = useState<ReusableFoodEntry | undefined>(initialPrefill);
 
   return (
     <div className="space-y-3.5">
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        className="hidden"
-        onChange={(e) => void handlePhoto(e.target.files?.[0])}
-      />
+      <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-orbit-bg border border-white/10">
+        {(
+          [
+            ['ai', 'AI & Smart'],
+            ['reuse', 'Reuse History'],
+            ['manual', 'Manual'],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setSubTab(id)}
+            className={`orbit-tap py-1.5 rounded-xl text-[11px] font-bold transition cursor-pointer ${
+              subTab === id
+                ? 'bg-emerald-500/18 text-emerald-300 border border-emerald-500/40'
+                : 'text-slate-400 hover:text-white border border-transparent'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
 
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          disabled={busy}
-          className="orbit-tap inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer shrink-0 disabled:opacity-50"
-        >
-          <Camera className="w-4 h-4" />
-          <span>Snap Photo</span>
-        </button>
-        <input
-          type="text"
-          value={textInput}
-          onChange={(e) => setTextInput(e.target.value)}
-          placeholder="Or type: 3 idli, sambar, 2 boiled eggs..."
-          aria-label="Describe your meal"
-          className="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white placeholder:text-slate-500"
+      {subTab === 'reuse' ? (
+        <CalTrackReusePicker
+          library={library}
+          plannerRecipes={plannerRecipes}
+          defaultSlot={defaultSlot}
+          onPickToScale={(entry) => {
+            setPrefill(entry);
+            setSubTab('manual');
+          }}
+          onQuickLog={(entry) => {
+            void onSubmit(
+              {
+                meal: defaultSlot || entry.meal,
+                name: entry.name,
+                qty: entry.lastQty || 1,
+                unitLabel: entry.unitLabel,
+                ingredientsText: entry.ingredientsText,
+                kcal: entry.kcal,
+                proteinG: entry.proteinG,
+                carbsG: entry.carbsG,
+                fatG: entry.fatG,
+                fiberG: entry.fiberG,
+                sugarG: entry.sugarG || 0,
+                sodiumMg: entry.sodiumMg || 0,
+                photoDataUrl: entry.photoDataUrl,
+                source: entry.origin === 'preset' ? 'saved' : 'saved',
+              },
+              false
+            );
+          }}
         />
-        <button
-          type="button"
-          disabled={busy || !textInput.trim()}
-          onClick={() => void handleAnalyzeText()}
-          className="orbit-tap inline-flex items-center justify-center p-2.5 rounded-xl bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 cursor-pointer shrink-0 disabled:opacity-45"
-          title={hasGemini ? 'Analyze with Gemini AI' : 'Estimate Offline'}
-          aria-label="Analyze meal"
-        >
-          {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-        </button>
-      </div>
-
-      {/* Quick Presets */}
-      <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-        {DEFAULT_SAVED_FOODS.slice(0, 5).map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            onClick={() =>
-              setDraft({
-                title: f.name,
-                meal: f.meal,
-                kcal: f.kcal,
-                proteinG: f.proteinG,
-                carbsG: f.carbsG,
-                fatG: f.fatG,
-                fiberG: f.fiberG,
-                sugarG: f.sugarG || 2,
-                sodiumMg: f.sodiumMg || 200,
-                source: 'manual',
-              })
-            }
-            className="orbit-tap shrink-0 px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/8 text-[11px] font-medium text-slate-300 hover:border-emerald-500/40 cursor-pointer"
-          >
-            {f.name.split(' ').slice(0, 2).join(' ')}
-          </button>
-        ))}
-      </div>
-
-      {!hasGemini && (
-        <p className="text-[10.5px] text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2">
-          Offline estimator active. Connect a Gemini API key in <strong>App Settings → ORBIS AI</strong> for Photo Vision &amp; precise macros.
-        </p>
+      ) : (
+        <CalTrackMealComposer
+          key={subTab === 'ai' ? 'ai_new' : prefill?.id || 'manual_new'}
+          defaultSlot={defaultSlot}
+          showAiBanner={subTab === 'ai'}
+          prefill={subTab === 'manual' ? prefill : undefined}
+          onSubmit={onSubmit}
+        />
       )}
-
-      {photoUrl && (
-        <div className="relative rounded-2xl overflow-hidden border border-white/10 h-36 bg-orbit-bg">
-          <img src={photoUrl} alt="Meal preview" className="w-full h-full object-cover" />
-          <button
-            type="button"
-            onClick={() => setPhotoUrl('')}
-            aria-label="Remove meal photo"
-            className="absolute top-2 right-2 p-1 rounded-full bg-black/70 text-white hover:bg-rose-500 cursor-pointer"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
-
-      {err && (
-        <div className="rounded-xl bg-rose-500/12 border border-rose-500/35 px-3 py-2 text-[11px] text-rose-300">
-          {err}
-        </div>
-      )}
-
-      {draft && (
-        <div className="rounded-2xl bg-orbit-bg border border-emerald-500/30 p-3.5 space-y-3 orbit-enter-card">
-          <div className="flex items-baseline justify-between gap-2">
-            <input
-              type="text"
-              value={draft.title}
-              onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-              className="flex-1 min-w-0 bg-transparent font-bold text-sm text-white focus:outline-none"
-            />
-            <span className="font-mono-num font-extrabold text-base text-emerald-400 shrink-0">
-              {Math.round(draft.kcal * mult)} kcal
-            </span>
-          </div>
-
-          <div className="grid grid-cols-4 divide-x divide-white/10 text-center font-mono-num text-xs">
-            <div><div className="text-[10px] text-slate-400">Protein</div><div className="font-bold text-emerald-300">{Math.round(draft.proteinG * mult)}g</div></div>
-            <div><div className="text-[10px] text-slate-400">Carbs</div><div className="font-bold text-sky-300">{Math.round(draft.carbsG * mult)}g</div></div>
-            <div><div className="text-[10px] text-slate-400">Fat</div><div className="font-bold text-amber-300">{Math.round(draft.fatG * mult)}g</div></div>
-            <div><div className="text-[10px] text-slate-400">Fiber</div><div className="font-bold text-indigo-300">{Math.round(draft.fiberG * mult)}g</div></div>
-          </div>
-
-          {draft.note && <p className="text-[10.5px] text-slate-400">{draft.note}</p>}
-
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/8">
-            <select
-              value={draft.meal}
-              onChange={(e) => setDraft({ ...draft, meal: e.target.value as MealSlotDiet })}
-              className="px-2.5 py-1.5 rounded-xl bg-orbit-card border border-white/10 text-xs font-semibold text-white"
-            >
-              {MEAL_SLOTS.map((s) => (
-                <option key={s} value={s} className="bg-orbit-card">{s}</option>
-              ))}
-            </select>
-
-            <div className="flex items-center gap-1 p-0.5 rounded-xl bg-orbit-card border border-white/8">
-              {[0.5, 1, 1.5, 2].map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  onClick={() => setMult(v)}
-                  className={`orbit-tap px-2.5 py-1 rounded-lg font-mono-num text-[11px] font-bold cursor-pointer ${
-                    mult === v ? 'bg-emerald-500 text-slate-950' : 'text-slate-400'
-                  }`}
-                >
-                  {v}×
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => void onLogged(draft, photoUrl || undefined, mult)}
-            className="orbit-tap w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer"
-          >
-            Add to Daily Log
-          </button>
-        </div>
-      )}
-    </div>
-  );
-};
-
-const AddFoodBody: React.FC<{
-  defaultSlot: MealSlotDiet;
-  savedFoods: Array<{ id: string; name: string; meal: MealSlotDiet; kcal: number; proteinG: number; carbsG: number; fatG: number; fiberG: number; sugarG?: number; sodiumMg?: number }>;
-  plannerRecipes: Array<{ id: string; name: string; meal: MealSlotDiet; estKcal: number; estProtein: number }>;
-  onAdd: (
-    item: { meal: MealSlotDiet; name: string; qty: number; kcal: number; proteinG: number; carbsG: number; fatG: number; fiberG: number; sugarG?: number; sodiumMg?: number; source: 'manual' | 'saved' | 'meal_planner' },
-    saveFav: boolean
-  ) => Promise<void>;
-}> = ({ defaultSlot, savedFoods, plannerRecipes, onAdd }) => {
-  const [name, setName] = useState('');
-  const [meal, setMeal] = useState<MealSlotDiet>(defaultSlot);
-  const [kcal, setKcal] = useState('');
-  const [p, setP] = useState('');
-  const [c, setC] = useState('');
-  const [f, setF] = useState('');
-  const [fib, setFib] = useState('');
-  const [saveFav, setSaveFav] = useState(false);
-
-  return (
-    <div className="space-y-4">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          const k = parseInt(kcal, 10) || 0;
-          if (!name.trim() || k <= 0) return;
-          void onAdd(
-            {
-              meal,
-              name: name.trim(),
-              qty: 1,
-              kcal: k,
-              proteinG: parseInt(p, 10) || 0,
-              carbsG: parseInt(c, 10) || 0,
-              fatG: parseInt(f, 10) || 0,
-              fiberG: parseInt(fib, 10) || 0,
-              sugarG: 2,
-              sodiumMg: 200,
-              source: 'manual',
-            },
-            saveFav
-          );
-        }}
-        className="rounded-2xl bg-orbit-bg border border-white/8 p-3.5 space-y-2.5"
-      >
-        <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
-          Custom Food Entry
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <input
-            type="text"
-            required
-            placeholder="Food name (e.g., Paneer Bowl)"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            aria-label="Custom food name"
-            className="col-span-2 px-3 py-2 rounded-xl bg-orbit-card border border-white/10 text-xs text-white"
-          />
-          <select
-            value={meal}
-            onChange={(e) => setMeal(e.target.value as MealSlotDiet)}
-            className="px-2.5 py-2 rounded-xl bg-orbit-card border border-white/10 text-xs font-semibold text-white"
-          >
-            {MEAL_SLOTS.map((s) => (
-              <option key={s} value={s} className="bg-orbit-card">{s}</option>
-            ))}
-          </select>
-          <input
-            type="number"
-            required
-            min="1"
-            placeholder="Calories (kcal)"
-            value={kcal}
-            onChange={(e) => setKcal(e.target.value)}
-            aria-label="Custom food calories"
-            className="px-3 py-2 rounded-xl bg-orbit-card border border-white/10 text-xs font-mono-num text-white"
-          />
-          <input
-            type="number"
-            placeholder="Protein (g)"
-            value={p}
-            onChange={(e) => setP(e.target.value)}
-            aria-label="Custom food protein"
-            className="px-3 py-2 rounded-xl bg-orbit-card border border-white/10 text-xs font-mono-num text-white"
-          />
-          <input
-            type="number"
-            placeholder="Carbs (g)"
-            value={c}
-            onChange={(e) => setC(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-orbit-card border border-white/10 text-xs font-mono-num text-white"
-          />
-          <input
-            type="number"
-            placeholder="Fat (g)"
-            value={f}
-            onChange={(e) => setF(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-orbit-card border border-white/10 text-xs font-mono-num text-white"
-          />
-          <input
-            type="number"
-            placeholder="Fiber (g)"
-            value={fib}
-            onChange={(e) => setFib(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-orbit-card border border-white/10 text-xs font-mono-num text-white"
-          />
-        </div>
-        <label className="flex items-center gap-2 text-[11px] text-slate-400 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={saveFav}
-            onChange={(e) => setSaveFav(e.target.checked)}
-            className="accent-emerald-500"
-          />
-          Save to Quick Re-Log favorites
-        </label>
-        <button
-          type="submit"
-          className="orbit-tap w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer"
-        >
-          Save Food
-        </button>
-      </form>
-
-      {plannerRecipes.length > 0 && (
-        <div className="space-y-1.5">
-          <div className="text-[10.5px] font-bold uppercase tracking-wider text-indigo-300 px-1">
-            From Life Desk · Meal Planner
-          </div>
-          <div className="divide-y divide-white/8 rounded-2xl bg-orbit-bg border border-indigo-500/25 px-3">
-            {plannerRecipes.slice(0, 6).map((r) => (
-              <div key={r.id} className="py-2.5 flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="font-semibold text-white truncate">{r.name}</div>
-                  <div className="text-[10.5px] font-mono-num text-slate-400">
-                    ~{r.estKcal} kcal · ~{r.estProtein}g P · {r.meal}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    void onAdd(
-                      {
-                        meal,
-                        name: r.name,
-                        qty: 1,
-                        kcal: r.estKcal,
-                        proteinG: r.estProtein,
-                        carbsG: Math.round((r.estKcal * 0.45) / 4),
-                        fatG: Math.round((r.estKcal * 0.28) / 9),
-                        fiberG: 5,
-                        source: 'meal_planner',
-                      },
-                      false
-                    )
-                  }
-                  aria-label={`Add ${r.name}`}
-                  className="orbit-tap w-8 h-8 rounded-full bg-indigo-500/18 text-indigo-300 flex items-center justify-center shrink-0 cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div className="divide-y divide-white/8 rounded-2xl bg-orbit-bg border border-white/8 px-3">
-        {savedFoods.map((sf) => (
-          <div key={sf.id} className="py-2.5 flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <div className="font-semibold text-white truncate">{sf.name}</div>
-              <div className="text-[10.5px] font-mono-num text-slate-400">
-                {sf.kcal} kcal · {sf.proteinG}P · {sf.fiberG}g Fib
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() =>
-                void onAdd(
-                  {
-                    meal,
-                    name: sf.name,
-                    qty: 1,
-                    kcal: sf.kcal,
-                    proteinG: sf.proteinG,
-                    carbsG: sf.carbsG,
-                    fatG: sf.fatG,
-                    fiberG: sf.fiberG,
-                    sugarG: sf.sugarG,
-                    sodiumMg: sf.sodiumMg,
-                    source: 'saved',
-                  },
-                  false
-                )
-              }
-              aria-label={`Quick add ${sf.name}`}
-              className="orbit-tap w-8 h-8 rounded-full bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-            </button>
-          </div>
-        ))}
-      </div>
     </div>
   );
 };

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildReusableFoodLibrary,
+  calibrateMealOffline,
   computeActivityBurnForDate,
+  computeAtwaterKcal,
   computeCalTrackDayTotals,
   computeCalTrackGoalSpec,
   estimateMealOffline,
@@ -112,5 +115,60 @@ describe('CalTrack Diet Engine', () => {
     expect(inferMealSlotByHour(13)).toBe('Lunch');
     expect(inferMealSlotByHour(17)).toBe('Snack');
     expect(inferMealSlotByHour(20)).toBe('Dinner');
+  });
+
+  it('builds deduplicated reusable history and preserves photo, ingredients & frequency', () => {
+    const historyLogs: CalTrackFoodItem[] = [
+      {
+        id: 'h1',
+        date: '2026-12-22',
+        meal: 'Breakfast',
+        name: 'Idli with Sambar',
+        qty: 1,
+        unitLabel: 'plate',
+        ingredientsText: '3 idli, 1 bowl sambar',
+        kcal: 300,
+        proteinG: 11,
+        carbsG: 54,
+        fatG: 4,
+        fiberG: 7,
+        photoDataUrl: 'data:image/webp;base64,OLD',
+        createdAt: '2026-12-22T08:00:00Z',
+      },
+      {
+        id: 'h2',
+        date: '2026-12-24',
+        meal: 'Breakfast',
+        name: '  idli with sambar ',
+        qty: 2,
+        kcal: 350,
+        proteinG: 12,
+        carbsG: 56,
+        fatG: 7,
+        fiberG: 8,
+        createdAt: '2026-12-24T08:30:00Z',
+      },
+    ];
+    const lib = buildReusableFoodLibrary(historyLogs, [], []);
+    expect(lib).toHaveLength(1);
+    expect(lib[0].origin).toBe('history');
+    expect(lib[0].timesLogged).toBe(2);
+    expect(lib[0].kcal).toBe(350); // newest calibration wins
+    expect(lib[0].lastQty).toBe(2);
+    expect(lib[0].ingredientsText).toBe('3 idli, 1 bowl sambar'); // preserved from older log
+    expect(lib[0].photoDataUrl).toBe('data:image/webp;base64,OLD');
+  });
+
+  it('calibrates macros offline using recipe name & ingredients with delta note and Atwater kcal', () => {
+    const cal = calibrateMealOffline({
+      title: 'Idli with Sambar',
+      ingredientsText: '3 idli, 1 sambar, 1 tbsp coconut chutney, 1 tsp oil',
+      current: { kcal: 280, proteinG: 10, carbsG: 50, fatG: 3, fiberG: 6 },
+    });
+    expect(cal.kcal).toBeGreaterThan(340);
+    expect(cal.fatG).toBeGreaterThan(8);
+    expect(cal.note).toMatch(/\+\d+ kcal/);
+    expect(cal.breakdown.length).toBeGreaterThanOrEqual(3);
+    expect(computeAtwaterKcal(30, 40, 10)).toBe(370);
   });
 });

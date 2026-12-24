@@ -4,10 +4,13 @@ import { loadTasksDB } from '../../../tasks/store';
 import type { RecipeItem } from '../../../tasks/types';
 import {
   DEFAULT_SAVED_FOODS,
+  buildReusableFoodLibrary,
   computeCalTrackDayTotals,
   computeCalTrackGoalSpec,
   estimateMealOffline,
   getEffectiveCalTrackSettings,
+  normalizeFoodKey,
+  type ReusableFoodEntry,
 } from '../../caltrackEngine';
 import { dateKeyOffset } from '../../fitnessAnalytics';
 import { toDateKey } from '../../store';
@@ -23,8 +26,9 @@ import type {
 
 export type CalTrackSheetState =
   | null
-  | { kind: 'scan' }
-  | { kind: 'add_food'; defaultSlot?: MealSlotDiet }
+  | { kind: 'scan'; defaultSlot?: MealSlotDiet }
+  | { kind: 'add_food'; defaultSlot?: MealSlotDiet; initialTab?: 'ai' | 'reuse' | 'manual'; prefillItem?: ReusableFoodEntry }
+  | { kind: 'edit_food'; item: CalTrackFoodItem }
   | { kind: 'goals' }
   | { kind: 'micros' }
   | { kind: 'bmi' }
@@ -112,6 +116,11 @@ export function useCalTrack({
   const savedFoods = useMemo(
     () => [...(settings.customFoods || []), ...DEFAULT_SAVED_FOODS],
     [settings.customFoods]
+  );
+
+  const reusableLibrary = useMemo(
+    () => buildReusableFoodLibrary(db?.calTrackLogs || [], settings.customFoods || [], DEFAULT_SAVED_FOODS),
+    [db?.calTrackLogs, settings.customFoods]
   );
 
   // Pull recipes from Life Desk -> Meal Planner for 1-tap logging
@@ -232,10 +241,13 @@ export function useCalTrack({
         const curSettings = getEffectiveCalTrackSettings(curr);
         let nextCustomFoods = curSettings.customFoods || [];
         if (saveToFavorites) {
+          const favKey = normalizeFoodKey(payload.name);
           const fav: CalTrackSavedFood = {
             id: `fav_${Date.now().toString(36)}`,
             name: payload.name,
             meal: payload.meal,
+            unitLabel: payload.unitLabel,
+            ingredientsText: payload.ingredientsText,
             kcal: payload.kcal,
             proteinG: payload.proteinG,
             carbsG: payload.carbsG,
@@ -243,8 +255,12 @@ export function useCalTrack({
             fiberG: payload.fiberG,
             sugarG: payload.sugarG,
             sodiumMg: payload.sodiumMg,
+            photoDataUrl: payload.photoDataUrl,
           };
-          nextCustomFoods = [fav, ...nextCustomFoods].slice(0, 24);
+          nextCustomFoods = [
+            fav,
+            ...nextCustomFoods.filter((x) => normalizeFoodKey(x.name) !== favKey),
+          ].slice(0, 36);
         }
         return {
           ...curr,
@@ -256,6 +272,67 @@ export function useCalTrack({
         };
       });
       showToast(`Logged ${payload.name} to ${payload.meal}`);
+    },
+    [activeDateKey, persistPatch, showToast, activeWeight]
+  );
+
+  const updateFoodItem = useCallback(
+    async (
+      id: string,
+      patch: Partial<Omit<CalTrackFoodItem, 'id' | 'date' | 'createdAt'>>,
+      saveToFavorites = false
+    ) => {
+      await persistPatch((curr) => {
+        let updatedItem: CalTrackFoodItem | null = null;
+        const nextLogs = (curr.calTrackLogs || []).map((it) => {
+          if (it.id !== id) return it;
+          updatedItem = {
+            ...it,
+            ...patch,
+            qty: patch.qty !== undefined && patch.qty > 0 ? Math.min(20, patch.qty) : it.qty,
+          };
+          return updatedItem;
+        });
+        const curSettings = getEffectiveCalTrackSettings(curr);
+        let nextCustomFoods = curSettings.customFoods || [];
+        if (saveToFavorites && updatedItem) {
+          const item = updatedItem as CalTrackFoodItem;
+          const favKey = normalizeFoodKey(item.name);
+          const fav: CalTrackSavedFood = {
+            id: `fav_${Date.now().toString(36)}`,
+            name: item.name,
+            meal: item.meal,
+            unitLabel: item.unitLabel,
+            ingredientsText: item.ingredientsText,
+            kcal: item.kcal,
+            proteinG: item.proteinG,
+            carbsG: item.carbsG,
+            fatG: item.fatG,
+            fiberG: item.fiberG,
+            sugarG: item.sugarG,
+            sodiumMg: item.sodiumMg,
+            photoDataUrl: item.photoDataUrl,
+          };
+          nextCustomFoods = [
+            fav,
+            ...nextCustomFoods.filter((x) => normalizeFoodKey(x.name) !== favKey),
+          ].slice(0, 36);
+        }
+        return {
+          ...curr,
+          calTrackLogs: nextLogs,
+          calTrackSettings: saveToFavorites
+            ? { ...curSettings, customFoods: nextCustomFoods }
+            : curr.calTrackSettings,
+          dailyWellness: syncDailyWellnessPatch(
+            curr,
+            activeDateKey,
+            nextLogs,
+            curr.calTrackWaterCups || {}
+          ),
+        };
+      });
+      showToast('Meal updated & macros recalculated');
     },
     [activeDateKey, persistPatch, showToast, activeWeight]
   );
@@ -402,6 +479,7 @@ export function useCalTrack({
     goalSpec,
     logFoodItem,
     plannerRecipes,
+    reusableLibrary,
     savedFoods,
     selectedChartIdx,
     setCalSheet,
@@ -412,6 +490,7 @@ export function useCalTrack({
     settings,
     todayKey,
     updateBmiProfile,
+    updateFoodItem,
     updateFoodQty,
     updateReminders,
     updateSettings,

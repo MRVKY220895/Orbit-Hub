@@ -1,40 +1,126 @@
-import React, { useEffect, useState } from 'react';
-import { Bell, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Plus, CheckCircle2, Circle, Trash2, Clock, Repeat, CheckSquare, Palmtree, Dumbbell, PartyPopper, Target, Cake, ImagePlus, Volume2, MessageCircle, X, Sparkles, ShieldCheck, Upload, Download, RefreshCw, Edit3, Check } from 'lucide-react';
-import { loadMicroAppData } from '../../../core/db';
-import type { HabitsDatabase } from '../../habits/types';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Bell, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Plus, CheckCircle2, Circle, Trash2, Clock, Repeat, CheckSquare, Palmtree, Dumbbell, PartyPopper, Target, Cake, ImagePlus, Volume2, MessageCircle, Sparkles, ShieldCheck, Upload, Download, RefreshCw, Edit3, Check, Utensils } from 'lucide-react';
+import { loadMicroAppData, saveMicroAppData } from '../../../core/db';
+import { compressImageFileToDataUrl } from '../../../core/imageCompress';
+import type { CalTrackFoodItem, HabitsDatabase } from '../../habits/types';
 import { buildWhatsAppUrl, playReminderTone, REMINDER_TONES } from '../../../core/reminderNotifier';
 import type { ReminderToneId } from '../../../core/types';
 import type { ReminderCategory, ReminderRepeat } from '../types';
 import { useCalendarReminders, type CalendarRemindersPanelProps } from './calendar/useCalendarReminders';
 import { CATEGORY_META, WEEKDAYS, resolveIconType } from './calendar/calendarMeta';
+import {
+  DEFAULT_CALENDAR_LAYERS,
+  buildDayVisualQuadrant,
+  filterReminderByLayers,
+  type CalendarLayerId,
+  type CalendarLayerState,
+  type DayPhotoSlot,
+} from './calendar/dayPhotoAggregator';
+import { DayQuadrantCard } from './calendar/DayQuadrantCard';
 
 export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (props) => {
   const ctx = useCalendarReminders(props);
-  const [dietKcalByDate, setDietKcalByDate] = useState<Record<string, { kcal: number; proteinG: number }>>({});
+  const { bulkMsg, calendarCells, calendarImages, category, editCategory, editDate, editNotes, editRepeat, editTime, editTitle, editingRemId, getIconStyle, handleAddReminder, handleDeleteReminder, handleDownloadFestivalTemplate, handleExportReminders, handleImportFestivalsFile, handleQuickLoadFestivals, handleRemoveDateImage, handleSaveEditedReminder, handleSyncAppsClick, handleToggleDone, handleUploadDateImage, isReminderDoneOn, jumpToDate, month, monthLabel, notes, onMarkTaskDone, onSaveCalendarImages, onSyncAcrossApps, reminderOccursOn, reminders, repeat, selectedDate, selectedDayReminders, selectedDayTasks, selectedLabel, setCategory, setEditCategory, setEditDate, setEditNotes, setEditRepeat, setEditTime, setEditTitle, setEditingRemId, setNotes, setRepeat, setSelectedDate, setTime, setTitle, setTone, setViewDate, setWaAutoOpen, setWaEnabled, setWaMsg, setWaPhone, startEditReminder, syncingApps, tasksByDate, time, title, todayKey, tone, upcomingReminders, waAutoOpen, waEnabled, waMsg, waPhone, year } = ctx;
 
-  useEffect(() => {
+  const [habitsDb, setHabitsDb] = useState<HabitsDatabase | null>(null);
+  const [habitsTick, setHabitsTick] = useState(0);
+  const [layers, setLayers] = useState<CalendarLayerState>(DEFAULT_CALENDAR_LAYERS);
+
+  const reloadHabits = useCallback(() => {
     if (!props.profileId) return;
-    let active = true;
     loadMicroAppData<HabitsDatabase>(props.profileId, 'habits')
       .then((hdb) => {
-        if (!active || !hdb?.calTrackLogs) return;
-        const map: Record<string, { kcal: number; proteinG: number }> = {};
-        for (const it of hdb.calTrackLogs) {
-          const m = it.qty > 0 ? it.qty : 1;
-          const prev = map[it.date] || { kcal: 0, proteinG: 0 };
-          map[it.date] = {
-            kcal: prev.kcal + Math.round(it.kcal * m),
-            proteinG: prev.proteinG + Math.round(it.proteinG * m),
-          };
-        }
-        setDietKcalByDate(map);
+        if (hdb) setHabitsDb(hdb);
       })
       .catch(() => {});
-    return () => {
-      active = false;
+  }, [props.profileId]);
+
+  useEffect(() => {
+    reloadHabits();
+  }, [reloadHabits, props.reminders.length, selectedDate, month, habitsTick]);
+
+  useEffect(() => {
+    const onFocus = () => reloadHabits();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [reloadHabits]);
+
+  const toggleLayer = (id: CalendarLayerId) => {
+    setLayers((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const selectedQuadrant = useMemo(
+    () =>
+      buildDayVisualQuadrant({
+        dateKey: selectedDate,
+        dayReminders: selectedDayReminders,
+        dateImage: calendarImages[selectedDate],
+        habitsDb,
+        layers,
+      }),
+    [selectedDate, selectedDayReminders, calendarImages, habitsDb, layers]
+  );
+
+  const visibleSelectedReminders = useMemo(
+    () => selectedDayReminders.filter((r) => filterReminderByLayers(r, layers)),
+    [selectedDayReminders, layers]
+  );
+
+  const visibleUpcomingReminders = useMemo(
+    () => upcomingReminders.filter((item) => filterReminderByLayers(item.reminder, layers)),
+    [upcomingReminders, layers]
+  );
+
+  const handleUploadSlotPhoto = async (
+    target: NonNullable<DayPhotoSlot['uploadTarget']>,
+    file: File
+  ) => {
+    const compressed = await compressImageFileToDataUrl(file, {
+      maxDim: 720,
+      quality: 0.78,
+      preferWebP: true,
+    });
+    if (target === 'occasion') {
+      onSaveCalendarImages({ ...calendarImages, [selectedDate]: compressed.dataUrl });
+      return;
+    }
+    if (!props.profileId) {
+      onSaveCalendarImages({ ...calendarImages, [selectedDate]: compressed.dataUrl });
+      return;
+    }
+    const curr = await loadMicroAppData<HabitsDatabase>(props.profileId, 'habits');
+    if (!curr) return;
+    const logs = [...(curr.calTrackLogs || [])];
+    const existingIdx = logs.findIndex((x) => x.date === selectedDate && x.meal === target);
+    if (existingIdx >= 0) {
+      logs[existingIdx] = { ...logs[existingIdx], photoDataUrl: compressed.dataUrl };
+    } else {
+      const placeholder: CalTrackFoodItem = {
+        id: `cf_cal_${Date.now().toString(36)}`,
+        date: selectedDate,
+        meal: target,
+        name: `${target} Meal Photo`,
+        qty: 1,
+        kcal: 0,
+        proteinG: 0,
+        carbsG: 0,
+        fatG: 0,
+        fiberG: 0,
+        photoDataUrl: compressed.dataUrl,
+        source: 'manual',
+        createdAt: new Date().toISOString(),
+      };
+      logs.unshift(placeholder);
+    }
+    const nextDb: HabitsDatabase = {
+      ...curr,
+      calTrackLogs: logs,
+      updatedAt: new Date().toISOString(),
     };
-  }, [props.profileId, props.reminders.length]);
-  const { bulkMsg, calendarCells, calendarImages, category, editCategory, editDate, editNotes, editRepeat, editTime, editTitle, editingRemId, getIconStyle, handleAddReminder, handleDeleteReminder, handleDownloadFestivalTemplate, handleExportReminders, handleImportFestivalsFile, handleQuickLoadFestivals, handleRemoveDateImage, handleSaveEditedReminder, handleSyncAppsClick, handleToggleDone, handleUploadDateImage, isReminderDoneOn, jumpToDate, month, monthLabel, notes, onMarkTaskDone, onSyncAcrossApps, reminderOccursOn, reminders, repeat, selectedDate, selectedDayReminders, selectedDayTasks, selectedLabel, setCategory, setEditCategory, setEditDate, setEditNotes, setEditRepeat, setEditTime, setEditTitle, setEditingRemId, setNotes, setRepeat, setSelectedDate, setTime, setTitle, setTone, setViewDate, setWaAutoOpen, setWaEnabled, setWaMsg, setWaPhone, startEditReminder, syncingApps, tasksByDate, time, title, todayKey, tone, upcomingReminders, waAutoOpen, waEnabled, waMsg, waPhone, year } = ctx;
+    await saveMicroAppData(props.profileId, 'habits', nextDb);
+    setHabitsDb(nextDb);
+    setHabitsTick((t) => t + 1);
+  };
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       {/* Left: Interactive Monthly Calendar with Pastel Highlights & Small Icons */}
@@ -67,6 +153,39 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
+        </div>
+
+        {/* Layer Toggle Strip (Shashti, Birthdays, Diet, Workout) */}
+        <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mr-1">
+            Show:
+          </span>
+          {(
+            [
+              { id: 'shashti', label: 'Shashti', icon: Sparkles, activeCls: 'bg-fuchsia-500/20 border-fuchsia-500/45 text-fuchsia-300' },
+              { id: 'birthday', label: 'Birthdays', icon: Cake, activeCls: 'bg-pink-500/20 border-pink-500/45 text-pink-300' },
+              { id: 'diet', label: 'Diet', icon: Utensils, activeCls: 'bg-emerald-500/20 border-emerald-500/45 text-emerald-300' },
+              { id: 'workout', label: 'Workout', icon: Dumbbell, activeCls: 'bg-cyan-500/20 border-cyan-500/45 text-cyan-300' },
+            ] as const
+          ).map(({ id, label, icon: Icon, activeCls }) => {
+            const on = layers[id];
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => toggleLayer(id)}
+                className={`orbit-tap inline-flex items-center gap-1 px-2.5 py-1 rounded-full border font-semibold transition cursor-pointer ${
+                  on
+                    ? activeCls
+                    : 'bg-orbit-bg border-white/10 text-slate-500 line-through'
+                }`}
+              >
+                <Icon className="w-3 h-3" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Legend Strip */}
@@ -157,8 +276,16 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
             if (!cell.dateKey) {
               return <div key={`empty_${idx}`} className="h-18 sm:h-20 rounded-xl bg-white/[0.01]" />;
             }
-            const dayRems = reminders.filter((r) => reminderOccursOn(r, cell.dateKey!));
+            const rawDayRems = reminders.filter((r) => reminderOccursOn(r, cell.dateKey!));
+            const dayRems = rawDayRems.filter((r) => filterReminderByLayers(r, layers));
             const dayTasks = tasksByDate.get(cell.dateKey) || [];
+            const dayQuad = buildDayVisualQuadrant({
+              dateKey: cell.dateKey,
+              dayReminders: rawDayRems,
+              dateImage: calendarImages[cell.dateKey],
+              habitsDb,
+              layers,
+            });
             const isToday = cell.dateKey === todayKey;
             const isSelected = cell.dateKey === selectedDate;
             const openCount =
@@ -179,14 +306,15 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
             const iconBadges = Array.from(
               new Map(dayRems.map((r) => [resolveIconType(r), getIconStyle(resolveIconType(r))])).entries()
             );
-            const datePhoto = calendarImages[cell.dateKey];
+            const thumbs = dayQuad.cellThumbs;
+            const hasPhoto = thumbs.length > 0;
 
             return (
               <button
                 key={cell.dateKey}
                 type="button"
                 onClick={() => setSelectedDate(cell.dateKey!)}
-                className={`relative overflow-hidden h-18 sm:h-20 rounded-xl p-1.5 flex flex-col justify-between text-left border transition ${
+                className={`relative overflow-hidden h-18 sm:h-20 rounded-xl p-1.5 flex flex-col justify-between text-left border transition cursor-pointer ${
                   isSelected
                     ? 'bg-emerald-500/20 border-emerald-500 ring-2 ring-emerald-500/40'
                     : isToday
@@ -194,20 +322,37 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
                     : `${highlightCls} hover:border-white/30`
                 }`}
               >
-                {datePhoto && (
+                {hasPhoto && (
                   <>
-                    <img loading="lazy" decoding="async"
-                      src={datePhoto}
-                      alt=""
-                      className="absolute inset-0 w-full h-full object-cover pointer-events-none"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/20 to-black/65 pointer-events-none" />
+                    {thumbs.length >= 2 ? (
+                      <div className="absolute inset-0 grid grid-cols-2 grid-rows-2 gap-[1px] bg-black/50 pointer-events-none">
+                        {thumbs.slice(0, 4).map((th, ti) => (
+                          <img
+                            key={`${cell.dateKey}_th_${ti}`}
+                            loading="lazy"
+                            decoding="async"
+                            src={th.url}
+                            alt=""
+                            className="w-full h-full object-cover"
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <img
+                        loading="lazy"
+                        decoding="async"
+                        src={thumbs[0].url}
+                        alt=""
+                        className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+                      />
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/15 to-black/70 pointer-events-none" />
                   </>
                 )}
                 <div className="relative z-10 flex items-center justify-between">
                   <span
                     className={`text-xs font-mono-num font-bold ${
-                      datePhoto
+                      hasPhoto
                         ? 'text-white drop-shadow'
                         : isSelected
                         ? 'text-emerald-300'
@@ -219,15 +364,15 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
                     {cell.day}
                   </span>
                   {openCount > 0 && (
-                    <span className="text-[9px] font-mono-num font-bold px-1 rounded bg-black/40 text-white">
+                    <span className="text-[9px] font-mono-num font-bold px-1 rounded bg-black/45 text-white">
                       {openCount}
                     </span>
                   )}
                 </div>
 
                 {/* Small Icons Strip */}
-                <div className="relative z-10 flex flex-wrap items-center gap-1">
-                  {iconBadges.slice(0, 3).map(([k, meta]) => (
+                <div className="relative z-10 flex flex-wrap items-center gap-0.5">
+                  {iconBadges.slice(0, 2).map(([k, meta]) => (
                     <span
                       key={k}
                       className={`p-0.5 rounded-md inline-flex items-center justify-center ${meta.chipCls}`}
@@ -240,12 +385,20 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
                       <CheckSquare className="w-3 h-3" />
                     </span>
                   )}
-                  {dietKcalByDate[cell.dateKey]?.kcal > 0 && (
+                  {layers.workout && dayQuad.hasWorkout && (
                     <span
-                      title={`${dietKcalByDate[cell.dateKey].kcal} kcal · ${dietKcalByDate[cell.dateKey].proteinG}g protein`}
-                      className="px-1 rounded bg-emerald-500/20 text-emerald-300 font-mono-num text-[8.5px] font-bold"
+                      title="Workout logged"
+                      className="p-0.5 rounded-md inline-flex items-center justify-center bg-cyan-500/25 text-cyan-200"
                     >
-                      {dietKcalByDate[cell.dateKey].kcal}
+                      <Dumbbell className="w-2.5 h-2.5" />
+                    </span>
+                  )}
+                  {layers.diet && dayQuad.totalKcal > 0 && (
+                    <span
+                      title={`${dayQuad.totalKcal} kcal · ${dayQuad.totalProteinG}g protein`}
+                      className="px-1 rounded bg-emerald-500/25 text-emerald-200 font-mono-num text-[8.5px] font-bold"
+                    >
+                      {dayQuad.totalKcal}
                     </span>
                   )}
                 </div>
@@ -257,13 +410,13 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
         {/* Upcoming 14 Days Strip */}
         <div className="pt-3 border-t border-white/8 space-y-2">
           <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            <Bell className="w-3.5 h-3.5 text-amber-400" /> Upcoming Reminders & Events ({upcomingReminders.length})
+            <Bell className="w-3.5 h-3.5 text-amber-400" /> Upcoming Reminders & Events ({visibleUpcomingReminders.length})
           </div>
-          {upcomingReminders.length === 0 ? (
+          {visibleUpcomingReminders.length === 0 ? (
             <p className="text-xs text-slate-500">No upcoming reminders scheduled for the next 14 days.</p>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {upcomingReminders.slice(0, 8).map((item) => {
+              {visibleUpcomingReminders.slice(0, 8).map((item) => {
                 const iconMeta = getIconStyle(resolveIconType(item.reminder));
                 return (
                   <div
@@ -314,24 +467,13 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
             </label>
           </div>
 
-          {/* Date Photo Preview */}
-          {calendarImages[selectedDate] && (
-            <div className="relative rounded-xl overflow-hidden border border-white/10 h-32">
-              <img loading="lazy" decoding="async"
-                src={calendarImages[selectedDate]}
-                alt="Calendar date photo"
-                className="w-full h-full object-cover"
-              />
-              <button
-                type="button"
-                onClick={() => handleRemoveDateImage(selectedDate)}
-                title="Remove date photo"
-                className="absolute top-2 right-2 p-1 rounded-full bg-black/70 text-white hover:bg-rose-500"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
+          {/* Day Visual Quadrant: Morning | Lunch | Diet/Dinner | Workout/Occasion */}
+          <DayQuadrantCard
+            quadrant={selectedQuadrant}
+            dateLabel={selectedLabel}
+            onUploadSlotPhoto={(target, file) => void handleUploadSlotPhoto(target, file)}
+            onRemoveOccasionPhoto={() => handleRemoveDateImage(selectedDate)}
+          />
 
           <form onSubmit={handleAddReminder} className="space-y-2.5 pt-1">
             <input
@@ -456,13 +598,17 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
         {/* Reminders on Selected Date */}
         <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-2.5">
           <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            Reminders & Synced Events ({selectedDayReminders.length})
+            Reminders & Synced Events ({visibleSelectedReminders.length})
           </div>
-          {selectedDayReminders.length === 0 ? (
-            <p className="text-xs text-slate-500 py-3">No reminders for this date.</p>
+          {visibleSelectedReminders.length === 0 ? (
+            <p className="text-xs text-slate-500 py-3">
+              {selectedDayReminders.length > 0
+                ? 'Filtered out by active layer toggles above.'
+                : 'No reminders for this date.'}
+            </p>
           ) : (
             <div className="space-y-2">
-              {selectedDayReminders.map((rem) => {
+              {visibleSelectedReminders.map((rem) => {
                 const done = isReminderDoneOn(rem, selectedDate);
                 const iconMeta = getIconStyle(resolveIconType(rem));
                 const isEditing = editingRemId === rem.id;

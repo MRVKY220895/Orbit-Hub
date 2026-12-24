@@ -139,6 +139,9 @@ export interface CalTrackFoodItem {
   meal: MealSlotDiet;
   name: string;
   qty: number;
+  unitLabel?: string;
+  /** Optional recipe ingredients & prep notes used for AI re-check / calibration */
+  ingredientsText?: string;
   kcal: number;
   proteinG: number;
   carbsG: number;
@@ -150,6 +153,8 @@ export interface CalTrackFoodItem {
   /** Optional compressed WebP/JPEG thumbnail data URL */
   photoDataUrl?: string;
   source?: 'manual' | 'saved' | 'gemini_photo' | 'gemini_text' | 'meal_planner';
+  aiCalibrated?: boolean;
+  aiCalibrationNote?: string;
   createdAt: string;
 }
 
@@ -157,6 +162,8 @@ export interface CalTrackSavedFood {
   id: string;
   name: string;
   meal: MealSlotDiet;
+  unitLabel?: string;
+  ingredientsText?: string;
   kcal: number;
   proteinG: number;
   carbsG: number;
@@ -164,6 +171,7 @@ export interface CalTrackSavedFood {
   fiberG: number;
   sugarG?: number;
   sodiumMg?: number;
+  photoDataUrl?: string;
 }
 
 export interface CalTrackIntervalReminder {

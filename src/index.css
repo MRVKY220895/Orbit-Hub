@@ -392,6 +392,12 @@ html.light [class*="text-pink-300"],
 html.light [class*="text-pink-400"] {
   color: #9D174D !important;
 }
+html.light [class*="text-fuchsia-100"],
+html.light [class*="text-fuchsia-200"],
+html.light [class*="text-fuchsia-300"],
+html.light [class*="text-fuchsia-400"] {
+  color: #86198F !important;
+}
 
 /* Keep dark overlays over game canvases & cinema share cards crisp white even in Light Mode */
 html.light .dark-surface {

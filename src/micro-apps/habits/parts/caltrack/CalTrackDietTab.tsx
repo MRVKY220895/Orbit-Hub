@@ -38,7 +38,7 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
     deleteFoodItem,
     goalSpec,
     logFoodItem,
-    savedFoods,
+    reusableLibrary,
     selectedChartIdx,
     setCalSheet,
     setDayOffset,
@@ -309,14 +309,14 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
               </span>
               <button
                 type="button"
-                onClick={() => setCalSheet({ kind: 'add_food' })}
+                onClick={() => setCalSheet({ kind: 'add_food', initialTab: 'reuse' })}
                 className="text-xs font-semibold text-cyan-400 hover:underline cursor-pointer"
               >
-                Browse All
+                Reuse History
               </button>
             </div>
             <div className="flex gap-2.5 overflow-x-auto no-scrollbar orbit-gym-snap pb-1">
-              {savedFoods.slice(0, 10).map((sf) => (
+              {reusableLibrary.slice(0, 10).map((sf) => (
                 <button
                   key={sf.id}
                   type="button"
@@ -324,7 +324,9 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
                     void logFoodItem({
                       meal: sf.meal,
                       name: sf.name,
-                      qty: 1,
+                      qty: sf.lastQty || 1,
+                      unitLabel: sf.unitLabel,
+                      ingredientsText: sf.ingredientsText,
                       kcal: sf.kcal,
                       proteinG: sf.proteinG,
                       carbsG: sf.carbsG,
@@ -332,12 +334,27 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
                       fiberG: sf.fiberG,
                       sugarG: sf.sugarG,
                       sodiumMg: sf.sodiumMg,
+                      photoDataUrl: sf.photoDataUrl,
                       source: 'saved',
                     })
                   }
                   className="orbit-tap orbit-card-lift shrink-0 w-44 p-3 rounded-2xl bg-orbit-card border border-white/8 text-left space-y-1 cursor-pointer"
                 >
-                  <div className="font-semibold text-xs text-white truncate">{sf.name}</div>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    {sf.photoDataUrl && (
+                      <img
+                        src={sf.photoDataUrl}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        className="w-4 h-4 rounded object-cover shrink-0"
+                      />
+                    )}
+                    <span className="font-semibold text-xs text-white truncate flex-1">{sf.name}</span>
+                    {sf.timesLogged > 0 && (
+                      <span className="text-[9px] font-mono-num text-cyan-400 shrink-0">{sf.timesLogged}×</span>
+                    )}
+                  </div>
                   <div className="flex items-center justify-between text-[11px] font-mono-num text-slate-400">
                     <span>{sf.kcal} kcal</span>
                     <span className="text-emerald-400 font-bold">{sf.proteinG}g P</span>
@@ -417,9 +434,18 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => setEditingQtyId(editingQtyId === it.id ? null : it.id)}
-                                  title="Edit portion"
-                                  aria-label={`Edit portion for ${it.name}`}
-                                  className="orbit-tap w-7 h-7 rounded-full bg-orbit-bg border border-white/8 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer"
+                                  title="Quick scale quantity"
+                                  aria-label={`Quick scale ${it.name}`}
+                                  className="orbit-tap px-2 h-7 rounded-full bg-orbit-bg border border-white/10 text-[10px] font-mono-num font-bold text-cyan-400 hover:border-cyan-500/40 flex items-center justify-center cursor-pointer"
+                                >
+                                  {qty}×
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setCalSheet({ kind: 'edit_food', item: it })}
+                                  title="Edit recipe, ingredients & AI calibrate"
+                                  aria-label={`Edit meal ${it.name}`}
+                                  className="orbit-tap w-7 h-7 rounded-full bg-orbit-bg border border-white/10 text-slate-400 hover:text-emerald-400 flex items-center justify-center cursor-pointer"
                                 >
                                   <Pencil className="w-3 h-3" />
                                 </button>
@@ -436,9 +462,9 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
                             </div>
 
                             {editingQtyId === it.id && (
-                              <div className="flex items-center gap-1.5 pl-13 orbit-enter-card">
-                                <span className="text-[10px] text-slate-400 mr-1">Portion:</span>
-                                {[0.5, 1, 1.5, 2].map((v) => (
+                              <div className="flex flex-wrap items-center gap-1.5 pl-12 orbit-enter-card">
+                                <span className="text-[10px] text-slate-400 mr-0.5">Qty:</span>
+                                {[0.5, 1, 1.5, 2, 3].map((v) => (
                                   <button
                                     key={v}
                                     type="button"
@@ -446,7 +472,7 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
                                       void updateFoodQty(it.id, v);
                                       setEditingQtyId(null);
                                     }}
-                                    className={`orbit-tap px-2.5 py-1 rounded-lg font-mono-num text-[10.5px] font-bold border cursor-pointer ${
+                                    className={`orbit-tap px-2 py-1 rounded-lg font-mono-num text-[10.5px] font-bold border cursor-pointer ${
                                       qty === v
                                         ? 'bg-emerald-500 text-slate-950 border-emerald-400'
                                         : 'bg-orbit-bg border-white/10 text-slate-300'
@@ -455,6 +481,16 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
                                     {v}×
                                   </button>
                                 ))}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingQtyId(null);
+                                    setCalSheet({ kind: 'edit_food', item: it });
+                                  }}
+                                  className="orbit-tap ml-auto px-2 py-1 rounded-lg bg-indigo-500/18 border border-indigo-500/40 text-indigo-300 font-bold text-[10px] cursor-pointer"
+                                >
+                                  AI Re-check
+                                </button>
                               </div>
                             )}
                           </div>

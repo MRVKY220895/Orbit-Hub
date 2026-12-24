@@ -264,7 +264,7 @@ export function computeCalTrackDayTotals(
 }
 
 /** Fast offline nutrition estimator for everyday Indian & global meals when AI is unavailable */
-const OFFLINE_FOOD_LEXICON: Array<{
+export const OFFLINE_FOOD_LEXICON: Array<{
   re: RegExp;
   label: string;
   kcal: number;
@@ -275,25 +275,142 @@ const OFFLINE_FOOD_LEXICON: Array<{
   sug: number;
   sod: number;
 }> = [
-  { re: /\bidli\b/i, label: 'Idli', kcal: 58, p: 2, c: 12, f: 0.4, fib: 1, sug: 0, sod: 80 },
-  { re: /\bdosa\b/i, label: 'Dosa', kcal: 165, p: 4, c: 28, f: 4, fib: 1.5, sug: 1, sod: 210 },
+  { re: /\bidli|idly\b/i, label: 'Idli', kcal: 58, p: 2, c: 12, f: 0.4, fib: 1, sug: 0, sod: 80 },
+  { re: /\bmasala\s*dosa\b/i, label: 'Masala Dosa', kcal: 295, p: 6, c: 46, f: 10, fib: 4, sug: 2, sod: 460 },
+  { re: /\bdosa|dosai\b/i, label: 'Dosa', kcal: 165, p: 4, c: 28, f: 4, fib: 1.5, sug: 1, sod: 210 },
   { re: /\bchapati|chappathi|roti|phulka\b/i, label: 'Chapati', kcal: 105, p: 3.5, c: 19, f: 2, fib: 2.5, sug: 0.5, sod: 90 },
+  { re: /\bparotta|paratha\b/i, label: 'Parotta / Paratha', kcal: 260, p: 5, c: 34, f: 11, fib: 2, sug: 1, sod: 280 },
+  { re: /\bpongal\b/i, label: 'Pongal (bowl)', kcal: 290, p: 7, c: 40, f: 11, fib: 3, sug: 1, sod: 360 },
+  { re: /\bupma\b/i, label: 'Upma (bowl)', kcal: 240, p: 6, c: 36, f: 8, fib: 3, sug: 1.5, sod: 340 },
+  { re: /\bpoha|aval\b/i, label: 'Poha (bowl)', kcal: 230, p: 5, c: 39, f: 6, fib: 3, sug: 2, sod: 260 },
+  { re: /\bvadai|vada\b/i, label: 'Vada', kcal: 135, p: 4, c: 14, f: 7, fib: 2, sug: 0.5, sod: 190 },
   { re: /\bsambar\b/i, label: 'Sambar (bowl)', kcal: 120, p: 5, c: 18, f: 3, fib: 4, sug: 3, sod: 320 },
+  { re: /\bcoconut\s*chutney|chutney\b/i, label: 'Coconut Chutney (tbsp)', kcal: 48, p: 0.8, c: 2.5, f: 4, fib: 1, sug: 0.8, sod: 85 },
+  { re: /\bghee\b/i, label: 'Ghee (tsp)', kcal: 45, p: 0, c: 0, f: 5, fib: 0, sug: 0, sod: 0 },
+  { re: /\boil|olive\s*oil|gingelly\s*oil\b/i, label: 'Cooking oil (tsp)', kcal: 40, p: 0, c: 0, f: 4.5, fib: 0, sug: 0, sod: 0 },
+  { re: /\bbutter\b/i, label: 'Butter (tsp)', kcal: 36, p: 0, c: 0, f: 4, fib: 0, sug: 0, sod: 30 },
   { re: /\begg\s*white/i, label: 'Egg white', kcal: 17, p: 3.6, c: 0.2, f: 0.1, fib: 0, sug: 0, sod: 55 },
   { re: /\begg\b/i, label: 'Boiled egg', kcal: 74, p: 6.3, c: 0.4, f: 5, fib: 0, sug: 0, sod: 62 },
   { re: /\bwhey|protein\s*shake\b/i, label: 'Whey scoop', kcal: 120, p: 25, c: 2.5, f: 1.5, fib: 0, sug: 1, sod: 110 },
+  { re: /\bchicken\s*biryani|biryani\b/i, label: 'Biryani (plate)', kcal: 540, p: 26, c: 64, f: 20, fib: 3, sug: 3, sod: 760 },
   { re: /\bchicken\b/i, label: 'Cooked chicken', kcal: 220, p: 34, c: 0, f: 8, fib: 0, sug: 0, sod: 260 },
+  { re: /\bfish\b/i, label: 'Fish fillet / curry', kcal: 210, p: 28, c: 3, f: 9, fib: 0.5, sug: 1, sod: 290 },
+  { re: /\bprawn|shrimp\b/i, label: 'Prawns', kcal: 140, p: 24, c: 2, f: 3, fib: 0, sug: 0, sod: 310 },
+  { re: /\bmutton|lamb\b/i, label: 'Mutton', kcal: 290, p: 26, c: 2, f: 20, fib: 0, sug: 0, sod: 240 },
   { re: /\bpaneer\b/i, label: 'Paneer', kcal: 260, p: 18, c: 4, f: 20, fib: 0, sug: 1, sod: 120 },
   { re: /\brice\b/i, label: 'Cooked rice (cup)', kcal: 205, p: 4, c: 45, f: 0.5, fib: 0.8, sug: 0, sod: 5 },
   { re: /\boats|oatmeal\b/i, label: 'Oats (serving)', kcal: 190, p: 7, c: 32, f: 3.5, fib: 5, sug: 1, sod: 10 },
   { re: /\bbanana\b/i, label: 'Banana', kcal: 105, p: 1.3, c: 27, f: 0.4, fib: 3, sug: 14, sod: 1 },
+  { re: /\bmilk\b/i, label: 'Milk (cup)', kcal: 140, p: 8, c: 12, f: 7, fib: 0, sug: 12, sod: 105 },
+  { re: /\bsugar|jaggery\b/i, label: 'Sugar / Jaggery (tsp)', kcal: 20, p: 0, c: 5, f: 0, fib: 0, sug: 5, sod: 0 },
   { re: /\bcoffee\b/i, label: 'Milk coffee', kcal: 80, p: 3, c: 9, f: 3.5, fib: 0, sug: 8, sod: 45 },
-  { re: /\bcurd|yogurt\b/i, label: 'Curd / Yogurt', kcal: 110, p: 8, c: 8, f: 4, fib: 0, sug: 6, sod: 75 },
-  { re: /\bdal|lentil\b/i, label: 'Dal (bowl)', kcal: 180, p: 11, c: 27, f: 3.5, fib: 7, sug: 2, sod: 290 },
+  { re: /\btea|chai\b/i, label: 'Milk tea / Chai', kcal: 70, p: 2.5, c: 9, f: 2.5, fib: 0, sug: 8, sod: 35 },
+  { re: /\bcurd|yogurt|raita\b/i, label: 'Curd / Yogurt', kcal: 110, p: 8, c: 8, f: 4, fib: 0, sug: 6, sod: 75 },
+  { re: /\bdal|lentil|kootu\b/i, label: 'Dal / Lentil (bowl)', kcal: 180, p: 11, c: 27, f: 3.5, fib: 7, sug: 2, sod: 290 },
   { re: /\btoast|bread\b/i, label: 'Whole wheat toast', kcal: 85, p: 3.5, c: 15, f: 1.2, fib: 2, sug: 2, sod: 140 },
-  { re: /\balmond|nuts\b/i, label: 'Almonds (handful)', kcal: 165, p: 6, c: 6, f: 14, fib: 3.5, sug: 1, sod: 2 },
+  { re: /\balmond|nuts|peanut\b/i, label: 'Almonds / Nuts', kcal: 165, p: 6, c: 6, f: 14, fib: 3.5, sug: 1, sod: 2 },
   { re: /\bapple\b/i, label: 'Apple', kcal: 95, p: 0.5, c: 25, f: 0.3, fib: 4.5, sug: 19, sod: 2 },
 ];
+
+export function computeAtwaterKcal(proteinG: number, carbsG: number, fatG: number): number {
+  return Math.max(0, Math.round(proteinG * 4 + carbsG * 4 + fatG * 9));
+}
+
+export function normalizeFoodKey(name: string): string {
+  return name.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+export interface ReusableFoodEntry extends CalTrackSavedFood {
+  origin: 'history' | 'favorite' | 'preset';
+  timesLogged: number;
+  lastDate?: string;
+  lastQty: number;
+}
+
+/**
+ * Builds a deduplicated, frequency-sorted reusable library combining:
+ * 1) Past logged meals from calTrackLogs (remembers photo, calibrated macros, ingredients, unitLabel, lastQty)
+ * 2) User Favorites (customFoods)
+ * 3) Built-in South Indian & high-protein Presets
+ */
+export function buildReusableFoodLibrary(
+  logs: CalTrackFoodItem[],
+  customFoods: CalTrackSavedFood[] = [],
+  presets: CalTrackSavedFood[] = DEFAULT_SAVED_FOODS
+): ReusableFoodEntry[] {
+  const byKey = new Map<string, ReusableFoodEntry>();
+
+  // First pass: past logs sorted newest-first so latest calibration & photo win
+  const sortedLogs = [...logs].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  for (const it of sortedLogs) {
+    const key = normalizeFoodKey(it.name);
+    if (!key) continue;
+    const prev = byKey.get(key);
+    if (!prev) {
+      byKey.set(key, {
+        id: `hist_${it.id}`,
+        name: it.name,
+        meal: it.meal,
+        unitLabel: it.unitLabel,
+        ingredientsText: it.ingredientsText,
+        kcal: it.kcal,
+        proteinG: it.proteinG,
+        carbsG: it.carbsG,
+        fatG: it.fatG,
+        fiberG: it.fiberG,
+        sugarG: it.sugarG,
+        sodiumMg: it.sodiumMg,
+        photoDataUrl: it.photoDataUrl,
+        origin: 'history',
+        timesLogged: 1,
+        lastDate: it.date,
+        lastQty: it.qty > 0 ? it.qty : 1,
+      });
+    } else {
+      prev.timesLogged += 1;
+      if (!prev.photoDataUrl && it.photoDataUrl) prev.photoDataUrl = it.photoDataUrl;
+      if (!prev.ingredientsText && it.ingredientsText) prev.ingredientsText = it.ingredientsText;
+      if (!prev.unitLabel && it.unitLabel) prev.unitLabel = it.unitLabel;
+    }
+  }
+
+  // Merge user favorites (wins over older uncalibrated preset, enriches history count)
+  for (const fav of customFoods) {
+    const key = normalizeFoodKey(fav.name);
+    if (!key) continue;
+    const prev = byKey.get(key);
+    byKey.set(key, {
+      ...fav,
+      origin: 'favorite',
+      timesLogged: prev?.timesLogged || 0,
+      lastDate: prev?.lastDate,
+      lastQty: prev?.lastQty || 1,
+      photoDataUrl: fav.photoDataUrl || prev?.photoDataUrl,
+      ingredientsText: fav.ingredientsText || prev?.ingredientsText,
+      unitLabel: fav.unitLabel || prev?.unitLabel,
+    });
+  }
+
+  // Merge built-in presets only when absent
+  for (const p of presets) {
+    const key = normalizeFoodKey(p.name);
+    if (!byKey.has(key)) {
+      byKey.set(key, {
+        ...p,
+        origin: 'preset',
+        timesLogged: 0,
+        lastQty: 1,
+      });
+    }
+  }
+
+  return Array.from(byKey.values()).sort((a, b) => {
+    const rank = (o: ReusableFoodEntry['origin']) => (o === 'history' ? 0 : o === 'favorite' ? 1 : 2);
+    if (b.timesLogged !== a.timesLogged) return b.timesLogged - a.timesLogged;
+    if (rank(a.origin) !== rank(b.origin)) return rank(a.origin) - rank(b.origin);
+    return (b.lastDate || '').localeCompare(a.lastDate || '');
+  });
+}
 
 export function estimateMealOffline(text: string): {
   title: string;
@@ -305,8 +422,9 @@ export function estimateMealOffline(text: string): {
   sugarG: number;
   sodiumMg: number;
   matched: string[];
+  breakdown: Array<{ name: string; kcal: number; proteinG: number }>;
 } {
-  const parts = text.split(/[,+&]|\band\b/i).map((s) => s.trim()).filter(Boolean);
+  const parts = text.split(/[,+&\n;]|\band\b/i).map((s) => s.trim()).filter(Boolean);
   let kcal = 0;
   let proteinG = 0;
   let carbsG = 0;
@@ -315,12 +433,17 @@ export function estimateMealOffline(text: string): {
   let sugarG = 0;
   let sodiumMg = 0;
   const matched: string[] = [];
+  const breakdown: Array<{ name: string; kcal: number; proteinG: number }> = [];
 
   for (const part of parts) {
-    const qtyMatch = part.match(/^\s*(\d+(?:\.\d+)?)/);
-    const mult = qtyMatch ? Math.min(12, Math.max(0.25, parseFloat(qtyMatch[1]))) : 1;
+    const qtyMatch = part.match(/(\d+(?:\.\d+)?)\s*(?:x|×|pcs?|pieces?|tbsp|tsp|cup|cups|bowl|bowls|scoop|scoops|slice|slices)?\s*/i);
+    const leadingQty = part.match(/^\s*(\d+(?:\.\d+)?)/);
+    const rawNum = leadingQty ? parseFloat(leadingQty[1]) : qtyMatch && /\b(tbsp|tsp|idli|idly|dosa|egg|chapati|roti|phulka|vada|vadai|slice|banana|apple)\b/i.test(part) ? parseFloat(qtyMatch[1]) : 1;
+    const mult = Number.isFinite(rawNum) ? Math.min(12, Math.max(0.25, rawNum)) : 1;
     const hit = OFFLINE_FOOD_LEXICON.find((f) => f.re.test(part));
     if (hit) {
+      const k = Math.round(hit.kcal * mult);
+      const pr = Math.round(hit.p * mult * 10) / 10;
       kcal += hit.kcal * mult;
       proteinG += hit.p * mult;
       carbsG += hit.c * mult;
@@ -328,7 +451,9 @@ export function estimateMealOffline(text: string): {
       fiberG += hit.fib * mult;
       sugarG += hit.sug * mult;
       sodiumMg += hit.sod * mult;
-      matched.push(`${mult !== 1 ? `${mult}× ` : ''}${hit.label}`);
+      const lbl = `${mult !== 1 ? `${mult}× ` : ''}${hit.label}`;
+      matched.push(lbl);
+      breakdown.push({ name: lbl, kcal: k, proteinG: Math.round(pr) });
     }
   }
 
@@ -342,6 +467,63 @@ export function estimateMealOffline(text: string): {
     sugarG: Math.round(sugarG),
     sodiumMg: Math.round(sodiumMg),
     matched,
+    breakdown,
+  };
+}
+
+/**
+ * Offline calibration using recipe name + listed ingredients.
+ * Computes delta against current estimate so the user sees exactly what changed!
+ */
+export function calibrateMealOffline(opts: {
+  title: string;
+  ingredientsText: string;
+  current?: { kcal: number; proteinG: number; carbsG: number; fatG: number; fiberG: number; sugarG?: number; sodiumMg?: number };
+}): {
+  kcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  fiberG: number;
+  sugarG: number;
+  sodiumMg: number;
+  note: string;
+  breakdown: Array<{ name: string; kcal: number; proteinG: number }>;
+} {
+  const sourceText = opts.ingredientsText.trim() || opts.title.trim();
+  const est = estimateMealOffline(sourceText);
+  if (est.kcal <= 0) {
+    const base = opts.current || { kcal: 0, proteinG: 0, carbsG: 0, fatG: 0, fiberG: 0, sugarG: 0, sodiumMg: 0 };
+    return {
+      kcal: base.kcal,
+      proteinG: base.proteinG,
+      carbsG: base.carbsG,
+      fatG: base.fatG,
+      fiberG: base.fiberG,
+      sugarG: base.sugarG || 0,
+      sodiumMg: base.sodiumMg || 0,
+      note: 'No matching offline ingredients found — list items like "3 idli, 1 sambar, 1 tbsp chutney" or connect Gemini AI.',
+      breakdown: [],
+    };
+  }
+  const prevK = opts.current?.kcal || 0;
+  const prevF = opts.current?.fatG || 0;
+  const dK = est.kcal - prevK;
+  const dF = est.fatG - prevF;
+  const deltaPrefix =
+    prevK > 0
+      ? `${dK >= 0 ? '+' : ''}${dK} kcal${dF !== 0 ? `, ${dF >= 0 ? '+' : ''}${dF}g fat` : ''} · `
+      : '';
+  return {
+    kcal: est.kcal,
+    proteinG: est.proteinG,
+    carbsG: est.carbsG,
+    fatG: est.fatG,
+    fiberG: est.fiberG,
+    sugarG: est.sugarG,
+    sodiumMg: est.sodiumMg,
+    note: `${deltaPrefix}Offline check matched ${est.matched.join(', ')}.`,
+    breakdown: est.breakdown,
   };
 }
 

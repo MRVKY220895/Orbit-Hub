@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile + bottom-left Refresh & Sync button
-    await expect(page.getByText('v3.67.0')).toBeVisible();
+    await expect(page.getByText('v3.68.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
     const refreshBtn = page.getByRole('button', { name: 'Refresh and sync now' });
     await expect(refreshBtn).toBeVisible();
@@ -1423,6 +1423,119 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await mPage.waitForTimeout(260);
     expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
     await mPage.screenshot({ path: 'test-results/gemini-ring-mob-light-v3670.png' });
+
+    expect(mobGuards.cspViolations).toEqual([]);
+    expect(mobGuards.errors).toEqual([]);
+    await mobCtx.close();
+  });
+
+  test('CalTrack Reuse + AI Re-check/Calibration + Calendar Layer Toggles & Photo Quadrant (Desktop & Mobile)', async ({
+    browser,
+  }) => {
+    const deskCtx = await browser.newContext({ viewport: { width: 1366, height: 860 } });
+    const page = await deskCtx.newPage();
+    const { errors, cspViolations } = attachErrorGuards(page);
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await createFirstWorkspace(page, 'Quad Tester');
+    await dismissWalkthroughIfOpen(page);
+
+    // 1. Habits -> Diet -> Log Food -> AI & Smart tab -> Re-check & Calibrate using recipe name & ingredients
+    await page.locator('aside').getByRole('button', { name: /^Habits & Fitness/i }).first().click();
+    await page.waitForTimeout(250);
+    await page.getByRole('button', { name: 'Diet', exact: true }).click();
+    await page.waitForTimeout(250);
+    await page.getByRole('button', { name: 'Log Food' }).click();
+    const dlg = page.getByRole('dialog', { name: /Log Food/i });
+    await expect(dlg).toBeVisible();
+    await expect(dlg.getByRole('button', { name: 'AI & Smart' })).toBeVisible();
+    await expect(dlg.getByRole('button', { name: 'Reuse History' })).toBeVisible();
+    await expect(dlg.getByRole('button', { name: 'Manual' })).toBeVisible();
+
+    await dlg.getByLabel('Meal or recipe name').fill('Idli with Sambar');
+    await dlg.getByLabel('Ingredients and prep notes').fill('3 idli, 1 sambar, 1 tbsp coconut chutney');
+    await dlg.getByRole('button', { name: /Re-check & Calibrate/i }).click();
+    await page.waitForTimeout(220);
+    // Macros auto-filled from recipe + ingredients (3*58 + 120 + 48 = 342 kcal)
+    await expect(dlg.getByLabel('Calories per serving')).toHaveValue('342');
+    await expect(dlg.getByText(/Offline check matched/i)).toBeVisible();
+    // Amend quantity -> macros scale live (2 * 342 = 684 kcal)
+    await dlg.getByRole('button', { name: '2×', exact: true }).click();
+    await expect(dlg.getByText('684 kcal')).toBeVisible();
+    await dlg.getByLabel(/Save \/ update calibrated recipe/i).check();
+    await page.waitForTimeout(180);
+    await page.screenshot({ path: 'test-results/caltrack-ai-calibrate-desk-v3680.png' });
+    await dlg.getByRole('button', { name: /Add 2× to Daily Log/i }).click();
+    await page.waitForTimeout(250);
+    await expect(page.getByText('Idli with Sambar').first()).toBeVisible();
+
+    // 2. Open Reuse History -> pick Idli with Sambar -> amend quantity to 3 -> verify 3 * 342 = 1026 kcal live!
+    await page.getByRole('button', { name: 'Log Food' }).click();
+    const reuseDlg = page.getByRole('dialog', { name: /Log Food/i });
+    await reuseDlg.getByRole('button', { name: 'Reuse History' }).click();
+    await reuseDlg.getByLabel('Search reusable meals').fill('Idli with Sambar');
+    await reuseDlg.getByRole('button', { name: 'Reuse and scale Idli with Sambar' }).click();
+    await expect(reuseDlg.getByText(/Reusing/i)).toBeVisible();
+    await reuseDlg.getByRole('button', { name: '3×', exact: true }).click();
+    await expect(reuseDlg.getByText('1026 kcal')).toBeVisible();
+    await reuseDlg.getByRole('button', { name: 'Close diet modal' }).click();
+
+    // 3. Edit an existing logged meal directly -> verify edit sheet opens with saved ingredients
+    await page.getByRole('button', { name: 'Edit meal Idli with Sambar' }).first().click();
+    const editDlg = page.getByRole('dialog', { name: 'Edit & AI Calibrate Meal' });
+    await expect(editDlg).toBeVisible();
+    await expect(editDlg.getByLabel('Ingredients and prep notes')).toHaveValue(/coconut chutney/i);
+    await editDlg.getByRole('button', { name: 'Close diet modal' }).click();
+
+    // 4. Life Desk -> Calendar -> Shashti / Birthdays / Diet / Workout toggles & 2x2 Day Photo Quadrant
+    await page.locator('aside').getByRole('button', { name: /^Life Desk/i }).first().click();
+    await page.waitForTimeout(250);
+    await page.getByRole('button', { name: /Calendar/i }).first().click();
+    await page.waitForTimeout(300);
+    await expect(page.getByRole('button', { name: 'Shashti', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Birthdays', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Diet', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Workout', exact: true })).toBeVisible();
+    await expect(page.getByText('Day Photo Quadrant')).toBeVisible();
+    await expect(page.getByText('Morning', { exact: true })).toBeVisible();
+    await expect(page.getByText('Lunch', { exact: true })).toBeVisible();
+    await expect(page.getByText('Diet / Dinner', { exact: true })).toBeVisible();
+
+    // Load Shashti & Festivals + Art -> verify Murugan art renders & Shashti toggle hides/shows it
+    await page.getByRole('button', { name: /Shashti & Festivals \+ Art/i }).click();
+    await page.waitForTimeout(250);
+    await page.getByRole('button', { name: 'Shashti', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Shashti', exact: true })).toHaveAttribute('aria-pressed', 'false');
+    await page.getByRole('button', { name: 'Shashti', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Shashti', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await page.screenshot({ path: 'test-results/calendar-quadrant-desk-dark-v3680.png' });
+
+    expect(cspViolations).toEqual([]);
+    expect(errors).toEqual([]);
+    await deskCtx.close();
+
+    // Mobile 390x844 Light Mode check on Calendar Quadrant & Log Food AI Sheet
+    const mobCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const mPage = await mobCtx.newPage();
+    const mobGuards = attachErrorGuards(mPage);
+    await mPage.goto('/', { waitUntil: 'domcontentloaded' });
+    await createFirstWorkspace(mPage, 'Mob Quad');
+    await dismissWalkthroughIfOpen(mPage);
+
+    await mPage.locator('nav').getByRole('button', { name: 'More' }).click();
+    await mPage.getByRole('dialog', { name: 'More' }).getByRole('button', { name: /App Settings/i }).click();
+    const mSet = mPage.getByRole('dialog', { name: 'App Settings' });
+    await mSet.getByRole('button', { name: 'Light', exact: true }).click();
+    await mSet.getByRole('button', { name: 'Close Settings' }).click();
+
+    await mPage.locator('nav').getByRole('button', { name: 'Life Desk' }).click();
+    await mPage.waitForTimeout(250);
+    await mPage.getByRole('button', { name: /Calendar/i }).first().click();
+    await mPage.waitForTimeout(300);
+    await mPage.getByRole('button', { name: /Shashti & Festivals \+ Art/i }).click();
+    await mPage.waitForTimeout(250);
+    await expect(mPage.getByText('Day Photo Quadrant')).toBeVisible();
+    expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
+    await mPage.screenshot({ path: 'test-results/calendar-quadrant-mob-light-v3680.png' });
 
     expect(mobGuards.cspViolations).toEqual([]);
     expect(mobGuards.errors).toEqual([]);
