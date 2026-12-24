@@ -13,11 +13,14 @@ import { ExerciseGuideSheet } from './parts/ExerciseGuideSheet';
 import { ExercisePickerSheet } from './parts/ExercisePickerSheet';
 import {
   EditScheduleSheet,
+  ExerciseEditSheet,
   PhotoLogSheet,
   PhotoReelSheet,
   SplitEditorSheet,
+  SplitExercisesSheet,
   SplitShareSheet,
 } from './parts/GymScheduleSheets';
+import { openLifeDeskCalendar } from './parts/habitsMeta';
 import { HabitsAnalyticsTab } from './parts/HabitsAnalyticsTab';
 import { HabitsDashboardTab } from './parts/HabitsDashboardTab';
 import { HabitsGymTab } from './parts/HabitsGymTab';
@@ -49,12 +52,16 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
     handleAttachCatalogExercise,
     handleAddManualExercise,
     handleImportSplitCode,
+    handleMoveExerciseInPlan,
+    handleOpenCalendar,
+    handleRemoveExerciseFromPlan,
     handleSaveExerciseRefUrl,
     handleSaveFitnessPlan,
     handleSavePhotoSession,
     handleSaveSplitModal,
     handleSaveWeeklySchedule,
     handleSyncFullCatalog,
+    handleUpdateExerciseInPlan,
     latestWeight,
     onNavigate,
     persistPatch,
@@ -104,6 +111,10 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
         return 'Edit Weekly Routine';
       case 'split_editor':
         return sheet.editingId ? 'Edit Workout Split' : 'New Split / Import';
+      case 'split_exercises':
+        return 'Manage Day Exercises';
+      case 'exercise_edit':
+        return 'Edit Exercise';
       case 'split_share':
         return 'Share Workout Split';
       case 'photo_log':
@@ -120,6 +131,18 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
   const editingPlan =
     sheet?.kind === 'split_editor' && sheet.editingId
       ? db.workoutPlans.find((p) => p.id === sheet.editingId)
+      : undefined;
+  const managedSplitPlan =
+    sheet?.kind === 'split_exercises'
+      ? db.workoutPlans.find((p) => p.id === sheet.planId)
+      : undefined;
+  const editExPlan =
+    sheet?.kind === 'exercise_edit'
+      ? db.workoutPlans.find((p) => p.id === sheet.planId)
+      : undefined;
+  const editExItem =
+    sheet?.kind === 'exercise_edit' && editExPlan
+      ? editExPlan.exercises.find((x) => x.id === sheet.exerciseId)
       : undefined;
 
   return (
@@ -158,7 +181,7 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
               ct={calTrack}
               goalWeightKg={db.bodyStats?.goalWeightKg}
               heightCm={db.bodyStats?.heightCm}
-              onOpenCalendar={onNavigate ? () => onNavigate('tasks') : undefined}
+              onOpenCalendar={onNavigate ? () => openLifeDeskCalendar(onNavigate) : undefined}
             />
           )}
           <HabitsListTab ctx={ctx} />
@@ -265,6 +288,38 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
                   plans={db.workoutPlans}
                   schedule={weeklySchedule}
                   onSave={(next) => void handleSaveWeeklySchedule(next)}
+                  onEditPlanExercises={(planId) => setSheet({ kind: 'split_exercises', planId })}
+                  onCreateSplit={() => setSheet({ kind: 'split_editor' })}
+                />
+              )}
+              {sheet.kind === 'split_exercises' && managedSplitPlan && (
+                <SplitExercisesSheet
+                  plan={managedSplitPlan}
+                  onAddExercise={() =>
+                    setSheet({ kind: 'picker', mode: 'add_to_plan', targetPlanId: managedSplitPlan.id })
+                  }
+                  onEditExercise={(exerciseId) =>
+                    setSheet({ kind: 'exercise_edit', planId: managedSplitPlan.id, exerciseId })
+                  }
+                  onMoveExercise={(idx, delta) =>
+                    void handleMoveExerciseInPlan(managedSplitPlan.id, idx, delta)
+                  }
+                  onRemoveExercise={(exerciseId) =>
+                    void handleRemoveExerciseFromPlan(managedSplitPlan.id, exerciseId)
+                  }
+                  onBackToSchedule={() => setSheet({ kind: 'schedule' })}
+                />
+              )}
+              {sheet.kind === 'exercise_edit' && editExPlan && editExItem && (
+                <ExerciseEditSheet
+                  exercise={editExItem}
+                  onSave={(patch) =>
+                    void handleUpdateExerciseInPlan(editExPlan.id, editExItem.id, patch)
+                  }
+                  onDelete={() => {
+                    void handleRemoveExerciseFromPlan(editExPlan.id, editExItem.id);
+                    setSheet(null);
+                  }}
                 />
               )}
               {sheet.kind === 'split_editor' && (
@@ -293,7 +348,7 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
                     onNavigate
                       ? () => {
                           setSheet(null);
-                          onNavigate('tasks');
+                          handleOpenCalendar();
                         }
                       : undefined
                   }

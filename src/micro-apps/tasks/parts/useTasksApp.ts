@@ -14,7 +14,20 @@ export function useTasksApp({ profile, onDataMutated, syncVersion }: MicroAppPro
   const dbRef = useRef<TasksDatabase | null>(null);
   const persistChainRef = useRef<Promise<void>>(Promise.resolve());
 
-  const [tab, setTab] = useState<TasksTab>('dashboard');
+  const [tab, setTab] = useState<TasksTab>(() => {
+    try {
+      const requested = sessionStorage.getItem('orbit_tasks_initial_tab');
+      if (requested) {
+        sessionStorage.removeItem('orbit_tasks_initial_tab');
+        if (DEFAULT_TASKS_TAB_ORDER.includes(requested)) {
+          return requested as TasksTab;
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return 'dashboard';
+  });
   const [tasksTabOrder, setTasksTabOrder] = useState<string[]>(DEFAULT_TASKS_TAB_ORDER);
   const [hiddenTasksTabs, setHiddenTasksTabs] = useState<string[]>([]);
 

@@ -1,11 +1,17 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
   Camera,
   Calendar,
   Check,
+  ChevronDown,
+  ChevronRight,
   Copy,
   Download,
   ImagePlus,
+  Pencil,
+  Plus,
   Trash2,
 } from 'lucide-react';
 import { compressImageFileToDataUrl } from '../../../core/imageCompress';
@@ -13,49 +19,391 @@ import { SocialShareBar } from '../../../shell/SocialShareBar';
 import { encodeSplitShareCode } from '../exerciseCatalog';
 import { WEEKDAYS_MON_FIRST, dateKeyOffset } from '../fitnessAnalytics';
 import { toDateKey } from '../store';
-import type { WeekdayShort, WorkoutPlan, WorkoutSession } from '../types';
+import type { PlannedExercise, WeekdayShort, WorkoutPlan, WorkoutSession } from '../types';
+import { MUSCLE_GROUP_OPTIONS, estimateWorkoutMinutes, formatGymShortDate } from './habitsMeta';
 
-/* ==================== 1. EDIT WEEKLY SCHEDULE ==================== */
+/* ==================== 1. EDIT WEEKLY SCHEDULE (Expandable + Day Exercise Edit) ==================== */
 export const EditScheduleSheet: React.FC<{
   plans: WorkoutPlan[];
   schedule: Record<WeekdayShort, string>;
   onSave: (next: Record<WeekdayShort, string>) => void;
-}> = ({ plans, schedule, onSave }) => {
+  onEditPlanExercises?: (planId: string) => void;
+  onCreateSplit?: () => void;
+}> = ({ plans, schedule, onSave, onEditPlanExercises, onCreateSplit }) => {
   const [draft, setDraft] = useState<Record<WeekdayShort, string>>({ ...schedule });
+  const [expandedDay, setExpandedDay] = useState<WeekdayShort | null>(null);
+
   return (
-    <div className="space-y-3">
-      <p className="text-[11px] text-slate-400">
-        Assign a workout split (or Rest Day) to each weekday. Saving automatically updates split day labels & Life Desk Calendar reminders.
-      </p>
-      <div className="space-y-2">
-        {WEEKDAYS_MON_FIRST.map((day) => (
-          <div
-            key={day}
-            className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-orbit-bg border border-white/8"
+    <div className="space-y-3.5">
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-xs text-slate-400 leading-relaxed">
+          Choose a routine for each day. Expand any day to preview or edit its exercises.
+        </p>
+        {onCreateSplit && (
+          <button
+            type="button"
+            onClick={onCreateSplit}
+            className="orbit-tap px-2.5 py-1.5 rounded-lg bg-emerald-500/12 border border-emerald-500/35 text-xs font-semibold text-emerald-400 whitespace-nowrap cursor-pointer shrink-0"
           >
-            <span className="text-xs font-bold text-white w-12">{day}</span>
-            <select
-              value={draft[day] || 'rest'}
-              onChange={(e) => setDraft({ ...draft, [day]: e.target.value })}
-              className="flex-1 px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white"
-            >
-              <option value="rest" className="bg-orbit-card">Rest / Recovery</option>
-              {plans.map((p) => (
-                <option key={p.id} value={p.id} className="bg-orbit-card">
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        ))}
+            + New Split
+          </button>
+        )}
       </div>
-      <button
-        type="button"
-        onClick={() => onSave(draft)}
-        className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer"
-      >
-        Save Weekly Schedule & Sync Calendar
-      </button>
+
+      <div className="space-y-1.5">
+        {WEEKDAYS_MON_FIRST.map((day) => {
+          const splitId = draft[day] || 'rest';
+          const plan = splitId === 'rest' ? undefined : plans.find((p) => p.id === splitId);
+          const isOpen = expandedDay === day;
+
+          return (
+            <div
+              key={day}
+              className="rounded-xl bg-orbit-bg border border-white/10 overflow-hidden"
+            >
+              <div className="flex items-center gap-2 px-2.5 py-1.5">
+                <button
+                  type="button"
+                  onClick={() => setExpandedDay(isOpen ? null : day)}
+                  aria-label={`Toggle ${day} exercises`}
+                  aria-expanded={isOpen}
+                  className="p-1 rounded-lg text-slate-400 hover:text-white cursor-pointer shrink-0"
+                >
+                  {isOpen ? (
+                    <ChevronDown className="w-4 h-4 text-emerald-400" />
+                  ) : (
+                    <ChevronRight className="w-4 h-4" />
+                  )}
+                </button>
+                <span className="text-xs font-semibold text-white w-9 shrink-0">{day}</span>
+                <select
+                  aria-label={`Routine for ${day}`}
+                  value={splitId}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setDraft({ ...draft, [day]: nextId });
+                    if (nextId !== 'rest') setExpandedDay(day);
+                  }}
+                  className="media-select flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white"
+                >
+                  <option value="rest" className="bg-orbit-card">Rest / Recovery</option>
+                  {plans.map((p) => (
+                    <option key={p.id} value={p.id} className="bg-orbit-card">
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+                {plan && (
+                  <span className="hidden sm:inline text-xs tabular-nums text-slate-400 shrink-0">
+                    {plan.exercises.length} ex
+                  </span>
+                )}
+              </div>
+
+              {isOpen && (
+                <div className="px-3 pb-3 pt-2 border-t border-white/8 space-y-2 orbit-enter-card">
+                  {!plan ? (
+                    <p className="text-xs text-slate-400">
+                      Rest &amp; recovery day — pick a split above to schedule training.
+                    </p>
+                  ) : (
+                    <>
+                      {plan.exercises.length === 0 ? (
+                        <p className="text-xs text-slate-400">No exercises added yet.</p>
+                      ) : (
+                        <div className="space-y-1">
+                          {plan.exercises.map((ex, i) => (
+                            <div
+                              key={ex.id}
+                              className="flex items-center justify-between gap-2 text-xs px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/8"
+                            >
+                              <span className="text-white truncate">
+                                <span className="text-slate-400 tabular-nums mr-1.5">{i + 1}.</span>
+                                {ex.name}
+                              </span>
+                              <span className="text-slate-400 tabular-nums shrink-0">
+                                {ex.targetSets}×{ex.targetReps} · {ex.restSec}s
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {onEditPlanExercises && (
+                        <button
+                          type="button"
+                          onClick={() => onEditPlanExercises(plan.id)}
+                          className="orbit-tap w-full py-2 rounded-lg bg-emerald-500/12 border border-emerald-500/35 text-xs font-semibold text-emerald-400 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          Add / Edit Exercises for {day}
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="sticky -bottom-4 -mx-4 px-4 py-3 mt-2 bg-orbit-card border-t border-white/8">
+        <button
+          type="button"
+          onClick={() => onSave(draft)}
+          className="orbit-tap w-full min-h-[42px] py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer"
+        >
+          Save Weekly Schedule &amp; Sync Calendar
+        </button>
+      </div>
+    </div>
+  );
+};
+
+/* ==================== 1B. EDIT SINGLE EXERCISE ==================== */
+export const ExerciseEditSheet: React.FC<{
+  exercise: PlannedExercise;
+  onSave: (patch: Partial<Omit<PlannedExercise, 'id'>>) => void;
+  onDelete: () => void;
+}> = ({ exercise, onSave, onDelete }) => {
+  const [name, setName] = useState(exercise.name);
+  const [muscleGroup, setMuscleGroup] = useState(exercise.muscleGroup || 'Chest');
+  const [targetSets, setTargetSets] = useState(String(exercise.targetSets || 3));
+  const [targetReps, setTargetReps] = useState(exercise.targetReps || '8-12');
+  const [restSec, setRestSec] = useState(String(exercise.restSec || 90));
+  const [refUrl, setRefUrl] = useState(exercise.refUrl || '');
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!name.trim()) return;
+        onSave({
+          name: name.trim(),
+          muscleGroup,
+          targetSets: Math.min(12, Math.max(1, parseInt(targetSets, 10) || 3)),
+          targetReps: targetReps.trim() || '8-12',
+          restSec: Math.min(300, Math.max(15, parseInt(restSec, 10) || 90)),
+          refUrl: refUrl.trim() || undefined,
+        });
+      }}
+      className="space-y-3.5 text-xs"
+    >
+      <div>
+        <label htmlFor="ex-edit-name" className="block text-xs font-medium text-slate-300 mb-1.5">
+          Exercise name
+        </label>
+        <input
+          id="ex-edit-name"
+          type="text"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          aria-label="Edit exercise name"
+          className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
+          required
+        />
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label htmlFor="ex-edit-muscle" className="block text-xs font-medium text-slate-300 mb-1.5">
+            Muscle / category
+          </label>
+          <select
+            id="ex-edit-muscle"
+            value={muscleGroup}
+            onChange={(e) => setMuscleGroup(e.target.value)}
+            aria-label="Edit exercise muscle group"
+            className="media-select w-full min-h-[40px] px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
+          >
+            {Array.from(new Set([muscleGroup, ...MUSCLE_GROUP_OPTIONS])).map((m) => (
+              <option key={m} value={m} className="bg-orbit-card">
+                {m}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="ex-edit-rest" className="block text-xs font-medium text-slate-300 mb-1.5">
+            Rest (seconds)
+          </label>
+          <input
+            id="ex-edit-rest"
+            type="number"
+            inputMode="numeric"
+            min="15"
+            max="300"
+            step="15"
+            value={restSec}
+            onChange={(e) => setRestSec(e.target.value)}
+            aria-label="Edit exercise rest seconds"
+            className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs tabular-nums text-white"
+          />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label htmlFor="ex-edit-sets" className="block text-xs font-medium text-slate-300 mb-1.5">
+            Target sets
+          </label>
+          <input
+            id="ex-edit-sets"
+            type="number"
+            inputMode="numeric"
+            min="1"
+            max="12"
+            value={targetSets}
+            onChange={(e) => setTargetSets(e.target.value)}
+            aria-label="Edit exercise target sets"
+            className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs tabular-nums text-white"
+          />
+        </div>
+        <div>
+          <label htmlFor="ex-edit-reps" className="block text-xs font-medium text-slate-300 mb-1.5">
+            Reps / duration
+          </label>
+          <input
+            id="ex-edit-reps"
+            type="text"
+            value={targetReps}
+            onChange={(e) => setTargetReps(e.target.value)}
+            placeholder="8-12 or 45s"
+            aria-label="Edit exercise target reps"
+            className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs tabular-nums text-white"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label htmlFor="ex-edit-url" className="block text-xs font-medium text-slate-300 mb-1.5">
+          Form video URL (optional)
+        </label>
+        <input
+          id="ex-edit-url"
+          type="url"
+          value={refUrl}
+          onChange={(e) => setRefUrl(e.target.value)}
+          placeholder="https://youtube.com/..."
+          className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
+        />
+      </div>
+
+      <div className="flex items-center gap-2 pt-1">
+        <button
+          type="button"
+          onClick={onDelete}
+          className="orbit-tap min-h-[42px] px-3.5 rounded-xl bg-orbit-bg border border-rose-500/35 text-rose-400 hover:bg-rose-500/10 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+        >
+          <Trash2 className="w-3.5 h-3.5" /> Remove
+        </button>
+        <button
+          type="submit"
+          className="orbit-tap flex-1 min-h-[42px] rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer"
+        >
+          Save Exercise
+        </button>
+      </div>
+    </form>
+  );
+};
+
+/* ==================== 1C. MANAGE SPLIT / DAY EXERCISES ==================== */
+export const SplitExercisesSheet: React.FC<{
+  plan: WorkoutPlan;
+  onAddExercise: () => void;
+  onEditExercise: (exerciseId: string) => void;
+  onMoveExercise: (idx: number, delta: -1 | 1) => void;
+  onRemoveExercise: (exerciseId: string) => void;
+  onBackToSchedule?: () => void;
+}> = ({ plan, onAddExercise, onEditExercise, onMoveExercise, onRemoveExercise, onBackToSchedule }) => {
+  const estMin = estimateWorkoutMinutes(plan.exercises);
+
+  return (
+    <div className="space-y-3.5 text-xs">
+      <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/8">
+        <div className="min-w-0">
+          <div className="text-sm font-bold text-white truncate">{plan.name}</div>
+          <div className="text-xs text-slate-400 tabular-nums mt-0.5">
+            {plan.exercises.length} exercises · ~{estMin} min · {plan.dayLabel}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onAddExercise}
+          className="orbit-tap px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
+        >
+          <Plus className="w-3.5 h-3.5" /> Add Exercise
+        </button>
+      </div>
+
+      {plan.exercises.length === 0 ? (
+        <div className="rounded-2xl bg-orbit-bg border border-white/10 p-6 text-center text-xs text-slate-400">
+          No exercises in this split yet. Tap <strong>Add Exercise</strong> to pick from the library or add manually.
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {plan.exercises.map((ex, idx) => (
+            <div
+              key={ex.id}
+              className="p-2.5 rounded-xl bg-orbit-bg border border-white/10 flex items-center justify-between gap-2"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="font-semibold text-white truncate">{ex.name}</div>
+                <div className="text-xs text-slate-400 tabular-nums mt-0.5">
+                  {ex.muscleGroup} · {ex.targetSets}×{ex.targetReps} · {ex.restSec}s rest
+                </div>
+              </div>
+              <div className="flex items-center gap-0.5 shrink-0">
+                <button
+                  type="button"
+                  disabled={idx === 0}
+                  onClick={() => onMoveExercise(idx, -1)}
+                  aria-label={`Move ${ex.name} up`}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-white disabled:opacity-30 cursor-pointer"
+                >
+                  <ArrowUp className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={idx === plan.exercises.length - 1}
+                  onClick={() => onMoveExercise(idx, 1)}
+                  aria-label={`Move ${ex.name} down`}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-white disabled:opacity-30 cursor-pointer"
+                >
+                  <ArrowDown className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onEditExercise(ex.id)}
+                  aria-label={`Edit ${ex.name}`}
+                  className="p-1.5 rounded-lg text-emerald-400 hover:bg-emerald-500/12 cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onRemoveExercise(ex.id)}
+                  aria-label={`Remove ${ex.name}`}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {onBackToSchedule && (
+        <button
+          type="button"
+          onClick={onBackToSchedule}
+          className="orbit-tap w-full py-2.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-semibold text-slate-200 cursor-pointer"
+        >
+          ← Back to Weekly Schedule
+        </button>
+      )}
     </div>
   );
 };
@@ -107,49 +455,41 @@ export const SplitEditorSheet: React.FC<{
         className="space-y-3"
       >
         <div>
-          <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">
-            Split Name
-          </label>
+          <label className="text-xs font-medium text-slate-300 block mb-1.5">Split name</label>
           <input
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g., Push Day (Chest & Shoulders)"
-            className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
+            className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
             required
           />
         </div>
         <div className="grid grid-cols-2 gap-2.5">
           <div>
-            <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">
-              Short Tag (Strip)
-            </label>
+            <label className="text-xs font-medium text-slate-300 block mb-1.5">Short tag</label>
             <input
               type="text"
               value={shortName}
               onChange={(e) => setShortName(e.target.value)}
               placeholder="Push"
               maxLength={12}
-              className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
+              className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
             />
           </div>
           <div>
-            <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">
-              Guide Video URL
-            </label>
+            <label className="text-xs font-medium text-slate-300 block mb-1.5">Guide video URL</label>
             <input
               type="url"
               value={refUrl}
               onChange={(e) => setRefUrl(e.target.value)}
               placeholder="https://youtube.com/..."
-              className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
+              className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
             />
           </div>
         </div>
         <div>
-          <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1.5">
-            Scheduled Weekdays
-          </label>
+          <label className="text-xs font-medium text-slate-300 block mb-1.5">Scheduled weekdays</label>
           <div className="flex flex-wrap gap-1.5">
             {WEEKDAYS_MON_FIRST.map((day) => {
               const active = dayLabel.toLowerCase().includes(day.toLowerCase());
@@ -158,9 +498,9 @@ export const SplitEditorSheet: React.FC<{
                   key={day}
                   type="button"
                   onClick={() => toggleDay(day)}
-                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
                     active
-                      ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300'
+                      ? 'bg-emerald-500/18 border-emerald-500/50 text-emerald-400'
                       : 'bg-orbit-bg border-white/10 text-slate-400'
                   }`}
                 >
@@ -173,7 +513,7 @@ export const SplitEditorSheet: React.FC<{
         <button
           type="submit"
           disabled={!name.trim()}
-          className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-45 text-slate-950 font-bold text-xs cursor-pointer"
+          className="orbit-tap w-full min-h-[42px] py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-500/20 disabled:text-slate-400 text-slate-950 font-bold text-xs cursor-pointer"
         >
           {editingPlan ? 'Save Split Changes' : 'Create Workout Split'}
         </button>
@@ -181,16 +521,14 @@ export const SplitEditorSheet: React.FC<{
 
       {!editingPlan && (
         <div className="pt-3 border-t border-white/8 space-y-2">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-indigo-300">
-            Or Import Shared Split Code
-          </div>
+          <div className="text-xs font-semibold text-slate-300">Or import shared split code</div>
           <div className="flex gap-2">
             <input
               type="text"
               value={importCode}
               onChange={(e) => setImportCode(e.target.value)}
               placeholder="Paste ORBIT-SPLIT:... code"
-              className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
+              className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs tabular-nums text-white"
             />
             <button
               type="button"
@@ -198,7 +536,7 @@ export const SplitEditorSheet: React.FC<{
                 const ok = await onImportCode(importCode);
                 if (ok) setImportCode('');
               }}
-              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 font-semibold text-xs cursor-pointer shrink-0"
             >
               <Download className="w-3.5 h-3.5" /> Import
             </button>
@@ -224,16 +562,16 @@ export const SplitShareSheet: React.FC<{
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl bg-orbit-bg border border-white/8 p-3 space-y-1.5">
+      <div className="rounded-xl bg-orbit-bg border border-white/10 p-3 space-y-1.5">
         <div className="text-xs font-bold text-white">{plan.name}</div>
-        <div className="text-[11px] text-slate-400">
+        <div className="text-xs text-slate-400">
           {plan.dayLabel} · {plan.exercises.length} exercises
         </div>
-        <div className="pt-1 text-[11px] text-slate-300 space-y-0.5">
+        <div className="pt-1 text-xs text-slate-300 space-y-0.5">
           {plan.exercises.slice(0, 8).map((ex) => (
             <div key={ex.id} className="truncate">
               • {ex.name}{' '}
-              <span className="text-slate-400 font-mono-num">
+              <span className="text-slate-400 tabular-nums">
                 ({ex.targetSets}×{ex.targetReps})
               </span>
             </div>
@@ -242,15 +580,13 @@ export const SplitShareSheet: React.FC<{
       </div>
 
       <div className="space-y-1.5">
-        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-          1-Tap Import Code
-        </div>
+        <div className="text-xs font-semibold text-slate-300">1-tap import code</div>
         <div className="flex gap-2">
           <input
             type="text"
             readOnly
             value={code}
-            className="flex-1 min-w-0 px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-[10px] font-mono-num text-emerald-300"
+            className="flex-1 min-w-0 px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs tabular-nums text-emerald-400"
           />
           <button
             type="button"
@@ -364,8 +700,8 @@ export const PhotoLogSheet: React.FC<{
                 <Camera className="w-5 h-5" />
               </div>
               <span className="text-xs font-semibold">Tap to snap or pick workout photo</span>
-              <span className="text-[10px] text-slate-500">
-                Auto-compressed & synced to Life Desk Calendar
+              <span className="text-xs text-slate-400">
+                Auto-compressed &amp; synced to Life Desk Calendar
               </span>
             </>
           )}
@@ -374,23 +710,23 @@ export const PhotoLogSheet: React.FC<{
 
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Label</label>
+          <label className="text-xs font-medium text-slate-300 block mb-1">Label</label>
           <input
             type="text"
             value={photoLabel}
             onChange={(e) => setPhotoLabel(e.target.value)}
             placeholder="e.g., Push Pump"
-            className="w-full px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
+            className="w-full min-h-[38px] px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
           />
         </div>
         {!attachToLive && (
           <div>
-            <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Date</label>
+            <label className="text-xs font-medium text-slate-300 block mb-1">Date</label>
             <input
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
+              className="w-full min-h-[38px] px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs tabular-nums text-white"
             />
           </div>
         )}
@@ -399,11 +735,11 @@ export const PhotoLogSheet: React.FC<{
       {!attachToLive && (
         <>
           <div>
-            <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Split</label>
+            <label className="text-xs font-medium text-slate-300 block mb-1">Split</label>
             <select
               value={splitId}
               onChange={(e) => setSplitId(e.target.value)}
-              className="w-full px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
+              className="media-select w-full min-h-[38px] px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
             >
               {plans.map((p) => (
                 <option key={p.id} value={p.id} className="bg-orbit-card">
@@ -414,39 +750,35 @@ export const PhotoLogSheet: React.FC<{
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">
-                Duration (min)
-              </label>
+              <label className="text-xs font-medium text-slate-300 block mb-1">Duration (min)</label>
               <input
                 type="number"
+                inputMode="numeric"
                 value={durationMin}
                 onChange={(e) => setDurationMin(e.target.value)}
-                className="w-full px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
+                className="w-full min-h-[38px] px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs tabular-nums text-white"
               />
             </div>
             <div>
-              <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">
-                Total Volume (kg)
-              </label>
+              <label className="text-xs font-medium text-slate-300 block mb-1">Total volume (kg)</label>
               <input
                 type="number"
+                inputMode="numeric"
                 value={totalVolumeKg}
                 onChange={(e) => setTotalVolumeKg(e.target.value)}
                 placeholder="Optional"
-                className="w-full px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs font-mono-num text-white"
+                className="w-full min-h-[38px] px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs tabular-nums text-white"
               />
             </div>
           </div>
           <div>
-            <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">
-              PR / Note
-            </label>
+            <label className="text-xs font-medium text-slate-300 block mb-1">PR / note</label>
             <input
               type="text"
               value={prNote}
               onChange={(e) => setPrNote(e.target.value)}
               placeholder="e.g., Bench 77.5kg × 8 PR"
-              className="w-full px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
+              className="w-full min-h-[38px] px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
             />
           </div>
         </>
@@ -467,7 +799,7 @@ export const PhotoLogSheet: React.FC<{
             attachToLive,
           })
         }
-        className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer"
+        className="orbit-tap w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer"
       >
         <ImagePlus className="w-4 h-4" />
         {attachToLive ? 'Attach Photo to Live Workout' : 'Save Photo & Session to Calendar'}
@@ -493,7 +825,7 @@ export const PhotoReelSheet: React.FC<{
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1 bg-orbit-bg p-1 rounded-xl border border-white/8">
+        <div className="flex items-center gap-1 bg-orbit-bg p-1 rounded-xl border border-white/10">
           {(
             [
               { id: '7d', label: '7D' },
@@ -506,8 +838,8 @@ export const PhotoReelSheet: React.FC<{
               key={r.id}
               type="button"
               onClick={() => setRange(r.id)}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
-                range === r.id ? 'bg-emerald-500 text-slate-950' : 'text-slate-400'
+              className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
+                range === r.id ? 'bg-emerald-500 text-slate-950 font-bold' : 'text-slate-400'
               }`}
             >
               {r.label}
@@ -518,7 +850,7 @@ export const PhotoReelSheet: React.FC<{
           <button
             type="button"
             onClick={onOpenCalendar}
-            className="inline-flex items-center gap-1 text-[11px] font-semibold text-cyan-400 hover:underline cursor-pointer"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400 hover:underline cursor-pointer"
           >
             <Calendar className="w-3.5 h-3.5" /> Open Calendar
           </button>
@@ -526,10 +858,10 @@ export const PhotoReelSheet: React.FC<{
       </div>
 
       {photoSessions.length === 0 ? (
-        <div className="rounded-2xl bg-orbit-bg border border-white/8 p-8 text-center space-y-1">
+        <div className="rounded-2xl bg-orbit-bg border border-white/10 p-8 text-center space-y-1">
           <p className="text-xs font-semibold text-slate-300">No progress photos in this window</p>
-          <p className="text-[11px] text-slate-500">
-            Tap the Camera icon to capture a workout snap and build your visual timeline.
+          <p className="text-xs text-slate-400">
+            Tap Photo in Gym Tools to capture a workout snap and build your timeline.
           </p>
         </div>
       ) : (
@@ -552,11 +884,11 @@ export const PhotoReelSheet: React.FC<{
                 <div className="text-xs font-bold text-white truncate">
                   {s.photoLabel || s.planName}
                 </div>
-                <div className="text-[10px] font-mono-num text-slate-400">
-                  {s.date} · {s.totalVolumeKg.toLocaleString()} kg
+                <div className="text-xs tabular-nums text-slate-400">
+                  {formatGymShortDate(s.date)} · {s.totalVolumeKg.toLocaleString()} kg
                 </div>
                 {s.prHighlights?.[0] && (
-                  <div className="text-[10px] font-semibold text-amber-300 truncate">
+                  <div className="text-xs font-semibold text-amber-400 truncate">
                     {s.prHighlights[0]}
                   </div>
                 )}

@@ -48,15 +48,21 @@ import type {
   WorkoutPlan,
   WorkoutSession,
 } from '../types';
-import { HABIT_COLORS, type HabitsTab } from './habitsMeta';
+import {
+  HABIT_COLORS,
+  openLifeDeskCalendar,
+  type HabitsTab,
+} from './habitsMeta';
 
 export type HabitsSheetState =
   | null
   | { kind: 'guide'; catalogId?: string; exerciseName: string; refKey: string }
-  | { kind: 'picker'; mode: 'add_to_plan' | 'swap_plan' | 'add_to_live' | 'swap_live' | 'browse'; targetIdx?: number }
+  | { kind: 'picker'; mode: 'add_to_plan' | 'swap_plan' | 'add_to_live' | 'swap_live' | 'browse'; targetIdx?: number; targetPlanId?: string }
   | { kind: 'plate'; initialKg?: number }
   | { kind: 'schedule' }
   | { kind: 'split_editor'; editingId?: string }
+  | { kind: 'split_exercises'; planId: string }
+  | { kind: 'exercise_edit'; planId: string; exerciseId: string }
   | { kind: 'split_share'; planId: string }
   | { kind: 'photo_log'; defaultDate?: string; attachToLive?: boolean }
   | { kind: 'photo_reel' }
@@ -534,30 +540,31 @@ export function useHabitsApp({ profile, onDataMutated, syncVersion, onNavigate }
     isBrowseManual = false
   ) => {
     if (!sheet || sheet.kind !== 'picker') return;
-    if ((sheet.mode === 'add_to_plan' || (sheet.mode === 'browse' && isBrowseManual)) && selectedPlan) {
+    const planTargetId = sheet.targetPlanId || selectedPlan?.id;
+    if ((sheet.mode === 'add_to_plan' || (sheet.mode === 'browse' && isBrowseManual)) && planTargetId) {
       const ex: PlannedExercise = { id: `ex_${Date.now().toString(36)}`, ...payload };
       await persistPatch((curr) => ({
         ...curr,
         workoutPlans: curr.workoutPlans.map((p) =>
-          p.id === selectedPlan.id ? { ...p, exercises: [...p.exercises, ex] } : p
+          p.id === planTargetId ? { ...p, exercises: [...p.exercises, ex] } : p
         ),
       }));
-      setSheet(null);
+      setSheet(sheet.targetPlanId ? { kind: 'split_exercises', planId: planTargetId } : null);
       showToast(`Added ${payload.name}`);
       return;
     }
-    if (sheet.mode === 'swap_plan' && selectedPlan && sheet.targetIdx !== undefined) {
+    if (sheet.mode === 'swap_plan' && planTargetId && sheet.targetIdx !== undefined) {
       const idx = sheet.targetIdx;
       await persistPatch((curr) => ({
         ...curr,
         workoutPlans: curr.workoutPlans.map((p) => {
-          if (p.id !== selectedPlan.id || !p.exercises[idx]) return p;
+          if (p.id !== planTargetId || !p.exercises[idx]) return p;
           const nextExs = [...p.exercises];
           nextExs[idx] = { ...nextExs[idx], ...payload };
           return { ...p, exercises: nextExs };
         }),
       }));
-      setSheet(null);
+      setSheet(sheet.targetPlanId ? { kind: 'split_exercises', planId: planTargetId } : null);
       showToast(`Swapped to ${payload.name}`);
       return;
     }
@@ -632,6 +639,67 @@ export function useHabitsApp({ profile, onDataMutated, syncVersion, onNavigate }
       ),
     }));
   };
+
+  const handleUpdateExerciseInPlan = async (
+    planId: string,
+    exId: string,
+    patch: Partial<Omit<PlannedExercise, 'id'>>,
+    returnTo?: HabitsSheetState
+  ) => {
+    await persistPatch((curr) => ({
+      ...curr,
+      workoutPlans: curr.workoutPlans.map((p) =>
+        p.id === planId
+          ? {
+              ...p,
+              exercises: p.exercises.map((x) => (x.id === exId ? { ...x, ...patch } : x)),
+            }
+          : p
+      ),
+    }));
+    setSheet(returnTo ?? null);
+    showToast('Exercise updated');
+  };
+
+  const handleMoveExerciseInPlan = async (planId: string, exIdx: number, delta: -1 | 1) => {
+    await persistPatch((curr) => ({
+      ...curr,
+      workoutPlans: curr.workoutPlans.map((p) => {
+        if (p.id !== planId) return p;
+        const target = exIdx + delta;
+        if (target < 0 || target >= p.exercises.length) return p;
+        const next = [...p.exercises];
+        [next[exIdx], next[target]] = [next[target], next[exIdx]];
+        return { ...p, exercises: next };
+      }),
+    }));
+  };
+
+  const handleDuplicatePlan = async (planId: string) => {
+    const src = dbRef.current?.workoutPlans.find((p) => p.id === planId);
+    if (!src) return;
+    const copy: WorkoutPlan = {
+      ...src,
+      id: `plan_${Date.now().toString(36)}`,
+      name: `${src.name} (Copy)`,
+      shortName: (src.shortName || src.name.slice(0, 6)).slice(0, 10),
+      exercises: src.exercises.map((ex, i) => ({ ...ex, id: `ex_${Date.now().toString(36)}_${i}` })),
+    };
+    await persistPatch((curr) => ({ ...curr, workoutPlans: [...curr.workoutPlans, copy] }));
+    setSelectedPlanId(copy.id);
+    showToast(`Duplicated "${src.name}"`);
+  };
+
+  const handleResetDayOverride = async () => {
+    await persistPatch((curr) => {
+      const nextOv = { ...(curr.overrideSplitByDate || {}) };
+      delete nextOv[selectedDayDateKey];
+      return { ...curr, overrideSplitByDate: nextOv };
+    });
+    showToast(`Reset ${selectedDow} to weekly routine`);
+  };
+
+  const handleOpenCalendar = () => openLifeDeskCalendar(onNavigate);
 
   const startWorkoutFromPlan = (plan: WorkoutPlan) => {
     const exercises: WorkoutExerciseLog[] = plan.exercises.map((pe) => {
@@ -968,11 +1036,13 @@ export function useHabitsApp({ profile, onDataMutated, syncVersion, onNavigate }
     elapsedSec, exercisePRs, fitnessScore, getExerciseRefUrl, habitsDoneToday,
     handleAddHabit, handleAddManualExercise, handleAddRun, handleApplySuggestedSchedule, handleAttachCatalogExercise, handleDeleteHabit,
     handleDeletePlan, handleDeleteRun, handleDeleteWeight, handleDeleteWorkoutSession,
-    handleImportPresetPlan, handleImportSplitCode, handleLogBodyWeight, handleLogDailyWellness,
-    handleOverrideDaySplit, handleRemoveExerciseFromPlan, handleSaveActiveWorkout,
+    handleDuplicatePlan, handleImportPresetPlan, handleImportSplitCode, handleLogBodyWeight, handleLogDailyWellness,
+    handleMoveExerciseInPlan, handleOpenCalendar, handleOverrideDaySplit, handleRemoveExerciseFromPlan,
+    handleResetDayOverride, handleSaveActiveWorkout,
     handleSaveBodyStats, handleSaveEditedWeight, handleSaveExerciseRefUrl, handleSaveFitnessPlan,
     handleSavePhotoSession, handleSaveSplitModal, handleSaveWeeklySchedule,
     handleSyncAllSplitsToCalendar, handleSyncFullCatalog, handleToggleHabitDate,
+    handleUpdateExerciseInPlan,
     heatmapDays, historyByExercise, isDayOverridden, last7Days, lastExerciseMap,
     lastSetsMap, latestWeight, muscleRecovery, newHabitColor, newHabitName,
     newHabitTarget, onDataMutated, onNavigate, persistPatch, profile, resolveCatalogFor,

@@ -1,6 +1,51 @@
-import type { SetType } from '../types';
+import type { PlannedExercise, SetType } from '../types';
 
 export type HabitsTab = 'dashboard' | 'habits' | 'diet' | 'gym' | 'running' | 'analytics';
+
+export const TASKS_INITIAL_TAB_KEY = 'orbit_tasks_initial_tab';
+
+export function openLifeDeskCalendar(onNavigate?: (appId: string) => void): void {
+  try {
+    sessionStorage.setItem(TASKS_INITIAL_TAB_KEY, 'calendar');
+  } catch {
+    // ignore storage errors
+  }
+  onNavigate?.('tasks');
+}
+
+export function estimateWorkoutMinutes(exercises: PlannedExercise[]): number {
+  if (!exercises.length) return 0;
+  let totalSec = 180; // quick warm-up
+  for (const ex of exercises) {
+    const sets = Math.max(1, ex.targetSets || 3);
+    const rest = Math.max(30, ex.restSec || 90);
+    totalSec += sets * (40 + rest);
+  }
+  return Math.max(10, Math.round(totalSec / 60));
+}
+
+export function formatGymShortDate(dateKey: string): string {
+  const d = new Date(`${dateKey}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return dateKey;
+  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+export const MUSCLE_GROUP_OPTIONS = [
+  'Chest',
+  'Back',
+  'Shoulders',
+  'Biceps',
+  'Triceps',
+  'Quads',
+  'Hamstrings',
+  'Glutes',
+  'Calves',
+  'Core',
+  'Cardio',
+  'HIIT',
+  'Full Body',
+  'Mobility',
+];
 
 export const HABIT_COLORS = ['#10B981', '#6366F1', '#F59E0B', '#EC4899', '#06B6D4', '#8B5CF6'];
 
