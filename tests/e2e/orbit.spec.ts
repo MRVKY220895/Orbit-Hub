@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile + bottom-left Refresh & Sync button
-    await expect(page.getByText('v3.70.0')).toBeVisible();
+    await expect(page.getByText('v3.71.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
     const refreshBtn = page.getByRole('button', { name: 'Refresh and sync now' });
     await expect(refreshBtn).toBeVisible();
@@ -1215,8 +1215,9 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.getByRole('button', { name: 'Gym', exact: true }).click();
     await page.waitForTimeout(250);
     await expect(page.getByText('Weekly Routine')).toBeVisible();
+    await expect(page.getByText('Gym Tools')).toBeVisible();
     await expect(page.getByRole('button', { name: /Edit Days/i })).toBeVisible();
-    await page.screenshot({ path: 'test-results/habits-gym-desk-dark-v3700.png' });
+    await page.screenshot({ path: 'test-results/habits-gym-desk-dark-v3710.png' });
 
     // Open Plate Calculator
     await page.getByRole('button', { name: 'Barbell plate calculator' }).click();
@@ -1270,7 +1271,25 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(page.getByText('Consistency Score')).toBeVisible();
     await expect(page.getByText('Muscle Recovery Readiness')).toBeVisible();
 
-    // Open Plan Architect -> pick Fat Loss -> Generate Smart Plan -> Edit targets -> Save
+    // Open Export popover under Stats -> confirm Gym CSV, Diet CSV, Body & Runs CSV, Full JSON
+    await page.getByRole('button', { name: 'Export fitness data' }).click();
+    const exportMenu = page.getByRole('menu', { name: 'Export gym and diet menu' });
+    await expect(exportMenu).toBeVisible();
+    await expect(exportMenu.getByText('Gym Workouts (CSV)')).toBeVisible();
+    await expect(exportMenu.getByText('Diet & Water (CSV)')).toBeVisible();
+    await expect(exportMenu.getByText('Body & Runs (CSV)')).toBeVisible();
+    await expect(exportMenu.getByText('Full Bundle (JSON)')).toBeVisible();
+    await page.evaluate(() => document.documentElement.classList.add('light'));
+    await page.waitForTimeout(180);
+    await page.screenshot({ path: 'test-results/stats-export-desk-light-v3710.png' });
+    await page.evaluate(() => document.documentElement.classList.remove('light'));
+    const [gymDl] = await Promise.all([
+      page.waitForEvent('download'),
+      exportMenu.getByRole('menuitem', { name: /Gym Workouts \(CSV\)/i }).click(),
+    ]);
+    expect(gymDl.suggestedFilename()).toMatch(/^orbit-gym-workouts-.*\.csv$/);
+
+    // Open Plan Architect -> pick Fat Loss -> Generate Smart Plan -> Edit targets -> Screenshot Light + Save
     await page.getByRole('button', { name: /Devise Plan/i }).click();
     const architect = page.getByRole('dialog', { name: 'Devise & Edit Fitness Plan' });
     await expect(architect).toBeVisible();
@@ -1280,6 +1299,10 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await architect.getByRole('button', { name: /Generate Smart Plan/i }).click();
     await architect.getByLabel('Plan weekly workouts').fill('5');
     await architect.getByLabel('Plan weekly run km').fill('18');
+    await page.evaluate(() => document.documentElement.classList.add('light'));
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: 'test-results/plan-architect-desk-light-v3710.png' });
+    await page.evaluate(() => document.documentElement.classList.remove('light'));
     await architect.getByRole('button', { name: /Save Editable Plan/i }).click();
     await page.waitForTimeout(250);
     await expect(page.getByText('Custom Plan')).toBeVisible();
@@ -1314,8 +1337,9 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await mPage.getByRole('button', { name: 'Gym', exact: true }).click();
     await mPage.waitForTimeout(250);
     await expect(mPage.getByText('Weekly Routine')).toBeVisible();
+    await expect(mPage.getByRole('button', { name: 'Barbell plate calculator' })).toBeVisible();
     expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
-    await mPage.screenshot({ path: 'test-results/habits-gym-mob-dark-v3640.png' });
+    await mPage.screenshot({ path: 'test-results/habits-gym-mob-dark-v3710.png' });
 
     const mobStart = mPage.getByRole('button', { name: /Start Workout/i });
     if (await mobStart.isVisible()) {
@@ -1356,6 +1380,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await mArch.getByRole('button', { name: /Generate Smart Plan/i }).click();
     await mPage.waitForTimeout(180);
     expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
+    await mPage.screenshot({ path: 'test-results/plan-architect-mob-light-v3710.png' });
     await mArch.getByRole('button', { name: 'Close modal' }).click();
 
     expect(mobGuards.cspViolations).toEqual([]);
@@ -1394,32 +1419,40 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.screenshot({ path: 'test-results/gemini-ring-desk-dark-v3670.png' });
     await ringDlg.getByRole('button', { name: 'Close token usage' }).click();
 
-    // Open Habits -> Diet (CalTrack)
+    // Open Habits -> Diet
     await page.locator('aside').getByRole('button', { name: /^Habits & Fitness/i }).first().click();
     await page.waitForTimeout(250);
     await page.getByRole('button', { name: 'Diet', exact: true }).first().click();
     await page.waitForTimeout(300);
     await expect(page.getByText('kcal remaining')).toBeVisible();
-    await expect(page.getByText('Quick Re-Log')).toBeVisible();
+    await expect(page.getByText('Quick Re-Log')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Scan meal photo' })).toBeVisible();
+    // Verify Micros button aligns flush with Water cup strip
+    const cupBox = await page.getByRole('button', { name: 'Water cup 8' }).boundingBox();
+    const microsBox = await page.getByRole('button', { name: 'Micros', exact: true }).boundingBox();
+    expect(cupBox && microsBox && Math.abs(cupBox.y - microsBox.y) < 2).toBe(true);
 
-    // Fill water cup & quick-relog a saved meal -> check totals update live!
+    // Fill water cup & add a meal via Log Food -> Reuse History -> verify totals update live!
     await page.getByRole('button', { name: 'Water cup 4' }).click();
-    await page.getByRole('button', { name: /Grilled Chicken Rice Bowl/i }).click();
+    await page.getByRole('button', { name: 'Log Food' }).click();
+    const dietAddDlg = page.getByRole('dialog', { name: /Log Food/i });
+    await dietAddDlg.getByRole('button', { name: 'Reuse History' }).click();
+    await dietAddDlg.getByRole('button', { name: 'Quick add Grilled Chicken Rice Bowl' }).click();
     await page.waitForTimeout(250);
     await expect(page.getByText('620 kcal · 48g P').first()).toBeVisible();
-    await page.screenshot({ path: 'test-results/caltrack-diet-desk-dark-v3670.png' });
+    await page.screenshot({ path: 'test-results/caltrack-diet-desk-dark-v3710.png' });
 
     // Confirm Stats -> Goals vs Plan vs Achieved auto-received the 620 kcal & 48g protein!
     await page.getByRole('button', { name: 'Stats', exact: true }).click();
     await page.waitForTimeout(250);
     await expect(page.getByRole('cell', { name: '620 kcal' })).toBeVisible();
-    // Capture Light Mode Desktop Diet & Notification Bell check
+    // Capture Light Mode Desktop Diet
     await page.getByRole('button', { name: 'Diet', exact: true }).first().click();
     await page.waitForTimeout(250);
     await page.getByRole('button', { name: 'Toggle Theme' }).click();
     await page.waitForTimeout(250);
     expect(await page.locator('body').innerText()).not.toMatch(/CalTrack|Hevy/i);
-    await page.screenshot({ path: 'test-results/diet-desk-light-v3700.png' });
+    await page.screenshot({ path: 'test-results/diet-desk-light-v3710.png' });
 
     expect(cspViolations).toEqual([]);
     expect(errors).toEqual([]);
@@ -1447,7 +1480,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await mPage.getByRole('button', { name: 'Water cup 5' }).click();
     await mPage.waitForTimeout(180);
     expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
-    await mPage.screenshot({ path: 'test-results/caltrack-diet-mob-light-v3670.png' });
+    await mPage.screenshot({ path: 'test-results/diet-mob-light-v3710.png' });
 
     // Open Gemini Ring popover on Mobile 390x844
     await mPage.getByRole('button', { name: /Gemini AI token usage/i }).click();

@@ -1,13 +1,10 @@
 import React from 'react';
 import {
   BarChart3,
-  Calculator,
-  Camera,
   Dumbbell,
   Flame,
   Footprints,
   LayoutDashboard,
-  Search,
   Utensils,
   X,
 } from 'lucide-react';
@@ -63,7 +60,6 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
     persistPatch,
     resolveCatalogFor,
     restSeconds,
-    selectedDayDateKey,
     setRestSeconds,
     setSheet,
     setTab,
@@ -129,8 +125,8 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
   return (
     <div className="flex flex-col h-full w-full max-w-full relative">
       {/* Slim Segmented Header Bar — Fits cleanly on 390px Mobile */}
-      <div className="sticky top-0 z-20 bg-orbit-bg/92 backdrop-blur-md border-b border-white/6 px-2 sm:px-6 py-2 flex items-center justify-between gap-1.5 w-full max-w-full">
-        <div className="grid grid-cols-6 sm:flex items-center gap-0.5 sm:gap-1 flex-1 sm:flex-initial min-w-0">
+      <div className="sticky top-0 z-20 bg-orbit-bg/92 backdrop-blur-md border-b border-white/6 px-2 sm:px-6 py-2 flex items-center justify-center sm:justify-start w-full max-w-full">
+        <div className="grid grid-cols-6 sm:flex items-center gap-1 sm:gap-1.5 w-full sm:w-auto min-w-0">
           {TABS.map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;
@@ -139,7 +135,7 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`orbit-tap flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-3 py-1 sm:py-1.5 rounded-xl text-[9.5px] sm:text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+                className={`orbit-tap flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-3.5 py-1.5 rounded-xl text-[10.5px] sm:text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                   active
                     ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/35'
                     : 'text-slate-400 hover:text-white hover:bg-white/5 border border-transparent'
@@ -150,36 +146,6 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
               </button>
             );
           })}
-        </div>
-
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={() => setSheet({ kind: 'picker', mode: 'browse' })}
-            title="Search exercises"
-            aria-label="Search exercises"
-            className="p-2 rounded-xl bg-orbit-card border border-white/8 text-slate-300 hover:text-cyan-300 cursor-pointer"
-          >
-            <Search className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setSheet({ kind: 'plate', initialKg: 60 })}
-            title="Barbell plate calculator"
-            aria-label="Barbell plate calculator"
-            className="hidden sm:inline-flex p-2 rounded-xl bg-orbit-card border border-white/8 text-slate-300 hover:text-indigo-300 cursor-pointer"
-          >
-            <Calculator className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setSheet({ kind: 'photo_log', defaultDate: selectedDayDateKey })}
-            title="Quick workout photo log"
-            aria-label="Quick workout photo log"
-            className="p-2 rounded-xl bg-orbit-card border border-white/8 text-emerald-300 hover:bg-emerald-500/15 cursor-pointer"
-          >
-            <Camera className="w-3.5 h-3.5" />
-          </button>
         </div>
       </div>
 
@@ -252,10 +218,12 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
             role="dialog"
             aria-label={sheetTitle}
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-lg max-h-[86vh] rounded-t-3xl sm:rounded-2xl bg-orbit-card border-t sm:border border-white/12 shadow-2xl flex flex-col overflow-hidden"
+            className={`w-full ${
+              sheet.kind === 'plan_architect' ? 'sm:max-w-2xl max-h-[90vh]' : 'sm:max-w-lg max-h-[86vh]'
+            } rounded-t-3xl sm:rounded-2xl bg-orbit-card border-t sm:border border-white/12 shadow-2xl flex flex-col overflow-hidden orbit-sheet-in`}
           >
-            <div className="px-4 py-3 border-b border-white/8 flex items-center justify-between gap-2 shrink-0">
-              <h3 className="text-sm font-bold text-white truncate">{sheetTitle}</h3>
+            <div className="px-4 sm:px-5 py-3.5 border-b border-white/8 flex items-center justify-between gap-2 shrink-0">
+              <h3 className="text-sm sm:text-base font-bold text-white truncate">{sheetTitle}</h3>
               <button
                 type="button"
                 onClick={() => setSheet(null)}
@@ -265,7 +233,13 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-4 overflow-y-auto flex-1">
+            <div
+              className={
+                sheet.kind === 'plan_architect'
+                  ? 'flex-1 flex flex-col min-h-0 overflow-hidden'
+                  : 'p-4 overflow-y-auto flex-1'
+              }
+            >
               {sheet.kind === 'guide' && (
                 <ExerciseGuideSheet
                   exerciseName={sheet.exerciseName}

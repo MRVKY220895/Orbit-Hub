@@ -1,12 +1,17 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  Download,
+  Dumbbell,
+  FileJson,
   Flame,
   Footprints,
   HeartPulse,
+  Scale,
   Sparkles,
   TrendingUp,
   Trophy,
+  Utensils,
 } from 'lucide-react';
 import {
   Area,
@@ -26,6 +31,13 @@ import {
   computeMuscleGroupBalance,
   dateKeyOffset,
 } from '../fitnessAnalytics';
+import {
+  buildBodyAndRunsCsv,
+  buildDietLogsCsv,
+  buildFitnessSummaryJson,
+  buildGymSessionsCsv,
+  downloadFitnessFile,
+} from '../fitnessExport';
 import { formatPace } from '../store';
 import { GoalPlanSection } from './GoalPlanSection';
 import type { HabitsAppController } from './useHabitsApp';
@@ -43,6 +55,7 @@ export const HabitsAnalyticsTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
     muscleRecovery,
     runStats,
     setSheet,
+    showToast,
     tab,
     weeklyTrend,
   } = ctx;
@@ -50,6 +63,26 @@ export const HabitsAnalyticsTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
   const [range, setRange] = useState<RangeKey>('30d');
   const [section, setSection] = useState<StatsViewKey>('all');
   const [selectedEx, setSelectedEx] = useState<string>('');
+  const [exportOpen, setExportOpen] = useState(false);
+  const exportRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!exportOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (exportRef.current && !exportRef.current.contains(e.target as Node)) {
+        setExportOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExportOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [exportOpen]);
 
   const cutoff = useMemo(() => {
     if (range === 'all') return '';
@@ -70,6 +103,16 @@ export const HabitsAnalyticsTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
         .filter((r) => !cutoff || r.date >= cutoff)
         .sort((a, b) => a.date.localeCompare(b.date)),
     [db?.runs, cutoff]
+  );
+
+  const filteredDietLogs = useMemo(
+    () => (db?.calTrackLogs || []).filter((l) => !cutoff || l.date >= cutoff),
+    [db?.calTrackLogs, cutoff]
+  );
+
+  const filteredWeightsCount = useMemo(
+    () => (db?.bodyWeights || []).filter((w) => !cutoff || w.date >= cutoff).length,
+    [db?.bodyWeights, cutoff]
   );
 
   const rangeMuscleBalance = useMemo(
@@ -114,9 +157,44 @@ export const HabitsAnalyticsTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
   const showCardio = section === 'all' || section === 'cardio';
   const showHabits = section === 'all' || section === 'habits';
 
+  const fileStamp = `${new Date().toISOString().slice(0, 10)}-${range}`;
+  const runExport = (kind: 'gym' | 'diet' | 'body' | 'all') => {
+    const cutoffArg = cutoff || undefined;
+    if (kind === 'gym') {
+      downloadFitnessFile(
+        `orbit-gym-workouts-${fileStamp}.csv`,
+        buildGymSessionsCsv(db, cutoffArg),
+        'text/csv;charset=utf-8'
+      );
+      showToast(`Exported ${filteredSessions.length} gym session(s) to CSV`);
+    } else if (kind === 'diet') {
+      downloadFitnessFile(
+        `orbit-diet-log-${fileStamp}.csv`,
+        buildDietLogsCsv(db, cutoffArg),
+        'text/csv;charset=utf-8'
+      );
+      showToast(`Exported ${filteredDietLogs.length} diet entry(ies) to CSV`);
+    } else if (kind === 'body') {
+      downloadFitnessFile(
+        `orbit-body-and-runs-${fileStamp}.csv`,
+        buildBodyAndRunsCsv(db, cutoffArg),
+        'text/csv;charset=utf-8'
+      );
+      showToast(`Exported ${filteredWeightsCount + filteredRuns.length} weight & run row(s)`);
+    } else {
+      downloadFitnessFile(
+        `orbit-fitness-bundle-${fileStamp}.json`,
+        buildFitnessSummaryJson(db, cutoffArg),
+        'application/json;charset=utf-8'
+      );
+      showToast(`Exported full fitness bundle (${range.toUpperCase()})`);
+    }
+    setExportOpen(false);
+  };
+
   return (
     <div className="space-y-4">
-      {/* Organised Controls Row: View Switcher + Time Range + Goal Architect */}
+      {/* Organised Controls Row: View Switcher + Time Range + Export + Goal Architect */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full bg-orbit-card p-1 rounded-xl border border-white/10">
           {(
@@ -143,7 +221,7 @@ export const HabitsAnalyticsTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-0.5 bg-orbit-card p-1 rounded-xl border border-white/10">
             {(
               [
@@ -168,10 +246,84 @@ export const HabitsAnalyticsTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
             ))}
           </div>
 
+          <div ref={exportRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setExportOpen((v) => !v)}
+              aria-expanded={exportOpen}
+              aria-haspopup="menu"
+              aria-label="Export fitness data"
+              className="orbit-tap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orbit-card border border-white/10 text-xs font-semibold text-slate-200 hover:border-cyan-500/40 hover:text-cyan-300 cursor-pointer shrink-0 whitespace-nowrap"
+            >
+              <Download className="w-3.5 h-3.5 text-cyan-400" />
+              <span>Export</span>
+            </button>
+
+            {exportOpen && (
+              <div
+                role="menu"
+                aria-label="Export gym and diet menu"
+                className="orbit-popover-in absolute right-0 mt-1.5 w-60 rounded-2xl bg-orbit-card border border-white/12 shadow-2xl p-1.5 z-30 space-y-0.5"
+              >
+                <div className="px-2.5 py-1.5 text-[11px] font-semibold text-slate-400 border-b border-white/8 mb-1">
+                  Export Range: <span className="text-white font-mono-num">{range.toUpperCase()}</span>
+                </div>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => runExport('gym')}
+                  className="w-full px-2.5 py-2 rounded-xl hover:bg-white/6 flex items-center justify-between gap-2 text-xs text-white cursor-pointer text-left"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Dumbbell className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Gym Workouts (CSV)</span>
+                  </span>
+                  <span className="font-mono-num text-[11px] text-slate-400">{filteredSessions.length}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => runExport('diet')}
+                  className="w-full px-2.5 py-2 rounded-xl hover:bg-white/6 flex items-center justify-between gap-2 text-xs text-white cursor-pointer text-left"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Utensils className="w-3.5 h-3.5 text-sky-400" />
+                    <span>Diet &amp; Water (CSV)</span>
+                  </span>
+                  <span className="font-mono-num text-[11px] text-slate-400">{filteredDietLogs.length}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => runExport('body')}
+                  className="w-full px-2.5 py-2 rounded-xl hover:bg-white/6 flex items-center justify-between gap-2 text-xs text-white cursor-pointer text-left"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Scale className="w-3.5 h-3.5 text-indigo-400" />
+                    <span>Body &amp; Runs (CSV)</span>
+                  </span>
+                  <span className="font-mono-num text-[11px] text-slate-400">
+                    {filteredWeightsCount + filteredRuns.length}
+                  </span>
+                </button>
+                <div className="border-t border-white/8 my-1" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => runExport('all')}
+                  className="w-full px-2.5 py-2 rounded-xl hover:bg-emerald-500/12 flex items-center gap-2 text-xs font-semibold text-emerald-300 cursor-pointer text-left"
+                >
+                  <FileJson className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Full Bundle (JSON)</span>
+                </button>
+              </div>
+            )}
+          </div>
+
           <button
             type="button"
             onClick={() => setSheet({ kind: 'plan_architect' })}
-            className="orbit-tap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orbit-card border border-white/10 text-xs font-semibold text-slate-200 hover:border-emerald-500/40 cursor-pointer shrink-0"
+            className="orbit-tap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orbit-card border border-white/10 text-xs font-semibold text-slate-200 hover:border-emerald-500/40 cursor-pointer shrink-0 whitespace-nowrap"
           >
             <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
             Goal &amp; Plan

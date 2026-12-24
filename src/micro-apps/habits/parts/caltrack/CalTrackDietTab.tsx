@@ -37,8 +37,6 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
     dayTotals,
     deleteFoodItem,
     goalSpec,
-    logFoodItem,
-    reusableLibrary,
     selectedChartIdx,
     setCalSheet,
     setDayOffset,
@@ -100,10 +98,10 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
   };
 
   return (
-    <div className="space-y-4 pb-6 lg:pb-24">
-      {/* Quiet Date & Goal Pill Header */}
+    <div className="space-y-4 pb-6">
+      {/* Quiet Date, Compact Actions & Goal Pill Header (1 row desktop, balanced 2 rows mobile) */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1">
+        <div className="order-1 flex items-center gap-1">
           <button
             type="button"
             onClick={() => setDayOffset((d) => Math.max(-14, d - 1))}
@@ -115,7 +113,7 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
           <button
             type="button"
             onClick={onOpenCalendar}
-            className="orbit-tap px-3 py-1.5 rounded-full bg-orbit-card border border-white/8 text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
+            className="orbit-tap h-8 px-3 rounded-full bg-orbit-card border border-white/8 text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
             <Calendar className="w-3.5 h-3.5 text-emerald-400" />
             <span>{dateLabel}</span>
@@ -131,14 +129,34 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
           </button>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="order-3 w-full flex items-center gap-1.5 sm:order-2 sm:w-auto sm:ml-auto">
+          <button
+            type="button"
+            onClick={() => setCalSheet({ kind: 'scan' })}
+            aria-label="Scan meal photo"
+            className="orbit-tap flex-1 sm:flex-initial h-8 px-2.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[11px] inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+          >
+            <Camera className="w-3.5 h-3.5" />
+            <span>Scan Meal</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setCalSheet({ kind: 'add_food' })}
+            className="orbit-tap flex-1 sm:flex-initial h-8 px-2.5 rounded-full bg-orbit-card border border-white/10 hover:border-emerald-500/40 text-white font-semibold text-[11px] inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
+          >
+            <Plus className="w-3.5 h-3.5 text-emerald-400" />
+            <span>Log Food</span>
+          </button>
           <button
             type="button"
             onClick={() => setCalSheet({ kind: 'goals' })}
-            className="orbit-tap px-2.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-bold text-[11px] cursor-pointer"
+            className="orbit-tap h-8 px-2.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-bold text-[11px] cursor-pointer whitespace-nowrap shrink-0"
           >
             {goalSpec.mode.short}
           </button>
+        </div>
+
+        <div className="order-2 flex items-center gap-1.5 sm:order-3">
           <button
             type="button"
             onClick={() => setCalSheet({ kind: 'reminders' })}
@@ -151,7 +169,7 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
           <button
             type="button"
             onClick={() => setCalSheet({ kind: 'summary' })}
-            className="orbit-tap px-3 py-1.5 rounded-full bg-orbit-card border border-white/8 text-xs font-semibold text-cyan-400 cursor-pointer"
+            className="orbit-tap h-8 px-3 rounded-full bg-orbit-card border border-white/8 text-xs font-semibold text-cyan-400 cursor-pointer whitespace-nowrap"
           >
             Report
           </button>
@@ -160,7 +178,7 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
 
       {/* 12-Col Sculpted Responsive Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* LEFT 7 Cols: Energy Gauge + Quick Re-Log + Meals Timeline */}
+        {/* LEFT 7 Cols: Energy Gauge + Meals Timeline */}
         <div className="lg:col-span-7 space-y-4 min-w-0">
           {/* Sculpted Hero Card */}
           <div className="rounded-2xl bg-orbit-card border border-white/10 p-4 sm:p-5 space-y-4 orbit-stagger-1">
@@ -251,17 +269,17 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
               })}
             </div>
 
-            {/* Tactile 8+ Cup Hydration Strip */}
-            <div className="pt-3.5 border-t border-white/8 flex flex-wrap items-center justify-between gap-2.5">
-              <div className="space-y-1.5 flex-1 min-w-[200px]">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-white inline-flex items-center gap-1.5">
-                    <Droplets className="w-3.5 h-3.5 text-cyan-400" />
-                    Water {currentL} / {targetL} L
-                  </span>
-                  <span className="text-[10.5px] text-slate-400">Tap cup (250 ml)</span>
-                </div>
-                <div className="flex items-center gap-1">
+            {/* Tactile 8+ Cup Hydration Strip — Micros aligned flush with cup row */}
+            <div className="pt-3.5 border-t border-white/8 space-y-2">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-white inline-flex items-center gap-1.5">
+                  <Droplets className="w-3.5 h-3.5 text-cyan-400" />
+                  Water {currentL} / {targetL} L
+                </span>
+                <span className="text-[11px] text-slate-400">Tap cup (250 ml)</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1 flex-1 min-w-0">
                   {Array.from({ length: cupCount }, (_, idx) => {
                     const filled = idx < dayTotals.waterCups;
                     const bursting = waterBurstCup === idx + 1;
@@ -272,7 +290,7 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
                         onClick={() => void setWaterCups(idx + 1)}
                         aria-label={`Water cup ${idx + 1}`}
                         title={`${(idx + 1) * 250} ml`}
-                        className={`orbit-tap flex-1 h-6 rounded-lg cursor-pointer transition-colors duration-200 border ${
+                        className={`orbit-tap flex-1 h-7 rounded-lg cursor-pointer transition-colors duration-200 border ${
                           filled
                             ? 'bg-cyan-400 border-cyan-500/60'
                             : 'bg-slate-500/12 border-white/15 hover:bg-slate-500/25'
@@ -281,102 +299,19 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
                     );
                   })}
                 </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setCalSheet({ kind: 'micros' })}
-                className="orbit-tap px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-semibold text-cyan-400 cursor-pointer shrink-0"
-              >
-                Micros
-              </button>
-            </div>
-
-            {/* Mobile/Tablet Primary Actions (inline — zero peeking gap above bottom nav) */}
-            <div className="lg:hidden pt-3 border-t border-white/8 flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setCalSheet({ kind: 'scan' })}
-                className="orbit-tap flex-1 py-3 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs inline-flex items-center justify-center gap-2 shadow cursor-pointer"
-              >
-                <Camera className="w-4 h-4" />
-                <span>Scan / Snap Meal Photo</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setCalSheet({ kind: 'add_food' })}
-                className="orbit-tap py-3 px-3.5 rounded-2xl bg-orbit-bg border border-white/10 hover:border-emerald-500/40 text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-              >
-                <Plus className="w-4 h-4 text-emerald-400" />
-                <span>Log Food</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Quick Re-Log Saved Meals Snap Strip */}
-          <div className="space-y-2 orbit-stagger-2">
-            <div className="flex items-center justify-between px-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                Quick Re-Log
-              </span>
-              <button
-                type="button"
-                onClick={() => setCalSheet({ kind: 'add_food', initialTab: 'reuse' })}
-                className="text-xs font-semibold text-cyan-400 hover:underline cursor-pointer"
-              >
-                Reuse History
-              </button>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              {reusableLibrary.slice(0, 6).map((sf) => (
                 <button
-                  key={sf.id}
                   type="button"
-                  onClick={() =>
-                    void logFoodItem({
-                      meal: sf.meal,
-                      name: sf.name,
-                      qty: sf.lastQty || 1,
-                      unitLabel: sf.unitLabel,
-                      ingredientsText: sf.ingredientsText,
-                      kcal: sf.kcal,
-                      proteinG: sf.proteinG,
-                      carbsG: sf.carbsG,
-                      fatG: sf.fatG,
-                      fiberG: sf.fiberG,
-                      sugarG: sf.sugarG,
-                      sodiumMg: sf.sodiumMg,
-                      photoDataUrl: sf.photoDataUrl,
-                      source: 'saved',
-                    })
-                  }
-                  className="orbit-tap orbit-card-lift p-3 rounded-2xl bg-orbit-card border border-white/10 text-left space-y-1 cursor-pointer min-w-0"
+                  onClick={() => setCalSheet({ kind: 'micros' })}
+                  className="orbit-tap h-7 px-3 rounded-lg bg-orbit-bg border border-white/10 text-xs font-semibold text-cyan-400 hover:border-cyan-500/40 inline-flex items-center justify-center cursor-pointer shrink-0"
                 >
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    {sf.photoDataUrl && (
-                      <img
-                        src={sf.photoDataUrl}
-                        alt=""
-                        loading="lazy"
-                        decoding="async"
-                        className="w-4 h-4 rounded object-cover shrink-0"
-                      />
-                    )}
-                    <span className="font-semibold text-xs text-white truncate flex-1">{sf.name}</span>
-                    {sf.timesLogged > 0 && (
-                      <span className="text-[11px] font-mono-num text-cyan-400 shrink-0">{sf.timesLogged}×</span>
-                    )}
-                  </div>
-                  <div className="flex items-center justify-between text-[11px] font-mono-num text-slate-400">
-                    <span>{sf.kcal} kcal</span>
-                    <span className="text-emerald-400 font-bold">{sf.proteinG}g P</span>
-                  </div>
+                  Micros
                 </button>
-              ))}
+              </div>
             </div>
           </div>
 
           {/* Meals Timeline Sections */}
-          <div className="space-y-3 orbit-stagger-3">
+          <div className="space-y-3 orbit-stagger-2">
             {MEAL_SLOTS.map((slot) => {
               const items = dayTotals.items.filter((x) => x.meal === slot);
               const sCal = items.reduce((a, b) => a + Math.round(b.kcal * (b.qty || 1)), 0);
@@ -673,28 +608,6 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
               ))}
             </div>
           </div>
-        </div>
-      </div>
-
-      {/* Desktop Floating Action Pill (no awkward full-width white strip!) */}
-      <div className="hidden lg:flex justify-center pt-2">
-        <div className="inline-flex items-center gap-2 p-2 rounded-2xl bg-orbit-card border border-white/10 shadow-[0_14px_40px_rgba(0,0,0,0.18)] w-full max-w-xl">
-          <button
-            type="button"
-            onClick={() => setCalSheet({ kind: 'scan' })}
-            className="orbit-tap flex-1 py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs inline-flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <Camera className="w-4 h-4" />
-            <span>Scan / Snap Meal Photo</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setCalSheet({ kind: 'add_food' })}
-            className="orbit-tap py-3 px-4 rounded-xl bg-orbit-bg border border-white/10 hover:border-emerald-500/40 text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-          >
-            <Plus className="w-4 h-4 text-emerald-400" />
-            <span>Log Food</span>
-          </button>
         </div>
       </div>
 

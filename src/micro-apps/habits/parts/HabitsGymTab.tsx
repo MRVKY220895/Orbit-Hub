@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   ArrowLeftRight,
+  Calculator,
   Calendar,
   Camera,
   Download,
@@ -10,6 +11,7 @@ import {
   Play,
   Plus,
   Scale,
+  Search,
   Share2,
   Trash2,
   Trophy,
@@ -74,6 +76,43 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
 
   return (
     <div className="space-y-4">
+      {/* Gym Tools Bar (Search, Plate Calculator, Photo Log) */}
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <span className="text-xs font-semibold text-slate-400">Gym Tools</span>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setSheet({ kind: 'picker', mode: 'browse' })}
+            title="Search exercises"
+            aria-label="Search exercises"
+            className="orbit-tap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orbit-card border border-white/10 text-xs font-semibold text-slate-200 hover:border-cyan-500/40 hover:text-cyan-400 cursor-pointer"
+          >
+            <Search className="w-3.5 h-3.5 text-cyan-400" />
+            <span>Search</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSheet({ kind: 'plate', initialKg: 60 })}
+            title="Barbell plate calculator"
+            aria-label="Barbell plate calculator"
+            className="orbit-tap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orbit-card border border-white/10 text-xs font-semibold text-slate-200 hover:border-indigo-500/40 hover:text-indigo-400 cursor-pointer"
+          >
+            <Calculator className="w-3.5 h-3.5 text-indigo-400" />
+            <span>Plates</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSheet({ kind: 'photo_log', defaultDate: selectedDayDateKey })}
+            title="Quick workout photo log"
+            aria-label="Quick workout photo log"
+            className="orbit-tap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orbit-card border border-white/10 text-xs font-semibold text-slate-200 hover:border-emerald-500/40 hover:text-emerald-400 cursor-pointer"
+          >
+            <Camera className="w-3.5 h-3.5 text-emerald-400" />
+            <span>Photo</span>
+          </button>
+        </div>
+      </div>
+
       {activeWorkout ? (
         <GymLiveWorkout ctx={ctx} />
       ) : (
