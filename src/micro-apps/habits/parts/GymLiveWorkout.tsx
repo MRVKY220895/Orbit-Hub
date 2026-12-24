@@ -141,7 +141,7 @@ export const GymLiveWorkout: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) 
           </div>
           <div className="h-1.5 rounded-full bg-white/8 overflow-hidden">
             <div
-              className="h-full rounded-full bg-emerald-400 transition-all duration-300"
+              className="h-full rounded-full bg-emerald-400 transition-[width] duration-300"
               style={{ width: `${totalSets > 0 ? Math.min(100, Math.round((completedSets / totalSets) * 100)) : 0}%` }}
             />
           </div>

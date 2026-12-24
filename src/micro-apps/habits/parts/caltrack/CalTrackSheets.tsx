@@ -331,7 +331,7 @@ const BmiBody: React.FC<{
             <div className="bg-rose-400" />
           </div>
           <div
-            className="absolute top-1 w-3 h-4 rounded-full bg-white border-2 border-orbit-bg shadow transition-all duration-300"
+            className="absolute top-1 w-3 h-4 rounded-full bg-white border-2 border-orbit-bg shadow transition-[left] duration-300"
             style={{ left: `calc(${pinLeft}% - 6px)` }}
           />
         </div>

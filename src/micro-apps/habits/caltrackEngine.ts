@@ -177,7 +177,7 @@ export function computeCalTrackGoalSpec(opts: {
     ? Math.round(opts.overrideProteinG)
     : mode.proteinG;
 
-  // Scale carbs & fat proportionally if targetKcal diverges significantly from baseline
+  // Always scale fat & carbs from remaining kcal after protein so 4P + 4C + 9F matches targetKcal accurately
   const remKcal = Math.max(300, targetKcal - proteinTargetG * 4);
   const fatTargetG = Math.round((remKcal * 0.28) / 9);
   const carbsTargetG = Math.round((remKcal * 0.72) / 4);
@@ -188,8 +188,8 @@ export function computeCalTrackGoalSpec(opts: {
     tdee,
     targetKcal,
     proteinTargetG,
-    carbsTargetG: opts.overrideCalories ? carbsTargetG : mode.carbsG,
-    fatTargetG: opts.overrideCalories ? fatTargetG : mode.fatG,
+    carbsTargetG,
+    fatTargetG,
     fiberTargetG: mode.fiberG,
   };
 }

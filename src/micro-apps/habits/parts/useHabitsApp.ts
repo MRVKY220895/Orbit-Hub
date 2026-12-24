@@ -70,7 +70,7 @@ export function useHabitsApp({ profile, onDataMutated, syncVersion, onNavigate }
   const [db, setDb] = useState<HabitsDatabase | null>(null);
   const dbRef = useRef<HabitsDatabase | null>(null);
   const persistChainRef = useRef<Promise<void>>(Promise.resolve());
-  const [tab, setTab] = useState<HabitsTab>('gym');
+  const [tab, setTab] = useState<HabitsTab>('dashboard');
   const [toast, setToast] = useState<string | null>(null);
 
   // Weekly strip & sheet UI state

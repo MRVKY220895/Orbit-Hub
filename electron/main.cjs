@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, dialog, powerSaveBlocker, session } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, powerSaveBlocker, session, Notification } = require('electron');
 const { execFile, exec, spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -183,6 +183,25 @@ ipcMain.on('app:close-backup-done', () => {
 });
 ipcMain.handle('window:isMaximized', () => mainWindow?.isMaximized() ?? false);
 ipcMain.handle('app:version', () => app.getVersion());
+
+ipcMain.on('orbit:notify', (_event, { title, body } = {}) => {
+  try {
+    if (!Notification.isSupported()) return;
+    const n = new Notification({
+      title: String(title || 'Orbit Hub'),
+      body: String(body || ''),
+      silent: false,
+    });
+    n.on('click', () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        if (mainWindow.isMinimized()) mainWindow.restore();
+        mainWindow.show();
+        mainWindow.focus();
+      }
+    });
+    n.show();
+  } catch {}
+});
 
 // Auto-Updater IPC
 ipcMain.handle('updater:check', async (_event, { feedUrl } = {}) => {

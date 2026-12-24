@@ -1,4 +1,4 @@
-const CACHE_NAME = 'orbit-hub-v51';
+const CACHE_NAME = 'orbit-hub-v52';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './keep-awake.html', './keep-awake.js', './shop.html', './shop.js', './trip.html', './trip.js', './recipe.html', './recipe.js'];
 
 self.addEventListener('install', (event) => {
@@ -53,5 +53,18 @@ self.addEventListener('fetch', (event) => {
           (hit) => hit || caches.match(event.request, { ignoreSearch: true })
         )
       )
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ('focus' in client) return client.focus();
+      }
+      if (self.clients.openWindow) return self.clients.openWindow('./');
+      return undefined;
+    })
   );
 });

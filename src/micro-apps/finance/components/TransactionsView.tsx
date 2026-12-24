@@ -659,7 +659,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                             onDuplicateTransaction(t);
                           }}
                           title="Duplicate / Repeat this transaction now"
-                          className="hidden sm:inline-flex opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-slate-500 hover:text-emerald-400 hover:bg-emerald-500/10 transition"
+                          aria-label={`Duplicate ${t.notes || t.category}`}
+                          className="orbit-tap inline-flex sm:opacity-0 sm:group-hover:opacity-100 p-1.5 rounded-lg text-slate-500 hover:text-emerald-400 hover:bg-emerald-500/10 transition-colors cursor-pointer"
                         >
                           <Copy className="w-3.5 h-3.5" />
                         </button>

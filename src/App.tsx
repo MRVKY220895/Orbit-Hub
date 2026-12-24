@@ -34,7 +34,8 @@ import { pingPresence } from './core/presence';
 import { syncAllAppsToCalendar } from './core/crossAppSync';
 import { hasValidDriveToken, syncWithGoogleDrive, syncWithLocalFolder } from './core/driveSync';
 import { MICRO_APPS } from './core/registry';
-import { startReminderWatcher, type LiveAlertPayload } from './core/reminderNotifier';
+import { startReminderWatcher, snoozeNotificationAlert, type LiveAlertPayload } from './core/reminderNotifier';
+import { ModuleSkeleton } from './shell/ModuleSkeleton';
 import { loadTabOrderPreferences, syncTabPrefsFromLocalStorage, TAB_ORDER_EVENT } from './core/tabOrder';
 import type { FontStyleMode, SyncState, TabOrderPreferences, TextSizeMode, ThemeMode, UserProfile } from './core/types';
 import { AppShell } from './shell/AppShell';
@@ -636,9 +637,7 @@ export default function App() {
         onOpenProfiles={() => setProfileModalOpen(true)}
       >
         {!activeProfile ? (
-          <div className="flex-1 flex items-center justify-center text-sm text-slate-400">
-            {profilesLoaded ? 'Create a profile to get started...' : 'Loading Orbit Hub...'}
-          </div>
+          <ModuleSkeleton label={profilesLoaded ? 'Create a profile to get started' : 'Loading Orbit Hub'} />
         ) : activeAppId === 'hub' || !ActiveComponent ? (
           <HubHome
             profile={activeProfile}
@@ -660,11 +659,7 @@ export default function App() {
           <ErrorBoundary appName={activeApp?.name}>
             <div key={activeAppId} className="flex-1 flex flex-col min-h-0 overflow-hidden orbit-view-enter">
               <Suspense
-                fallback={
-                  <div className="flex-1 flex items-center justify-center text-xs text-slate-400">
-                    Loading {activeApp?.name || 'module'}...
-                  </div>
-                }
+                fallback={<ModuleSkeleton label={`Loading ${activeApp?.name || 'module'}`} />}
               >
                 <ActiveComponent
                   key={activeProfile.id}
@@ -715,31 +710,54 @@ export default function App() {
       />
 
       {liveReminderBanner && (
-        <div className="fixed top-14 right-4 z-50 max-w-sm rounded-2xl bg-orbit-card border border-emerald-500/50 shadow-2xl p-3.5 flex items-start justify-between gap-3">
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-              Reminder Alert
+        <div
+          role="alert"
+          className="orbit-sheet-in fixed top-14 right-3 sm:right-4 left-3 sm:left-auto z-50 sm:max-w-sm rounded-2xl bg-orbit-card border border-emerald-500/50 shadow-[0_20px_50px_rgba(0,0,0,0.45)] p-3.5 space-y-2.5"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[11px] font-bold text-emerald-400">Reminder Alert</div>
+              <div className="text-xs font-bold text-white mt-0.5 truncate">{liveReminderBanner.title}</div>
+              <div className="text-[11px] text-slate-300 mt-0.5">{liveReminderBanner.body}</div>
             </div>
-            <div className="text-xs font-bold text-white mt-0.5">{liveReminderBanner.title}</div>
-            <div className="text-[11px] text-slate-400 mt-0.5">{liveReminderBanner.body}</div>
+            <button
+              type="button"
+              onClick={() => setLiveReminderBanner(null)}
+              aria-label="Dismiss reminder"
+              className="orbit-tap px-2 py-0.5 rounded-lg text-sm text-slate-400 hover:text-white cursor-pointer"
+            >
+              ×
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                snoozeNotificationAlert(liveReminderBanner, 15);
+                setLiveReminderBanner(null);
+              }}
+              className="orbit-tap px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/10 text-[11px] font-semibold text-slate-200 hover:border-amber-400/50 cursor-pointer"
+            >
+              Snooze 15m
+            </button>
             {liveReminderBanner.whatsappUrl && (
               <a
                 href={liveReminderBanner.whatsappUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-block mt-2 px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 text-[11px] font-bold"
+                className="orbit-tap px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-[11px] font-bold"
               >
                 Send on WhatsApp →
               </a>
             )}
+            <button
+              type="button"
+              onClick={() => setLiveReminderBanner(null)}
+              className="orbit-tap ml-auto px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white cursor-pointer"
+            >
+              Dismiss
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => setLiveReminderBanner(null)}
-            className="text-xs text-slate-400 hover:text-white"
-          >
-            ×
-          </button>
         </div>
       )}
 

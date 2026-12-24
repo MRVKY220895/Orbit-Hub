@@ -33,12 +33,12 @@ import { useCalTrack } from './parts/caltrack/useCalTrack';
 import { useHabitsApp } from './parts/useHabitsApp';
 
 const TABS = [
+  { id: 'dashboard', label: 'Home', icon: LayoutDashboard, color: 'text-slate-300' },
   { id: 'gym', label: 'Gym', icon: Dumbbell, color: 'text-emerald-400' },
   { id: 'diet', label: 'Diet', icon: Utensils, color: 'text-sky-400' },
   { id: 'habits', label: 'Habits', icon: Flame, color: 'text-amber-400' },
   { id: 'running', label: 'Run', icon: Footprints, color: 'text-cyan-400' },
   { id: 'analytics', label: 'Stats', icon: BarChart3, color: 'text-indigo-400' },
-  { id: 'dashboard', label: 'Home', icon: LayoutDashboard, color: 'text-slate-300' },
 ] as const;
 
 export const HabitsApp: React.FC<MicroAppProps> = (props) => {

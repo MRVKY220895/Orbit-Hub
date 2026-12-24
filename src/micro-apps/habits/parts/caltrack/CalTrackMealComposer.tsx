@@ -469,6 +469,7 @@ export const CalTrackMealComposer: React.FC<CalTrackMealComposerProps> = ({
             </button>
             <input
               type="number"
+              inputMode="decimal"
               step="0.25"
               min="0.25"
               max="20"
@@ -546,6 +547,7 @@ export const CalTrackMealComposer: React.FC<CalTrackMealComposerProps> = ({
               <span className="text-[10px] text-slate-400 block">{lbl}</span>
               <input
                 type="number"
+                inputMode="numeric"
                 min="0"
                 value={val || ''}
                 onChange={(e) => setter(Math.max(0, parseInt(e.target.value, 10) || 0))}

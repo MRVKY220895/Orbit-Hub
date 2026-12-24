@@ -291,7 +291,8 @@ export const NotesPanel: React.FC<NotesPanelProps> = ({
                           e.stopPropagation();
                           handleDeleteSection(sec);
                         }}
-                        className="opacity-0 group-hover:opacity-100 p-0.5 text-slate-500 hover:text-rose-400"
+                        aria-label={`Delete section ${sec.name}`}
+                        className="orbit-tap sm:opacity-0 sm:group-hover:opacity-100 p-1 text-slate-500 hover:text-rose-400 cursor-pointer"
                       >
                         <Trash2 className="w-3 h-3" />
                       </button>
@@ -378,7 +379,8 @@ export const NotesPanel: React.FC<NotesPanelProps> = ({
                           e.stopPropagation();
                           handleDeletePage(pg.id, pg.title);
                         }}
-                        className="opacity-0 group-hover:opacity-100 p-0.5 text-slate-500 hover:text-rose-400"
+                        aria-label={`Delete page ${pg.title || 'Untitled'}`}
+                        className="orbit-tap sm:opacity-0 sm:group-hover:opacity-100 p-1 text-slate-500 hover:text-rose-400 cursor-pointer"
                       >
                         <Trash2 className="w-3 h-3" />
                       </button>

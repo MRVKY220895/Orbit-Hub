@@ -49,8 +49,8 @@ export const GEMINI_FEATURE_META: Record<
   { label: string; color: string }
 > = {
   orbis_chat: { label: 'ORBIS Chat', color: '#10B981' },
-  caltrack_scan: { label: 'CalTrack Photo Scan', color: '#38BDF8' },
-  caltrack_text: { label: 'CalTrack Smart Log', color: '#22D3EE' },
+  caltrack_scan: { label: 'Diet Photo Scan', color: '#38BDF8' },
+  caltrack_text: { label: 'Diet Smart Log', color: '#22D3EE' },
   recipe_extract: { label: 'Recipe Extractor', color: '#F59E0B' },
   fitness_plan: { label: 'AI Fitness Plan', color: '#818CF8' },
   trip_plan: { label: 'AI Trip Planner', color: '#A855F7' },

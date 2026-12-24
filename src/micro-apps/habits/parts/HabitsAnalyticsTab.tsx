@@ -31,6 +31,7 @@ import { GoalPlanSection } from './GoalPlanSection';
 import type { HabitsAppController } from './useHabitsApp';
 
 type RangeKey = '7d' | '30d' | '90d' | 'all';
+type StatsViewKey = 'all' | 'goals' | 'strength' | 'cardio' | 'habits';
 
 export const HabitsAnalyticsTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) => {
   const {
@@ -47,6 +48,7 @@ export const HabitsAnalyticsTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
   } = ctx;
 
   const [range, setRange] = useState<RangeKey>('30d');
+  const [section, setSection] = useState<StatsViewKey>('all');
   const [selectedEx, setSelectedEx] = useState<string>('');
 
   const cutoff = useMemo(() => {
@@ -107,27 +109,33 @@ export const HabitsAnalyticsTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
     { easy: 0, moderate: 0, hard: 0 }
   );
 
+  const showGoals = section === 'all' || section === 'goals';
+  const showStrength = section === 'all' || section === 'strength';
+  const showCardio = section === 'all' || section === 'cardio';
+  const showHabits = section === 'all' || section === 'habits';
+
   return (
     <div className="space-y-4">
-      {/* Header Controls */}
+      {/* Organised Controls Row: View Switcher + Time Range + Goal Architect */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1 bg-orbit-card p-1 rounded-xl border border-white/8">
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full bg-orbit-card p-1 rounded-xl border border-white/10">
           {(
             [
-              { id: '7d', label: '7D' },
-              { id: '30d', label: '30D' },
-              { id: '90d', label: '90D' },
-              { id: 'all', label: 'All' },
+              { id: 'all', label: 'Overview' },
+              { id: 'goals', label: 'Goals' },
+              { id: 'strength', label: 'Strength' },
+              { id: 'cardio', label: 'Cardio' },
+              { id: 'habits', label: 'Habits' },
             ] as const
           ).map((opt) => (
             <button
               key={opt.id}
               type="button"
-              onClick={() => setRange(opt.id)}
-              className={`px-3 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition ${
-                range === opt.id
-                  ? 'bg-emerald-500 text-slate-950'
-                  : 'text-slate-400 hover:text-white'
+              onClick={() => setSection(opt.id)}
+              className={`orbit-tap shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                section === opt.id
+                  ? 'bg-emerald-500/18 text-emerald-300 border border-emerald-500/40'
+                  : 'text-slate-400 hover:text-white border border-transparent'
               }`}
             >
               {opt.label}
@@ -135,43 +143,70 @@ export const HabitsAnalyticsTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
           ))}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setSheet({ kind: 'plan_architect' })}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orbit-card border border-white/10 text-xs font-semibold text-slate-200 hover:border-emerald-500/40 cursor-pointer"
-        >
-          <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-          Goal & Plan
-        </button>
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-0.5 bg-orbit-card p-1 rounded-xl border border-white/10">
+            {(
+              [
+                { id: '7d', label: '7D' },
+                { id: '30d', label: '30D' },
+                { id: '90d', label: '90D' },
+                { id: 'all', label: 'All' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setRange(opt.id)}
+                className={`orbit-tap px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                  range === opt.id
+                    ? 'bg-emerald-500 text-slate-950'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setSheet({ kind: 'plan_architect' })}
+            className="orbit-tap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orbit-card border border-white/10 text-xs font-semibold text-slate-200 hover:border-emerald-500/40 cursor-pointer shrink-0"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+            Goal &amp; Plan
+          </button>
+        </div>
       </div>
 
       {/* Primary Section: Goals vs Plan vs Achieved + Trajectory */}
-      <GoalPlanSection ctx={ctx} />
+      {showGoals && <GoalPlanSection ctx={ctx} />}
 
       {/* Top 4 Health & Fitness KPI Cards */}
+      {section === 'all' && (
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="rounded-2xl bg-orbit-card border border-emerald-500/25 p-3.5">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 inline-flex items-center gap-1">
+          <div className="text-[11px] font-semibold text-slate-400 inline-flex items-center gap-1">
             <HeartPulse className="w-3.5 h-3.5 text-emerald-400" /> Consistency Score
           </div>
           <div className="text-2xl font-mono-num font-extrabold text-emerald-400 mt-1">
             {fitnessScore.score}
             <span className="text-xs font-normal text-slate-400">/100</span>
           </div>
-          <div className="text-[10px] text-slate-500 mt-0.5">
+          <div className="text-[11px] text-slate-500 mt-0.5">
             Habits {fitnessScore.habitAdherencePct}% · Gym {fitnessScore.workoutGoalPct}%
           </div>
         </div>
 
         <div className="rounded-2xl bg-orbit-card border border-indigo-500/25 p-3.5">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 inline-flex items-center gap-1">
+          <div className="text-[11px] font-semibold text-slate-400 inline-flex items-center gap-1">
             <TrendingUp className="w-3.5 h-3.5 text-indigo-400" /> Volume ({range.toUpperCase()})
           </div>
           <div className="text-2xl font-mono-num font-extrabold text-indigo-300 mt-1">
             {rangeVolumeKg.toLocaleString()}
             <span className="text-xs font-normal text-slate-400"> kg</span>
           </div>
-          <div className="text-[10px] text-slate-500 mt-0.5">
+          <div className="text-[11px] text-slate-500 mt-0.5">
             {filteredSessions.length} {filteredSessions.length === 1 ? 'session' : 'sessions'}
             {avgSessionOverload !== null
               ? ` · Avg ${avgSessionOverload >= 0 ? '+' : ''}${avgSessionOverload}%`
@@ -180,21 +215,21 @@ export const HabitsAnalyticsTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
         </div>
 
         <div className="rounded-2xl bg-orbit-card border border-cyan-500/25 p-3.5">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 inline-flex items-center gap-1">
+          <div className="text-[11px] font-semibold text-slate-400 inline-flex items-center gap-1">
             <Activity className="w-3.5 h-3.5 text-cyan-400" /> Active Min / Week
           </div>
           <div className="text-2xl font-mono-num font-extrabold text-cyan-300 mt-1">
             {fitnessScore.activeMinutesThisWeek}
             <span className="text-xs font-normal text-slate-400"> min</span>
           </div>
-          <div className="text-[10px] text-slate-500 mt-0.5">
+          <div className="text-[11px] text-slate-500 mt-0.5">
             WHO target: 150m/wk ({Math.min(100, Math.round((fitnessScore.activeMinutesThisWeek / 150) * 100))}%)
           </div>
         </div>
 
         <div className="rounded-2xl bg-orbit-card border border-amber-500/25 p-3.5">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 inline-flex items-center gap-1">
-            <Flame className="w-3.5 h-3.5 text-amber-400" /> Body BMI & Goal
+          <div className="text-[11px] font-semibold text-slate-400 inline-flex items-center gap-1">
+            <Flame className="w-3.5 h-3.5 text-amber-400" /> Body BMI &amp; Goal
           </div>
           <div className="text-2xl font-mono-num font-extrabold text-amber-300 mt-1">
             {bodyAnalytics.bmi !== null
@@ -203,21 +238,23 @@ export const HabitsAnalyticsTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
               ? `${bodyAnalytics.latestKg}kg`
               : '—'}
           </div>
-          <div className="text-[10px] text-slate-500 mt-0.5">
+          <div className="text-[11px] text-slate-500 mt-0.5">
             {bodyAnalytics.bmiCategory
               ? `${bodyAnalytics.bmiCategory}${bodyAnalytics.kgToGoal !== null ? ` · ${bodyAnalytics.kgToGoal > 0 ? `${bodyAnalytics.kgToGoal}kg left` : 'Goal hit'}` : ''}`
               : 'Set height in Body & Goals'}
           </div>
         </div>
       </div>
+      )}
 
       {/* Muscle Group Recovery Readiness Strip */}
-      <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-2.5">
+      {showStrength && (
+      <div className="rounded-2xl bg-orbit-card border border-white/10 p-4 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+          <h3 className="text-xs font-bold text-slate-200">
             Muscle Recovery Readiness
           </h3>
-          <span className="text-[10px] text-slate-400">
+          <span className="text-[11px] text-slate-400">
             Based on days since each muscle group was trained
           </span>
         </div>
@@ -232,14 +269,16 @@ export const HabitsAnalyticsTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
             return (
               <div key={m.muscle} className={`p-2 rounded-xl border text-center ${cls}`}>
                 <div className="text-[11px] font-bold truncate">{m.muscle}</div>
-                <div className="text-[10px] opacity-85 mt-0.5">{m.label}</div>
+                <div className="text-[11px] opacity-85 mt-0.5">{m.label}</div>
               </div>
             );
           })}
         </div>
       </div>
+      )}
 
       {/* Row 1 Charts: Weekly Volume & Muscle Balance */}
+      {showStrength && (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className="lg:col-span-7 rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-2">
           <div className="flex items-center justify-between">
@@ -296,12 +335,15 @@ export const HabitsAnalyticsTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
           )}
         </div>
       </div>
+      )}
 
       {/* Row 2 Charts: Est. 1RM Progression & Body Weight + Rolling Avg */}
+      {(showStrength || showGoals) && (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-2.5">
+        {showStrength && (
+        <div className="rounded-2xl bg-orbit-card border border-white/10 p-4 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-amber-300 inline-flex items-center gap-1">
+            <h3 className="text-xs font-bold text-amber-300 inline-flex items-center gap-1">
               <Trophy className="w-3.5 h-3.5" /> Est. 1RM Strength Curve
             </h3>
             {loggedExercises.length > 0 && (
@@ -343,10 +385,12 @@ export const HabitsAnalyticsTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
             </div>
           )}
         </div>
+        )}
 
-        <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-2.5">
+        {showGoals && (
+        <div className="rounded-2xl bg-orbit-card border border-white/10 p-4 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-300">
+            <h3 className="text-xs font-bold text-indigo-300">
               Body Weight + 7-Day Avg
             </h3>
             {db.bodyStats?.goalWeightKg && (
@@ -394,13 +438,17 @@ export const HabitsAnalyticsTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
             </div>
           )}
         </div>
+        )}
       </div>
+      )}
 
       {/* Row 3 Charts: Running Distance/Pace & Habit 30d Adherence */}
+      {(showCardio || showHabits) && (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-2.5">
+        {showCardio && (
+        <div className="rounded-2xl bg-orbit-card border border-white/10 p-4 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-cyan-300 inline-flex items-center gap-1">
+            <h3 className="text-xs font-bold text-cyan-300 inline-flex items-center gap-1">
               <Footprints className="w-3.5 h-3.5" /> Running Analytics
             </h3>
             <span className="text-[10px] font-mono-num text-slate-400">
@@ -431,10 +479,12 @@ export const HabitsAnalyticsTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
             </div>
           )}
         </div>
+        )}
 
-        <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-2.5">
+        {showHabits && (
+        <div className="rounded-2xl bg-orbit-card border border-white/10 p-4 space-y-2.5">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-300">
+            <h3 className="text-xs font-bold text-emerald-300">
               Habit Adherence (30 Days)
             </h3>
             <span className="text-[11px] font-mono-num font-bold text-white">
@@ -466,10 +516,12 @@ export const HabitsAnalyticsTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
             </div>
           )}
         </div>
+        )}
       </div>
+      )}
 
       {/* Full PR Table */}
-      {exercisePRs.length > 0 && (
+      {showStrength && exercisePRs.length > 0 && (
         <div className="rounded-2xl bg-orbit-card border border-white/8 overflow-hidden">
           <div className="px-4 py-2.5 border-b border-white/6 text-xs font-bold uppercase tracking-wider text-amber-300">
             All Personal Records & Est. 1RM

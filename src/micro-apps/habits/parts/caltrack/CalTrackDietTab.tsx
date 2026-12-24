@@ -69,7 +69,16 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
 
   const hM = (heightCm > 100 ? heightCm : 174) / 100;
   const bmi = Number((activeWeight / (hM * hM)).toFixed(1));
+  const bmiMeta =
+    bmi < 18.5
+      ? { label: 'Underweight', cls: 'bg-sky-500/15 border-sky-500/35 text-sky-300' }
+      : bmi < 25
+      ? { label: 'Healthy', cls: 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300' }
+      : bmi < 30
+      ? { label: 'Overweight', cls: 'bg-amber-500/15 border-amber-500/35 text-amber-300' }
+      : { label: 'Obese', cls: 'bg-rose-500/15 border-rose-500/35 text-rose-300' };
   const pinLeft = Math.min(94, Math.max(6, Math.round(((bmi - 15) / (34 - 15)) * 100)));
+  const hasAnyWeekData = weekData.some((d) => d.kcal > 0);
   const targetWeight = goalWeightKg || activeWeight;
   const weightDiff = Math.abs(activeWeight - targetWeight).toFixed(1);
 
@@ -154,7 +163,7 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
         {/* LEFT 7 Cols: Energy Gauge + Quick Re-Log + Meals Timeline */}
         <div className="lg:col-span-7 space-y-4 min-w-0">
           {/* Sculpted Hero Card */}
-          <div className="rounded-3xl bg-orbit-card border border-white/8 p-4 sm:p-5 space-y-4 orbit-stagger-1">
+          <div className="rounded-2xl bg-orbit-card border border-white/10 p-4 sm:p-5 space-y-4 orbit-stagger-1">
             {/* Semicircular Energy Arc Gauge */}
             <div className="flex flex-col items-center text-center pt-1">
               <div className="relative w-52 h-28 flex items-end justify-center overflow-hidden">
@@ -263,8 +272,10 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
                         onClick={() => void setWaterCups(idx + 1)}
                         aria-label={`Water cup ${idx + 1}`}
                         title={`${(idx + 1) * 250} ml`}
-                        className={`orbit-tap flex-1 h-6 rounded-lg cursor-pointer transition-colors duration-200 ${
-                          filled ? 'bg-cyan-400' : 'bg-slate-500/20 hover:bg-slate-500/30'
+                        className={`orbit-tap flex-1 h-6 rounded-lg cursor-pointer transition-colors duration-200 border ${
+                          filled
+                            ? 'bg-cyan-400 border-cyan-500/60'
+                            : 'bg-slate-500/12 border-white/15 hover:bg-slate-500/25'
                         } ${bursting ? 'orbit-cup-pop' : ''}`}
                       />
                     );
@@ -315,8 +326,8 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
                 Reuse History
               </button>
             </div>
-            <div className="flex gap-2.5 overflow-x-auto no-scrollbar orbit-gym-snap pb-1">
-              {reusableLibrary.slice(0, 10).map((sf) => (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              {reusableLibrary.slice(0, 6).map((sf) => (
                 <button
                   key={sf.id}
                   type="button"
@@ -338,7 +349,7 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
                       source: 'saved',
                     })
                   }
-                  className="orbit-tap orbit-card-lift shrink-0 w-44 p-3 rounded-2xl bg-orbit-card border border-white/8 text-left space-y-1 cursor-pointer"
+                  className="orbit-tap orbit-card-lift p-3 rounded-2xl bg-orbit-card border border-white/10 text-left space-y-1 cursor-pointer min-w-0"
                 >
                   <div className="flex items-center gap-1.5 min-w-0">
                     {sf.photoDataUrl && (
@@ -352,7 +363,7 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
                     )}
                     <span className="font-semibold text-xs text-white truncate flex-1">{sf.name}</span>
                     {sf.timesLogged > 0 && (
-                      <span className="text-[9px] font-mono-num text-cyan-400 shrink-0">{sf.timesLogged}×</span>
+                      <span className="text-[11px] font-mono-num text-cyan-400 shrink-0">{sf.timesLogged}×</span>
                     )}
                   </div>
                   <div className="flex items-center justify-between text-[11px] font-mono-num text-slate-400">
@@ -373,7 +384,7 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
               return (
                 <div
                   key={slot}
-                  className="rounded-3xl bg-orbit-card border border-white/8 overflow-hidden"
+                  className="rounded-2xl bg-orbit-card border border-white/10 overflow-hidden"
                 >
                   <div className="px-4 py-3 flex items-center justify-between gap-2">
                     <div className="flex items-baseline gap-2.5 min-w-0">
@@ -507,7 +518,7 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
         {/* RIGHT 5 Cols: 7-Day Balance + Sliding BMI + Interval Reminders */}
         <div className="lg:col-span-5 space-y-4 min-w-0">
           {/* 7-Day Intake vs Target Chart */}
-          <div className="rounded-3xl bg-orbit-card border border-white/8 p-4 sm:p-5 space-y-3 orbit-stagger-2">
+          <div className="rounded-2xl bg-orbit-card border border-white/10 p-4 sm:p-5 space-y-3 orbit-stagger-2">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <div className="text-xs font-bold text-white">7-Day Intake vs Target</div>
@@ -522,9 +533,18 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
 
             <div className="relative h-32 pt-4 flex items-end justify-between gap-2">
               <div
-                className="absolute left-0 right-0 border-t border-dashed border-slate-400/45 pointer-events-none"
+                className="absolute left-0 right-0 border-t border-dashed border-slate-400/50 pointer-events-none flex justify-end"
                 style={{ bottom: `calc(${targetLinePct * 0.72}% + 22px)` }}
-              />
+              >
+                <span className="-mt-4 px-1 text-[11px] font-mono-num text-slate-500">
+                  Target {goalSpec.targetKcal.toLocaleString()}
+                </span>
+              </div>
+              {!hasAnyWeekData && (
+                <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-[11px] text-slate-500 pointer-events-none">
+                  Log meals to build your 7-day trend
+                </div>
+              )}
               <div className="absolute left-0 right-0 bottom-[21px] border-b border-white/10 pointer-events-none" />
               {weekData.map((d, idx) => {
                 const h = d.kcal > 0 ? Math.min(100, Math.max(10, Math.round((d.kcal / maxChartVal) * 100))) : 3;
@@ -537,13 +557,17 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
                     className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end cursor-pointer"
                   >
                     <div
-                      className={`w-full max-w-[26px] rounded-t-md transition-all duration-300 ${
-                        sel ? 'bg-emerald-400' : 'bg-slate-500/25 hover:bg-slate-500/40'
+                      className={`w-full max-w-[26px] rounded-t-md transition-[height,background-color] duration-300 ${
+                        sel
+                          ? d.kcal > 0
+                            ? 'bg-emerald-400'
+                            : 'bg-emerald-500/45'
+                          : 'bg-slate-500/25 hover:bg-slate-500/40'
                       }`}
                       style={{ height: `${h * 0.72}%` }}
                     />
                     <span
-                      className={`text-[10.5px] font-mono-num ${
+                      className={`text-[11px] font-mono-num ${
                         sel ? 'font-bold text-emerald-400' : 'text-slate-400'
                       }`}
                     >
@@ -556,7 +580,7 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
           </div>
 
           {/* Weight Goal & Live Sliding BMI Pin */}
-          <div className="rounded-3xl bg-orbit-card border border-white/8 p-4 sm:p-5 space-y-3 orbit-stagger-3">
+          <div className="rounded-2xl bg-orbit-card border border-white/10 p-4 sm:p-5 space-y-3 orbit-stagger-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-white">BMI &amp; Weight Goal</span>
               <button
@@ -564,9 +588,9 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
                 onClick={() => setCalSheet({ kind: 'bmi' })}
                 title="Edit height, weight & goal"
                 aria-label="Edit BMI"
-                className="orbit-tap w-7 h-7 rounded-full bg-orbit-bg border border-white/10 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer"
+                className="orbit-tap w-8 h-8 rounded-full bg-orbit-bg border border-white/10 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer"
               >
-                <Pencil className="w-3 h-3" />
+                <Pencil className="w-3.5 h-3.5" />
               </button>
             </div>
             <div className="flex items-baseline justify-between gap-2">
@@ -576,8 +600,8 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
                   <span className="text-slate-400 font-normal">→ {goalWeightKg} kg</span>
                 )}
               </div>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-mono-num font-bold text-[11px]">
-                BMI {bmi}
+              <span className={`px-2 py-0.5 rounded-full border font-mono-num font-bold text-[11px] ${bmiMeta.cls}`}>
+                BMI {bmi} · {bmiMeta.label}
               </span>
             </div>
             <div className="relative pt-1.5 pb-1">
@@ -588,7 +612,7 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
                 <div className="bg-rose-400" />
               </div>
               <div
-                className="absolute top-0.5 w-3 h-3 rounded-full bg-white border-2 border-orbit-card shadow transition-all duration-300"
+                className="absolute top-0.5 w-3 h-3 rounded-full bg-white border-2 border-orbit-card shadow transition-[left] duration-300"
                 style={{ left: `calc(${pinLeft}% - 6px)` }}
               />
             </div>
@@ -600,7 +624,7 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
           </div>
 
           {/* Interval Reminders Compact Card */}
-          <div className="rounded-3xl bg-orbit-card border border-white/8 p-4 sm:p-5 space-y-2.5 orbit-stagger-4">
+          <div className="rounded-2xl bg-orbit-card border border-white/10 p-4 sm:p-5 space-y-2.5 orbit-stagger-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-white">Interval Reminders</span>
               <button
@@ -652,13 +676,13 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
         </div>
       </div>
 
-      {/* Desktop Sticky Action Dock */}
-      <div className="hidden lg:block sticky bottom-0 z-10 -mx-6 px-6 pt-2.5 pb-3 bg-orbit-bg/95 backdrop-blur-md border-t border-white/6">
-        <div className="max-w-2xl mx-auto flex items-center gap-2">
+      {/* Desktop Floating Action Pill (no awkward full-width white strip!) */}
+      <div className="hidden lg:flex justify-center pt-2">
+        <div className="inline-flex items-center gap-2 p-2 rounded-2xl bg-orbit-card border border-white/10 shadow-[0_14px_40px_rgba(0,0,0,0.18)] w-full max-w-xl">
           <button
             type="button"
             onClick={() => setCalSheet({ kind: 'scan' })}
-            className="orbit-tap flex-1 py-3 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs inline-flex items-center justify-center gap-2 shadow-lg cursor-pointer"
+            className="orbit-tap flex-1 py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs inline-flex items-center justify-center gap-2 cursor-pointer"
           >
             <Camera className="w-4 h-4" />
             <span>Scan / Snap Meal Photo</span>
@@ -666,7 +690,7 @@ export const CalTrackDietTab: React.FC<CalTrackDietTabProps> = ({
           <button
             type="button"
             onClick={() => setCalSheet({ kind: 'add_food' })}
-            className="orbit-tap py-3 px-4 rounded-2xl bg-orbit-card border border-white/10 hover:border-emerald-500/40 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-lg cursor-pointer shrink-0"
+            className="orbit-tap py-3 px-4 rounded-xl bg-orbit-bg border border-white/10 hover:border-emerald-500/40 text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
           >
             <Plus className="w-4 h-4 text-emerald-400" />
             <span>Log Food</span>

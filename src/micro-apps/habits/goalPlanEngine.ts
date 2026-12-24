@@ -643,14 +643,14 @@ export function computeGoalPlanVsAchieved(
       });
     }
   } else if (todayWellness && (todayWellness.caloriesKcal || todayWellness.proteinG || todayWellness.waterL)) {
-    // Auto-surface CalTrack nutrition & hydration check-ins even before a custom Fitness Plan is created
+    // Auto-surface Diet nutrition & hydration check-ins even before a custom Fitness Plan is created
     if (typeof todayWellness.proteinG === 'number' && todayWellness.proteinG > 0) {
       const defaultP = Math.round((latestWeight || 74) * meta.proteinPerKg);
       pushRow(
         'protein',
         'Protein Today',
         'daily',
-        'CalTrack sync',
+        'Diet sync',
         defaultP,
         `${defaultP} g`,
         todayWellness.proteinG,
@@ -683,7 +683,7 @@ export function computeGoalPlanVsAchieved(
         id: 'calories',
         label: 'Calories Today',
         category: 'daily',
-        goalText: 'CalTrack sync',
+        goalText: 'Diet sync',
         planValue: defaultCals,
         planText: `${defaultCals.toLocaleString()} kcal`,
         achievedValue: cals,

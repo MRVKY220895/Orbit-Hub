@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile + bottom-left Refresh & Sync button
-    await expect(page.getByText('v3.69.0')).toBeVisible();
+    await expect(page.getByText('v3.70.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
     const refreshBtn = page.getByRole('button', { name: 'Refresh and sync now' });
     await expect(refreshBtn).toBeVisible();
@@ -1194,7 +1194,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await mobCtx.close();
   });
 
-  test('Habits & Fitness v5 (Hevy Pro) + Health Analytics works on Desktop & Mobile 390x844', async ({
+  test('Habits & Fitness Home-first + Cardio/HIIT + Organised Stats works on Desktop & Mobile 390x844', async ({
     browser,
   }) => {
     const deskCtx = await browser.newContext({ viewport: { width: 1366, height: 860 } });
@@ -1207,10 +1207,16 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.locator('aside').getByRole('button', { name: /^Habits & Fitness/i }).first().click();
     await page.waitForTimeout(300);
 
-    // Lands directly on Gym tab with Weekly Routine strip
+    // Confirm Home tab is first & default, zero Hevy/CalTrack copy
+    const firstTabText = await page.locator('main button').first().innerText();
+    expect(firstTabText.trim()).toBe('Home');
+    expect(await page.locator('body').innerText()).not.toMatch(/Hevy|CalTrack/i);
+
+    await page.getByRole('button', { name: 'Gym', exact: true }).click();
+    await page.waitForTimeout(250);
     await expect(page.getByText('Weekly Routine')).toBeVisible();
     await expect(page.getByRole('button', { name: /Edit Days/i })).toBeVisible();
-    await page.screenshot({ path: 'test-results/habits-gym-desk-dark-v3640.png' });
+    await page.screenshot({ path: 'test-results/habits-gym-desk-dark-v3700.png' });
 
     // Open Plate Calculator
     await page.getByRole('button', { name: 'Barbell plate calculator' }).click();
@@ -1219,12 +1225,16 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(page.getByText('40 kg / side')).toBeVisible();
     await page.getByRole('button', { name: 'Close modal' }).click();
 
-    // Open Add Exercise -> confirm zero "DB"/"Database" copy -> add Manual exercise
+    // Open Add Exercise -> confirm Cardio & HIIT categories + zero "DB"/"Database" copy -> add Manual exercise
     await page.getByRole('button', { name: /\+ Add Exercise|Add Exercise/i }).click();
     const picker = page.getByRole('dialog', { name: 'Add Exercise' });
     await expect(picker).toBeVisible();
     const pickerText = await picker.innerText();
     expect(pickerText).not.toMatch(/\bDB\b|Database/i);
+    await picker.getByRole('button', { name: 'HIIT', exact: true }).click();
+    await expect(picker.getByText('Burpees')).toBeVisible();
+    await picker.getByRole('button', { name: 'Cardio', exact: true }).click();
+    await expect(picker.getByText(/Rowing Machine/i)).toBeVisible();
     await picker.getByRole('button', { name: /Add Manual/i }).click();
     await picker.getByLabel('Manual exercise name').fill('Cable Bulgarian Split Squat');
     await picker.getByLabel('Manual exercise muscle group').selectOption('Quads');
@@ -1253,6 +1263,9 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
 
     await page.getByRole('button', { name: 'Stats', exact: true }).click();
     await page.waitForTimeout(250);
+    await expect(page.getByRole('button', { name: 'Overview', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Strength', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Cardio', exact: true })).toBeVisible();
     await expect(page.getByText('Goals vs Plan vs Achieved')).toBeVisible();
     await expect(page.getByText('Consistency Score')).toBeVisible();
     await expect(page.getByText('Muscle Recovery Readiness')).toBeVisible();
@@ -1297,7 +1310,9 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await dismissWalkthroughIfOpen(mPage);
 
     await mPage.locator('nav').getByRole('button', { name: 'Habits' }).click();
-    await mPage.waitForTimeout(280);
+    await mPage.waitForTimeout(250);
+    await mPage.getByRole('button', { name: 'Gym', exact: true }).click();
+    await mPage.waitForTimeout(250);
     await expect(mPage.getByText('Weekly Routine')).toBeVisible();
     expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
     await mPage.screenshot({ path: 'test-results/habits-gym-mob-dark-v3640.png' });
@@ -1348,7 +1363,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await mobCtx.close();
   });
 
-  test('CalTrack Diet + Gemini Token Usage Ring + Rich Motion on Desktop & Mobile 390x844', async ({
+  test('Diet tab + Notification Bell + Gemini Token Usage Ring + Rich Motion on Desktop & Mobile 390x844', async ({
     browser,
   }) => {
     const deskCtx = await browser.newContext({ viewport: { width: 1366, height: 860 } });
@@ -1357,6 +1372,16 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await createFirstWorkspace(page, 'Diet Tester');
     await dismissWalkthroughIfOpen(page);
+
+    // Top bar Notification Bell popover
+    const bellBtn = page.getByRole('button', { name: /^Notifications/i });
+    await expect(bellBtn).toBeVisible();
+    await bellBtn.click();
+    const bellDlg = page.getByRole('dialog', { name: 'Notification Center' });
+    await expect(bellDlg).toBeVisible();
+    await bellDlg.getByRole('button', { name: /Send Test Alert/i }).click();
+    await expect(bellDlg.getByText('Notifications Active')).toBeVisible();
+    await bellDlg.getByRole('button', { name: 'Close notifications' }).click();
 
     // Top bar Gemini AI Token Usage Circle popover
     const ringBtn = page.getByRole('button', { name: /Gemini AI token usage/i });
@@ -1372,7 +1397,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     // Open Habits -> Diet (CalTrack)
     await page.locator('aside').getByRole('button', { name: /^Habits & Fitness/i }).first().click();
     await page.waitForTimeout(250);
-    await page.getByRole('button', { name: 'Diet', exact: true }).click();
+    await page.getByRole('button', { name: 'Diet', exact: true }).first().click();
     await page.waitForTimeout(300);
     await expect(page.getByText('kcal remaining')).toBeVisible();
     await expect(page.getByText('Quick Re-Log')).toBeVisible();
@@ -1388,6 +1413,13 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.getByRole('button', { name: 'Stats', exact: true }).click();
     await page.waitForTimeout(250);
     await expect(page.getByRole('cell', { name: '620 kcal' })).toBeVisible();
+    // Capture Light Mode Desktop Diet & Notification Bell check
+    await page.getByRole('button', { name: 'Diet', exact: true }).first().click();
+    await page.waitForTimeout(250);
+    await page.getByRole('button', { name: 'Toggle Theme' }).click();
+    await page.waitForTimeout(250);
+    expect(await page.locator('body').innerText()).not.toMatch(/CalTrack|Hevy/i);
+    await page.screenshot({ path: 'test-results/diet-desk-light-v3700.png' });
 
     expect(cspViolations).toEqual([]);
     expect(errors).toEqual([]);
@@ -1409,7 +1441,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
 
     await mPage.locator('nav').getByRole('button', { name: 'Habits' }).click();
     await mPage.waitForTimeout(250);
-    await mPage.getByRole('button', { name: 'Diet', exact: true }).click();
+    await mPage.getByRole('button', { name: 'Diet', exact: true }).first().click();
     await mPage.waitForTimeout(300);
     await expect(mPage.getByText('kcal remaining')).toBeVisible();
     await mPage.getByRole('button', { name: 'Water cup 5' }).click();
@@ -1429,7 +1461,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await mobCtx.close();
   });
 
-  test('CalTrack Reuse + AI Re-check/Calibration + Calendar Layer Toggles & Photo Quadrant (Desktop & Mobile)', async ({
+  test('Diet Reuse + AI Re-check/Calibration + Calendar Layer Toggles & Photo Quadrant (Desktop & Mobile)', async ({
     browser,
   }) => {
     const deskCtx = await browser.newContext({ viewport: { width: 1366, height: 860 } });
@@ -1442,7 +1474,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     // 1. Habits -> Diet -> Log Food -> AI & Smart tab -> Re-check & Calibrate using recipe name & ingredients
     await page.locator('aside').getByRole('button', { name: /^Habits & Fitness/i }).first().click();
     await page.waitForTimeout(250);
-    await page.getByRole('button', { name: 'Diet', exact: true }).click();
+    await page.getByRole('button', { name: 'Diet', exact: true }).first().click();
     await page.waitForTimeout(250);
     await page.getByRole('button', { name: 'Log Food' }).click();
     const dlg = page.getByRole('dialog', { name: /Log Food/i });

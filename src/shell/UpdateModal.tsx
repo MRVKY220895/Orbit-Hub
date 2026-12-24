@@ -219,7 +219,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, onClose }) => 
                 </div>
                 <div className="h-2.5 rounded-full bg-white/10 overflow-hidden">
                   <div
-                    className="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-300"
+                    className="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-[width] duration-300"
                     style={{ width: `${status.percent || 5}%` }}
                   />
                 </div>

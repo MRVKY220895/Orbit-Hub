@@ -254,7 +254,54 @@ html.light .text-slate-400 {
   color: #475569 !important;
 }
 html.light .text-slate-500 {
-  color: #64748B !important;
+  color: #475569 !important;
+}
+
+/* Dark & JARVIS WCAG AA Contrast Lift for muted metadata (slate-500 >= 6:1 on #12151E) */
+html.dark .text-slate-500 {
+  color: #8B9BB0;
+}
+html.jarvis .text-slate-500 {
+  color: #7AA8C8;
+}
+
+/* Global accessible keyboard focus ring (invisible on mouse clicks) */
+:where(button, a, input, select, textarea, [tabindex="0"]):focus-visible {
+  outline: 2px solid #10B981;
+  outline-offset: 2px;
+  border-radius: 0.5rem;
+}
+html.jarvis :where(button, a, input, select, textarea, [tabindex="0"]):focus-visible {
+  outline-color: #22D3EE;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .backdrop-blur-md,
+  .backdrop-blur-sm,
+  [class*="backdrop-blur"] {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
+@keyframes orbitShimmer {
+  0% { opacity: 0.45; }
+  50% { opacity: 0.85; }
+  100% { opacity: 0.45; }
+}
+.orbit-skeleton {
+  background: rgba(148, 163, 184, 0.14);
+  border-radius: 0.75rem;
+  animation: orbitShimmer 1.4s ease-in-out infinite;
+}
+html.light .orbit-skeleton {
+  background: rgba(15, 23, 42, 0.08);
+}
+@media (prefers-reduced-motion: reduce) {
+  .orbit-skeleton {
+    animation: none;
+    opacity: 0.7;
+  }
 }
 
 html.light .border-white\/5,

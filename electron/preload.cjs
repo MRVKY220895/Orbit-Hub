@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('orbitDesktop', {
   close: () => ipcRenderer.send('window:close'),
   isMaximized: () => ipcRenderer.invoke('window:isMaximized'),
   getVersion: () => ipcRenderer.invoke('app:version'),
+  notify: (payload) => ipcRenderer.send('orbit:notify', payload),
   googleOAuth: (clientId, scope) => ipcRenderer.invoke('oauth:google', { clientId, scope }),
   checkForUpdates: (feedUrl) => ipcRenderer.invoke('updater:check', { feedUrl }),
   checkGitUpdates: (opts) => ipcRenderer.invoke('updater:checkGit', opts),

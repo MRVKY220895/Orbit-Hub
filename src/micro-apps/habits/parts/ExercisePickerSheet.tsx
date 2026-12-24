@@ -35,8 +35,23 @@ const MUSCLE_OPTIONS = [
   'Core',
   'Forearms',
   'Cardio',
+  'HIIT',
+  'Conditioning',
+  'Plyometrics',
+  'Mobility / Yoga',
   'Full Body',
 ];
+
+const CATEGORY_CHIPS = [
+  { id: 'all', label: 'All' },
+  { id: 'strength', label: 'Strength' },
+  { id: 'cardio', label: 'Cardio' },
+  { id: 'hiit', label: 'HIIT' },
+  { id: 'conditioning', label: 'Conditioning' },
+  { id: 'plyometrics', label: 'Plyo' },
+  { id: 'core', label: 'Core' },
+  { id: 'stretching', label: 'Mobility' },
+] as const;
 
 export const ExercisePickerSheet: React.FC<ExercisePickerSheetProps> = ({
   catalog,
@@ -49,6 +64,7 @@ export const ExercisePickerSheet: React.FC<ExercisePickerSheetProps> = ({
 }) => {
   const [view, setView] = useState<'library' | 'manual'>('library');
   const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('all');
   const [muscle, setMuscle] = useState('all');
   const [equip, setEquip] = useState('all');
 
@@ -76,15 +92,16 @@ export const ExercisePickerSheet: React.FC<ExercisePickerSheetProps> = ({
     const q = query.trim().toLowerCase();
     return catalog
       .filter((ex) => {
+        if (category !== 'all' && ex.category.toLowerCase() !== category) return false;
         if (muscle !== 'all' && !ex.primaryMuscles.includes(muscle)) return false;
         if (equip !== 'all' && ex.equipment !== equip) return false;
-        if (q && !ex.name.toLowerCase().includes(q) && !ex.primaryMuscles.join(' ').toLowerCase().includes(q)) {
+        if (q && !ex.name.toLowerCase().includes(q) && !ex.primaryMuscles.join(' ').toLowerCase().includes(q) && !ex.category.toLowerCase().includes(q)) {
           return false;
         }
         return true;
       })
-      .slice(0, 60);
-  }, [catalog, query, muscle, equip]);
+      .slice(0, 80);
+  }, [catalog, category, query, muscle, equip]);
 
   const actionIcon =
     mode === 'swap_plan' || mode === 'swap_live' ? (
@@ -272,13 +289,30 @@ export const ExercisePickerSheet: React.FC<ExercisePickerSheetProps> = ({
             )}
           </div>
 
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            {CATEGORY_CHIPS.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setCategory(c.id)}
+                className={`orbit-tap shrink-0 px-2.5 py-1 rounded-full border text-[11px] font-semibold transition cursor-pointer ${
+                  category === c.id
+                    ? 'bg-emerald-500/18 border-emerald-500/45 text-emerald-300'
+                    : 'bg-orbit-bg border-white/10 text-slate-400 hover:text-white'
+                }`}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search bench, squat, curl, chest..."
+              placeholder="Search bench, burpees, rowing, HIIT, yoga..."
               className="w-full pl-8 pr-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white placeholder:text-slate-500"
             />
           </div>

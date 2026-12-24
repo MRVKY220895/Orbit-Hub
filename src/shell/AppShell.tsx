@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { MobileSheet } from './MobileSheet';
 import { GeminiUsageRing } from './GeminiUsageRing';
+import { NotificationBell } from './NotificationBell';
 import { MICRO_APPS } from '../core/registry';
 import { getPomodoroState, subscribePomodoro, type PomodoroState } from '../core/pomodoroEngine';
 import {
@@ -334,7 +335,8 @@ export const AppShell: React.FC<AppShellProps> = ({
             )}
           </button>
 
-          {/* Global Gemini AI Token Usage Ring */}
+          {/* Global Gemini AI Token Usage Ring & Notification Bell */}
+          <NotificationBell />
           <GeminiUsageRing onOpenAiSettings={onOpenAiSettings || onOpenSettings} />
 
           {/* Cloud Sync / Sign In Control */}
@@ -482,7 +484,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           onMouseLeave={() => {
             if (!railPinned) setRailExpanded(false);
           }}
-          className={`hidden sm:flex shrink-0 flex-col py-3 bg-orbit-sidebar border-r border-white/6 transition-all duration-200 ${
+          className={`hidden sm:flex shrink-0 flex-col py-3 bg-orbit-sidebar border-r border-white/6 transition-[width] duration-200 ${
             isSidebarOpen ? 'w-52 px-2.5' : 'w-16 items-center'
           }`}
         >
