@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile + bottom-left Refresh & Sync button
-    await expect(page.getByText('v3.65.0')).toBeVisible();
+    await expect(page.getByText('v3.66.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
     const refreshBtn = page.getByRole('button', { name: 'Refresh and sync now' });
     await expect(refreshBtn).toBeVisible();
@@ -1219,6 +1219,19 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(page.getByText('40 kg / side')).toBeVisible();
     await page.getByRole('button', { name: 'Close modal' }).click();
 
+    // Open Add Exercise -> confirm zero "DB"/"Database" copy -> add Manual exercise
+    await page.getByRole('button', { name: /\+ Add Exercise|Add Exercise/i }).click();
+    const picker = page.getByRole('dialog', { name: 'Add Exercise' });
+    await expect(picker).toBeVisible();
+    const pickerText = await picker.innerText();
+    expect(pickerText).not.toMatch(/\bDB\b|Database/i);
+    await picker.getByRole('button', { name: /Add Manual/i }).click();
+    await picker.getByLabel('Manual exercise name').fill('Cable Bulgarian Split Squat');
+    await picker.getByLabel('Manual exercise muscle group').selectOption('Quads');
+    await picker.getByRole('button', { name: /Add Exercise Manually/i }).click();
+    await expect(page.getByText('Cable Bulgarian Split Squat')).toBeVisible();
+    await page.screenshot({ path: 'test-results/habits-manual-ex-desk-v3660.png' });
+
     // Start Live Workout, enter weight, check set -> Rest Dock pops -> Finish
     const startBtn = page.getByRole('button', { name: /Start Workout/i });
     if (await startBtn.isVisible()) {
@@ -1314,13 +1327,20 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
     await mPage.screenshot({ path: 'test-results/habits-goals-plan-mob-light-v3650.png' });
 
-    // Verify Plan Architect sheet renders cleanly with zero mobile overflow
+    // Verify Plan Architect AI engine switcher (Smart | Gemini AI | Local AI) + zero mobile overflow
     await mPage.getByRole('button', { name: /Devise Plan/i }).click();
     const mArch = mPage.getByRole('dialog', { name: 'Devise & Edit Fitness Plan' });
-    await mArch.getByRole('button', { name: /Generate Smart Plan/i }).click();
-    await mPage.waitForTimeout(200);
+    await expect(mArch.getByRole('button', { name: 'Gemini AI' })).toBeVisible();
+    await expect(mArch.getByRole('button', { name: 'Local AI' })).toBeVisible();
+    await mArch.getByRole('button', { name: 'Gemini AI' }).click();
+    await expect(mArch.getByLabel('AI plan preferences')).toBeVisible();
+    await mPage.waitForTimeout(180);
     expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
-    await mPage.screenshot({ path: 'test-results/habits-plan-architect-mob-light-v3650.png' });
+    await mPage.screenshot({ path: 'test-results/habits-plan-ai-mob-light-v3660.png' });
+    await mArch.getByRole('button', { name: 'Smart', exact: true }).click();
+    await mArch.getByRole('button', { name: /Generate Smart Plan/i }).click();
+    await mPage.waitForTimeout(180);
+    expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
     await mArch.getByRole('button', { name: 'Close modal' }).click();
 
     expect(mobGuards.cspViolations).toEqual([]);

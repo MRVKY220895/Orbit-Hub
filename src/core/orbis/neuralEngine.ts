@@ -255,3 +255,37 @@ export async function askNeuralOrbis(
     throw err;
   }
 }
+
+/**
+ * Low-level structured text completion reusing the already-loaded on-device WebGPU model.
+ * Keeps 100% of user prompts strictly local with zero cloud calls.
+ */
+export async function generateLocalNeuralCompletion(
+  systemPrompt: string,
+  userPrompt: string,
+  maxTokens = 450
+): Promise<string> {
+  if (!engineInstance || !loadedModelId) {
+    throw new Error('Local AI model is not loaded yet.');
+  }
+  emit({ phase: 'generating', message: 'Generating locally on your GPU...' });
+  try {
+    const completion = await engineInstance.chat.completions.create({
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt },
+      ],
+      temperature: 0.3,
+      max_tokens: maxTokens,
+    });
+    const text = completion.choices?.[0]?.message?.content?.trim() || '';
+    emit({ phase: 'ready', message: 'Local Neural AI ready — 100% on-device' });
+    return text;
+  } catch (err) {
+    emit({
+      phase: 'ready',
+      message: err instanceof Error ? err.message.slice(0, 100) : 'Local Neural AI ready',
+    });
+    throw err;
+  }
+}

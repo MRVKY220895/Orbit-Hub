@@ -235,7 +235,7 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
                   <div className="space-y-2">
                     {displayedPlan.exercises.length === 0 ? (
                       <p className="text-xs text-slate-400 text-center py-6">
-                        No exercises in this split yet. Tap "+ Add Exercise" to pick from the database.
+                        No exercises in this split yet. Tap "+ Add Exercise" to pick from the library or add your own.
                       </p>
                     ) : (
                       displayedPlan.exercises.map((ex, idx) => {

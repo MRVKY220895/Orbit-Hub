@@ -4,6 +4,7 @@ import {
   computeGoalPlanVsAchieved,
   deviseFitnessPlan,
 } from '../goalPlanEngine';
+import { mergeAndValidateAiPlan } from '../aiPlanGenerator';
 import type { HabitsDatabase, WorkoutPlan } from '../types';
 
 const PLANS: WorkoutPlan[] = [
@@ -164,5 +165,33 @@ describe('Goal -> Editable Plan -> Goals vs Plan vs Achieved Engine', () => {
     expect(report.rows.find((r) => r.id === 'steps')?.achievedValue).toBe(9500);
     expect(report.rows.find((r) => r.id === 'calories')?.status).toBe('ahead');
     expect(report.nudges.length).toBeGreaterThan(0);
+  });
+
+  it('validates & clamps AI-generated JSON plans safely against bad LLM output', () => {
+    const fencedJson = '```json\n{"weeklyWorkouts":9,"weeklyRunKm":14,"dailyCaloriesKcal":800,"dailyProteinG":155,"dailyWaterL":3.3,"weeklyKgDelta":-0.45,"splitBlueprint":"AI Knee-Friendly PPL","notes":"Swap lunges for step-ups","rationale":"Tailored for vegetarian knee recovery","suggestedSchedule":{"Mon":"p_push","Tue":"invalid_id","Wed":"rest","Thu":"p_pull","Fri":"p_legs","Sat":"rest","Sun":"rest"}}\n```';
+    const res = mergeAndValidateAiPlan(
+      fencedJson,
+      {
+        goalType: 'fat_loss',
+        currentWeightKg: 78,
+        goalWeightKg: 72,
+        sex: 'male',
+        availablePlans: PLANS,
+      },
+      'Gemini'
+    );
+    expect(res.plan.weeklyWorkouts).toBe(7); // clamped from 9
+    expect(res.plan.dailyCaloriesKcal).toBe(1500); // safe male floor
+    expect(res.plan.splitBlueprint).toBe('AI Knee-Friendly PPL');
+    expect(res.plan.suggestedSchedule?.Mon).toBe('p_push');
+    expect(res.plan.suggestedSchedule?.Tue).not.toBe('invalid_id');
+    expect(res.rationale).toContain('Gemini');
+    expect(() =>
+      mergeAndValidateAiPlan(
+        'not json at all',
+        { goalType: 'fat_loss', availablePlans: PLANS },
+        'Local AI'
+      )
+    ).toThrow(/valid plan format/i);
   });
 });

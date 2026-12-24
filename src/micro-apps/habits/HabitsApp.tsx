@@ -46,6 +46,7 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
     db,
     getExerciseRefUrl,
     handleAttachCatalogExercise,
+    handleAddManualExercise,
     handleImportSplitCode,
     handleSaveExerciseRefUrl,
     handleSaveFitnessPlan,
@@ -84,7 +85,7 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
         return `Form Guide · ${sheet.exerciseName}`;
       case 'picker':
         return sheet.mode === 'browse'
-          ? 'Exercise Database'
+          ? 'Exercise Library'
           : sheet.mode.startsWith('swap')
           ? 'Swap Exercise'
           : 'Add Exercise';
@@ -142,8 +143,8 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
           <button
             type="button"
             onClick={() => setSheet({ kind: 'picker', mode: 'browse' })}
-            title="Search exercise database"
-            aria-label="Search exercise database"
+            title="Search exercises"
+            aria-label="Search exercises"
             className="p-2 rounded-xl bg-orbit-card border border-white/8 text-slate-300 hover:text-cyan-300 cursor-pointer"
           >
             <Search className="w-3.5 h-3.5" />
@@ -255,8 +256,10 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
                   catalog={catalog}
                   syncing={catalogSyncing}
                   mode={sheet.mode}
+                  defaultRestSec={db.bodyStats?.defaultRestSec || 90}
                   onSyncFull={() => void handleSyncFullCatalog()}
                   onSelect={(ex) => void handleAttachCatalogExercise(ex)}
+                  onAddManual={(manual) => void handleAddManualExercise(manual)}
                 />
               )}
               {sheet.kind === 'plate' && <PlateCalculatorModal initialKg={sheet.initialKg} />}

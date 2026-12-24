@@ -521,21 +521,21 @@ export function useHabitsApp({ profile, onDataMutated, syncVersion, onNavigate }
     showToast(`Imported "${plan.name}"`);
   };
 
-  const handleAttachCatalogExercise = async (catEx: CatalogExercise) => {
+  const attachExercisePayload = async (
+    payload: {
+      name: string;
+      muscleGroup: string;
+      targetSets: number;
+      targetReps: string;
+      restSec: number;
+      catalogId?: string;
+      refUrl?: string;
+    },
+    isBrowseManual = false
+  ) => {
     if (!sheet || sheet.kind !== 'picker') return;
-    const muscle = toMuscleDisplayName(catEx.primaryMuscles[0] || 'General');
-    const restSec = db?.bodyStats?.defaultRestSec || 90;
-
-    if (sheet.mode === 'add_to_plan' && selectedPlan) {
-      const ex: PlannedExercise = {
-        id: `ex_${Date.now().toString(36)}`,
-        name: catEx.name,
-        muscleGroup: muscle,
-        targetSets: 3,
-        targetReps: '8-12',
-        restSec,
-        catalogId: catEx.id,
-      };
+    if ((sheet.mode === 'add_to_plan' || (sheet.mode === 'browse' && isBrowseManual)) && selectedPlan) {
+      const ex: PlannedExercise = { id: `ex_${Date.now().toString(36)}`, ...payload };
       await persistPatch((curr) => ({
         ...curr,
         workoutPlans: curr.workoutPlans.map((p) =>
@@ -543,40 +543,33 @@ export function useHabitsApp({ profile, onDataMutated, syncVersion, onNavigate }
         ),
       }));
       setSheet(null);
-      showToast(`Added ${catEx.name}`);
+      showToast(`Added ${payload.name}`);
       return;
     }
-
     if (sheet.mode === 'swap_plan' && selectedPlan && sheet.targetIdx !== undefined) {
       const idx = sheet.targetIdx;
       await persistPatch((curr) => ({
         ...curr,
         workoutPlans: curr.workoutPlans.map((p) => {
-          if (p.id !== selectedPlan.id) return p;
+          if (p.id !== selectedPlan.id || !p.exercises[idx]) return p;
           const nextExs = [...p.exercises];
-          if (!nextExs[idx]) return p;
-          nextExs[idx] = {
-            ...nextExs[idx],
-            name: catEx.name,
-            muscleGroup: muscle,
-            catalogId: catEx.id,
-          };
+          nextExs[idx] = { ...nextExs[idx], ...payload };
           return { ...p, exercises: nextExs };
         }),
       }));
       setSheet(null);
-      showToast(`Swapped to ${catEx.name}`);
+      showToast(`Swapped to ${payload.name}`);
       return;
     }
-
     if (sheet.mode === 'add_to_live' && activeWorkout) {
-      const prevSets = lastSetsMap.get(catEx.name) || [];
+      const prevSets = lastSetsMap.get(payload.name) || [];
+      const parsedReps = parseInt(payload.targetReps, 10) || 10;
       const newLog: WorkoutExerciseLog = {
-        exerciseName: catEx.name,
-        catalogId: catEx.id,
-        muscleGroup: muscle,
-        sets: [0, 1, 2].map((i) => ({
-          reps: prevSets[i]?.reps || 10,
+        exerciseName: payload.name,
+        catalogId: payload.catalogId,
+        muscleGroup: payload.muscleGroup,
+        sets: Array.from({ length: payload.targetSets }, (_, i) => ({
+          reps: prevSets[i]?.reps || parsedReps,
           weightKg: prevSets[i]?.weightKg || 0,
           done: false,
           type: 'N',
@@ -584,10 +577,9 @@ export function useHabitsApp({ profile, onDataMutated, syncVersion, onNavigate }
       };
       setActiveWorkout((curr) => (curr ? { ...curr, exercises: [...curr.exercises, newLog] } : curr));
       setSheet(null);
-      showToast(`Added ${catEx.name} to live workout`);
+      showToast(`Added ${payload.name} to live workout`);
       return;
     }
-
     if (sheet.mode === 'swap_live' && activeWorkout && sheet.targetIdx !== undefined) {
       const idx = sheet.targetIdx;
       setActiveWorkout((curr) => {
@@ -595,20 +587,42 @@ export function useHabitsApp({ profile, onDataMutated, syncVersion, onNavigate }
         const nextExs = [...curr.exercises];
         nextExs[idx] = {
           ...nextExs[idx],
-          exerciseName: catEx.name,
-          catalogId: catEx.id,
-          muscleGroup: muscle,
+          exerciseName: payload.name,
+          catalogId: payload.catalogId,
+          muscleGroup: payload.muscleGroup,
         };
         return { ...curr, exercises: nextExs };
       });
       setSheet(null);
-      showToast(`Swapped to ${catEx.name}`);
+      showToast(`Swapped to ${payload.name}`);
       return;
     }
-
-    // Browse mode: open guide
-    setSheet({ kind: 'guide', catalogId: catEx.id, exerciseName: catEx.name, refKey: catEx.id });
+    setSheet({
+      kind: 'guide',
+      catalogId: payload.catalogId,
+      exerciseName: payload.name,
+      refKey: payload.catalogId || payload.name.toLowerCase(),
+    });
   };
+
+  const handleAttachCatalogExercise = (catEx: CatalogExercise) =>
+    attachExercisePayload({
+      name: catEx.name,
+      muscleGroup: toMuscleDisplayName(catEx.primaryMuscles[0] || 'General'),
+      targetSets: 3,
+      targetReps: '8-12',
+      restSec: db?.bodyStats?.defaultRestSec || 90,
+      catalogId: catEx.id,
+    });
+
+  const handleAddManualExercise = (manual: {
+    name: string;
+    muscleGroup: string;
+    targetSets: number;
+    targetReps: string;
+    restSec: number;
+    refUrl?: string;
+  }) => attachExercisePayload(manual, true);
 
   const handleRemoveExerciseFromPlan = async (planId: string, exId: string) => {
     await persistPatch((curr) => ({
@@ -952,7 +966,7 @@ export function useHabitsApp({ profile, onDataMutated, syncVersion, onNavigate }
     activeDayPlan, activeDaySplitId, activeWorkout, bestStreak, bodyAnalytics,
     catalog, catalogSyncing, db, editWeightDate, editWeightVal, editingWeightId,
     elapsedSec, exercisePRs, fitnessScore, getExerciseRefUrl, habitsDoneToday,
-    handleAddHabit, handleAddRun, handleApplySuggestedSchedule, handleAttachCatalogExercise, handleDeleteHabit,
+    handleAddHabit, handleAddManualExercise, handleAddRun, handleApplySuggestedSchedule, handleAttachCatalogExercise, handleDeleteHabit,
     handleDeletePlan, handleDeleteRun, handleDeleteWeight, handleDeleteWorkoutSession,
     handleImportPresetPlan, handleImportSplitCode, handleLogBodyWeight, handleLogDailyWellness,
     handleOverrideDaySplit, handleRemoveExerciseFromPlan, handleSaveActiveWorkout,

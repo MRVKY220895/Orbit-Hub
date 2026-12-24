@@ -1,5 +1,25 @@
-import React, { useState } from 'react';
-import { Calendar, Check, Sparkles, AlertTriangle } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  Calendar,
+  Check,
+  Cpu,
+  Download,
+  Loader2,
+  Sparkles,
+  Zap,
+} from 'lucide-react';
+import { loadOrbisAiConfig } from '../../../core/orbis/geminiEngine';
+import {
+  loadNeuralModel,
+  subscribeNeuralStatus,
+} from '../../../core/orbis/neuralEngine';
+import type { NeuralStatus } from '../../../core/orbis/types';
+import {
+  generateGeminiFitnessPlan,
+  generateLocalAiFitnessPlan,
+  type PlanAiEngine,
+} from '../aiPlanGenerator';
 import { WEEKDAYS_MON_FIRST } from '../fitnessAnalytics';
 import {
   FITNESS_GOAL_META,
@@ -48,8 +68,15 @@ export const PlanArchitectSheet: React.FC<PlanArchitectSheetProps> = ({
 }) => {
   const existingPlan = bodyStats?.plan;
 
-  // Step 1: Goal & Biometric Inputs
+  // Step 1: Goal, Engine & Biometric Inputs
   const [goalType, setGoalType] = useState<FitnessGoalType>(existingPlan?.goalType || 'fat_loss');
+  const [engine, setEngine] = useState<PlanAiEngine>('formula');
+  const [aiNotes, setAiNotes] = useState('');
+  const [generating, setGenerating] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [neuralStatus, setNeuralStatus] = useState<NeuralStatus | null>(null);
+  const [geminiConfigured] = useState(() => Boolean(loadOrbisAiConfig().geminiApiKey.trim()));
+
   const [weightDraft, setWeightDraft] = useState(
     currentWeightKg ? String(currentWeightKg) : existingPlan?.startWeightKg ? String(existingPlan.startWeightKg) : '72'
   );
@@ -69,8 +96,13 @@ export const PlanArchitectSheet: React.FC<PlanArchitectSheetProps> = ({
   const [warning, setWarning] = useState<string>('');
   const [applySchedule, setApplySchedule] = useState(true);
 
-  const handleGenerate = () => {
-    const res = deviseFitnessPlan({
+  useEffect(() => {
+    return subscribeNeuralStatus(setNeuralStatus);
+  }, []);
+
+  const handleGenerate = async () => {
+    setErrorMsg('');
+    const input = {
       goalType,
       currentWeightKg: parseFloat(weightDraft) || currentWeightKg || 72,
       goalWeightKg: parseFloat(goalWeightDraft) || undefined,
@@ -81,11 +113,32 @@ export const PlanArchitectSheet: React.FC<PlanArchitectSheetProps> = ({
       targetDate: targetDateDraft || undefined,
       availablePlans,
       recentAvgWeeklyVolumeKg,
-    });
-    setPlanDraft(res.plan);
-    setTargetDateDraft(res.plan.targetDate || '');
-    setRationale(res.rationale);
-    setWarning(res.warning || '');
+    };
+
+    if (engine === 'formula') {
+      const res = deviseFitnessPlan(input);
+      setPlanDraft(res.plan);
+      setTargetDateDraft(res.plan.targetDate || '');
+      setRationale(res.rationale);
+      setWarning(res.warning || '');
+      return;
+    }
+
+    setGenerating(true);
+    try {
+      const res =
+        engine === 'gemini'
+          ? await generateGeminiFitnessPlan(input, aiNotes)
+          : await generateLocalAiFitnessPlan(input, aiNotes);
+      setPlanDraft(res.plan);
+      setTargetDateDraft(res.plan.targetDate || '');
+      setRationale(res.rationale);
+      setWarning(res.warning || '');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not generate AI plan.');
+    } finally {
+      setGenerating(false);
+    }
   };
 
   const patchPlan = (patch: Partial<FitnessPlanTargets>) => {
@@ -99,6 +152,9 @@ export const PlanArchitectSheet: React.FC<PlanArchitectSheetProps> = ({
       return { ...curr, suggestedSchedule: nextSched, customized: true };
     });
   };
+
+  const localReady = neuralStatus?.phase === 'ready';
+  const localLoading = neuralStatus?.phase === 'downloading';
 
   return (
     <div className="space-y-4">
@@ -123,18 +179,83 @@ export const PlanArchitectSheet: React.FC<PlanArchitectSheetProps> = ({
                 }`}
               >
                 <div className="text-xs font-bold truncate">{m.label}</div>
-                <div className="text-[9.5px] text-slate-400 truncate">{m.defaultWorkouts}d lift · {m.defaultRunKm}km</div>
+                <div className="text-[9.5px] text-slate-400 truncate">
+                  {m.defaultWorkouts}d lift · {m.defaultRunKm}km
+                </div>
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* 2. Biometrics & Target Date */}
+      {/* 2. Biometrics, AI Engine & Constraints */}
       <div className="rounded-2xl bg-orbit-bg border border-white/8 p-3 space-y-2.5">
         <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-          2. Your Stats & Timeline
+          2. Your Stats & Planner Engine
         </div>
+
+        {/* Engine Switcher: Smart Formula | Gemini AI | Local AI */}
+        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-orbit-card border border-white/8">
+          {(
+            [
+              { id: 'formula', label: 'Smart', icon: Zap },
+              { id: 'gemini', label: 'Gemini AI', icon: Sparkles },
+              { id: 'local', label: 'Local AI', icon: Cpu },
+            ] as const
+          ).map((opt) => {
+            const Icon = opt.icon;
+            const active = engine === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  setEngine(opt.id);
+                  setErrorMsg('');
+                }}
+                className={`inline-flex items-center justify-center gap-1 py-1.5 px-1 rounded-lg text-[10.5px] font-bold cursor-pointer transition ${
+                  active
+                    ? 'bg-emerald-500 text-slate-950'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <Icon className="w-3 h-3 shrink-0" />
+                <span className="truncate">{opt.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Contextual Engine Status Pills */}
+        {engine === 'gemini' && !geminiConfigured && (
+          <div className="rounded-xl bg-amber-500/12 border border-amber-500/35 px-2.5 py-2 text-[10.5px] text-amber-300">
+            No Gemini API key saved yet. Add it in <strong>App Settings → ORBIS AI</strong>, then come back to generate.
+          </div>
+        )}
+        {engine === 'local' && (
+          <div className="rounded-xl bg-orbit-card border border-white/10 px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
+            <span className="text-slate-300 min-w-0">
+              {neuralStatus?.message || 'On-device private AI'}
+              {localLoading && ` (${Math.round((neuralStatus?.progress || 0) * 100)}%)`}
+            </span>
+            {!localReady && neuralStatus?.webGpuAvailable && (
+              <button
+                type="button"
+                disabled={localLoading}
+                onClick={() => void loadNeuralModel()}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-500/15 border border-cyan-500/35 text-cyan-300 font-bold cursor-pointer disabled:opacity-50 shrink-0"
+              >
+                {localLoading ? (
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                ) : (
+                  <Download className="w-3 h-3" />
+                )}
+                {localLoading ? 'Loading...' : 'Load Local Model'}
+              </button>
+            )}
+          </div>
+        )}
+
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <div>
             <label className="text-[10px] text-slate-400 block mb-0.5">Current (kg)</label>
@@ -204,7 +325,7 @@ export const PlanArchitectSheet: React.FC<PlanArchitectSheetProps> = ({
             </select>
           </div>
           <div className="col-span-2">
-            <label className="text-[10px] text-slate-400 block mb-0.5">Target Date (optional — auto-calculated if blank)</label>
+            <label className="text-[10px] text-slate-400 block mb-0.5">Target Date (optional)</label>
             <input
               type="date"
               value={targetDateDraft}
@@ -214,16 +335,53 @@ export const PlanArchitectSheet: React.FC<PlanArchitectSheetProps> = ({
           </div>
         </div>
 
+        {(engine === 'gemini' || engine === 'local') && (
+          <div>
+            <label className="text-[10px] text-slate-400 block mb-0.5">
+              Preferences / Constraints (for AI)
+            </label>
+            <textarea
+              rows={2}
+              value={aiNotes}
+              onChange={(e) => setAiNotes(e.target.value)}
+              placeholder="e.g., Vegetarian, 40 min sessions, knee pain — prefer light cardio & morning lifts"
+              aria-label="AI plan preferences"
+              className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white placeholder:text-slate-500 resize-none"
+            />
+          </div>
+        )}
+
         <button
           type="button"
-          onClick={handleGenerate}
-          className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer"
+          disabled={generating}
+          onClick={() => void handleGenerate()}
+          className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-bold text-xs cursor-pointer"
         >
-          <Sparkles className="w-3.5 h-3.5" />
-          {planDraft ? 'Recalculate Smart Plan' : 'Generate Smart Plan'}
+          {generating ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          ) : (
+            <Sparkles className="w-3.5 h-3.5" />
+          )}
+          {generating
+            ? engine === 'gemini'
+              ? 'Asking Gemini AI...'
+              : 'Generating on Local AI...'
+            : engine === 'gemini'
+            ? 'Generate with Gemini AI'
+            : engine === 'local'
+            ? 'Generate with Local AI'
+            : planDraft
+            ? 'Recalculate Smart Plan'
+            : 'Generate Smart Plan'}
         </button>
       </div>
 
+      {errorMsg && (
+        <div className="rounded-xl bg-rose-500/12 border border-rose-500/35 px-3 py-2 text-[11px] text-rose-300 flex items-start gap-1.5">
+          <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
       {rationale && (
         <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-3 py-2 text-[11px] text-emerald-300">
           {rationale}
@@ -404,7 +562,6 @@ export const PlanArchitectSheet: React.FC<PlanArchitectSheetProps> = ({
             />
           </div>
 
-          {/* Editable Mon-Sun Split Assignment */}
           {availablePlans.length > 0 && (
             <div className="space-y-1.5 pt-1">
               <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
