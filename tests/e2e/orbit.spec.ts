@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile + bottom-left Refresh & Sync button
-    await expect(page.getByText('v3.73.0')).toBeVisible();
+    await expect(page.getByText('v3.74.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
     const refreshBtn = page.getByRole('button', { name: 'Refresh and sync now' });
     await expect(refreshBtn).toBeVisible();
@@ -1211,9 +1211,10 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await mDlg.getByRole('button', { name: 'Light', exact: true }).click();
     await mDlg.getByRole('button', { name: /Advanced Settings/i }).click();
     await mDlg.getByRole('button', { name: /Tabs & Apps/i }).click();
+    await expect(mDlg.getByRole('button', { name: /Drag to reorder/i }).first()).toBeVisible();
     await mPage.waitForTimeout(180);
     expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
-    await mPage.screenshot({ path: 'test-results/settings-tabs-mob-light-v3720.png' });
+    await mPage.screenshot({ path: 'test-results/settings-tabs-drag-mob-light-v3740.png' });
 
     expect(mobGuards.cspViolations).toEqual([]);
     expect(mobGuards.errors).toEqual([]);
@@ -1244,6 +1245,34 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(page.getByText('Gym Tools')).toBeVisible();
     await expect(page.getByRole('button', { name: /Edit Days/i })).toBeVisible();
 
+    // Default collapsed exercises + NO Top PRs + NO Community presets inside Gym
+    await expect(page.getByRole('button', { name: 'Expand routine exercises' })).toBeVisible();
+    await expect(page.getByText('Top PRs')).toHaveCount(0);
+    await expect(page.getByText('Community presets')).toHaveCount(0);
+    await expect(page.getByText('No weight logged yet')).toBeVisible();
+
+    // Minimal Light Mode Gym screenshot (collapsed exercises + minimal Body Weight + clean All splits)
+    await page.evaluate(() => document.documentElement.classList.add('light'));
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: 'test-results/habits-gym-desk-light-v3740.png' });
+
+    // Top-of-screen W·N·D·F set types guide inside Gym Tools
+    await page.getByRole('button', { name: 'Set types W N D F guide' }).click();
+    const wndfBanner = page.getByRole('status', { name: 'Set types W N D F' });
+    await expect(wndfBanner).toBeVisible();
+    await expect(wndfBanner.getByText('Warmup', { exact: true })).toBeVisible();
+    await expect(wndfBanner.getByText('Failure', { exact: true })).toBeVisible();
+    await page.waitForTimeout(180);
+    await page.screenshot({ path: 'test-results/habits-wndf-desk-light-v3740.png' });
+    await wndfBanner.getByRole('button', { name: 'Close set types guide' }).click();
+    await page.evaluate(() => document.documentElement.classList.remove('light'));
+    await page.waitForTimeout(250);
+
+    // Expand routine exercises -> confirm drag grip handle exists (no arrows!)
+    await page.getByRole('button', { name: 'Expand routine exercises' }).click();
+    await expect(page.getByRole('button', { name: 'Drag to reorder Bench Press' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Move Bench Press up' })).toHaveCount(0);
+
     // Expandable All Splits row previews exercises inline
     await page.getByRole('button', { name: /Push Day.*Mon \/ Thu/i }).click();
     await expect(page.getByRole('button', { name: /Load for /i })).toBeVisible();
@@ -1254,19 +1283,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(schedDlg).toBeVisible();
     await schedDlg.getByRole('button', { name: 'Toggle Tue exercises' }).click();
     await expect(schedDlg.getByRole('button', { name: /Add \/ Edit Exercises for Tue/i })).toBeVisible();
-    await page.evaluate(() => document.documentElement.classList.add('light'));
-    await page.waitForTimeout(150);
-    await page.screenshot({ path: 'test-results/habits-edit-days-light-v3730.png' });
-    await page.evaluate(() => document.documentElement.classList.remove('light'));
     await page.getByRole('button', { name: 'Close modal' }).click();
-
-    // Light mode Gym + Body weight screenshot
-    await page.evaluate(() => document.documentElement.classList.add('light'));
-    await page.waitForTimeout(150);
-    await page.screenshot({ path: 'test-results/habits-gym-desk-light-v3730.png' });
-    await page.evaluate(() => document.documentElement.classList.remove('light'));
-    await page.waitForTimeout(350);
-    await page.screenshot({ path: 'test-results/habits-gym-desk-dark-v3710.png' });
 
     // Open Plate Calculator
     await page.getByRole('button', { name: 'Barbell plate calculator' }).click();
@@ -1306,10 +1323,20 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
       await page.waitForTimeout(250);
     }
 
-    // Log body weight & inspect Stats (Analytics)
-    await page.getByPlaceholder('kg', { exact: true }).fill('74.5');
-    await page.getByRole('button', { name: 'Log Weight' }).click();
+    // Log body weight via the Edit icon -> Body Weight & History sheet!
+    await page.getByRole('button', { name: 'Edit body weight' }).click();
+    const bwDlg = page.getByRole('dialog', { name: 'Body Weight & History' });
+    await expect(bwDlg).toBeVisible();
+    await bwDlg.getByPlaceholder('kg', { exact: true }).fill('74.5');
+    await bwDlg.getByRole('button', { name: 'Log Weight' }).click();
     await page.waitForTimeout(180);
+    await page.evaluate(() => document.documentElement.classList.add('light'));
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: 'test-results/habits-bodyweight-sheet-light-v3740.png' });
+    await page.evaluate(() => document.documentElement.classList.remove('light'));
+    await page.getByRole('button', { name: 'Close modal' }).click();
+    await expect(page.getByText(/Last logged/i)).toBeVisible();
+    await expect(page.getByText('Today', { exact: true }).first()).toBeVisible();
 
     // Edit an exercise inside the active day card
     await page.getByRole('button', { name: 'Edit Bench Press' }).first().click();
@@ -1404,9 +1431,11 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await mPage.getByRole('button', { name: 'Gym', exact: true }).click();
     await mPage.waitForTimeout(250);
     await expect(mPage.getByText('Weekly routine')).toBeVisible();
+    await expect(mPage.getByRole('button', { name: 'Expand routine exercises' })).toBeVisible();
     await expect(mPage.getByRole('button', { name: 'Barbell plate calculator' })).toBeVisible();
+    await expect(mPage.getByRole('button', { name: 'Set types W N D F guide' })).toBeVisible();
     expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
-    await mPage.screenshot({ path: 'test-results/habits-gym-mob-dark-v3710.png' });
+    await mPage.screenshot({ path: 'test-results/habits-gym-mob-dark-v3740.png' });
 
     const mobStart = mPage.getByRole('button', { name: /Start Workout/i });
     if (await mobStart.isVisible()) {

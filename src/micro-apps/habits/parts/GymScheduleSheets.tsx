@@ -1,7 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  ArrowDown,
-  ArrowUp,
   Camera,
   Calendar,
   Check,
@@ -9,6 +7,7 @@ import {
   ChevronRight,
   Copy,
   Download,
+  GripVertical,
   ImagePlus,
   Pencil,
   Plus,
@@ -16,6 +15,7 @@ import {
 } from 'lucide-react';
 import { compressImageFileToDataUrl } from '../../../core/imageCompress';
 import { SocialShareBar } from '../../../shell/SocialShareBar';
+import { useDragReorder } from '../../../shell/useDragReorder';
 import { encodeSplitShareCode } from '../exerciseCatalog';
 import { WEEKDAYS_MON_FIRST, dateKeyOffset } from '../fitnessAnalytics';
 import { toDateKey } from '../store';
@@ -313,11 +313,15 @@ export const SplitExercisesSheet: React.FC<{
   plan: WorkoutPlan;
   onAddExercise: () => void;
   onEditExercise: (exerciseId: string) => void;
-  onMoveExercise: (idx: number, delta: -1 | 1) => void;
+  onReorderExercises: (fromIdx: number, toIdx: number) => void;
   onRemoveExercise: (exerciseId: string) => void;
   onBackToSchedule?: () => void;
-}> = ({ plan, onAddExercise, onEditExercise, onMoveExercise, onRemoveExercise, onBackToSchedule }) => {
+}> = ({ plan, onAddExercise, onEditExercise, onReorderExercises, onRemoveExercise, onBackToSchedule }) => {
   const estMin = estimateWorkoutMinutes(plan.exercises);
+  const drag = useDragReorder({
+    itemCount: plan.exercises.length,
+    onReorder: onReorderExercises,
+  });
 
   return (
     <div className="space-y-3.5 text-xs">
@@ -342,56 +346,51 @@ export const SplitExercisesSheet: React.FC<{
           No exercises in this split yet. Tap <strong>Add Exercise</strong> to pick from the library or add manually.
         </div>
       ) : (
-        <div className="space-y-2">
-          {plan.exercises.map((ex, idx) => (
-            <div
-              key={ex.id}
-              className="p-2.5 rounded-xl bg-orbit-bg border border-white/10 flex items-center justify-between gap-2"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="font-semibold text-white truncate">{ex.name}</div>
-                <div className="text-xs text-slate-400 tabular-nums mt-0.5">
-                  {ex.muscleGroup} · {ex.targetSets}×{ex.targetReps} · {ex.restSec}s rest
+        <div ref={drag.containerRef} className="space-y-2">
+          {plan.exercises.map((ex, idx) => {
+            const itemProps = drag.getItemProps(idx);
+            return (
+              <div
+                key={ex.id}
+                ref={itemProps.ref}
+                data-dragging={itemProps['data-dragging']}
+                className={`p-2.5 rounded-xl bg-orbit-bg border border-white/10 flex items-center justify-between gap-2 ${itemProps.className}`}
+              >
+                <div className="flex items-center gap-2 min-w-0 flex-1">
+                  <button
+                    {...drag.getHandleProps(idx, ex.name)}
+                    className="p-1 rounded-md text-slate-400 hover:text-emerald-400 cursor-grab active:cursor-grabbing shrink-0"
+                  >
+                    <GripVertical className="w-3.5 h-3.5" />
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <div className="font-semibold text-white truncate">{ex.name}</div>
+                    <div className="text-xs text-slate-400 tabular-nums mt-0.5">
+                      {ex.muscleGroup} · {ex.targetSets}×{ex.targetReps} · {ex.restSec}s rest
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-0.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onEditExercise(ex.id)}
+                    aria-label={`Edit ${ex.name}`}
+                    className="p-1.5 rounded-lg text-emerald-400 hover:bg-emerald-500/12 cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onRemoveExercise(ex.id)}
+                    aria-label={`Remove ${ex.name}`}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
-              <div className="flex items-center gap-0.5 shrink-0">
-                <button
-                  type="button"
-                  disabled={idx === 0}
-                  onClick={() => onMoveExercise(idx, -1)}
-                  aria-label={`Move ${ex.name} up`}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-white disabled:opacity-30 cursor-pointer"
-                >
-                  <ArrowUp className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  disabled={idx === plan.exercises.length - 1}
-                  onClick={() => onMoveExercise(idx, 1)}
-                  aria-label={`Move ${ex.name} down`}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-white disabled:opacity-30 cursor-pointer"
-                >
-                  <ArrowDown className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onEditExercise(ex.id)}
-                  aria-label={`Edit ${ex.name}`}
-                  className="p-1.5 rounded-lg text-emerald-400 hover:bg-emerald-500/12 cursor-pointer"
-                >
-                  <Pencil className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onRemoveExercise(ex.id)}
-                  aria-label={`Remove ${ex.name}`}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

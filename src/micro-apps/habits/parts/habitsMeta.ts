@@ -30,6 +30,17 @@ export function formatGymShortDate(dateKey: string): string {
   return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+export function formatDaysAgoLabel(dateKey: string): string {
+  const target = new Date(`${dateKey}T00:00:00`);
+  if (Number.isNaN(target.getTime())) return '';
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diffDays = Math.round((today.getTime() - target.getTime()) / 86_400_000);
+  if (diffDays <= 0) return 'Today';
+  if (diffDays === 1) return '1 day ago';
+  return `${diffDays} days ago`;
+}
+
 export const MUSCLE_GROUP_OPTIONS = [
   'Chest',
   'Back',
@@ -51,26 +62,30 @@ export const HABIT_COLORS = ['#10B981', '#6366F1', '#F59E0B', '#EC4899', '#06B6D
 
 export const SET_TYPE_META: Record<
   SetType,
-  { label: string; short: string; badgeCls: string }
+  { label: string; short: string; desc: string; badgeCls: string }
 > = {
   W: {
     label: 'Warmup',
     short: 'W',
+    desc: 'Light prep set — excluded from working volume & PRs',
     badgeCls: 'text-amber-400 border-amber-500/45 bg-amber-500/15',
   },
   N: {
     label: 'Normal',
     short: 'N',
+    desc: 'Standard working set tracked for volume & overload',
     badgeCls: 'text-slate-200 border-white/15 bg-white/5',
   },
   D: {
     label: 'Drop Set',
     short: 'D',
+    desc: 'Lower weight right after failure for extra volume',
     badgeCls: 'text-cyan-400 border-cyan-500/45 bg-cyan-500/15',
   },
   F: {
     label: 'Failure',
     short: 'F',
+    desc: 'Pushed to full muscular failure (0 reps left)',
     badgeCls: 'text-rose-400 border-rose-500/45 bg-rose-500/15',
   },
 };

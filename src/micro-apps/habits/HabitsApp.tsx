@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import type { MicroAppProps } from '../../core/types';
+import { BodyWeightSheet } from './parts/BodyWeightSheet';
 import { ExerciseGuideSheet } from './parts/ExerciseGuideSheet';
 import { ExercisePickerSheet } from './parts/ExercisePickerSheet';
 import {
@@ -20,7 +21,7 @@ import {
   SplitExercisesSheet,
   SplitShareSheet,
 } from './parts/GymScheduleSheets';
-import { openLifeDeskCalendar } from './parts/habitsMeta';
+import { SET_TYPE_META, openLifeDeskCalendar } from './parts/habitsMeta';
 import { HabitsAnalyticsTab } from './parts/HabitsAnalyticsTab';
 import { HabitsDashboardTab } from './parts/HabitsDashboardTab';
 import { HabitsGymTab } from './parts/HabitsGymTab';
@@ -45,16 +46,23 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
   const ctx = useHabitsApp(props);
   const {
     activeDayPlan,
+    bodyAnalytics,
     catalog,
     catalogSyncing,
     db,
+    editWeightDate,
+    editWeightVal,
+    editingWeightId,
     getExerciseRefUrl,
     handleAttachCatalogExercise,
     handleAddManualExercise,
+    handleDeleteWeight,
     handleImportSplitCode,
-    handleMoveExerciseInPlan,
+    handleLogBodyWeight,
     handleOpenCalendar,
     handleRemoveExerciseFromPlan,
+    handleReorderExercisesInPlan,
+    handleSaveEditedWeight,
     handleSaveExerciseRefUrl,
     handleSaveFitnessPlan,
     handleSavePhotoSession,
@@ -62,20 +70,32 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
     handleSaveWeeklySchedule,
     handleSyncFullCatalog,
     handleUpdateExerciseInPlan,
+    hideSetLegend,
     latestWeight,
     onNavigate,
     persistPatch,
     resolveCatalogFor,
     restSeconds,
+    setEditWeightDate,
+    setEditWeightVal,
+    setEditingWeightId,
+    setLegend,
     setRestSeconds,
     setSheet,
     setTab,
+    setWeightDate,
+    setWeightInput,
+    setWeightNote,
     sheet,
     showToast,
     tab,
     toast,
     weeklySchedule,
     weeklyTrend,
+    weightDate,
+    weightDelta,
+    weightInput,
+    weightNote,
   } = ctx;
 
   const calTrack = useCalTrack({
@@ -121,6 +141,8 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
         return sheet.attachToLive ? 'Attach Workout Photo' : 'Log Workout Photo';
       case 'photo_reel':
         return 'Progress Photo Reel';
+      case 'body_weight':
+        return 'Body Weight & History';
       case 'plan_architect':
         return 'Devise & Edit Fitness Plan';
     }
@@ -301,13 +323,38 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
                   onEditExercise={(exerciseId) =>
                     setSheet({ kind: 'exercise_edit', planId: managedSplitPlan.id, exerciseId })
                   }
-                  onMoveExercise={(idx, delta) =>
-                    void handleMoveExerciseInPlan(managedSplitPlan.id, idx, delta)
+                  onReorderExercises={(fromIdx, toIdx) =>
+                    void handleReorderExercisesInPlan(managedSplitPlan.id, fromIdx, toIdx)
                   }
                   onRemoveExercise={(exerciseId) =>
                     void handleRemoveExerciseFromPlan(managedSplitPlan.id, exerciseId)
                   }
                   onBackToSchedule={() => setSheet({ kind: 'schedule' })}
+                />
+              )}
+              {sheet.kind === 'body_weight' && (
+                <BodyWeightSheet
+                  entries={db.bodyWeights}
+                  latestWeight={latestWeight}
+                  weightDelta={weightDelta}
+                  bmi={bodyAnalytics.bmi}
+                  bmiCategory={bodyAnalytics.bmiCategory}
+                  kgToGoal={bodyAnalytics.kgToGoal}
+                  weightDate={weightDate}
+                  weightInput={weightInput}
+                  weightNote={weightNote}
+                  editingWeightId={editingWeightId}
+                  editWeightVal={editWeightVal}
+                  editWeightDate={editWeightDate}
+                  setWeightDate={setWeightDate}
+                  setWeightInput={setWeightInput}
+                  setWeightNote={setWeightNote}
+                  setEditingWeightId={setEditingWeightId}
+                  setEditWeightVal={setEditWeightVal}
+                  setEditWeightDate={setEditWeightDate}
+                  onLogWeight={(e) => void handleLogBodyWeight(e)}
+                  onSaveEditedWeight={(id) => void handleSaveEditedWeight(id)}
+                  onDeleteWeight={(id) => void handleDeleteWeight(id)}
                 />
               )}
               {sheet.kind === 'exercise_edit' && editExPlan && editExItem && (
@@ -369,6 +416,48 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
                 />
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {setLegend && (
+        <div
+          role="status"
+          aria-label="Set types W N D F"
+          className="orbit-popover-in fixed top-[calc(env(safe-area-inset-top,0px)+3.5rem)] sm:top-16 left-1/2 -translate-x-1/2 z-50 w-[min(94vw,460px)] rounded-2xl bg-orbit-card/98 backdrop-blur-md border border-emerald-500/40 shadow-2xl p-3 space-y-2"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-white">Set Types (W · N · D · F)</span>
+            <button
+              type="button"
+              onClick={hideSetLegend}
+              aria-label="Close set types guide"
+              className="p-1 rounded-lg text-slate-400 hover:text-white cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {(['W', 'N', 'D', 'F'] as const).map((code) => {
+              const m = SET_TYPE_META[code];
+              const isActive = setLegend.active === code;
+              return (
+                <div
+                  key={code}
+                  className={`p-2 rounded-xl border text-left ${
+                    isActive ? `${m.badgeCls} ring-1 ring-current` : 'bg-orbit-bg border-white/10'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-white">
+                    <span className={`px-1.5 py-0.5 rounded border text-[10.5px] leading-none ${m.badgeCls}`}>
+                      {code}
+                    </span>
+                    <span>{m.label}</span>
+                  </div>
+                  <p className="text-[10.5px] text-slate-400 leading-snug mt-1">{m.desc}</p>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

@@ -1,16 +1,15 @@
 import React, { useState } from 'react';
 import {
-  ArrowDown,
   ArrowLeftRight,
-  ArrowUp,
   Calculator,
   Calendar,
   Camera,
   ChevronDown,
   ChevronRight,
   Copy,
-  Download,
   ExternalLink,
+  GripVertical,
+  HelpCircle,
   Info,
   Pencil,
   Play,
@@ -20,13 +19,16 @@ import {
   Search,
   Share2,
   Trash2,
-  Trophy,
 } from 'lucide-react';
-import { COMMUNITY_SPLIT_PRESETS } from '../exerciseCatalog';
+import { useDragReorder } from '../../../shell/useDragReorder';
 import { WEEKDAYS_MON_FIRST, getShortSplitName } from '../fitnessAnalytics';
 import { ExerciseVisual } from './ExerciseVisual';
 import { GymLiveWorkout } from './GymLiveWorkout';
-import { estimateWorkoutMinutes, formatGymShortDate } from './habitsMeta';
+import {
+  estimateWorkoutMinutes,
+  formatDaysAgoLabel,
+  formatGymShortDate,
+} from './habitsMeta';
 import type { HabitsAppController } from './useHabitsApp';
 
 export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) => {
@@ -36,55 +38,48 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
     activeWorkout,
     bodyAnalytics,
     db,
-    editWeightDate,
-    editWeightVal,
-    editingWeightId,
-    exercisePRs,
     getExerciseRefUrl,
     handleDeletePlan,
-    handleDeleteWeight,
     handleDeleteWorkoutSession,
     handleDuplicatePlan,
-    handleImportPresetPlan,
-    handleLogBodyWeight,
-    handleMoveExerciseInPlan,
     handleOpenCalendar,
     handleOverrideDaySplit,
     handleRemoveExerciseFromPlan,
+    handleReorderExercisesInPlan,
     handleResetDayOverride,
-    handleSaveEditedWeight,
     isDayOverridden,
     lastExerciseMap,
     latestWeight,
     resolveCatalogFor,
     selectedDayDateKey,
     selectedDow,
-    setEditWeightDate,
-    setEditWeightVal,
-    setEditingWeightId,
     setSelectedDow,
     setSelectedPlanId,
     setSheet,
     setTab,
-    setWeightDate,
-    setWeightInput,
-    setWeightNote,
+    showSetLegend,
     startWorkoutFromPlan,
     tab,
     todayDow,
     weeklySchedule,
-    weightDate,
     weightDelta,
-    weightInput,
-    weightNote,
   } = ctx;
 
-  const [dayExpanded, setDayExpanded] = useState(true);
+  // Calm default: exercises start collapsed until expanded by the user
+  const [dayExpanded, setDayExpanded] = useState(false);
   const [expandedSplitId, setExpandedSplitId] = useState<string | null>(null);
+
+  const displayedPlan = activeDayPlan;
+  const exDrag = useDragReorder({
+    itemCount: displayedPlan?.exercises.length || 0,
+    onReorder: (fromIdx, toIdx) => {
+      if (!displayedPlan) return;
+      void handleReorderExercisesInPlan(displayedPlan.id, fromIdx, toIdx);
+    },
+  });
 
   if (!db || tab !== 'gym') return null;
 
-  const displayedPlan = activeDayPlan;
   const estMin = displayedPlan ? estimateWorkoutMinutes(displayedPlan.exercises) : 0;
   const muscleSummary = displayedPlan
     ? Array.from(new Set(displayedPlan.exercises.map((e) => e.muscleGroup))).slice(0, 4)
@@ -92,16 +87,16 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
 
   return (
     <div className="space-y-4">
-      {/* Gym Tools Bar (Search, Plate Calculator, Photo Log) */}
+      {/* Gym Tools Bar (Search, Plates, Photo, Set Types W·N·D·F) */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <span className="text-xs font-semibold text-slate-400">Gym Tools</span>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 flex-wrap">
           <button
             type="button"
             onClick={() => setSheet({ kind: 'picker', mode: 'browse' })}
             title="Search exercises"
             aria-label="Search exercises"
-            className="orbit-tap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orbit-card border border-white/10 text-xs font-semibold text-slate-200 hover:border-emerald-500/40 hover:text-emerald-400 cursor-pointer"
+            className="orbit-tap inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-orbit-card border border-white/10 text-xs font-semibold text-slate-200 hover:border-emerald-500/40 hover:text-emerald-400 cursor-pointer"
           >
             <Search className="w-3.5 h-3.5 text-emerald-400" />
             <span>Search</span>
@@ -111,7 +106,7 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
             onClick={() => setSheet({ kind: 'plate', initialKg: 60 })}
             title="Barbell plate calculator"
             aria-label="Barbell plate calculator"
-            className="orbit-tap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orbit-card border border-white/10 text-xs font-semibold text-slate-200 hover:border-emerald-500/40 hover:text-emerald-400 cursor-pointer"
+            className="orbit-tap inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-orbit-card border border-white/10 text-xs font-semibold text-slate-200 hover:border-emerald-500/40 hover:text-emerald-400 cursor-pointer"
           >
             <Calculator className="w-3.5 h-3.5 text-emerald-400" />
             <span>Plates</span>
@@ -121,10 +116,20 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
             onClick={() => setSheet({ kind: 'photo_log', defaultDate: selectedDayDateKey })}
             title="Quick workout photo log"
             aria-label="Quick workout photo log"
-            className="orbit-tap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orbit-card border border-white/10 text-xs font-semibold text-slate-200 hover:border-emerald-500/40 hover:text-emerald-400 cursor-pointer"
+            className="orbit-tap inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-orbit-card border border-white/10 text-xs font-semibold text-slate-200 hover:border-emerald-500/40 hover:text-emerald-400 cursor-pointer"
           >
             <Camera className="w-3.5 h-3.5 text-emerald-400" />
             <span>Photo</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => showSetLegend()}
+            title="Set types guide (Warmup, Normal, Drop, Failure)"
+            aria-label="Set types W N D F guide"
+            className="orbit-tap inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-orbit-card border border-white/10 text-xs font-semibold text-slate-200 hover:border-emerald-500/40 hover:text-emerald-400 cursor-pointer"
+          >
+            <HelpCircle className="w-3.5 h-3.5 text-emerald-400" />
+            <span>W·N·D·F</span>
           </button>
         </div>
       </div>
@@ -133,7 +138,7 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
         <GymLiveWorkout ctx={ctx} />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          {/* Left 8 cols: Day Strip + Expandable Day Routine + Recent Sessions */}
+          {/* Left 8 cols: Weekly Strip + Day Routine (collapsed by default) + Recent Sessions */}
           <div className="lg:col-span-8 space-y-4 min-w-0">
             {/* 7-Day Interactive Weekly Plan Strip */}
             <div className="rounded-2xl bg-orbit-card border border-white/10 p-3.5 space-y-3">
@@ -172,7 +177,6 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
                       type="button"
                       onClick={() => {
                         setSelectedDow(day);
-                        setDayExpanded(true);
                         if (plan) setSelectedPlanId(plan.id);
                       }}
                       className={`orbit-tap py-2 px-0.5 rounded-xl border flex flex-col items-center gap-0.5 transition-colors cursor-pointer ${
@@ -198,7 +202,7 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
               </div>
             </div>
 
-            {/* Hero Selected Day Routine Card (Dynamic Day Load + Expand/Collapse + Edit Exercise) */}
+            {/* Hero Selected Day Routine Card */}
             <div
               key={`${selectedDow}_${activeDaySplitId}`}
               className="orbit-view-enter rounded-2xl bg-orbit-card border border-white/10 p-4 space-y-3.5"
@@ -243,20 +247,6 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
                 <div className="flex items-center gap-1 shrink-0">
                   {displayedPlan && (
                     <>
-                      <button
-                        type="button"
-                        onClick={() => setDayExpanded((v) => !v)}
-                        aria-expanded={dayExpanded}
-                        aria-label={dayExpanded ? 'Collapse routine exercises' : 'Expand routine exercises'}
-                        className="orbit-tap inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs font-semibold text-slate-200 hover:border-emerald-500/40 cursor-pointer"
-                      >
-                        {dayExpanded ? (
-                          <ChevronDown className="w-3.5 h-3.5 text-emerald-400" />
-                        ) : (
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        )}
-                        <span className="hidden sm:inline">{dayExpanded ? 'Hide' : 'Exercises'}</span>
-                      </button>
                       <button
                         type="button"
                         onClick={() => setSheet({ kind: 'split_exercises', planId: displayedPlan.id })}
@@ -305,34 +295,38 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
                 </div>
               ) : (
                 <>
-                  {/* Compact Routine Summary Strip */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
-                    <div className="flex flex-wrap items-center gap-1.5">
+                  {/* Expandable Summary Row — Collapsed by default */}
+                  <button
+                    type="button"
+                    onClick={() => setDayExpanded((v) => !v)}
+                    aria-expanded={dayExpanded}
+                    aria-label={dayExpanded ? 'Collapse routine exercises' : 'Expand routine exercises'}
+                    className="w-full px-3 py-2.5 rounded-xl bg-orbit-bg border border-white/10 hover:border-emerald-500/35 flex items-center justify-between gap-2 text-xs text-left cursor-pointer transition-colors"
+                  >
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                      {dayExpanded ? (
+                        <ChevronDown className="w-4 h-4 text-emerald-400 shrink-0" />
+                      ) : (
+                        <ChevronRight className="w-4 h-4 text-emerald-400 shrink-0" />
+                      )}
                       <span className="font-semibold text-white tabular-nums">
                         {displayedPlan.exercises.length} exercises
                       </span>
-                      <span>·</span>
-                      <span className="tabular-nums">~{estMin} min</span>
+                      <span className="text-slate-500">·</span>
+                      <span className="text-slate-400 tabular-nums">~{estMin} min</span>
                       {muscleSummary.length > 0 && (
-                        <>
-                          <span className="hidden sm:inline">·</span>
-                          <span className="hidden sm:inline text-slate-400">
-                            {muscleSummary.join(', ')}
-                          </span>
-                        </>
+                        <span className="hidden sm:inline text-slate-400 truncate">
+                          · {muscleSummary.join(', ')}
+                        </span>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setSheet({ kind: 'split_editor', editingId: displayedPlan.id })}
-                      className="text-xs font-semibold text-emerald-400 hover:underline cursor-pointer"
-                    >
-                      Rename split
-                    </button>
-                  </div>
+                    <span className="text-emerald-400 font-semibold shrink-0">
+                      {dayExpanded ? 'Hide' : 'Show'}
+                    </span>
+                  </button>
 
                   {dayExpanded && (
-                    <div className="space-y-2 orbit-enter-card">
+                    <div ref={exDrag.containerRef} className="space-y-2 orbit-enter-card">
                       {displayedPlan.exercises.length === 0 ? (
                         <p className="text-xs text-slate-400 text-center py-6">
                           No exercises in this split yet. Tap &ldquo;Add Exercise&rdquo; to pick from the library or add your own.
@@ -343,16 +337,25 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
                           const refKey = cat?.id || ex.name.toLowerCase();
                           const refUrl = getExerciseRefUrl(refKey, ex.refUrl);
                           const lastBest = lastExerciseMap.get(ex.name);
+                          const itemProps = exDrag.getItemProps(idx);
                           return (
                             <div
                               key={ex.id}
-                              className="p-2.5 rounded-xl bg-orbit-bg border border-white/8 flex items-center justify-between gap-2"
+                              ref={itemProps.ref}
+                              data-dragging={itemProps['data-dragging']}
+                              className={`p-2.5 rounded-xl bg-orbit-bg border border-white/8 flex items-center justify-between gap-2 ${itemProps.className}`}
                             >
-                              <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <button
+                                  {...exDrag.getHandleProps(idx, ex.name)}
+                                  className="p-1 rounded-md text-slate-400 hover:text-emerald-400 cursor-grab active:cursor-grabbing shrink-0"
+                                >
+                                  <GripVertical className="w-3.5 h-3.5" />
+                                </button>
                                 <ExerciseVisual
                                   catalogId={cat?.id || ex.catalogId}
                                   name={ex.name}
-                                  size={42}
+                                  size={40}
                                   showPhoto
                                 />
                                 <div className="min-w-0">
@@ -369,26 +372,6 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
                               </div>
 
                               <div className="flex items-center gap-0.5 shrink-0">
-                                <button
-                                  type="button"
-                                  disabled={idx === 0}
-                                  onClick={() => void handleMoveExerciseInPlan(displayedPlan.id, idx, -1)}
-                                  title="Move up"
-                                  aria-label={`Move ${ex.name} up`}
-                                  className="hidden sm:inline-flex p-1.5 rounded-lg text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer"
-                                >
-                                  <ArrowUp className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={idx === displayedPlan.exercises.length - 1}
-                                  onClick={() => void handleMoveExerciseInPlan(displayedPlan.id, idx, 1)}
-                                  title="Move down"
-                                  aria-label={`Move ${ex.name} down`}
-                                  className="hidden sm:inline-flex p-1.5 rounded-lg text-slate-400 hover:text-white disabled:opacity-25 cursor-pointer"
-                                >
-                                  <ArrowDown className="w-3.5 h-3.5" />
-                                </button>
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -568,178 +551,72 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
             </div>
           </div>
 
-          {/* Right 4 cols: Body Weight + Top PRs + Expandable All Splits & Presets */}
+          {/* Right 4 cols: Minimal Body Weight Card + All Splits (no Top PR / no Community) */}
           <div className="lg:col-span-4 space-y-4 min-w-0">
-            {/* Body Weight Card — Fixed Typography & Light Mode Contrast */}
-            <div className="rounded-2xl bg-orbit-card border border-white/10 p-4 space-y-3">
+            {/* Minimal Body Weight Card — Edit icon opens BodyWeightSheet with form, stats & history */}
+            <div className="rounded-2xl bg-orbit-card border border-white/10 p-4 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-xs font-semibold text-white inline-flex items-center gap-1.5">
                   <Scale className="w-3.5 h-3.5 text-emerald-400" />
                   Body weight
                 </h3>
-                {latestWeight && (
-                  <span className="text-sm font-bold tabular-nums text-white">
-                    {latestWeight.weightKg} kg
-                    {weightDelta !== null && (
-                      <span
-                        className={`ml-1.5 text-xs font-semibold ${
-                          weightDelta <= 0 ? 'text-emerald-400' : 'text-amber-400'
-                        }`}
-                      >
-                        ({weightDelta > 0 ? '+' : ''}
-                        {weightDelta.toFixed(1)})
-                      </span>
-                    )}
-                  </span>
-                )}
-              </div>
-
-              {bodyAnalytics.bmi !== null && (
-                <div className="text-xs text-slate-300 flex items-center justify-between px-3 py-2 rounded-xl bg-orbit-bg border border-white/8">
-                  <span className="tabular-nums">
-                    BMI <strong className="text-white font-semibold">{bodyAnalytics.bmi}</strong> ·{' '}
-                    {bodyAnalytics.bmiCategory}
-                  </span>
-                  {bodyAnalytics.kgToGoal !== null && (
-                    <span className="tabular-nums font-semibold text-emerald-400">
-                      {bodyAnalytics.kgToGoal > 0 ? `${bodyAnalytics.kgToGoal} kg left` : 'At goal'}
-                    </span>
-                  )}
-                </div>
-              )}
-
-              <form onSubmit={(e) => void handleLogBodyWeight(e)} className="space-y-2">
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    type="date"
-                    value={weightDate}
-                    onChange={(e) => setWeightDate(e.target.value)}
-                    aria-label="Weight date"
-                    className="w-full min-h-[38px] px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs tabular-nums text-white"
-                  />
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    step="0.1"
-                    placeholder="kg"
-                    value={weightInput}
-                    onChange={(e) => setWeightInput(e.target.value)}
-                    className="w-full min-h-[38px] px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs tabular-nums text-white placeholder:text-slate-400"
-                  />
-                </div>
-                <input
-                  type="text"
-                  placeholder="Note (optional)"
-                  value={weightNote}
-                  onChange={(e) => setWeightNote(e.target.value)}
-                  className="w-full min-h-[38px] px-3 py-1.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white placeholder:text-slate-400"
-                />
-                <button
-                  type="submit"
-                  disabled={!weightInput}
-                  className="orbit-tap w-full min-h-[40px] py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-500/20 disabled:text-slate-400 disabled:cursor-not-allowed text-xs font-bold text-slate-950 cursor-pointer transition-colors"
-                >
-                  Log Weight
-                </button>
-              </form>
-
-              {db.bodyWeights.length > 0 && (
-                <div className="space-y-1.5 pt-2.5 border-t border-white/8 max-h-44 overflow-y-auto">
-                  {db.bodyWeights.slice(0, 10).map((bw) => (
-                    <div key={bw.id} className="flex items-center justify-between gap-2 text-xs py-0.5">
-                      {editingWeightId === bw.id ? (
-                        <div className="flex items-center gap-1.5 w-full">
-                          <input
-                            type="date"
-                            value={editWeightDate}
-                            onChange={(e) => setEditWeightDate(e.target.value)}
-                            className="px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-xs tabular-nums text-white min-w-0 flex-1"
-                          />
-                          <input
-                            type="number"
-                            inputMode="decimal"
-                            step="0.1"
-                            value={editWeightVal}
-                            onChange={(e) => setEditWeightVal(e.target.value)}
-                            className="px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-xs tabular-nums text-white w-16"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => void handleSaveEditedWeight(bw.id)}
-                            className="px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 font-bold text-xs cursor-pointer"
-                          >
-                            Save
-                          </button>
-                        </div>
-                      ) : (
-                        <>
-                          <span className="tabular-nums text-slate-400">{formatGymShortDate(bw.date)}</span>
-                          <div className="flex items-center gap-1.5">
-                            <span className="tabular-nums font-semibold text-white">{bw.weightKg} kg</span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingWeightId(bw.id);
-                                setEditWeightVal(String(bw.weightKg));
-                                setEditWeightDate(bw.date);
-                              }}
-                              aria-label="Edit weight entry"
-                              className="p-1 text-slate-400 hover:text-emerald-400 cursor-pointer"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleDeleteWeight(bw.id)}
-                              aria-label="Delete weight entry"
-                              className="p-1 text-slate-400 hover:text-rose-400 cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Top PRs */}
-            <div className="rounded-2xl bg-orbit-card border border-white/10 p-4 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold text-white inline-flex items-center gap-1.5">
-                  <Trophy className="w-3.5 h-3.5 text-amber-400" />
-                  Top PRs
-                </h3>
                 <button
                   type="button"
-                  onClick={() => setTab('analytics')}
-                  className="text-xs font-semibold text-emerald-400 hover:underline cursor-pointer"
+                  onClick={() => setSheet({ kind: 'body_weight' })}
+                  title="Edit body weight & view history"
+                  aria-label="Edit body weight"
+                  className="orbit-tap inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-orbit-bg border border-white/10 text-xs font-semibold text-slate-200 hover:border-emerald-500/40 hover:text-emerald-400 cursor-pointer"
                 >
-                  Analytics ↗
+                  <Pencil className="w-3 h-3" />
+                  <span>Edit</span>
                 </button>
               </div>
-              {exercisePRs.length === 0 ? (
-                <p className="text-xs text-slate-400">Finish a weighted session to track PRs &amp; est. 1RM.</p>
-              ) : (
+
+              {latestWeight ? (
                 <div className="space-y-1.5">
-                  {exercisePRs.slice(0, 5).map((pr) => (
-                    <div
-                      key={pr.name}
-                      className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/8 flex items-center justify-between gap-2 text-xs"
-                    >
-                      <span className="text-slate-200 truncate">{pr.name}</span>
-                      <span className="tabular-nums font-bold text-amber-400 shrink-0">
-                        {pr.weightKg}×{pr.reps}
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-3xl font-extrabold tabular-nums text-white tracking-tight">
+                      {latestWeight.weightKg}
+                    </span>
+                    <span className="text-sm font-medium text-slate-400">kg</span>
+                    {weightDelta !== null && (
+                      <span
+                        className={`ml-auto text-xs font-semibold tabular-nums px-2 py-0.5 rounded-full border ${
+                          weightDelta <= 0
+                            ? 'bg-emerald-500/12 border-emerald-500/35 text-emerald-400'
+                            : 'bg-amber-500/12 border-amber-500/35 text-amber-400'
+                        }`}
+                      >
+                        {weightDelta > 0 ? '+' : ''}
+                        {weightDelta.toFixed(1)} kg
                       </span>
-                    </div>
-                  ))}
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs text-slate-400">
+                    <span className="tabular-nums">
+                      Last logged {formatGymShortDate(latestWeight.date)} ·{' '}
+                      <strong className="text-slate-200 font-medium">
+                        {formatDaysAgoLabel(latestWeight.date)}
+                      </strong>
+                    </span>
+                    {bodyAnalytics.bmi !== null && (
+                      <span className="tabular-nums text-emerald-400 font-medium">
+                        BMI {bodyAnalytics.bmi}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-1 py-1">
+                  <div className="text-sm font-semibold text-slate-300">No weight logged yet</div>
+                  <p className="text-xs text-slate-400">
+                    Tap Edit to log your current weight and track history.
+                  </p>
                 </div>
               )}
             </div>
 
-            {/* Expandable All Splits & Community Presets */}
+            {/* Clean All Splits Accordion (Community presets removed) */}
             <div className="rounded-2xl bg-orbit-card border border-white/10 p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-semibold text-white">
@@ -842,30 +719,6 @@ export const HabitsGymTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) =>
                     </div>
                   );
                 })}
-              </div>
-
-              <div className="pt-2.5 border-t border-white/8 space-y-2">
-                <h4 className="text-xs font-semibold text-slate-300">Community presets</h4>
-                {COMMUNITY_SPLIT_PRESETS.map((pr) => (
-                  <div
-                    key={pr.id}
-                    className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/8 flex items-center justify-between gap-2"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold text-white truncate">{pr.title}</div>
-                      <div className="text-[11px] text-slate-400">by {pr.author}</div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void handleImportPresetPlan(pr.plan)}
-                      title="Import preset split"
-                      aria-label={`Import ${pr.title}`}
-                      className="orbit-tap p-1.5 rounded-lg bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 cursor-pointer shrink-0"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
               </div>
             </div>
           </div>

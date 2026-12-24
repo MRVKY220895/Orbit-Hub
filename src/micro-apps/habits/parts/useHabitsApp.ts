@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { orbitConfirm } from '../../../shell/ConfirmDialog';
+import { arrayMove } from '../../../shell/dragReorder';
 import type { MicroAppProps } from '../../../core/types';
 import {
   CORE_EXERCISES,
@@ -66,6 +67,7 @@ export type HabitsSheetState =
   | { kind: 'split_share'; planId: string }
   | { kind: 'photo_log'; defaultDate?: string; attachToLive?: boolean }
   | { kind: 'photo_reel' }
+  | { kind: 'body_weight' }
   | { kind: 'plan_architect' };
 
 function draftKeyFor(profileId: string): string {
@@ -78,6 +80,8 @@ export function useHabitsApp({ profile, onDataMutated, syncVersion, onNavigate }
   const persistChainRef = useRef<Promise<void>>(Promise.resolve());
   const [tab, setTab] = useState<HabitsTab>('dashboard');
   const [toast, setToast] = useState<string | null>(null);
+  const [setLegend, setSetLegend] = useState<{ active?: SetType } | null>(null);
+  const legendTimerRef = useRef<number | null>(null);
 
   // Weekly strip & sheet UI state
   const todayDow = useMemo(() => getWeekdayShort(new Date()), []);
@@ -128,6 +132,21 @@ export function useHabitsApp({ profile, onDataMutated, syncVersion, onNavigate }
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     window.setTimeout(() => setToast(null), 2600);
+  }, []);
+
+  const showSetLegend = useCallback((active?: SetType) => {
+    setSetLegend({ active });
+    if (legendTimerRef.current !== null) window.clearTimeout(legendTimerRef.current);
+    legendTimerRef.current = window.setTimeout(() => {
+      setSetLegend(null);
+      legendTimerRef.current = null;
+    }, 4500);
+  }, []);
+
+  const hideSetLegend = useCallback(() => {
+    if (legendTimerRef.current !== null) window.clearTimeout(legendTimerRef.current);
+    legendTimerRef.current = null;
+    setSetLegend(null);
   }, []);
 
   useEffect(() => {
@@ -668,10 +687,17 @@ export function useHabitsApp({ profile, onDataMutated, syncVersion, onNavigate }
         if (p.id !== planId) return p;
         const target = exIdx + delta;
         if (target < 0 || target >= p.exercises.length) return p;
-        const next = [...p.exercises];
-        [next[exIdx], next[target]] = [next[target], next[exIdx]];
-        return { ...p, exercises: next };
+        return { ...p, exercises: arrayMove(p.exercises, exIdx, target) };
       }),
+    }));
+  };
+
+  const handleReorderExercisesInPlan = async (planId: string, fromIdx: number, toIdx: number) => {
+    await persistPatch((curr) => ({
+      ...curr,
+      workoutPlans: curr.workoutPlans.map((p) =>
+        p.id === planId ? { ...p, exercises: arrayMove(p.exercises, fromIdx, toIdx) } : p
+      ),
     }));
   };
 
@@ -1038,7 +1064,7 @@ export function useHabitsApp({ profile, onDataMutated, syncVersion, onNavigate }
     handleDeletePlan, handleDeleteRun, handleDeleteWeight, handleDeleteWorkoutSession,
     handleDuplicatePlan, handleImportPresetPlan, handleImportSplitCode, handleLogBodyWeight, handleLogDailyWellness,
     handleMoveExerciseInPlan, handleOpenCalendar, handleOverrideDaySplit, handleRemoveExerciseFromPlan,
-    handleResetDayOverride, handleSaveActiveWorkout,
+    handleReorderExercisesInPlan, handleResetDayOverride, handleSaveActiveWorkout,
     handleSaveBodyStats, handleSaveEditedWeight, handleSaveExerciseRefUrl, handleSaveFitnessPlan,
     handleSavePhotoSession, handleSaveSplitModal, handleSaveWeeklySchedule,
     handleSyncAllSplitsToCalendar, handleSyncFullCatalog, handleToggleHabitDate,
@@ -1052,7 +1078,7 @@ export function useHabitsApp({ profile, onDataMutated, syncVersion, onNavigate }
     setNewHabitName, setNewHabitTarget, setRestSeconds, setRunDate, setRunDist,
     setRunDur, setRunEffort, setRunNotes, setRunRoute, setSelectedDow,
     setSelectedPlanId, setSheet, setTab, setWeightDate, setWeightInput,
-    setWeightNote, sheet, showToast, startWorkoutFromPlan, tab, toast, todayDow,
+    setWeightNote, sheet, setLegend, hideSetLegend, showSetLegend, showToast, startWorkoutFromPlan, tab, toast, todayDow,
     todayKey, totalGymVolume, weeklySchedule, weeklyTrend, weightDate, weightDelta,
     weightInput, weightNote,
   };

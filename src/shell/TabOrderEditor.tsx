@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowDown, ArrowUp, Eye, RotateCcw } from 'lucide-react';
+import { Eye, GripVertical, RotateCcw } from 'lucide-react';
 import {
   countVisibleItems,
   DOCK_LABELS,
@@ -11,6 +11,8 @@ import {
   type TabGroupKey,
 } from '../core/tabOrder';
 import type { TabOrderPreferences } from '../core/types';
+import { arrayMove } from './dragReorder';
+import { useDragReorder } from './useDragReorder';
 
 interface TabOrderEditorProps {
   prefs: Required<TabOrderPreferences>;
@@ -35,13 +37,12 @@ export const TabOrderEditor: React.FC<TabOrderEditorProps> = ({ prefs, onChange 
   const hasHidden = hiddenIds.length > 0;
   const isDefaultOrder = orderedIds.every((id, idx) => id === defaults[idx]);
 
-  const handleMove = (index: number, delta: -1 | 1) => {
-    const nextList = [...orderedIds];
-    const targetIdx = index + delta;
-    if (targetIdx < 0 || targetIdx >= nextList.length) return;
-    [nextList[index], nextList[targetIdx]] = [nextList[targetIdx], nextList[index]];
-    void onChange({ ...prefs, [section]: nextList });
-  };
+  const drag = useDragReorder({
+    itemCount: orderedIds.length,
+    onReorder: (fromIdx, toIdx) => {
+      void onChange({ ...prefs, [section]: arrayMove(orderedIds, fromIdx, toIdx) });
+    },
+  });
 
   const handleToggle = (id: string) => {
     const nextHidden = toggleHiddenId(hiddenIds, defaults, id);
@@ -83,7 +84,7 @@ export const TabOrderEditor: React.FC<TabOrderEditorProps> = ({ prefs, onChange 
             >
               <span>{sec.label}</span>
               <span
-                className={`text-[9.5px] font-mono-num px-1 rounded ${
+                className={`text-[9.5px] tabular-nums px-1 rounded ${
                   secVisible < secTotal
                     ? 'bg-amber-500/18 text-amber-400'
                     : active
@@ -101,7 +102,7 @@ export const TabOrderEditor: React.FC<TabOrderEditorProps> = ({ prefs, onChange 
       {/* Helper & quick actions */}
       <div className="flex items-center justify-between gap-2 px-0.5">
         <span className="text-[10.5px] text-slate-400">
-          Show/hide or reorder · min 1 visible
+          Drag grip to reorder · min 1 visible
         </span>
         <div className="flex items-center gap-1.5 shrink-0">
           {hasHidden && (
@@ -126,26 +127,35 @@ export const TabOrderEditor: React.FC<TabOrderEditorProps> = ({ prefs, onChange 
         </div>
       </div>
 
-      {/* Rows */}
-      <div className="space-y-1 max-h-56 overflow-y-auto pr-0.5">
-        {orderedIds.map((id, idx, arr) => {
+      {/* Draggable Rows */}
+      <div ref={drag.containerRef} className="space-y-1 max-h-56 overflow-y-auto pr-0.5">
+        {orderedIds.map((id, idx) => {
           const isHidden = hiddenIds.includes(id);
           const isEnabled = !isHidden;
           const isLastVisible = isEnabled && visibleCount <= 1;
           if (isEnabled) visibleRank += 1;
           const label = meta.labels[id] || id;
+          const itemProps = drag.getItemProps(idx);
 
           return (
             <div
               key={id}
-              className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border transition ${
+              ref={itemProps.ref}
+              data-dragging={itemProps['data-dragging']}
+              className={`flex items-center justify-between gap-2 px-2 py-2 rounded-xl border transition-colors ${
                 isEnabled
                   ? 'bg-orbit-bg border-white/8'
                   : 'bg-orbit-bg/50 border-white/5 opacity-60'
-              }`}
+              } ${itemProps.className}`}
             >
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="text-[10px] font-mono-num text-slate-500 w-4 text-center shrink-0">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <button
+                  {...drag.getHandleProps(idx, label)}
+                  className="p-1 rounded-md text-slate-400 hover:text-emerald-400 cursor-grab active:cursor-grabbing shrink-0"
+                >
+                  <GripVertical className="w-3.5 h-3.5" />
+                </button>
+                <span className="text-[10.5px] tabular-nums text-slate-500 w-4 text-center shrink-0">
                   {isEnabled ? visibleRank : '—'}
                 </span>
                 <span
@@ -162,51 +172,30 @@ export const TabOrderEditor: React.FC<TabOrderEditorProps> = ({ prefs, onChange 
                 )}
               </div>
 
-              <div className="flex items-center gap-1 shrink-0">
-                <button
-                  type="button"
-                  disabled={idx === 0}
-                  onClick={() => handleMove(idx, -1)}
-                  className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-white/6 disabled:opacity-20 cursor-pointer"
-                  aria-label={`Move ${label} up`}
-                >
-                  <ArrowUp className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  disabled={idx === arr.length - 1}
-                  onClick={() => handleMove(idx, 1)}
-                  className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-white/6 disabled:opacity-20 cursor-pointer"
-                  aria-label={`Move ${label} down`}
-                >
-                  <ArrowDown className="w-3.5 h-3.5" />
-                </button>
-
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={isEnabled}
-                  aria-label={`${isEnabled ? 'Hide' : 'Show'} ${label}`}
-                  disabled={isLastVisible}
-                  title={
-                    isLastVisible
-                      ? 'At least one item must stay visible'
-                      : isEnabled
-                      ? `Hide ${label}`
-                      : `Show ${label}`
-                  }
-                  onClick={() => handleToggle(id)}
-                  className={`relative ml-1 w-9 h-5 rounded-full transition-colors shrink-0 ${
-                    isLastVisible ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer'
-                  } ${isEnabled ? 'bg-emerald-500' : 'bg-slate-500/45'}`}
-                >
-                  <span
-                    className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${
-                      isEnabled ? 'translate-x-4' : 'translate-x-0'
-                    }`}
-                  />
-                </button>
-              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isEnabled}
+                aria-label={`${isEnabled ? 'Hide' : 'Show'} ${label}`}
+                disabled={isLastVisible}
+                title={
+                  isLastVisible
+                    ? 'At least one item must stay visible'
+                    : isEnabled
+                    ? `Hide ${label}`
+                    : `Show ${label}`
+                }
+                onClick={() => handleToggle(id)}
+                className={`relative ml-1 w-9 h-5 rounded-full transition-colors shrink-0 ${
+                  isLastVisible ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer'
+                } ${isEnabled ? 'bg-emerald-500' : 'bg-slate-500/45'}`}
+              >
+                <span
+                  className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow orbit-toggle-thumb ${
+                    isEnabled ? 'translate-x-4' : 'translate-x-0'
+                  }`}
+                />
+              </button>
             </div>
           );
         })}

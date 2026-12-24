@@ -33,6 +33,7 @@ export const GymLiveWorkout: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) 
     setActiveWorkout,
     setRestSeconds,
     setSheet,
+    showSetLegend,
   } = ctx;
 
   const [openMenuKey, setOpenMenuKey] = useState<string | null>(null);
@@ -248,8 +249,12 @@ export const GymLiveWorkout: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) 
                       >
                         <button
                           type="button"
-                          onClick={() => setOpenMenuKey(isMenuOpen ? null : menuKey)}
-                          title="Tap to change set type or remove"
+                          onClick={() => {
+                            const willOpen = !isMenuOpen;
+                            setOpenMenuKey(willOpen ? menuKey : null);
+                            if (willOpen) showSetLegend(setType);
+                          }}
+                          title="Tap to change set type (W·N·D·F) or remove"
                           className={`h-8 rounded-lg border text-[11px] font-mono-num font-bold cursor-pointer ${typeMeta.badgeCls}`}
                         >
                           {setType === 'N' ? setIdx + 1 : setType}
@@ -354,6 +359,7 @@ export const GymLiveWorkout: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) 
                                     return { ...curr, exercises: next };
                                   });
                                   setOpenMenuKey(null);
+                                  showSetLegend(t);
                                 }}
                                 className={`px-2 py-1 rounded-lg border text-[10px] font-bold cursor-pointer ${
                                   setType === t

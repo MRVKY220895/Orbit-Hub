@@ -1,6 +1,8 @@
 import React from 'react';
 import { getCurrencySymbol } from '../../../core/currency';
-import { MapPin, Navigation, Trash2, ExternalLink, ArrowUp, ArrowDown, Clock, CheckCircle2, Circle, ArrowRight } from 'lucide-react';
+import { MapPin, Navigation, Trash2, ExternalLink, GripVertical, Clock, CheckCircle2, Circle, ArrowRight } from 'lucide-react';
+import { arrayMove } from '../../../shell/dragReorder';
+import { useDragReorder } from '../../../shell/useDragReorder';
 import { buildGoogleMapsLegUrl, buildGoogleMapsPlaceUrl } from '../store';
 import { TripMapAndVisitedPanel } from '../components/TripMapAndVisitedPanel';
 import type { StopCategory } from '../types';
@@ -8,7 +10,17 @@ import { STOP_CAT_META } from './travelMeta';
 import type { TravelAppController } from './useTravelApp';
 
 export const TravelItineraryTab: React.FC<{ ctx: TravelAppController }> = ({ ctx }) => {
-  const { activeTrip, dayRouteUrl, dayStops, dayTotals, db, handleAddStop, handleMoveStop, selectedDay, setSelectedDay, setStActual, setStCat, setStCost, setStDistKm, setStFrom, setStMapLink, setStNotes, setStPlace, setStTime, setStTravelMins, stActual, stCat, stCost, stDistKm, stFrom, stMapLink, stNotes, stPlace, stTime, stTravelMins, suggestedFrom, tripTab, updateActiveTrip } = ctx;
+  const { activeTrip, dayRouteUrl, dayStops, dayTotals, db, handleAddStop, selectedDay, setSelectedDay, setStActual, setStCat, setStCost, setStDistKm, setStFrom, setStMapLink, setStNotes, setStPlace, setStTime, setStTravelMins, stActual, stCat, stCost, stDistKm, stFrom, stMapLink, stNotes, stPlace, stTime, stTravelMins, suggestedFrom, tripTab, updateActiveTrip } = ctx;
+  const drag = useDragReorder({
+    itemCount: dayStops.length,
+    onReorder: (fromIdx, toIdx) => {
+      const reordered = arrayMove(dayStops, fromIdx, toIdx);
+      updateActiveTrip((t) => {
+        const others = t.stops.filter((s) => s.dayNumber !== selectedDay);
+        return { ...t, stops: [...others, ...reordered] };
+      });
+    },
+  });
   if (!db || !activeTrip) return null;
   return (
     <>
@@ -227,15 +239,24 @@ export const TravelItineraryTab: React.FC<{ ctx: TravelAppController }> = ({ ctx
                         stop.mapLink ||
                         buildGoogleMapsPlaceUrl(`${stop.placeName}, ${activeTrip.destination}`);
 
+                      const itemProps = drag.getItemProps(idx);
                       if (!db || !activeTrip) return null;
   return (
                         <div
                           key={stop.id}
-                          className="rounded-2xl bg-orbit-card border border-white/8 p-3.5 flex flex-wrap items-start justify-between gap-3"
+                          ref={itemProps.ref}
+                          data-dragging={itemProps['data-dragging']}
+                          className={`rounded-2xl bg-orbit-card border border-white/8 p-3.5 flex flex-wrap items-start justify-between gap-3 ${itemProps.className}`}
                         >
-                          <div className="flex items-start gap-3 min-w-0 flex-1">
+                          <div className="flex items-start gap-2.5 min-w-0 flex-1">
                             <div className="flex flex-col items-center gap-1 pt-0.5">
-                              <span className="w-6 h-6 rounded-full bg-indigo-500/20 text-indigo-300 font-mono-num text-xs font-bold flex items-center justify-center">
+                              <button
+                                {...drag.getHandleProps(idx, stop.placeName)}
+                                className="p-0.5 rounded text-slate-400 hover:text-emerald-400 cursor-grab active:cursor-grabbing"
+                              >
+                                <GripVertical className="w-3.5 h-3.5" />
+                              </button>
+                              <span className="w-6 h-6 rounded-full bg-indigo-500/20 text-indigo-300 tabular-nums text-xs font-bold flex items-center justify-center">
                                 {idx + 1}
                               </span>
                               <button
@@ -335,22 +356,6 @@ export const TravelItineraryTab: React.FC<{ ctx: TravelAppController }> = ({ ctx
                             >
                               <MapPin className="w-3 h-3" /> Map
                             </a>
-                            <button
-                              type="button"
-                              onClick={() => handleMoveStop(stop.id, -1)}
-                              disabled={idx === 0}
-                              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 disabled:opacity-30 text-slate-300"
-                            >
-                              <ArrowUp className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleMoveStop(stop.id, 1)}
-                              disabled={idx === dayStops.length - 1}
-                              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 disabled:opacity-30 text-slate-300"
-                            >
-                              <ArrowDown className="w-3.5 h-3.5" />
-                            </button>
                             <button
                               type="button"
                               onClick={() =>
