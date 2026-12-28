@@ -1,16 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ChevronDown,
-  ChevronRight,
   CreditCard,
   Layers,
-  Search,
-  Tag,
-  Wallet,
-  X,
+  List,
+  PieChart as PieChartIcon,
 } from 'lucide-react';
-import { getCurrencySymbol } from '../../../../core/currency';
-import { getAccountBadge, getCategoryIcon } from '../../icons';
+import { getCategoryIcon } from '../../icons';
 import { formatINR, formatMonthLabel, type ComputedAccount } from '../../store';
 import type { BudgetEnvelopeItem, CustomIconConfig } from '../../types';
 
@@ -42,231 +37,176 @@ interface BucketUsageSectionProps {
   onOpenPayday: () => void;
 }
 
-type GroupMode = 'account' | 'category';
-type StatusFilter = 'all' | 'over' | 'tight' | 'unused';
-type SortMode = 'pct_desc' | 'remaining_desc' | 'budget_desc' | 'used_desc' | 'name_asc';
+type BasisMode = 'month' | 'rollover';
+type ChartMode = 'bar' | 'pie';
 
-interface GroupBucketSummary {
-  key: string;
-  label: string;
-  accounts: string[];
-  rows: ActiveEnvelopeRow[];
-  monthlyPlan: number;
-  carryIn: number;
-  pool: number;
-  spent: number;
-  viaCard: number;
-  remaining: number;
-  pct: number;
-  overCount: number;
-  liveBalance?: number;
+const BASIS_PREF_KEY = 'orbit_bucket_basis_v1';
+const CHART_PREF_KEY = 'orbit_bucket_chart_v1';
+const PIE_PALETTE = ['#10B981', '#06B6D4', '#818CF8', '#F59E0B', '#F43F5E', '#14B8A6', '#0EA5E9', '#FB923C'];
+
+function shortAccountLabel(name: string): string {
+  const clean = name.trim();
+  return clean.length > 16 ? `${clean.slice(0, 15)}…` : clean;
 }
-
-const GROUP_PREF_KEY = 'orbit_bucket_group_mode_v1';
 
 export const BucketUsageSection: React.FC<BucketUsageSectionProps> = ({
   activeMonth,
   allActiveEnvelopes,
   accounts,
   customCategoryIcons,
-  customAccountIcons,
   onSelectCategoryLedger,
   onOpenPayday,
 }) => {
-  const [groupMode, setGroupMode] = useState<GroupMode>(() => {
-    const saved = localStorage.getItem(GROUP_PREF_KEY);
-    return saved === 'category' ? 'category' : 'account';
-  });
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
-  const [search, setSearch] = useState('');
-  const [sortMode, setSortMode] = useState<SortMode>('pct_desc');
-  const [expandedKeys, setExpandedKeys] = useState<Record<string, boolean>>({});
-  const [userTouchedExpand, setUserTouchedExpand] = useState(false);
+  const [basis, setBasis] = useState<BasisMode>(() =>
+    localStorage.getItem(BASIS_PREF_KEY) === 'rollover' ? 'rollover' : 'month'
+  );
+  const [chartMode, setChartMode] = useState<ChartMode>(() =>
+    localStorage.getItem(CHART_PREF_KEY) === 'pie' ? 'pie' : 'bar'
+  );
+  const [selectedAccount, setSelectedAccount] = useState<string>('ALL');
+  const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
 
-  const changeGroupMode = (next: GroupMode) => {
-    setGroupMode(next);
-    setExpandedKeys({});
-    setUserTouchedExpand(false);
-    localStorage.setItem(GROUP_PREF_KEY, next);
+  const changeBasis = (next: BasisMode) => {
+    setBasis(next);
+    localStorage.setItem(BASIS_PREF_KEY, next);
   };
 
-  const liveBalMap = useMemo(
+  const changeChartMode = (next: ChartMode) => {
+    setChartMode(next);
+    localStorage.setItem(CHART_PREF_KEY, next);
+  };
+
+  const accountOptions = useMemo(
+    () => Array.from(new Set(allActiveEnvelopes.map((e) => e.account))).sort((a, b) => a.localeCompare(b)),
+    [allActiveEnvelopes]
+  );
+
+  const categoryOptions = useMemo(
+    () => Array.from(new Set(allActiveEnvelopes.map((e) => e.category))).sort((a, b) => a.localeCompare(b)),
+    [allActiveEnvelopes]
+  );
+
+  const effectiveAccount =
+    selectedAccount === 'ALL' || accountOptions.includes(selectedAccount) ? selectedAccount : 'ALL';
+  const effectiveCategory =
+    selectedCategory === 'ALL' || categoryOptions.includes(selectedCategory) ? selectedCategory : 'ALL';
+
+  const bankBalMap = useMemo(
     () => new Map(accounts.map((a) => [a.name, a.balance])),
     [accounts]
   );
 
-  // Grand totals across ALL active buckets this month
-  const grandTotals = useMemo(() => {
-    let monthlyPlan = 0;
-    let carryIn = 0;
-    let spent = 0;
-    let viaCard = 0;
-    let overCount = 0;
-    let tightCount = 0;
-    let unusedCount = 0;
-
-    for (const e of allActiveEnvelopes) {
-      monthlyPlan += e.allocated;
-      carryIn += e.carryIn;
-      spent += e.spent;
-      viaCard += e.viaCardSpent || 0;
-      if (e.remaining < 0 && e.statusKind !== 'sinking_covered') overCount += 1;
-      if (e.pct >= 75) tightCount += 1;
-      if (e.spent === 0) unusedCount += 1;
-    }
-
-    const pool = Math.round((monthlyPlan + carryIn) * 100) / 100;
-    spent = Math.round(spent * 100) / 100;
-    viaCard = Math.round(viaCard * 100) / 100;
-    const bankSpent = Math.max(0, Math.round((spent - viaCard) * 100) / 100);
-    const remaining = Math.round((pool - spent) * 100) / 100;
-    const pct = pool > 0 ? Math.round((spent / pool) * 100) : 0;
-
-    return {
-      monthlyPlan: Math.round(monthlyPlan * 100) / 100,
-      carryIn: Math.round(carryIn * 100) / 100,
-      pool,
-      spent,
-      viaCard,
-      bankSpent,
-      remaining,
-      pct,
-      overCount,
-      tightCount,
-      unusedCount,
-    };
-  }, [allActiveEnvelopes]);
-
-  const filteredEnvs = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const list = allActiveEnvelopes.filter((e) => {
-      if (statusFilter === 'over' && !(e.remaining < 0 && e.statusKind !== 'sinking_covered')) return false;
-      if (statusFilter === 'tight' && e.pct < 75) return false;
-      if (statusFilter === 'unused' && e.spent !== 0) return false;
-      if (q) {
-        const hay = `${e.label} ${e.category} ${e.subCategory || ''} ${e.account}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-
+  const filtered = useMemo(() => {
+    const list = allActiveEnvelopes.filter(
+      (e) =>
+        (effectiveAccount === 'ALL' || e.account === effectiveAccount) &&
+        (effectiveCategory === 'ALL' || e.category === effectiveCategory)
+    );
     return [...list].sort((a, b) => {
-      if (sortMode === 'remaining_desc') return b.remaining - a.remaining;
-      if (sortMode === 'budget_desc') return b.allocated + b.carryIn - (a.allocated + a.carryIn);
-      if (sortMode === 'used_desc') return b.spent - a.spent;
-      if (sortMode === 'name_asc') return a.label.localeCompare(b.label);
-      return b.pct - a.pct;
+      const pA = basis === 'month' ? a.allocated : a.allocated + a.carryIn;
+      const pB = basis === 'month' ? b.allocated : b.allocated + b.carryIn;
+      const pctA = pA > 0 ? a.spent / pA : a.spent > 0 ? 999 : 0;
+      const pctB = pB > 0 ? b.spent / pB : b.spent > 0 ? 999 : 0;
+      return pctB - pctA || b.spent - a.spent;
     });
-  }, [allActiveEnvelopes, statusFilter, search, sortMode]);
+  }, [allActiveEnvelopes, effectiveAccount, effectiveCategory, basis]);
 
-  const groups = useMemo<GroupBucketSummary[]>(() => {
-    const map = new Map<string, ActiveEnvelopeRow[]>();
-    for (const row of filteredEnvs) {
-      const k = groupMode === 'account' ? row.account : row.category;
-      const list = map.get(k) || [];
-      list.push(row);
-      map.set(k, list);
-    }
-
-    const out: GroupBucketSummary[] = [];
-    for (const [key, rows] of map.entries()) {
-      const monthlyPlan = rows.reduce((s, r) => s + r.allocated, 0);
-      const carryIn = rows.reduce((s, r) => s + r.carryIn, 0);
-      const pool = monthlyPlan + carryIn;
-      const spent = rows.reduce((s, r) => s + r.spent, 0);
-      const viaCard = rows.reduce((s, r) => s + (r.viaCardSpent || 0), 0);
-      const remaining = pool - spent;
-      const pct = pool > 0 ? Math.round((spent / pool) * 100) : 0;
-      const overCount = rows.filter((r) => r.remaining < 0 && r.statusKind !== 'sinking_covered').length;
-      const accNames = Array.from(new Set(rows.map((r) => r.account)));
-
-      out.push({
-        key,
-        label: key,
-        accounts: accNames,
-        rows,
-        monthlyPlan: Math.round(monthlyPlan * 100) / 100,
-        carryIn: Math.round(carryIn * 100) / 100,
-        pool: Math.round(pool * 100) / 100,
-        spent: Math.round(spent * 100) / 100,
-        viaCard: Math.round(viaCard * 100) / 100,
-        remaining: Math.round(remaining * 100) / 100,
-        pct,
-        overCount,
-        liveBalance: groupMode === 'account' ? liveBalMap.get(key) : undefined,
-      });
-    }
-
-    return out.sort((a, b) => {
-      if (sortMode === 'remaining_desc') return b.remaining - a.remaining;
-      if (sortMode === 'used_desc') return b.spent - a.spent;
-      if (sortMode === 'name_asc') return a.label.localeCompare(b.label);
-      if (sortMode === 'pct_desc') return b.pct - a.pct || b.pool - a.pool;
-      return b.pool - a.pool;
-    });
-  }, [filteredEnvs, groupMode, liveBalMap, sortMode]);
-
-  const filteredTotals = useMemo(() => {
-    const pool = filteredEnvs.reduce((s, e) => s + e.allocated + e.carryIn, 0);
-    const spent = filteredEnvs.reduce((s, e) => s + e.spent, 0);
-    const remaining = pool - spent;
+  const summary = useMemo(() => {
+    const plan = filtered.reduce((s, e) => s + e.allocated, 0);
+    const carryIn = filtered.reduce((s, e) => s + e.carryIn, 0);
+    const pool = basis === 'month' ? plan : plan + carryIn;
+    const spent = filtered.reduce((s, e) => s + e.spent, 0);
+    const cc = filtered.reduce((s, e) => s + (e.viaCardSpent || 0), 0);
+    const left = pool - spent;
+    const pct = pool > 0 ? Math.round((spent / pool) * 100) : 0;
+    const overCount = filtered.filter((e) => {
+      const p = basis === 'month' ? e.allocated : e.allocated + e.carryIn;
+      return e.spent > p && e.statusKind !== 'sinking_covered';
+    }).length;
     return {
+      plan: Math.round(plan * 100) / 100,
+      carryIn: Math.round(carryIn * 100) / 100,
       pool: Math.round(pool * 100) / 100,
       spent: Math.round(spent * 100) / 100,
-      remaining: Math.round(remaining * 100) / 100,
-      pct: pool > 0 ? Math.round((spent / pool) * 100) : 0,
+      cc: Math.round(cc * 100) / 100,
+      left: Math.round(left * 100) / 100,
+      pct,
+      overCount,
     };
-  }, [filteredEnvs]);
+  }, [filtered, basis]);
+
+  // Right section grouping adapts cleanly to active dropdowns
+  const groupKind: 'account' | 'category' | 'bucket' =
+    effectiveAccount === 'ALL' ? 'account' : effectiveCategory === 'ALL' ? 'category' : 'bucket';
+
+  const graphItems = useMemo(() => {
+    const map = new Map<string, { label: string; pool: number; spent: number; cc: number }>();
+    for (const e of filtered) {
+      const key =
+        groupKind === 'account' ? e.account : groupKind === 'category' ? e.category : e.label;
+      const cur = map.get(key) || { label: key, pool: 0, spent: 0, cc: 0 };
+      cur.pool += basis === 'month' ? e.allocated : e.allocated + e.carryIn;
+      cur.spent += e.spent;
+      cur.cc += e.viaCardSpent || 0;
+      map.set(key, cur);
+    }
+    return Array.from(map.values()).sort((a, b) => b.spent - a.spent || b.pool - a.pool);
+  }, [filtered, groupKind, basis]);
+
+  const pieModel = useMemo(() => {
+    const active = graphItems.filter((g) => g.spent > 0);
+    const total = Math.max(
+      1,
+      active.reduce((s, g) => s + g.spent, 0)
+    );
+    const r = 64;
+    const circ = 2 * Math.PI * r;
+    let offset = 0;
+    const segments = active.map((g, idx) => {
+      const frac = g.spent / total;
+      const len = Math.max(2, frac * circ);
+      const seg = {
+        ...g,
+        color: PIE_PALETTE[idx % PIE_PALETTE.length],
+        dashArray: `${len} ${Math.max(0, circ - len)}`,
+        dashOffset: -offset,
+        share: Math.round(frac * 100),
+      };
+      offset += frac * circ;
+      return seg;
+    });
+    return { r, segments, hasSpend: active.length > 0 };
+  }, [graphItems]);
+
+  // Real Bank Cash vs Plan Left reconciliation
+  const bankTotal = useMemo(() => {
+    if (effectiveAccount === 'ALL') {
+      return accountOptions.reduce((s, acc) => s + (bankBalMap.get(acc) ?? 0), 0);
+    }
+    return bankBalMap.get(effectiveAccount) ?? 0;
+  }, [effectiveAccount, accountOptions, bankBalMap]);
+
+  const shortfallVsBank = Math.round(Math.max(0, summary.left - bankTotal) * 100) / 100;
 
   if (allActiveEnvelopes.length === 0) return null;
 
-  const hasFilters = statusFilter !== 'all' || Boolean(search.trim());
-  const isGroupExpanded = (key: string, idx: number) => {
-    if (hasFilters) return true;
-    if (userTouchedExpand || key in expandedKeys) return Boolean(expandedKeys[key]);
-    // Smart default: show all open if <=2 groups; otherwise open the first group cleanly so user grasps the structure instantly
-    return groups.length <= 2 || idx === 0;
+  const handleGraphClick = (label: string) => {
+    if (groupKind === 'account') {
+      setSelectedAccount((cur) => (cur === label ? 'ALL' : label));
+    } else if (groupKind === 'category') {
+      setSelectedCategory((cur) => (cur === label ? 'ALL' : label));
+    }
   };
 
-  const allExpanded = groups.length > 0 && groups.every((g, i) => isGroupExpanded(g.key, i));
-
-  const toggleAllGroups = () => {
-    const nextState: Record<string, boolean> = {};
-    for (const g of groups) nextState[g.key] = !allExpanded;
-    setExpandedKeys(nextState);
-    setUserTouchedExpand(true);
-  };
-
-  const toggleGroup = (key: string, idx: number) => {
-    const cur = isGroupExpanded(key, idx);
-    setExpandedKeys((prev) => {
-      const next = { ...prev };
-      if (!userTouchedExpand) {
-        groups.forEach((g, i) => {
-          next[g.key] = groups.length <= 2 || i === 0;
-        });
-      }
-      next[key] = !cur;
-      return next;
-    });
-    setUserTouchedExpand(true);
-  };
-
-  const overallBankPct =
-    grandTotals.pool > 0 ? Math.min(100, (grandTotals.bankSpent / grandTotals.pool) * 100) : 0;
-  const overallCcPct =
-    grandTotals.pool > 0
-      ? Math.min(Math.max(0, 100 - overallBankPct), (grandTotals.viaCard / grandTotals.pool) * 100)
-      : 0;
-  const overallOver = grandTotals.remaining < 0;
+  const isOver = summary.left < 0;
 
   return (
     <section
       aria-label={`Bucket Usage and Remaining for ${formatMonthLabel(activeMonth)}`}
-      className="rounded-2xl bg-orbit-card border border-white/8 p-4 sm:p-5 space-y-4"
+      className="rounded-2xl bg-orbit-card border border-white/8 p-4 sm:p-5 space-y-3.5"
     >
-      {/* Header + Primary Group Toggle */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Header Row */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-xl bg-emerald-500/12 border border-emerald-500/25 flex items-center justify-center text-emerald-400 shrink-0">
             <Layers className="w-4 h-4" />
@@ -276,43 +216,45 @@ export const BucketUsageSection: React.FC<BucketUsageSectionProps> = ({
               Bucket Usage &amp; Remaining ({formatMonthLabel(activeMonth)})
             </h3>
             <p className="text-[11px] text-slate-400 truncate">
-              Pool = {formatINR(grandTotals.monthlyPlan, true)} monthly
-              {grandTotals.carryIn > 0 ? ` + ${formatINR(grandTotals.carryIn, true)} carried over` : ''}
+              {basis === 'month'
+                ? 'Fixed two-section view · This month’s plan only'
+                : `Fixed two-section view · Incl. prior rollover (+${formatINR(summary.carryIn, true)} carry-in)`}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
+          {/* Option 1: This Month vs Incl. Rollover */}
           <div
             role="tablist"
-            aria-label="Group buckets by"
+            aria-label="Bucket budget basis"
             className="flex items-center gap-0.5 p-0.5 rounded-xl bg-orbit-bg border border-white/8"
           >
             <button
               type="button"
               role="tab"
-              aria-selected={groupMode === 'account'}
-              onClick={() => changeGroupMode('account')}
-              className={`orbit-tap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
-                groupMode === 'account'
+              aria-selected={basis === 'month'}
+              onClick={() => changeBasis('month')}
+              className={`orbit-tap px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                basis === 'month'
                   ? 'bg-emerald-500/18 text-emerald-300 border border-emerald-500/30'
                   : 'text-slate-400 hover:text-white border border-transparent'
               }`}
             >
-              <Wallet className="w-3 h-3" /> By Account
+              This Month
             </button>
             <button
               type="button"
               role="tab"
-              aria-selected={groupMode === 'category'}
-              onClick={() => changeGroupMode('category')}
-              className={`orbit-tap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
-                groupMode === 'category'
+              aria-selected={basis === 'rollover'}
+              onClick={() => changeBasis('rollover')}
+              className={`orbit-tap px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                basis === 'rollover'
                   ? 'bg-emerald-500/18 text-emerald-300 border border-emerald-500/30'
                   : 'text-slate-400 hover:text-white border border-transparent'
               }`}
             >
-              <Tag className="w-3 h-3" /> By Category
+              Incl. Rollover
             </button>
           </div>
 
@@ -326,462 +268,452 @@ export const BucketUsageSection: React.FC<BucketUsageSectionProps> = ({
         </div>
       </div>
 
-      {/* Crystal-Clear 3-Number Equation Strip: Budget Pool − Spent = Left */}
-      <div className="rounded-xl bg-orbit-bg/90 border border-white/8 p-3.5 space-y-2.5">
-        <div className="grid grid-cols-3 gap-2 sm:gap-4 items-end">
-          <div className="min-w-0">
-            <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-              Total Pool
+      {/* Two Fixed-Height Sections */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
+        {/* LEFT SECTION: Account & Category Dropdowns + Fixed Scrollable Details */}
+        <div className="lg:col-span-7 rounded-xl bg-orbit-bg/85 border border-white/8 p-3.5 flex flex-col gap-2.5 lg:h-[430px] min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-white inline-flex items-center gap-1.5">
+              <List className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              Account &amp; Category Details
             </span>
-            <span className="text-base sm:text-xl font-bold font-mono-num text-white tabular-nums block truncate">
-              {formatINR(grandTotals.pool, true)}
-            </span>
-          </div>
-          <div className="min-w-0 text-center">
-            <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-              Spent ({grandTotals.pct}%)
-            </span>
-            <span className="text-base sm:text-xl font-bold font-mono-num text-slate-200 tabular-nums block truncate">
-              {formatINR(grandTotals.spent, true)}
+            <span className="text-[11px] font-mono-num text-slate-400 shrink-0">
+              {filtered.length} bucket{filtered.length === 1 ? '' : 's'}
+              {summary.overCount > 0 && (
+                <span className="text-rose-400 font-semibold"> · {summary.overCount} over</span>
+              )}
             </span>
           </div>
-          <div className="min-w-0 text-right">
-            <span
-              className={`block text-[10px] font-semibold uppercase tracking-wider ${
-                overallOver ? 'text-rose-400' : 'text-emerald-400'
-              }`}
-            >
-              {overallOver ? 'Over Budget' : 'Remaining'}
-            </span>
-            <span
-              className={`text-base sm:text-xl font-bold font-mono-num tabular-nums block truncate ${
-                overallOver ? 'text-rose-400' : 'text-emerald-400'
-              }`}
-            >
-              {overallOver
-                ? `-${formatINR(Math.abs(grandTotals.remaining), true)}`
-                : formatINR(grandTotals.remaining, true)}
-            </span>
-          </div>
-        </div>
 
-        {/* Stacked Progress Bar: Bank/UPI vs Credit Card vs Remaining */}
-        <div className="h-2.5 rounded-full bg-slate-500/18 overflow-hidden flex">
+          {/* Dropdown Filters */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="space-y-1 min-w-0">
+              <label
+                htmlFor="bucket-account-filter"
+                className="block text-[9.5px] font-bold uppercase tracking-wider text-slate-500"
+              >
+                Account
+              </label>
+              <select
+                id="bucket-account-filter"
+                aria-label="Filter buckets by account"
+                value={effectiveAccount}
+                onChange={(e) => setSelectedAccount(e.target.value)}
+                className="w-full h-8.5 px-2.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-semibold text-slate-100 focus:border-emerald-500/50 focus:outline-none cursor-pointer"
+              >
+                <option value="ALL" className="bg-orbit-card">
+                  All Accounts ({accountOptions.length})
+                </option>
+                {accountOptions.map((acc) => (
+                  <option key={acc} value={acc} className="bg-orbit-card">
+                    {acc}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1 min-w-0">
+              <label
+                htmlFor="bucket-category-filter"
+                className="block text-[9.5px] font-bold uppercase tracking-wider text-slate-500"
+              >
+                Category
+              </label>
+              <select
+                id="bucket-category-filter"
+                aria-label="Filter buckets by category"
+                value={effectiveCategory}
+                onChange={(e) => setSelectedCategory(e.target.value)}
+                className="w-full h-8.5 px-2.5 rounded-lg bg-orbit-card border border-white/10 text-xs font-semibold text-slate-100 focus:border-emerald-500/50 focus:outline-none cursor-pointer"
+              >
+                <option value="ALL" className="bg-orbit-card">
+                  All Categories ({categoryOptions.length})
+                </option>
+                {categoryOptions.map((cat) => (
+                  <option key={cat} value={cat} className="bg-orbit-card">
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Selection Equation Strip */}
+          <div className="grid grid-cols-3 gap-2 rounded-lg bg-orbit-card border border-white/6 px-3 py-2">
+            <div className="min-w-0">
+              <span className="block text-[9.5px] font-bold uppercase tracking-wider text-slate-500">
+                {basis === 'month' ? 'Plan' : 'Pool'}
+              </span>
+              <span className="block text-sm font-extrabold font-mono-num text-white truncate">
+                {formatINR(summary.pool, true)}
+              </span>
+              {basis === 'rollover' && summary.carryIn > 0 && (
+                <span className="block text-[9.5px] font-mono-num text-slate-400 truncate">
+                  {formatINR(summary.plan, true)} + {formatINR(summary.carryIn, true)} roll
+                </span>
+              )}
+            </div>
+            <div className="min-w-0 text-center">
+              <span className="block text-[9.5px] font-bold uppercase tracking-wider text-slate-500">
+                Spent
+              </span>
+              <span className="block text-sm font-extrabold font-mono-num text-slate-100 truncate">
+                {formatINR(summary.spent, true)}
+              </span>
+              {summary.cc > 0 && (
+                <span className="block text-[9.5px] font-mono-num text-cyan-300 truncate">
+                  {formatINR(summary.cc, true)} via CC
+                </span>
+              )}
+            </div>
+            <div className="min-w-0 text-right">
+              <span
+                className={`block text-[9.5px] font-bold uppercase tracking-wider ${
+                  isOver ? 'text-rose-400' : 'text-emerald-400'
+                }`}
+              >
+                {isOver ? 'Over' : 'Left'}
+              </span>
+              <span
+                className={`block text-sm font-extrabold font-mono-num truncate ${
+                  isOver ? 'text-rose-400' : 'text-emerald-400'
+                }`}
+              >
+                {isOver ? `-${formatINR(Math.abs(summary.left), true)}` : formatINR(summary.left, true)}
+              </span>
+              <span className="block text-[9.5px] font-mono-num text-slate-400">
+                {summary.pct}% used
+              </span>
+            </div>
+          </div>
+
+          {/* Fixed-Height Scrollable Bucket Details */}
           <div
-            className={`h-full transition-all duration-300 ${
-              overallOver ? 'bg-rose-500' : grandTotals.pct >= 85 ? 'bg-amber-400' : 'bg-emerald-500'
-            }`}
-            style={{ width: `${overallOver ? 100 : overallBankPct}%` }}
-          />
-          {!overallOver && overallCcPct > 0 && (
-            <div
-              className="h-full bg-cyan-400 transition-all duration-300"
-              style={{ width: `${overallCcPct}%` }}
-            />
-          )}
+            aria-label="Scrollable bucket details"
+            className="flex-1 min-h-0 max-h-[290px] lg:max-h-none overflow-y-auto pr-1 space-y-1.5"
+          >
+            {filtered.length === 0 ? (
+              <div className="py-10 text-center text-xs text-slate-500">
+                No buckets match this Account + Category pair.
+              </div>
+            ) : (
+              filtered.map((env) => {
+                const pool = basis === 'month' ? env.allocated : env.allocated + env.carryIn;
+                const left = pool - env.spent;
+                const isSinking = env.statusKind === 'sinking_covered';
+                const over = left < 0 && !isSinking;
+                const pct = pool > 0 ? Math.round((env.spent / pool) * 100) : env.spent > 0 ? 100 : 0;
+                const cc = env.viaCardSpent || 0;
+                const bank = Math.max(0, env.spent - cc);
+                const bankW = pool > 0 ? Math.min(100, (bank / pool) * 100) : 0;
+                const ccW = pool > 0 ? Math.min(Math.max(0, 100 - bankW), (cc / pool) * 100) : 0;
+                const iconStyle = getCategoryIcon(env.category, 'expense', 'w-3.5 h-3.5', customCategoryIcons);
+
+                return (
+                  <button
+                    key={env.id}
+                    type="button"
+                    onClick={() => onSelectCategoryLedger(env.category)}
+                    className={`w-full rounded-lg bg-orbit-card border p-2.5 text-left space-y-1.5 transition-colors cursor-pointer hover:border-emerald-500/40 ${
+                      over ? 'border-rose-500/35' : 'border-white/6'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start gap-2 min-w-0 flex-1">
+                        <span
+                          className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 mt-0.5 ${iconStyle.bg} ${iconStyle.text}`}
+                        >
+                          {iconStyle.icon}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-semibold text-white truncate">{env.label}</div>
+                          <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                            <span className="text-[9.5px] px-1.5 py-0.5 rounded bg-white/6 text-slate-400">
+                              {env.category}
+                            </span>
+                            {effectiveAccount === 'ALL' && (
+                              <span className="text-[9.5px] text-slate-500 truncate">
+                                {shortAccountLabel(env.account)}
+                              </span>
+                            )}
+                            {basis === 'rollover' && env.carryIn > 0 && (
+                              <span className="text-[9.5px] px-1.5 py-0.5 rounded bg-indigo-500/12 text-indigo-300 font-mono-num">
+                                +{formatINR(env.carryIn, true)} roll
+                              </span>
+                            )}
+                            {env.cycleMonths && env.cycleMonths > 1 && (
+                              <span className="text-[9.5px] px-1.5 py-0.5 rounded bg-cyan-500/12 text-cyan-300">
+                                {env.cycleMonths}M cycle
+                              </span>
+                            )}
+                            {cc > 0 && (
+                              <span className="inline-flex items-center gap-0.5 text-[9.5px] px-1.5 py-0.5 rounded bg-cyan-500/12 text-cyan-300 font-mono-num">
+                                <CreditCard className="w-2.5 h-2.5" /> {formatINR(cc, true)}
+                              </span>
+                            )}
+                            {isSinking && (
+                              <span className="text-[9.5px] px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 font-semibold">
+                                Cycle Covered
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="text-right shrink-0 font-mono-num">
+                        <div
+                          className={`text-xs font-bold ${
+                            over ? 'text-rose-400' : isSinking ? 'text-cyan-300' : 'text-emerald-400'
+                          }`}
+                        >
+                          {over
+                            ? `Over ${formatINR(Math.abs(left), true)}`
+                            : isSinking
+                            ? 'Covered'
+                            : `${formatINR(left, true)} left`}
+                        </div>
+                        <div className="text-[10px] text-slate-400">{pct}%</div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1 h-1.5 rounded-full bg-slate-500/18 overflow-hidden flex">
+                        <div
+                          className={`h-full ${
+                            over
+                              ? 'bg-rose-500'
+                              : isSinking
+                              ? 'bg-cyan-400'
+                              : pct >= 80
+                              ? 'bg-amber-400'
+                              : 'bg-emerald-500'
+                          }`}
+                          style={{ width: `${over ? 100 : bankW}%` }}
+                        />
+                        {!over && ccW > 0 && (
+                          <div className="h-full bg-cyan-400" style={{ width: `${ccW}%` }} />
+                        )}
+                      </div>
+                      <span className="text-[10px] font-mono-num text-slate-400 shrink-0">
+                        {formatINR(env.spent, true)} / {formatINR(pool, true)}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-400">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {/* RIGHT SECTION: Utilisation & Graph (Bar | Pie) */}
+        <div className="lg:col-span-5 rounded-xl bg-orbit-bg/85 border border-white/8 p-3.5 flex flex-col gap-2.5 lg:h-[430px] min-w-0">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <span className="text-xs font-bold text-white inline-flex items-center gap-1.5">
+                <PieChartIcon className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                Utilisation &amp; Graph
+              </span>
+              <p className="text-[10.5px] text-slate-400 truncate mt-0.5">
+                {groupKind === 'account'
+                  ? 'By Account · Click to filter left'
+                  : groupKind === 'category'
+                  ? `By Category in ${shortAccountLabel(effectiveAccount)}`
+                  : `Buckets in ${effectiveCategory}`}
+              </p>
+            </div>
+
+            <div
+              role="tablist"
+              aria-label="Bucket chart type"
+              className="flex items-center gap-0.5 p-0.5 rounded-lg bg-orbit-card border border-white/8 shrink-0"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={chartMode === 'bar'}
+                onClick={() => changeChartMode('bar')}
+                className={`px-2.5 py-1 rounded-md text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                  chartMode === 'bar'
+                    ? 'bg-emerald-500/18 text-emerald-300'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Bar
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={chartMode === 'pie'}
+                onClick={() => changeChartMode('pie')}
+                className={`px-2.5 py-1 rounded-md text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                  chartMode === 'pie'
+                    ? 'bg-emerald-500/18 text-emerald-300'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Pie
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-slate-400">
             <span className="inline-flex items-center gap-1.5">
-              <span className={`w-2 h-2 rounded-full ${overallOver ? 'bg-rose-500' : 'bg-emerald-500'}`} />
-              Bank/UPI: <strong className="font-mono-num text-slate-200">{formatINR(grandTotals.bankSpent, true)}</strong>
+              <span className="w-2 h-2 rounded-full bg-emerald-500" /> Bank / UPI
             </span>
-            {grandTotals.viaCard > 0 && (
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-cyan-400" />
-                Via Credit Card: <strong className="font-mono-num text-cyan-300">{formatINR(grandTotals.viaCard, true)}</strong>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-cyan-400" /> Via CC
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-rose-500" /> Over
+            </span>
+          </div>
+
+          {/* Graph Host */}
+          {graphItems.length === 0 ? (
+            <div className="flex-1 flex items-center justify-center text-xs text-slate-500 py-8">
+              No data to chart.
+            </div>
+          ) : chartMode === 'bar' ? (
+            <div className="flex-1 min-h-0 max-h-[260px] lg:max-h-none overflow-y-auto pr-1 space-y-2.5">
+              {graphItems.map((g) => {
+                const pct = g.pool > 0 ? Math.round((g.spent / g.pool) * 100) : g.spent > 0 ? 100 : 0;
+                const over = g.spent > g.pool;
+                const bank = Math.max(0, g.spent - g.cc);
+                const bW = g.pool > 0 ? Math.min(100, (bank / g.pool) * 100) : 0;
+                const cW = g.pool > 0 ? Math.min(Math.max(0, 100 - bW), (g.cc / g.pool) * 100) : 0;
+                const clickable = groupKind !== 'bucket';
+
+                return (
+                  <button
+                    key={g.label}
+                    type="button"
+                    disabled={!clickable}
+                    onClick={() => handleGraphClick(g.label)}
+                    className={`w-full text-left space-y-1 group ${clickable ? 'cursor-pointer' : 'cursor-default'}`}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="font-semibold text-slate-200 truncate group-hover:text-emerald-300 transition-colors">
+                        {g.label}
+                      </span>
+                      <span className="font-mono-num text-slate-400 shrink-0">
+                        {formatINR(g.spent, true)} / {formatINR(g.pool, true)} ·{' '}
+                        <strong
+                          className={
+                            over ? 'text-rose-400' : pct >= 80 ? 'text-amber-300' : 'text-emerald-400'
+                          }
+                        >
+                          {pct}%
+                        </strong>
+                      </span>
+                    </div>
+                    <div className="h-2.5 rounded-full bg-slate-500/18 overflow-hidden flex">
+                      <div
+                        className={`h-full transition-all duration-200 ${
+                          over ? 'bg-rose-500' : pct >= 80 ? 'bg-amber-400' : 'bg-emerald-500'
+                        }`}
+                        style={{ width: `${over ? 100 : bW}%` }}
+                      />
+                      {!over && cW > 0 && (
+                        <div className="h-full bg-cyan-400 transition-all duration-200" style={{ width: `${cW}%` }} />
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-3">
+              {pieModel.hasSpend ? (
+                <>
+                  <div className="relative w-42 h-42 shrink-0 flex items-center justify-center">
+                    <svg viewBox="0 0 164 164" className="w-42 h-42" role="img" aria-label="Bucket utilisation pie chart">
+                      <circle
+                        cx="82"
+                        cy="82"
+                        r={pieModel.r}
+                        fill="none"
+                        stroke="rgba(148,163,184,0.18)"
+                        strokeWidth="18"
+                      />
+                      {pieModel.segments.map((seg) => (
+                        <circle
+                          key={seg.label}
+                          cx="82"
+                          cy="82"
+                          r={pieModel.r}
+                          fill="none"
+                          stroke={seg.color}
+                          strokeWidth="18"
+                          strokeDasharray={seg.dashArray}
+                          strokeDashoffset={seg.dashOffset}
+                          transform="rotate(-90 82 82)"
+                          className={groupKind !== 'bucket' ? 'cursor-pointer' : ''}
+                          onClick={() => handleGraphClick(seg.label)}
+                        />
+                      ))}
+                    </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-4">
+                      <span
+                        className={`text-2xl font-extrabold font-mono-num leading-none ${
+                          isOver ? 'text-rose-400' : 'text-white'
+                        }`}
+                      >
+                        {summary.pct}%
+                      </span>
+                      <span className="text-[10px] font-medium text-slate-400 mt-1">
+                        {isOver ? 'Over plan' : `of ${formatINR(summary.pool, true)}`}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="w-full max-h-[116px] overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1 pr-1 text-[11px]">
+                    {pieModel.segments.map((seg) => (
+                      <button
+                        key={seg.label}
+                        type="button"
+                        disabled={groupKind === 'bucket'}
+                        onClick={() => handleGraphClick(seg.label)}
+                        className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg hover:bg-orbit-card transition-colors text-left cursor-pointer"
+                      >
+                        <span className="flex items-center gap-1.5 min-w-0">
+                          <span
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{ backgroundColor: seg.color }}
+                          />
+                          <span className="truncate text-slate-200">{seg.label}</span>
+                        </span>
+                        <span className="font-mono-num text-slate-400 shrink-0">{seg.share}%</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <p className="text-xs text-slate-500 py-6">No spend recorded for this selection yet.</p>
+              )}
+            </div>
+          )}
+
+          {/* Real Bank Cash vs Plan Reconciliation Footer */}
+          <div className="pt-2.5 border-t border-white/8 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <span className="text-slate-400">
+              Bank Balance:{' '}
+              <strong className="font-mono-num text-white">{formatINR(bankTotal, true)}</strong>
+            </span>
+            {shortfallVsBank > 0 ? (
+              <span className="px-2.5 py-0.5 rounded-full bg-amber-500/14 border border-amber-500/32 text-amber-300 font-mono-num font-bold text-[10.5px]">
+                Short {formatINR(shortfallVsBank, true)} vs bank
+              </span>
+            ) : isOver ? (
+              <span className="px-2.5 py-0.5 rounded-full bg-rose-500/14 border border-rose-500/32 text-rose-400 font-mono-num font-bold text-[10.5px]">
+                Over plan by {formatINR(Math.abs(summary.left), true)}
+              </span>
+            ) : (
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/14 border border-emerald-500/32 text-emerald-300 font-bold text-[10.5px]">
+                Cash covers plan
               </span>
             )}
           </div>
-          <span>
-            {allActiveEnvelopes.length} bucket{allActiveEnvelopes.length === 1 ? '' : 's'} · {accounts.filter((a) => allActiveEnvelopes.some((e) => e.account === a.name)).length} account{accounts.filter((a) => allActiveEnvelopes.some((e) => e.account === a.name)).length === 1 ? '' : 's'}
-          </span>
         </div>
       </div>
-
-      {/* Streamlined Controls */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-[155px] sm:max-w-[230px]">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            aria-label="Filter buckets"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search buckets..."
-            className="w-full h-8 pl-8 pr-7 rounded-lg bg-orbit-bg border border-white/10 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500/50 focus:outline-none"
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => setSearch('')}
-              aria-label="Clear bucket search"
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
-            >
-              <X className="w-3 h-3" />
-            </button>
-          )}
-        </div>
-
-        <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-orbit-bg border border-white/8 overflow-x-auto no-scrollbar max-w-full">
-          {(
-            [
-              { id: 'all', label: 'All' },
-              { id: 'over', label: grandTotals.overCount > 0 ? `Over (${grandTotals.overCount})` : 'Over' },
-              { id: 'tight', label: grandTotals.tightCount > 0 ? `≥75% (${grandTotals.tightCount})` : '≥75%' },
-              { id: 'unused', label: `Unused (${getCurrencySymbol()}0)` },
-            ] as const
-          ).map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setStatusFilter(f.id)}
-              className={`px-2.5 py-1 rounded-md text-[10.5px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                statusFilter === f.id
-                  ? f.id === 'over'
-                    ? 'bg-rose-500/20 text-rose-300'
-                    : 'bg-emerald-500/18 text-emerald-300'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-
-        <select
-          aria-label="Sort buckets"
-          value={sortMode}
-          onChange={(e) => setSortMode(e.target.value as SortMode)}
-          className="h-8 px-2.5 rounded-lg bg-orbit-bg border border-white/10 text-xs text-slate-200 focus:outline-none"
-        >
-          <option value="pct_desc" className="bg-orbit-card">Sort: % Used</option>
-          <option value="remaining_desc" className="bg-orbit-card">Sort: Most Left</option>
-          <option value="budget_desc" className="bg-orbit-card">Sort: Highest Pool</option>
-          <option value="used_desc" className="bg-orbit-card">Sort: Highest Spent</option>
-          <option value="name_asc" className="bg-orbit-card">Sort: Name (A–Z)</option>
-        </select>
-
-        {groups.length > 1 && !hasFilters && (
-          <button
-            type="button"
-            onClick={toggleAllGroups}
-            className="ml-auto h-8 px-2.5 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-semibold text-slate-300 hover:text-white transition-colors cursor-pointer"
-          >
-            {allExpanded ? 'Collapse all' : 'Expand all'}
-          </button>
-        )}
-
-        {hasFilters && (
-          <button
-            type="button"
-            onClick={() => {
-              setSearch('');
-              setStatusFilter('all');
-            }}
-            className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] text-slate-300 cursor-pointer"
-          >
-            <X className="w-3 h-3" /> Reset
-          </button>
-        )}
-      </div>
-
-      {/* Collapsible Account-Wise or Category-Wise Cards */}
-      {groups.length === 0 ? (
-        <div className="py-8 text-center rounded-xl bg-orbit-bg/60 border border-white/6 space-y-2">
-          <p className="text-xs text-slate-400">No buckets match these filters.</p>
-          <button
-            type="button"
-            onClick={() => {
-              setSearch('');
-              setStatusFilter('all');
-            }}
-            className="text-xs font-semibold text-emerald-400 hover:text-emerald-300 cursor-pointer"
-          >
-            Clear filters
-          </button>
-        </div>
-      ) : (
-        <div className="space-y-2.5">
-          {groups.map((grp, idx) => {
-            const expanded = isGroupExpanded(grp.key, idx);
-            const gOver = grp.remaining < 0;
-            const gBank = Math.max(0, grp.spent - grp.viaCard);
-            const gBankPct = grp.pool > 0 ? Math.min(100, (gBank / grp.pool) * 100) : 0;
-            const gCcPct =
-              grp.pool > 0
-                ? Math.min(Math.max(0, 100 - gBankPct), (grp.viaCard / grp.pool) * 100)
-                : 0;
-
-            const accBadge =
-              groupMode === 'account'
-                ? getAccountBadge(grp.label, 'w-3.5 h-3.5', customAccountIcons)
-                : null;
-            const catStyle =
-              groupMode === 'category'
-                ? getCategoryIcon(grp.label, 'expense', 'w-3.5 h-3.5', customCategoryIcons)
-                : null;
-
-            return (
-              <div
-                key={grp.key}
-                className={`rounded-xl border transition-colors overflow-hidden ${
-                  expanded
-                    ? 'bg-orbit-bg/75 border-emerald-500/25'
-                    : 'bg-orbit-bg/55 border-white/8 hover:border-white/15'
-                }`}
-              >
-                {/* Group Header Row */}
-                <button
-                  type="button"
-                  aria-expanded={expanded}
-                  onClick={() => toggleGroup(grp.key, idx)}
-                  className="w-full p-3 sm:p-3.5 text-left hover:bg-white/[0.025] transition-colors cursor-pointer space-y-2"
-                >
-                  <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5">
-                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                      <span className="text-slate-400 shrink-0">
-                        {expanded ? (
-                          <ChevronDown className="w-4 h-4 text-emerald-400" />
-                        ) : (
-                          <ChevronRight className="w-4 h-4" />
-                        )}
-                      </span>
-                      {groupMode === 'account' && accBadge ? (
-                        <span
-                          className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-                          style={{ backgroundColor: accBadge.bg, color: accBadge.color }}
-                        >
-                          {accBadge.icon}
-                        </span>
-                      ) : (
-                        catStyle && (
-                          <span
-                            className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${catStyle.bg} ${catStyle.text}`}
-                          >
-                            {catStyle.icon}
-                          </span>
-                        )
-                      )}
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="text-[13px] font-bold text-white truncate">
-                            {grp.label}
-                          </span>
-                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-white/6 text-slate-400 shrink-0">
-                            {grp.rows.length}
-                          </span>
-                          {grp.overCount > 0 && (
-                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-rose-500/15 text-rose-400 shrink-0">
-                              {grp.overCount} over
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[10.5px] text-slate-400 truncate mt-0.5">
-                          {groupMode === 'account' ? (
-                            <>
-                              {grp.carryIn > 0 ? `+${formatINR(grp.carryIn, true)} carried over · ` : ''}
-                              {grp.liveBalance !== undefined
-                                ? `Bank Balance: ${formatINR(grp.liveBalance, true)}`
-                                : `${grp.rows.length} bucket${grp.rows.length === 1 ? '' : 's'}`}
-                            </>
-                          ) : (
-                            <>Across {grp.accounts.join(', ')}</>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Crisp 3-Column Tabular Figures */}
-                    <div className="grid grid-cols-3 gap-3 sm:gap-5 w-full sm:w-auto pl-6 sm:pl-0 text-[11px] font-mono-num shrink-0">
-                      <div>
-                        <span className="block text-[9.5px] font-sans uppercase text-slate-500">Pool</span>
-                        <span className="font-semibold text-slate-200">{formatINR(grp.pool, true)}</span>
-                      </div>
-                      <div>
-                        <span className="block text-[9.5px] font-sans uppercase text-slate-500">Spent</span>
-                        <span className="font-semibold text-slate-200">{formatINR(grp.spent, true)}</span>
-                      </div>
-                      <div className="text-right">
-                        <span className="block text-[9.5px] font-sans uppercase text-slate-500">
-                          {gOver ? 'Over' : 'Left'}
-                        </span>
-                        <span className={`font-bold ${gOver ? 'text-rose-400' : 'text-emerald-400'}`}>
-                          {gOver ? `-${formatINR(Math.abs(grp.remaining), true)}` : formatINR(grp.remaining, true)}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Proportional Group Progress Bar */}
-                  <div className="flex items-center gap-2 pl-6">
-                    <div className="flex-1 h-1.5 rounded-full bg-slate-500/18 overflow-hidden flex">
-                      <div
-                        className={`h-full transition-all duration-300 ${
-                          gOver ? 'bg-rose-500' : grp.pct >= 80 ? 'bg-amber-400' : 'bg-emerald-500'
-                        }`}
-                        style={{ width: `${gOver ? 100 : gBankPct}%` }}
-                      />
-                      {!gOver && gCcPct > 0 && (
-                        <div
-                          className="h-full bg-cyan-400 transition-all duration-300"
-                          style={{ width: `${gCcPct}%` }}
-                        />
-                      )}
-                    </div>
-                    <span
-                      className={`text-[10.5px] font-mono-num font-bold w-9 text-right shrink-0 ${
-                        gOver ? 'text-rose-400' : grp.pct >= 80 ? 'text-amber-300' : 'text-slate-300'
-                      }`}
-                    >
-                      {grp.pct}%
-                    </span>
-                  </div>
-                </button>
-
-                {/* Expanded Individual Buckets */}
-                {expanded && (
-                  <div className="border-t border-white/6 divide-y divide-white/5 bg-orbit-card/45">
-                    {grp.rows.map((env) => {
-                      const pool = env.allocated + env.carryIn;
-                      const isOver = env.remaining < 0 && env.statusKind !== 'sinking_covered';
-                      const isSinking = env.statusKind === 'sinking_covered';
-                      const isSaved = env.statusKind === 'saved_pool';
-                      const viaCc = env.viaCardSpent || 0;
-                      const bankPart = Math.max(0, env.spent - viaCc);
-                      const rowBarDenom = Math.max(pool, env.cycleMonths && env.cycleMonths > 1 && env.cycleTarget ? env.cycleTarget : 0);
-                      const bankW = rowBarDenom > 0 ? Math.min(100, (bankPart / rowBarDenom) * 100) : 0;
-                      const ccW = rowBarDenom > 0 ? Math.min(Math.max(0, 100 - bankW), (viaCc / rowBarDenom) * 100) : 0;
-                      const rowIcon = getCategoryIcon(env.category, 'expense', 'w-3.5 h-3.5', customCategoryIcons);
-
-                      return (
-                        <button
-                          key={env.id}
-                          type="button"
-                          onClick={() => onSelectCategoryLedger(env.category)}
-                          className="w-full px-3.5 py-2.5 sm:pl-12 hover:bg-white/[0.03] transition-colors text-left flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 cursor-pointer"
-                        >
-                          <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                            <span
-                              className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 mt-0.5 ${rowIcon.bg} ${rowIcon.text}`}
-                            >
-                              {rowIcon.icon}
-                            </span>
-                            <div className="min-w-0 flex-1 space-y-1">
-                              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                                <span className="text-xs font-semibold text-slate-100 truncate">
-                                  {env.label}
-                                </span>
-                                {groupMode === 'category' && (
-                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/6 text-slate-400 shrink-0">
-                                    {env.account}
-                                  </span>
-                                )}
-                                {env.cycleMonths && env.cycleMonths > 1 && (
-                                  <span className="text-[9.5px] px-1.5 py-0.5 rounded bg-cyan-500/12 text-cyan-300 shrink-0">
-                                    {env.cycleMonths}M cycle
-                                  </span>
-                                )}
-                                {env.carryIn > 0 && (
-                                  <span className="text-[9.5px] px-1.5 py-0.5 rounded bg-indigo-500/12 text-indigo-300 font-mono-num shrink-0">
-                                    +{formatINR(env.carryIn, true)} saved
-                                  </span>
-                                )}
-                                {viaCc > 0 && (
-                                  <span className="inline-flex items-center gap-0.5 text-[9.5px] px-1.5 py-0.5 rounded bg-cyan-500/12 text-cyan-300 font-mono-num shrink-0">
-                                    <CreditCard className="w-2.5 h-2.5" /> {formatINR(viaCc, true)}
-                                  </span>
-                                )}
-                                {isSinking && (
-                                  <span className="text-[9.5px] px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 font-semibold shrink-0">
-                                    Cycle Covered
-                                  </span>
-                                )}
-                                {isSaved && (
-                                  <span className="text-[9.5px] px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 font-semibold shrink-0">
-                                    From Saved
-                                  </span>
-                                )}
-                              </div>
-
-                              <div className="flex items-center gap-2">
-                                <div className="flex-1 max-w-[220px] h-1.5 rounded-full bg-slate-500/18 overflow-hidden flex">
-                                  <div
-                                    className={`h-full ${
-                                      isOver
-                                        ? 'bg-rose-500'
-                                        : isSinking || isSaved
-                                        ? 'bg-cyan-400'
-                                        : env.pct >= 80
-                                        ? 'bg-amber-400'
-                                        : 'bg-emerald-500'
-                                    }`}
-                                    style={{ width: `${isOver ? 100 : bankW}%` }}
-                                  />
-                                  {!isOver && ccW > 0 && (
-                                    <div className="h-full bg-cyan-400" style={{ width: `${ccW}%` }} />
-                                  )}
-                                </div>
-                                <span className="text-[10px] font-mono-num text-slate-400">
-                                  {formatINR(env.spent, true)} / {formatINR(pool, true)}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-3 pl-8 sm:pl-0 text-xs font-mono-num shrink-0">
-                            <span
-                              className={`font-bold ${
-                                isOver
-                                  ? 'text-rose-400'
-                                  : isSinking
-                                  ? 'text-cyan-300'
-                                  : 'text-emerald-400'
-                              }`}
-                            >
-                              {isOver
-                                ? `Over ${formatINR(Math.abs(env.remaining), true)}`
-                                : isSinking
-                                ? 'Covered'
-                                : `${formatINR(env.remaining, true)} left`}
-                            </span>
-                            <span className="text-[10.5px] text-slate-400 w-9 text-right">
-                              {Math.round(env.pct)}%
-                            </span>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Filtered Total Footer (only when filters are active so it never repeats the top bar) */}
-      {hasFilters && filteredEnvs.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/8 text-xs font-mono-num">
-          <span className="font-sans font-semibold text-slate-300">
-            Filtered Total ({filteredEnvs.length} bucket{filteredEnvs.length === 1 ? '' : 's'})
-          </span>
-          <div className="flex items-center gap-3">
-            <span className="text-slate-400">
-              Pool <strong className="text-white">{formatINR(filteredTotals.pool)}</strong>
-            </span>
-            <span className="text-slate-400">
-              Spent <strong className="text-white">{formatINR(filteredTotals.spent)}</strong>
-            </span>
-            <span className={`font-bold ${filteredTotals.remaining < 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
-              {filteredTotals.remaining < 0
-                ? `-${formatINR(Math.abs(filteredTotals.remaining))}`
-                : formatINR(filteredTotals.remaining)}
-            </span>
-          </div>
-        </div>
-      )}
     </section>
   );
 };

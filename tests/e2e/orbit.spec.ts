@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile + bottom-left Refresh & Sync button
-    await expect(page.getByText('v3.78.0')).toBeVisible();
+    await expect(page.getByText('v3.79.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
     const refreshBtn = page.getByRole('button', { name: 'Refresh and sync now' });
     await expect(refreshBtn).toBeVisible();
@@ -1857,29 +1857,35 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.locator('aside').getByRole('button', { name: /^Finances/i }).first().click();
     await page.waitForTimeout(350);
 
-    // Wait for redesigned Bucket Usage & Remaining (By Account | By Category)
+    // Wait for approved two-section Bucket Usage & Remaining (This Month | Incl. Rollover + Account/Category dropdowns + Bar/Pie)
     await expect(page.getByRole('heading', { name: /Bucket Usage & Remaining/i })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'By Account' })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'By Category' })).toBeVisible();
-    await expect(page.getByText('Total Pool')).toBeVisible();
-    await expect(page.getByLabel('Sort buckets')).toBeVisible();
-    await expect(page.getByLabel('Filter buckets', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Over \(1\)/i })).toBeVisible();
-    await page.screenshot({ path: 'test-results/bucket-usage-account-dark-v3780.png' });
+    await expect(page.getByRole('tab', { name: 'This Month' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Incl. Rollover' })).toBeVisible();
+    await expect(page.getByLabel('Filter buckets by account')).toBeVisible();
+    await expect(page.getByLabel('Filter buckets by category')).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Bar', exact: true })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Pie', exact: true })).toBeVisible();
+    await expect(page.getByText(/Bank Balance:/i)).toBeVisible();
+    await page.screenshot({ path: 'test-results/bucket-two-sec-bar-dark-v3790.png' });
 
-    // Switch to By Category tab and verify clear rollup
-    await page.getByRole('tab', { name: 'By Category' }).click();
-    await page.waitForTimeout(180);
-    await expect(page.getByText(/Across /i).first()).toBeVisible();
+    // Switch Account dropdown to Airtel Bills + switch graph to Pie + toggle Incl. Rollover
+    await page.getByLabel('Filter buckets by account').selectOption('Airtel Bills');
+    await page.getByRole('tab', { name: 'Pie', exact: true }).click();
+    await page.getByRole('tab', { name: 'Incl. Rollover' }).click();
+    await page.waitForTimeout(200);
+    await expect(page.getByText(/2 buckets/i)).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Bucket utilisation pie chart' })).toBeVisible();
+    await page.screenshot({ path: 'test-results/bucket-two-sec-pie-dark-v3790.png' });
 
-    // Filter by Over (1) -> Filtered Total shows exact count
-    await page.getByRole('button', { name: /Over \(1\)/i }).click();
-    await page.waitForTimeout(180);
-    await expect(page.getByText(/Filtered Total \(1 bucket\)/i)).toBeVisible();
-    await page.getByRole('button', { name: 'Reset', exact: true }).first().click();
+    // Reset Account dropdown back to All Accounts & Category filter check
+    await page.getByLabel('Filter buckets by account').selectOption('ALL');
+    await page.getByLabel('Filter buckets by category').selectOption('Bills');
+    await expect(page.getByText(/2 buckets/i)).toBeVisible();
+    await page.getByLabel('Filter buckets by category').selectOption('ALL');
+    await page.getByRole('tab', { name: 'This Month' }).click();
+    await page.getByRole('tab', { name: 'Bar', exact: true }).click();
 
-    // Switch back to By Account + verify Analytics Studio renders interactive visuals
-    await page.getByRole('tab', { name: 'By Account' }).click();
+    // Verify Analytics Studio renders interactive visuals
     await page.getByRole('button', { name: 'Analytics', exact: true }).click();
     await page.waitForTimeout(350);
     await expect(page.getByRole('heading', { name: /Interactive Analytics Studio/i })).toBeVisible();
@@ -1947,15 +1953,16 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(page.getByText('Tomato').last()).toBeVisible();
     await expect(page.getByText('Onion').last()).toBeVisible();
 
-    // Light Mode check on Bucket Usage (By Category) + Analytics Studio + TransactionModal
+    // Light Mode check on Bucket Usage two-section view (Pie + Bar) + Analytics Studio
     await page.locator('aside').getByRole('button', { name: /^Finances/i }).first().click();
     await page.waitForTimeout(250);
     await page.getByRole('button', { name: 'Overview', exact: true }).first().click();
     await page.getByRole('button', { name: 'Toggle Theme' }).click();
     await page.waitForTimeout(250);
-    await page.getByRole('tab', { name: 'By Category' }).click();
+    await page.getByRole('tab', { name: 'Pie', exact: true }).click();
     await page.waitForTimeout(200);
-    await page.screenshot({ path: 'test-results/bucket-usage-category-light-v3780.png' });
+    await page.screenshot({ path: 'test-results/bucket-two-sec-pie-light-v3790.png' });
+    await page.getByRole('tab', { name: 'Bar', exact: true }).click();
     await page.getByRole('button', { name: 'Analytics', exact: true }).click();
     await page.waitForTimeout(350);
     await page.screenshot({ path: 'test-results/analytics-studio-light-v3780.png', fullPage: true });
@@ -1966,6 +1973,12 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.waitForTimeout(200);
     await page.screenshot({ path: 'test-results/tx-items-desk-light-v3780.png' });
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+    // Populated Mobile 390×844 screenshot of two-section Bucket Usage & Remaining (zero overflow!)
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(250);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
+    await page.screenshot({ path: 'test-results/bucket-two-sec-mob-light-v3790.png' });
 
     expect(cspViolations).toEqual([]);
     expect(errors).toEqual([]);
