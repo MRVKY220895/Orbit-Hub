@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile + bottom-left Refresh & Sync button
-    await expect(page.getByText('v3.77.0')).toBeVisible();
+    await expect(page.getByText('v3.78.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
     const refreshBtn = page.getByRole('button', { name: 'Refresh and sync now' });
     await expect(refreshBtn).toBeVisible();
@@ -1808,7 +1808,8 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
         ],
         budgets: [],
         transactions: [
-          { id: 'seed_veg', timestamp: nowIso, displayTime: 'Today', type: 'expense', amount: 1000, category: 'Food', subCategory: 'Veggies & Meat', account: 'HDFC Daily', notes: 'Vegetables', updatedAt: nowIso },
+          { id: 'seed_sal', timestamp: nowIso, displayTime: 'Today', type: 'income', amount: 45000, category: 'Salary', account: 'HDFC Daily', notes: 'Monthly Salary', updatedAt: nowIso },
+          { id: 'seed_veg', timestamp: nowIso, displayTime: 'Today', type: 'expense', amount: 1000, category: 'Food', subCategory: 'Veggies & Meat', account: 'HDFC Daily', notes: 'Vegetables', items: [{ id: 'si1', name: 'Tomato', qtyValue: 2, qtyUnit: 'kg', qty: '2 kg', price: 110, groceryCategory: 'Produce' }], updatedAt: nowIso },
           { id: 'seed_ent', timestamp: nowIso, displayTime: 'Today', type: 'expense', amount: 2600, category: 'Entertainment', account: 'HDFC Daily', notes: 'Movies', updatedAt: nowIso },
           { id: 'seed_net', timestamp: nowIso, displayTime: 'Today', type: 'expense', amount: 3200, category: 'Bills', subCategory: 'Internet / Wi-Fi', account: 'Airtel Bills', notes: 'Fiber 6mo', updatedAt: nowIso },
         ],
@@ -1829,6 +1830,20 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
       };
       if (pid) {
         store.put({ appId: `${pid}::finance`, payload: seedPayload, updatedAt: nowIso });
+        store.put({
+          appId: `${pid}::tasks`,
+          payload: {
+            version: 1,
+            tasks: [],
+            reminders: [],
+            groceryItems: [
+              { id: 'g_tom', name: 'Tomato', qty: '1 kg', category: 'Produce', stockStatus: 'out_of_stock', checked: true, updatedAt: nowIso },
+              { id: 'g_dal', name: 'Toor Dal', qty: '1 kg', category: 'Grains & Staples', stockStatus: 'running_low', checked: false, updatedAt: nowIso },
+            ],
+            updatedAt: nowIso,
+          },
+          updatedAt: nowIso,
+        });
       }
       await new Promise<void>((res, rej) => {
         tx.oncomplete = () => res();
@@ -1842,25 +1857,43 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.locator('aside').getByRole('button', { name: /^Finances/i }).first().click();
     await page.waitForTimeout(350);
 
-    // Wait for Bucket Usage & Remaining rollup (if fresh DB hadn't initialized before reload, create via UI fallback)
+    // Wait for redesigned Bucket Usage & Remaining (By Account | By Category)
     await expect(page.getByRole('heading', { name: /Bucket Usage & Remaining/i })).toBeVisible();
-    await expect(page.getByLabel('Filter buckets by account')).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'By Account' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'By Category' })).toBeVisible();
+    await expect(page.getByText('Total Pool')).toBeVisible();
     await expect(page.getByLabel('Sort buckets')).toBeVisible();
     await expect(page.getByLabel('Filter buckets', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Table view' }).click();
-    await page.waitForTimeout(200);
-    await expect(page.getByRole('button', { name: 'Group by Account' })).toBeVisible();
-    await expect(page.getByText(/Filtered Total/i)).toBeVisible();
     await expect(page.getByRole('button', { name: /Over \(1\)/i })).toBeVisible();
-    await page.screenshot({ path: 'test-results/bucket-usage-account-dark-v3760.png' });
+    await page.screenshot({ path: 'test-results/bucket-usage-account-dark-v3780.png' });
 
-    // Click Airtel Bills bucket rollup card (last matching button, not Actual Account Balances above!) to filter -> only Airtel buckets remain!
-    await page.getByRole('button', { name: /Airtel Bills.*Allocated/i }).click();
+    // Switch to By Category tab and verify clear rollup
+    await page.getByRole('tab', { name: 'By Category' }).click();
     await page.waitForTimeout(180);
-    await expect(page.getByText(/Filtered Total \(2 buckets\)/i)).toBeVisible();
+    await expect(page.getByText(/Across /i).first()).toBeVisible();
+
+    // Filter by Over (1) -> Filtered Total shows exact count
+    await page.getByRole('button', { name: /Over \(1\)/i }).click();
+    await page.waitForTimeout(180);
+    await expect(page.getByText(/Filtered Total \(1 bucket\)/i)).toBeVisible();
     await page.getByRole('button', { name: 'Reset', exact: true }).first().click();
 
-    // 2. Open New Entry -> check smaller Amount placeholder + compact Notes icons (no giant idle box!) + Paste Text + opt-in Grocery Sync
+    // Switch back to By Account + verify Analytics Studio renders interactive visuals
+    await page.getByRole('tab', { name: 'By Account' }).click();
+    await page.getByRole('button', { name: 'Analytics', exact: true }).click();
+    await page.waitForTimeout(350);
+    await expect(page.getByRole('heading', { name: /Interactive Analytics Studio/i })).toBeVisible();
+    await expect(page.getByText('Money Flow Map')).toBeVisible();
+    await expect(page.getByText('Cashflow Waterfall Bridge')).toBeVisible();
+    await expect(page.getByText('Spending Intensity Calendar')).toBeVisible();
+    await expect(page.getByText('Expense Landscape')).toBeVisible();
+    await expect(page.getByText('When Your Money Leaks (Day × Time)')).toBeVisible();
+    await expect(page.getByText('Itemized Bill Intelligence')).toBeVisible();
+    await page.screenshot({ path: 'test-results/analytics-studio-dark-v3780.png', fullPage: true });
+    await page.getByRole('button', { name: 'Overview', exact: true }).first().click();
+    await page.waitForTimeout(250);
+
+    // 2. Open New Entry -> check smaller Amount placeholder + NO native datalist dropdown + inline typeahead + Paste Text + opt-in Grocery Sync
     await page.getByRole('button', { name: /New Entry/i }).first().click();
     const amtInput = page.getByPlaceholder('0.00 · e.g. 90+58');
     await expect(amtInput).toBeVisible();
@@ -1870,6 +1903,19 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(page.getByRole('button', { name: 'Scan bill photo' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Pick Grocery items' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add item row' })).toBeVisible();
+
+    // Verify NO native datalist / dropdown arrow on Item name input & inline match appears only on typing!
+    await page.getByRole('button', { name: 'Add item row' }).click();
+    const itemNameInput = page.getByLabel('Item name').first();
+    await expect(itemNameInput).not.toHaveAttribute('list');
+    await expect(page.locator('datalist#orbit-grocery-suggestions')).toHaveCount(0);
+    await itemNameInput.fill('Tom');
+    await expect(page.getByRole('listbox', { name: 'Matching pantry items' })).toBeVisible();
+    await page.screenshot({ path: 'test-results/tx-typeahead-desk-dark-v3780.png' });
+    await itemNameInput.fill('zzzznoitemmatch');
+    await expect(page.getByRole('listbox', { name: 'Matching pantry items' })).toHaveCount(0);
+    await page.getByRole('button', { name: /Remove zzzznoitemmatch/i }).click();
+
     await page.getByRole('button', { name: 'Paste bill text' }).click();
     await page.locator('textarea[placeholder*="Tomato 1kg 60"]').fill('Tomato 1kg 60\nOnion - 2 kg - 90\nCarrot 500g 45');
     await page.getByRole('button', { name: 'Parse Rows' }).click();
@@ -1901,24 +1947,31 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(page.getByText('Tomato').last()).toBeVisible();
     await expect(page.getByText('Onion').last()).toBeVisible();
 
-    // Light Mode check on TransactionModal Amount placeholder & Itemized rows
+    // Light Mode check on Bucket Usage (By Category) + Analytics Studio + TransactionModal
     await page.locator('aside').getByRole('button', { name: /^Finances/i }).first().click();
     await page.waitForTimeout(250);
     await page.getByRole('button', { name: 'Overview', exact: true }).first().click();
     await page.getByRole('button', { name: 'Toggle Theme' }).click();
     await page.waitForTimeout(250);
-    await page.screenshot({ path: 'test-results/bucket-usage-account-light-v3760.png' });
+    await page.getByRole('tab', { name: 'By Category' }).click();
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: 'test-results/bucket-usage-category-light-v3780.png' });
+    await page.getByRole('button', { name: 'Analytics', exact: true }).click();
+    await page.waitForTimeout(350);
+    await page.screenshot({ path: 'test-results/analytics-studio-light-v3780.png', fullPage: true });
+    await page.getByRole('button', { name: 'Overview', exact: true }).first().click();
+    await page.waitForTimeout(200);
     await page.getByRole('button', { name: /New Entry/i }).first().click();
     await page.getByRole('button', { name: 'Add item row' }).click();
     await page.waitForTimeout(200);
-    await page.screenshot({ path: 'test-results/tx-items-desk-light-v3770.png' });
+    await page.screenshot({ path: 'test-results/tx-items-desk-light-v3780.png' });
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
 
     expect(cspViolations).toEqual([]);
     expect(errors).toEqual([]);
     await deskCtx.close();
 
-    // Mobile 390×844 Light Mode check (zero horizontal overflow!)
+    // Mobile 390×844 Light Mode check (zero horizontal overflow on Analytics Studio & Modal!)
     const mobCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const mPage = await mobCtx.newPage();
     const mobGuards = attachErrorGuards(mPage);
@@ -1934,13 +1987,19 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
 
     await mPage.locator('nav').getByRole('button', { name: 'Finances' }).click();
     await mPage.waitForTimeout(250);
+    await mPage.getByRole('button', { name: 'Analytics', exact: true }).first().click();
+    await mPage.waitForTimeout(350);
+    expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
+    await mPage.screenshot({ path: 'test-results/analytics-studio-mob-v3780.png' });
+    await mPage.getByRole('button', { name: 'Overview', exact: true }).first().click();
+    await mPage.waitForTimeout(200);
     await mPage.getByRole('button', { name: 'Add Transaction' }).click();
     await mPage.getByRole('button', { name: 'Paste bill text' }).click();
     await mPage.locator('textarea[placeholder*="Tomato 1kg 60"]').fill('Tomato 1kg 60\nMilk 1 L 54');
     await mPage.getByRole('button', { name: 'Parse Rows' }).click();
     await mPage.waitForTimeout(220);
     expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
-    await mPage.screenshot({ path: 'test-results/tx-items-mob-light-v3770.png' });
+    await mPage.screenshot({ path: 'test-results/tx-items-mob-light-v3780.png' });
 
     expect(mobGuards.cspViolations).toEqual([]);
     expect(mobGuards.errors).toEqual([]);

@@ -57,10 +57,29 @@ export const TransactionItemsEditor: React.FC<TransactionItemsEditorProps> = ({
   const [pasteText, setPasteText] = useState('');
   const [pickerSearch, setPickerSearch] = useState('');
   const [pickedIds, setPickedIds] = useState<Set<string>>(new Set());
+  const [focusedRowId, setFocusedRowId] = useState<string | null>(null);
+  const [highlightIdx, setHighlightIdx] = useState(0);
+  const [linkingRowId, setLinkingRowId] = useState<string | null>(null);
 
   const itemsTotal = computeItemsTotal(items);
   const sym = getCurrencySymbol();
   const diff = Math.round((enteredAmount - itemsTotal) * 100) / 100;
+
+  const findTypedMatches = (rawQuery: string, limit = 5): GroceryPantryItem[] => {
+    const q = normalizeGroceryKey(rawQuery);
+    if (!q) return [];
+    const prefix: GroceryPantryItem[] = [];
+    const wordOrSub: GroceryPantryItem[] = [];
+    for (const g of pantrySuggestions) {
+      const key = normalizeGroceryKey(g.name);
+      if (!key) continue;
+      if (key.startsWith(q)) prefix.push(g);
+      else if (key.includes(q) || g.name.toLowerCase().includes(rawQuery.trim().toLowerCase())) {
+        wordOrSub.push(g);
+      }
+    }
+    return [...prefix, ...wordOrSub].slice(0, limit);
+  };
 
   const filteredPantry = useMemo(() => {
     const q = pickerSearch.trim().toLowerCase();
@@ -81,6 +100,17 @@ export const TransactionItemsEditor: React.FC<TransactionItemsEditorProps> = ({
         const merged = { ...row, ...patch };
         if ('name' in patch && typeof patch.name === 'string') {
           merged.groceryCategory = guessGroceryCategoryFromName(patch.name);
+          if (!('groceryItemId' in patch)) {
+            const exact = pantrySuggestions.find(
+              (g) => normalizeGroceryKey(g.name) === normalizeGroceryKey(patch.name || '')
+            );
+            merged.groceryItemId = exact?.id;
+            if (exact) {
+              onChangeSyncTargets({ ...syncTargets, [id]: exact.id });
+            } else if (syncTargets[id] && syncTargets[id] !== '__new__') {
+              onChangeSyncTargets({ ...syncTargets, [id]: '__new__' });
+            }
+          }
         }
         if ('qtyValue' in patch || 'qtyUnit' in patch) {
           const val = merged.qtyValue;
@@ -163,12 +193,6 @@ export const TransactionItemsEditor: React.FC<TransactionItemsEditorProps> = ({
 
   return (
     <div className="rounded-xl bg-orbit-bg border border-white/10 p-2.5 space-y-2.5 orbit-enter-card">
-      <datalist id="orbit-grocery-suggestions">
-        {pantrySuggestions.map((g) => (
-          <option key={g.id} value={g.name} />
-        ))}
-      </datalist>
-
       {/* Offline text bill paste drawer */}
       {pasteOpen && (
         <div className="p-2.5 rounded-lg bg-orbit-card border border-indigo-500/30 space-y-2">
@@ -329,73 +353,162 @@ export const TransactionItemsEditor: React.FC<TransactionItemsEditorProps> = ({
             <span className="col-span-1" />
           </div>
 
-          <div className="space-y-1.5 max-h-52 overflow-y-auto pr-0.5">
-            {items.map((row) => (
-              <div
-                key={row.id}
-                className="grid grid-cols-12 gap-1.5 items-center p-1.5 sm:p-1 rounded-lg bg-orbit-card border border-white/6"
-              >
-                <input
-                  type="text"
-                  list="orbit-grocery-suggestions"
-                  aria-label="Item name"
-                  placeholder="Item name"
-                  value={row.name}
-                  onChange={(e) => updateRow(row.id, { name: e.target.value })}
-                  className="col-span-12 sm:col-span-5 h-8 px-2 rounded-md bg-orbit-bg border border-white/10 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500/50 focus:outline-none"
-                />
-                <div className="col-span-6 sm:col-span-4 flex items-center gap-1 min-w-0">
+          <div className="space-y-1.5 max-h-60 overflow-y-auto pr-0.5">
+            {items.map((row) => {
+              const rowMatches =
+                focusedRowId === row.id && row.name.trim().length >= 1
+                  ? findTypedMatches(row.name, 5).filter(
+                      (g) => normalizeGroceryKey(g.name) !== normalizeGroceryKey(row.name)
+                    )
+                  : [];
+              const showSuggest = rowMatches.length > 0;
+              const selectSuggestion = (g: GroceryPantryItem) => {
+                updateRow(row.id, {
+                  name: g.name,
+                  groceryItemId: g.id,
+                  groceryCategory: g.category,
+                });
+                onChangeSyncTargets({ ...syncTargets, [row.id]: g.id });
+                setFocusedRowId(null);
+                setHighlightIdx(0);
+              };
+
+              return (
+                <div
+                  key={row.id}
+                  className="grid grid-cols-12 gap-1.5 items-start p-1.5 sm:p-1 rounded-lg bg-orbit-card border border-white/6"
+                >
+                  <div className="relative col-span-12 sm:col-span-5">
+                    <input
+                      type="text"
+                      autoComplete="off"
+                      aria-label="Item name"
+                      aria-autocomplete="list"
+                      aria-expanded={showSuggest}
+                      placeholder="Type item name..."
+                      value={row.name}
+                      onFocus={() => {
+                        setFocusedRowId(row.id);
+                        setHighlightIdx(0);
+                      }}
+                      onBlur={() => {
+                        // Delay lets tap/click on a suggestion fire before closing
+                        window.setTimeout(() => {
+                          setFocusedRowId((cur) => (cur === row.id ? null : cur));
+                        }, 130);
+                      }}
+                      onKeyDown={(e) => {
+                        if (!showSuggest) return;
+                        if (e.key === 'ArrowDown') {
+                          e.preventDefault();
+                          setHighlightIdx((i) => (i + 1) % rowMatches.length);
+                        } else if (e.key === 'ArrowUp') {
+                          e.preventDefault();
+                          setHighlightIdx((i) => (i - 1 + rowMatches.length) % rowMatches.length);
+                        } else if (e.key === 'Enter') {
+                          const pick = rowMatches[highlightIdx] || rowMatches[0];
+                          if (pick) {
+                            e.preventDefault();
+                            selectSuggestion(pick);
+                          }
+                        } else if (e.key === 'Escape') {
+                          setFocusedRowId(null);
+                        }
+                      }}
+                      onChange={(e) => {
+                        updateRow(row.id, { name: e.target.value });
+                        setFocusedRowId(row.id);
+                        setHighlightIdx(0);
+                      }}
+                      className="w-full h-8 px-2 rounded-md bg-orbit-bg border border-white/10 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500/50 focus:outline-none"
+                    />
+                    {showSuggest && (
+                      <div
+                        role="listbox"
+                        aria-label="Matching pantry items"
+                        className="mt-1 rounded-lg bg-orbit-bg border border-emerald-500/35 overflow-hidden"
+                      >
+                        <div className="px-2 py-1 text-[9.5px] font-semibold uppercase tracking-wider text-slate-400 border-b border-white/6 bg-orbit-card/60">
+                          Matching Grocery items (tap or keep typing)
+                        </div>
+                        {rowMatches.map((g, idx) => (
+                          <button
+                            key={g.id}
+                            type="button"
+                            role="option"
+                            aria-selected={idx === highlightIdx}
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              selectSuggestion(g);
+                            }}
+                            className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-left text-xs transition-colors cursor-pointer ${
+                              idx === highlightIdx
+                                ? 'bg-emerald-500/15 text-emerald-300'
+                                : 'text-slate-200 hover:bg-white/[0.05]'
+                            }`}
+                          >
+                            <span className="truncate font-medium">{g.name}</span>
+                            <span className="text-[10px] text-slate-400 shrink-0">
+                              {g.checked ? 'Cart' : g.stockStatus === 'out_of_stock' ? 'Need to Buy' : g.stockStatus === 'running_low' ? 'Low' : g.category}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div className="col-span-6 sm:col-span-4 flex items-center gap-1 min-w-0">
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      aria-label="Item quantity"
+                      placeholder="Qty"
+                      value={row.qtyValue ?? ''}
+                      onChange={(e) =>
+                        updateRow(row.id, {
+                          qtyValue: e.target.value === '' ? undefined : parseFloat(e.target.value),
+                        })
+                      }
+                      className="w-full min-w-0 h-8 px-2 rounded-md bg-orbit-bg border border-white/10 text-xs font-mono-num text-white placeholder:text-slate-500 focus:border-emerald-500/50 focus:outline-none"
+                    />
+                    <select
+                      aria-label="Item unit"
+                      value={row.qtyUnit || ''}
+                      onChange={(e) => updateRow(row.id, { qtyUnit: e.target.value as LineItemQtyUnit })}
+                      className="h-8 px-1 rounded-md bg-orbit-bg border border-white/10 text-[11px] text-slate-200 focus:outline-none shrink-0"
+                    >
+                      {BILL_QTY_UNITS.map((u) => (
+                        <option key={u.value || 'none'} value={u.value} className="bg-orbit-card">
+                          {u.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                   <input
                     type="number"
                     min="0"
                     step="any"
-                    aria-label="Item quantity"
-                    placeholder="Qty"
-                    value={row.qtyValue ?? ''}
+                    aria-label="Item price"
+                    placeholder="0"
+                    value={row.price > 0 ? row.price : ''}
                     onChange={(e) =>
                       updateRow(row.id, {
-                        qtyValue: e.target.value === '' ? undefined : parseFloat(e.target.value),
+                        price: e.target.value === '' ? 0 : Math.max(0, parseFloat(e.target.value) || 0),
                       })
                     }
-                    className="w-full min-w-0 h-8 px-2 rounded-md bg-orbit-bg border border-white/10 text-xs font-mono-num text-white placeholder:text-slate-500 focus:border-emerald-500/50 focus:outline-none"
+                    className="col-span-4 sm:col-span-2 h-8 px-2 rounded-md bg-orbit-bg border border-white/10 text-xs font-mono-num text-right text-white placeholder:text-slate-500 focus:border-emerald-500/50 focus:outline-none"
                   />
-                  <select
-                    aria-label="Item unit"
-                    value={row.qtyUnit || ''}
-                    onChange={(e) => updateRow(row.id, { qtyUnit: e.target.value as LineItemQtyUnit })}
-                    className="h-8 px-1 rounded-md bg-orbit-bg border border-white/10 text-[11px] text-slate-200 focus:outline-none shrink-0"
+                  <button
+                    type="button"
+                    onClick={() => removeRow(row.id)}
+                    aria-label={`Remove ${row.name || 'item'}`}
+                    className="col-span-2 sm:col-span-1 h-8 rounded-md text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer"
                   >
-                    {BILL_QTY_UNITS.map((u) => (
-                      <option key={u.value || 'none'} value={u.value} className="bg-orbit-card">
-                        {u.label}
-                      </option>
-                    ))}
-                  </select>
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  aria-label="Item price"
-                  placeholder="0"
-                  value={row.price > 0 ? row.price : ''}
-                  onChange={(e) =>
-                    updateRow(row.id, {
-                      price: e.target.value === '' ? 0 : Math.max(0, parseFloat(e.target.value) || 0),
-                    })
-                  }
-                  className="col-span-4 sm:col-span-2 h-8 px-2 rounded-md bg-orbit-bg border border-white/10 text-xs font-mono-num text-right text-white placeholder:text-slate-500 focus:border-emerald-500/50 focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => removeRow(row.id)}
-                  aria-label={`Remove ${row.name || 'item'}`}
-                  className="col-span-2 sm:col-span-1 h-8 rounded-md text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* Total sync bar */}
@@ -441,46 +554,93 @@ export const TransactionItemsEditor: React.FC<TransactionItemsEditorProps> = ({
                 </label>
 
                 {syncToGrocery && (
-                  <div className="rounded-lg bg-orbit-card border border-emerald-500/25 p-2 space-y-1.5 max-h-36 overflow-y-auto">
+                  <div className="rounded-lg bg-orbit-card border border-emerald-500/25 p-2 space-y-1.5 max-h-40 overflow-y-auto">
                     {items
                       .filter((r) => r.name.trim())
                       .map((r) => {
                         const checked = syncRowIds.includes(r.id);
+                        const targetId = syncTargets[r.id] || '__new__';
+                        const matchedItem =
+                          targetId !== '__new__'
+                            ? pantrySuggestions.find((g) => g.id === targetId)
+                            : undefined;
+                        const fuzzy = !matchedItem ? findTypedMatches(r.name, 4) : [];
+                        const isPicking = linkingRowId === r.id;
+
                         return (
-                          <div key={`sync_${r.id}`} className="flex flex-wrap sm:flex-nowrap items-center gap-2 text-[11px]">
-                            <label className="flex items-center gap-1.5 min-w-0 flex-1 cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={() =>
-                                  onChangeSyncRowIds(
-                                    checked
-                                      ? syncRowIds.filter((x) => x !== r.id)
-                                      : [...syncRowIds, r.id]
-                                  )
-                                }
-                                className="w-3.5 h-3.5 accent-emerald-500 rounded shrink-0"
-                              />
-                              <span className="truncate text-slate-200">{r.name}</span>
-                            </label>
-                            {checked && (
-                              <select
-                                aria-label={`Map ${r.name} to grocery item`}
-                                value={syncTargets[r.id] || '__new__'}
-                                onChange={(e) =>
-                                  onChangeSyncTargets({ ...syncTargets, [r.id]: e.target.value })
-                                }
-                                className="h-7 px-2 rounded-md bg-orbit-bg border border-white/10 text-[10.5px] text-slate-200 max-w-[170px] shrink-0"
-                              >
-                                <option value="__new__" className="bg-orbit-card">
-                                  + Add as new item
-                                </option>
-                                {pantrySuggestions.map((g) => (
-                                  <option key={g.id} value={g.id} className="bg-orbit-card">
-                                    Match: {g.name}
-                                  </option>
+                          <div key={`sync_${r.id}`} className="space-y-1">
+                            <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 text-[11px]">
+                              <label className="flex items-center gap-1.5 min-w-0 flex-1 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() =>
+                                    onChangeSyncRowIds(
+                                      checked
+                                        ? syncRowIds.filter((x) => x !== r.id)
+                                        : [...syncRowIds, r.id]
+                                    )
+                                  }
+                                  className="w-3.5 h-3.5 accent-emerald-500 rounded shrink-0"
+                                />
+                                <span className="truncate text-slate-200">{r.name}</span>
+                              </label>
+                              {checked && (
+                                matchedItem ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/12 border border-emerald-500/30 text-[10.5px] text-emerald-300 shrink-0 max-w-[180px]">
+                                    <span className="truncate">Match: {matchedItem.name}</span>
+                                    <button
+                                      type="button"
+                                      aria-label={`Unlink ${matchedItem.name} and add as new`}
+                                      onClick={() =>
+                                        onChangeSyncTargets({ ...syncTargets, [r.id]: '__new__' })
+                                      }
+                                      className="text-emerald-300/70 hover:text-white cursor-pointer shrink-0"
+                                    >
+                                      <X className="w-2.5 h-2.5" />
+                                    </button>
+                                  </span>
+                                ) : fuzzy.length > 0 ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => setLinkingRowId(isPicking ? null : r.id)}
+                                    className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/35 text-[10.5px] font-semibold text-amber-300 hover:bg-amber-500/25 cursor-pointer shrink-0"
+                                  >
+                                    {isPicking ? 'Hide matches' : `${fuzzy.length} match${fuzzy.length > 1 ? 'es' : ''} · pick?`}
+                                  </button>
+                                ) : (
+                                  <span className="px-2 py-0.5 rounded-md bg-white/5 text-[10.5px] text-slate-400 shrink-0">
+                                    New pantry item
+                                  </span>
+                                )
+                              )}
+                            </div>
+                            {checked && isPicking && fuzzy.length > 0 && (
+                              <div className="pl-5 flex flex-wrap gap-1 pt-0.5">
+                                {fuzzy.map((g) => (
+                                  <button
+                                    key={g.id}
+                                    type="button"
+                                    onClick={() => {
+                                      onChangeSyncTargets({ ...syncTargets, [r.id]: g.id });
+                                      setLinkingRowId(null);
+                                    }}
+                                    className="px-2 py-0.5 rounded-md bg-orbit-bg border border-emerald-500/30 hover:bg-emerald-500/15 text-[10.5px] text-emerald-300 cursor-pointer"
+                                  >
+                                    {g.name}
+                                  </button>
                                 ))}
-                              </select>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onChangeSyncTargets({ ...syncTargets, [r.id]: '__new__' });
+                                    setLinkingRowId(null);
+                                  }}
+                                  className="px-2 py-0.5 rounded-md bg-white/5 text-[10.5px] text-slate-400 hover:text-white cursor-pointer"
+                                >
+                                  Keep as new
+                                </button>
+                              </div>
                             )}
                           </div>
                         );

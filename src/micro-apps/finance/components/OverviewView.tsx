@@ -208,12 +208,13 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
         </div>
       )}
 
-      {/* Budget Envelopes Usage & Remaining — Per-Account Rollup + Full Filters */}
+      {/* Budget Envelopes Usage & Remaining — Account-Wise / Category-Wise Explorer */}
       <BucketUsageSection
         activeMonth={activeMonth}
         allActiveEnvelopes={envelopeSummary.allActiveEnvelopes}
         accounts={accounts}
         customCategoryIcons={customCategoryIcons}
+        customAccountIcons={customAccountIcons}
         envViewMode={envViewMode}
         envFilter={envFilter}
         showAllEnvelopes={showAllEnvelopes}

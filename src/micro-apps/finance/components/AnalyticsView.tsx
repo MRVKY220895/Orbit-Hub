@@ -11,9 +11,6 @@ import {
   XAxis,
   YAxis,
   Tooltip,
-  PieChart,
-  Pie,
-  Cell,
   CartesianGrid,
 } from 'recharts';
 import { Palette, ArrowLeftRight, TrendingUp, Activity, Clock, Repeat } from 'lucide-react';
@@ -27,6 +24,12 @@ import {
 import { getCategoryIcon } from '../icons';
 import { describeDateRange, type DateRangeFilter } from './DateRangeBar';
 import { AnalyticsInsightsPanel } from './AnalyticsInsightsPanel';
+import { MoneyFlowSankey } from './analytics/MoneyFlowSankey';
+import { CashflowWaterfallChart } from './analytics/CashflowWaterfallChart';
+import { SpendingCalendarHeatmap } from './analytics/SpendingCalendarHeatmap';
+import { CategoryTreemapCard } from './analytics/CategoryTreemapCard';
+import { RhythmHeatmapCard } from './analytics/RhythmHeatmapCard';
+import { ItemizedSpendCard } from './analytics/ItemizedSpendCard';
 import type {
   CategoryBudget,
   CategoryKind,
@@ -58,7 +61,7 @@ interface AnalyticsViewProps {
   onCustomizeCategoryIcon: (category: string) => void;
 }
 
-const CHART_COLORS = ['#10B981', '#6366F1', '#F59E0B', '#F43F5E', '#06B6D4', '#8B5CF6', '#EC4899', '#14B8A6'];
+type AnalyticsLens = 'all' | 'flow' | 'spending' | 'habits' | 'health';
 
 export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   filteredTransactions,
@@ -79,6 +82,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   onCustomizeCategoryIcon,
 }) => {
   const activeMonth = dateRange.month || availableMonths[0] || getMonthKey(new Date().toISOString());
+  const [lens, setLens] = useState<AnalyticsLens>('all');
   const [compareMonthA, setCompareMonthA] = useState(availableMonths[1] || availableMonths[0] || '');
   const [compareMonthB, setCompareMonthB] = useState(availableMonths[0] || '');
   // 1. Monthly Income vs Expense + Net Savings Line
@@ -144,12 +148,6 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       .sort((a, b) => b[1] - a[1])
       .map(([name, value]) => ({ name, value }));
   }, [filteredTransactions]);
-
-  const donutData = useMemo(() => {
-    const top = categoryData.slice(0, 7);
-    const rest = categoryData.slice(7).reduce((s, d) => s + d.value, 0);
-    return rest > 0 ? [...top, { name: 'Other Categories', value: rest }] : top;
-  }, [categoryData]);
 
   const totalCategorySpend = categoryData.reduce((s, d) => s + d.value, 0);
 
@@ -335,30 +333,131 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
     };
   }, [filteredTransactions]);
 
+  const maxCompareAbs = useMemo(
+    () => Math.max(...monthComparison.map((r) => Math.abs(r.diff)), 1),
+    [monthComparison]
+  );
+
+  const show = (section: Exclude<AnalyticsLens, 'all'>) => lens === 'all' || lens === section;
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-lg font-bold text-white tracking-tight">Deep Analytics & Drill-Downs</h2>
-        <p className="text-xs text-slate-400">
-          Showing insights for <span className="text-emerald-400 font-medium">{describeDateRange(dateRange)}</span> · Click any category or account to inspect its ledger
-        </p>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-white tracking-tight">Interactive Analytics Studio</h2>
+          <p className="text-xs text-slate-400">
+            Showing insights for <span className="text-emerald-400 font-medium">{describeDateRange(dateRange)}</span> · Click any flow, tile, day or account to drill down
+          </p>
+        </div>
+
+        <div
+          role="tablist"
+          aria-label="Analytics section filter"
+          className="flex items-center gap-0.5 p-0.5 rounded-xl bg-orbit-card border border-white/8 overflow-x-auto no-scrollbar max-w-full"
+        >
+          {(
+            [
+              { id: 'all', label: 'All Views' },
+              { id: 'flow', label: 'Money Flow' },
+              { id: 'spending', label: 'Spending' },
+              { id: 'habits', label: 'Habits' },
+              { id: 'health', label: 'Health & Items' },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={lens === t.id}
+              onClick={() => setLens(t.id)}
+              className={`orbit-tap px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                lens === t.id
+                  ? 'bg-emerald-500/18 text-emerald-300 border border-emerald-500/30'
+                  : 'text-slate-400 hover:text-white border border-transparent'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <AnalyticsInsightsPanel
-        filteredTransactions={filteredTransactions}
-        allTransactions={allTransactions}
-        accounts={accounts}
-        paydayPlan={paydayPlan}
-        budgets={budgets}
-        liabilities={liabilities}
-        subscriptions={subscriptions}
-        homeStaff={homeStaff}
-        recurringBills={recurringBills}
-        activeMonth={activeMonth}
-        onDrillDownAccount={onDrillDownAccount}
-      />
+      {/* Interactive Centerpiece 1: Money Flow Sankey + Cashflow Waterfall Bridge */}
+      {show('flow') && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+          <div className="xl:col-span-7">
+            <MoneyFlowSankey
+              transactions={filteredTransactions}
+              onDrillDownCategory={onDrillDownCategory}
+              onDrillDownAccount={onDrillDownAccount}
+            />
+          </div>
+          <div className="xl:col-span-5">
+            <CashflowWaterfallChart
+              transactions={filteredTransactions}
+              categoryKinds={categoryKinds}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Interactive Centerpiece 2: Spending Intensity Calendar + Category Treemap */}
+      {show('spending') && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-6">
+            <SpendingCalendarHeatmap
+              allTransactions={allTransactions}
+              activeMonth={activeMonth}
+              onDrillDownCategory={onDrillDownCategory}
+            />
+          </div>
+          <div className="lg:col-span-6">
+            <CategoryTreemapCard
+              transactions={filteredTransactions}
+              onDrillDownCategory={onDrillDownCategory}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Interactive Centerpiece 3: Financial Health Radial Gauges + Day×Time Leak Heatmap */}
+      {show('habits') && (
+        <RhythmHeatmapCard
+          filteredTransactions={filteredTransactions}
+          allTransactions={allTransactions}
+          accounts={accounts}
+          paydayPlan={paydayPlan}
+          liabilities={liabilities}
+          activeMonth={activeMonth}
+        />
+      )}
+
+      {show('health') && (
+        <AnalyticsInsightsPanel
+          filteredTransactions={filteredTransactions}
+          allTransactions={allTransactions}
+          accounts={accounts}
+          paydayPlan={paydayPlan}
+          budgets={budgets}
+          liabilities={liabilities}
+          subscriptions={subscriptions}
+          homeStaff={homeStaff}
+          recurringBills={recurringBills}
+          activeMonth={activeMonth}
+          onDrillDownAccount={onDrillDownAccount}
+        />
+      )}
+
+      {/* Interactive Centerpiece 4: Itemized Bill Intelligence (per-item price trends!) */}
+      {show('health') && (
+        <ItemizedSpendCard
+          filteredTransactions={filteredTransactions}
+          allTransactions={allTransactions}
+        />
+      )}
 
       {/* Row 1: Net Worth Trajectory + Daily Spend Velocity */}
+      {show('flow') && (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-7 rounded-2xl bg-orbit-card border border-white/8 p-5">
           <div className="flex items-center justify-between mb-4">
@@ -410,8 +509,10 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           </div>
         </div>
       </div>
+      )}
 
       {/* Row 2: Monthly Income vs Expense + Net Savings Composed Chart */}
+      {show('flow') && (
       <div className="rounded-2xl bg-orbit-card border border-white/8 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <h3 className="text-sm font-semibold text-white">Monthly Income, Expense & Net Savings</h3>
@@ -446,89 +547,63 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           </ResponsiveContainer>
         </div>
       </div>
+      )}
 
-      {/* Row 3: Category Donut + Clickable Drill-Down List */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-5 rounded-2xl bg-orbit-card border border-white/8 p-5">
-          <h3 className="text-sm font-semibold text-white mb-3">Expense Share ({describeDateRange(dateRange)})</h3>
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={donutData}
-                  dataKey="value"
-                  nameKey="name"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={62}
-                  outerRadius={95}
-                  paddingAngle={2}
-                  onClick={(entry) => {
-                    if (entry?.name && entry.name !== 'Other Categories') {
-                      onDrillDownCategory(entry.name);
-                    }
-                  }}
-                >
-                  {donutData.map((entry, idx) => (
-                    <Cell key={entry.name} fill={CHART_COLORS[idx % CHART_COLORS.length]} className="cursor-pointer" />
-                  ))}
-                </Pie>
-                <Tooltip
-                  contentStyle={{ backgroundColor: '#0B0D12', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '12px', fontSize: '12px', color: '#F8FAFC' }}
-                  formatter={(value) => formatINR(Number(value))}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
+      {/* Row 3: Clickable Category Breakdown Ledger */}
+      {show('spending') && (
+      <div className="rounded-2xl bg-orbit-card border border-white/8 p-5">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-sm font-semibold text-white">Category Breakdown (Click to Drill Down)</h3>
+          <span className="text-xs font-mono-num text-slate-400">{formatINR(totalCategorySpend)}</span>
         </div>
-
-        <div className="lg:col-span-7 rounded-2xl bg-orbit-card border border-white/8 p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-semibold text-white">Category Breakdown (Click to Drill Down)</h3>
-            <span className="text-xs font-mono-num text-slate-400">{formatINR(totalCategorySpend)}</span>
-          </div>
-          <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
-            {categoryData.map((item) => {
-              const pct = totalCategorySpend > 0 ? (item.value / totalCategorySpend) * 100 : 0;
-              const iconStyle = getCategoryIcon(item.name, 'expense', 'w-3.5 h-3.5', customCategoryIcons);
-              return (
-                <div
-                  key={item.name}
-                  className="flex items-center justify-between gap-2 text-xs py-1.5 px-2 rounded-xl hover:bg-white/[0.04] transition"
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2 max-h-72 overflow-y-auto pr-1">
+          {categoryData.map((item) => {
+            const pct = totalCategorySpend > 0 ? (item.value / totalCategorySpend) * 100 : 0;
+            const iconStyle = getCategoryIcon(item.name, 'expense', 'w-3.5 h-3.5', customCategoryIcons);
+            return (
+              <div
+                key={item.name}
+                className="flex items-center justify-between gap-2 text-xs py-1.5 px-2 rounded-xl hover:bg-white/[0.04] transition"
+              >
+                <button
+                  type="button"
+                  onClick={() => onDrillDownCategory(item.name)}
+                  className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
                 >
+                  <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${iconStyle.bg} ${iconStyle.text}`}>
+                    {iconStyle.icon}
+                  </span>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <span className="text-slate-200 truncate font-medium block">{item.name}</span>
+                    <div className="h-1 rounded-full bg-slate-500/15 overflow-hidden">
+                      <div className="h-full rounded-full bg-emerald-500/80" style={{ width: `${Math.min(100, pct)}%` }} />
+                    </div>
+                  </div>
+                </button>
+                <div className="flex items-center gap-2 shrink-0 font-mono-num">
+                  <span className="text-slate-400 text-[10.5px]">{pct.toFixed(1)}%</span>
+                  <span className="text-white font-semibold w-20 text-right">{formatINR(item.value, true)}</span>
                   <button
                     type="button"
-                    onClick={() => onDrillDownCategory(item.name)}
-                    className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
+                    onClick={() => onCustomizeCategoryIcon(item.name)}
+                    title={`Change icon for ${item.name}`}
+                    className="p-1 rounded-md text-slate-500 hover:text-emerald-400 hover:bg-emerald-500/10 transition cursor-pointer"
                   >
-                    <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${iconStyle.bg} ${iconStyle.text}`}>
-                      {iconStyle.icon}
-                    </span>
-                    <span className="text-slate-200 truncate font-medium">{item.name}</span>
+                    <Palette className="w-3.5 h-3.5" />
                   </button>
-                  <div className="flex items-center gap-2.5 shrink-0 font-mono-num">
-                    <span className="text-slate-400">{pct.toFixed(1)}%</span>
-                    <span className="text-white font-semibold w-24 text-right">{formatINR(item.value)}</span>
-                    <button
-                      type="button"
-                      onClick={() => onCustomizeCategoryIcon(item.name)}
-                      title={`Change icon for ${item.name}`}
-                      className="p-1 rounded-md text-slate-500 hover:text-emerald-400 hover:bg-emerald-500/10 transition"
-                    >
-                      <Palette className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
                 </div>
-              );
-            })}
-            {categoryData.length === 0 && (
-              <p className="text-xs text-slate-500 py-8 text-center">No expense data for this date range.</p>
-            )}
-          </div>
+              </div>
+            );
+          })}
+          {categoryData.length === 0 && (
+            <p className="text-xs text-slate-500 py-8 text-center md:col-span-2">No expense data for this date range.</p>
+          )}
         </div>
       </div>
+      )}
 
       {/* Row 4: Account Flow Comparison */}
+      {show('flow') && (
       <div className="rounded-2xl bg-orbit-card border border-white/8 p-5">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-sm font-semibold text-white">Account Flow Comparison (Click Bar to Drill Down)</h3>
@@ -559,8 +634,10 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           </ResponsiveContainer>
         </div>
       </div>
+      )}
 
       {/* Row 5: 50/30/20 Breakdown + Side-by-Side Month Comparison */}
+      {show('spending') && (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* 50/30/20 Needs vs Wants vs Savings */}
         <div className="lg:col-span-5 rounded-2xl bg-orbit-card border border-white/8 p-5 space-y-4">
@@ -649,34 +726,54 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                   <th className="text-right py-2">{compareMonthA ? formatMonthLabel(compareMonthA) : 'Month A'}</th>
                   <th className="text-right py-2">{compareMonthB ? formatMonthLabel(compareMonthB) : 'Month B'}</th>
                   <th className="text-right py-2">Delta</th>
+                  <th className="text-left py-2 pl-2 hidden sm:table-cell w-24">Shift</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5 font-mono-num">
-                {monthComparison.map((row) => (
-                  <tr
-                    key={row.category}
-                    onClick={() => onDrillDownCategory(row.category)}
-                    className="hover:bg-white/[0.03] cursor-pointer"
-                  >
-                    <td className="py-2 pr-2 font-sans text-slate-200 truncate max-w-[160px]">{row.category}</td>
-                    <td className="py-2 text-right text-slate-400">{formatINR(row.a)}</td>
-                    <td className="py-2 text-right text-white">{formatINR(row.b)}</td>
-                    <td
-                      className={`py-2 text-right font-semibold ${
-                        row.diff > 0 ? 'text-rose-400' : row.diff < 0 ? 'text-emerald-400' : 'text-slate-500'
-                      }`}
+                {monthComparison.map((row) => {
+                  const shiftW = Math.min(100, Math.round((Math.abs(row.diff) / maxCompareAbs) * 100));
+                  return (
+                    <tr
+                      key={row.category}
+                      onClick={() => onDrillDownCategory(row.category)}
+                      className="hover:bg-white/[0.03] cursor-pointer"
                     >
-                      {row.diff > 0 ? '+' : ''}
-                      {formatINR(row.diff)}
-                    </td>
-                  </tr>
-                ))}
+                      <td className="py-2 pr-2 font-sans text-slate-200 truncate max-w-[160px]">{row.category}</td>
+                      <td className="py-2 text-right text-slate-400">{formatINR(row.a)}</td>
+                      <td className="py-2 text-right text-white">{formatINR(row.b)}</td>
+                      <td
+                        className={`py-2 text-right font-semibold ${
+                          row.diff > 0 ? 'text-rose-400' : row.diff < 0 ? 'text-emerald-400' : 'text-slate-500'
+                        }`}
+                      >
+                        {row.diff > 0 ? '+' : ''}
+                        {formatINR(row.diff)}
+                      </td>
+                      <td className="py-2 pl-2 hidden sm:table-cell">
+                        <div className="grid grid-cols-2 items-center gap-0.5 h-2">
+                          <div className="flex justify-end h-full">
+                            {row.diff < 0 && (
+                              <div className="h-full rounded-l bg-emerald-400" style={{ width: `${shiftW}%` }} />
+                            )}
+                          </div>
+                          <div className="flex justify-start h-full">
+                            {row.diff > 0 && (
+                              <div className="h-full rounded-r bg-rose-400" style={{ width: `${shiftW}%` }} />
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         </div>
       </div>
+      )}
       {/* Row 6: Income Drill-Down + Spending Habits & Frequency Intelligence */}
+      {show('habits') && (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Income Sources & Accounts Drill-Down */}
         <div className="lg:col-span-5 rounded-2xl bg-orbit-card border border-emerald-500/20 p-5 space-y-4">
@@ -798,8 +895,10 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           </div>
         </div>
       </div>
+      )}
 
       {/* Row 7: Time-of-Day Rhythm + Ticket Size + Most Frequent Habits */}
+      {show('habits') && (
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Time of Day */}
         <div className="rounded-2xl bg-orbit-card border border-white/8 p-5 space-y-3">
@@ -880,6 +979,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 };
