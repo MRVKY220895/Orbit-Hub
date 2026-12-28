@@ -3,6 +3,7 @@ import { getCurrencySymbol } from '../../../core/currency';
 import type { MicroAppProps, TabOrderPreferences } from '../../../core/types';
 import { DEFAULT_FINANCE_TAB_ORDER, loadTabOrderPreferences, TAB_ORDER_EVENT } from '../../../core/tabOrder';
 import { exportFinanceCSV, formatDisplayTime, parseFinanceCSV } from '../csvCodec';
+import { syncReceiptItemsToGrocery } from '../billItems';
 import { buildCardBillPaymentTxn } from '../creditCardEngine';
 import { buildEmiPaymentAndUpdateLoan, syncManualTransactionToLoans } from '../emiSync';
 import { computeAccountBalances, doesTransactionMatchEnvelope, extractAccountsFromTransactions, formatMonthLabel, getEffectiveSubCategories, getMonthKey, loadFinanceDB, saveFinanceDB } from '../store';
@@ -172,15 +173,43 @@ export function useFinanceApp({ profile, onDataMutated, syncVersion, theme, font
   const handleSaveTransactions = async (
     txns: Transaction[],
     newCategory?: string,
-    newSubCategory?: { parent: string; name: string }
+    newSubCategory?: { parent: string; name: string },
+    options?: { syncGrocery?: boolean }
   ) => {
     if (!dbRef.current || txns.length === 0) return;
     const existed = dbRef.current.transactions.some((t) => t.id === txns[0].id);
     let syncedLoanName: string | undefined;
+    let updatedGroceryCount = 0;
+    let addedGroceryCount = 0;
+    let finalTxns = txns;
+
+    if (options?.syncGrocery) {
+      const enriched: Transaction[] = [];
+      for (const txn of txns) {
+        if (txn.items?.length) {
+          try {
+            const res = await syncReceiptItemsToGrocery(
+              profile.id,
+              txn.items,
+              txn.timestamp.slice(0, 10)
+            );
+            updatedGroceryCount += res.updatedCount;
+            addedGroceryCount += res.addedCount;
+            enriched.push({ ...txn, items: res.linkedItems });
+            continue;
+          } catch {
+            // Non-blocking: still save the transaction even if pantry sync fails
+          }
+        }
+        enriched.push(txn);
+      }
+      finalTxns = enriched;
+    }
+
     await persistPatch((curr) => {
       let transactions = [...curr.transactions];
       let nextWealth = curr.wealthProfile;
-      for (const txn of txns) {
+      for (const txn of finalTxns) {
         const exists = transactions.some((t) => t.id === txn.id);
         transactions = exists
           ? transactions.map((t) => (t.id === txn.id ? txn : t))
@@ -211,9 +240,12 @@ export function useFinanceApp({ profile, onDataMutated, syncVersion, theme, font
 
       return { ...curr, transactions, accounts, customCategories, subCategories, wealthProfile: nextWealth };
     });
+    const grocTotal = updatedGroceryCount + addedGroceryCount;
     showToast(
       syncedLoanName
         ? `Transaction added · synced EMI to ${syncedLoanName}`
+        : grocTotal > 0
+        ? `${existed ? 'Updated' : 'Saved'} · synced ${grocTotal} item${grocTotal === 1 ? '' : 's'} to Grocery (${updatedGroceryCount} updated, ${addedGroceryCount} added)`
         : txns.length > 1
         ? `Added ${txns.length} split entries`
         : existed

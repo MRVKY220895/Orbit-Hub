@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { formatDisplayTime } from '../../csvCodec';
+import { formatItemsSummaryLine, isGroceryLikeCategory, loadGroceryPantryList } from '../../billItems';
 import { buildCreditCardNameSet, computeEnvelopeMonthStatus, getMonthKey, isCreditCardName, resolveEnvelopeForTransaction } from '../../store';
 import type { ComputedAccount } from '../../store';
-import type { CategoryBudget, CustomIconConfig, PaydayPlan, Transaction, TransactionType } from '../../types';
+import type { GroceryPantryItem } from '../../../tasks/types';
+import type { CategoryBudget, CustomIconConfig, PaydayPlan, Transaction, TransactionLineItem, TransactionType } from '../../types';
 import { safeEvalCalc, toDatePart, toTimePart } from './txModalMeta';
 
 export interface SplitRow {
@@ -14,6 +16,7 @@ export interface SplitRow {
 
 export interface TransactionModalProps {
   isOpen: boolean;
+  profileId?: string;
   editing: Transaction | null;
   accounts: string[];
   computedAccounts?: ComputedAccount[];
@@ -27,11 +30,16 @@ export interface TransactionModalProps {
   defaultCategory?: string;
   defaultAccount?: string;
   onClose: () => void;
-  onSave: (txns: Transaction[], newCategory?: string, newSubCategory?: { parent: string; name: string }) => void;
+  onSave: (
+    txns: Transaction[],
+    newCategory?: string,
+    newSubCategory?: { parent: string; name: string },
+    options?: { syncGrocery?: boolean }
+  ) => void;
   onDelete?: (id: string) => void;
 }
 
-export function useTransactionModal({ isOpen, editing, accounts, computedAccounts = [], allTransactions = [], paydayPlan, budgets = [], categories, subCategoriesMap = {}, customCategoryIcons, defaultType = 'expense', defaultCategory, defaultAccount, onClose, onSave, onDelete }: TransactionModalProps) {
+export function useTransactionModal({ isOpen, profileId, editing, accounts, computedAccounts = [], allTransactions = [], paydayPlan, budgets = [], categories, subCategoriesMap = {}, customCategoryIcons, defaultType = 'expense', defaultCategory, defaultAccount, onClose, onSave, onDelete }: TransactionModalProps) {
   const [type, setType] = useState<TransactionType>(defaultType);
   const [amount, setAmount] = useState('');
   const [account, setAccount] = useState('');
@@ -47,6 +55,10 @@ export function useTransactionModal({ isOpen, editing, accounts, computedAccount
   const [dateStr, setDateStr] = useState(toDatePart(new Date()));
   const [timeStr, setTimeStr] = useState(toTimePart(new Date()));
   const [notes, setNotes] = useState('');
+  const [lineItems, setLineItems] = useState<TransactionLineItem[]>([]);
+  const [itemsOpen, setItemsOpen] = useState(false);
+  const [syncToGrocery, setSyncToGrocery] = useState(false);
+  const [pantrySuggestions, setPantrySuggestions] = useState<GroceryPantryItem[]>([]);
   const [splitMode, setSplitMode] = useState(false);
   const [splits, setSplits] = useState<SplitRow[]>([]);
   const [showCalc, setShowCalc] = useState(false);
@@ -62,6 +74,11 @@ export function useTransactionModal({ isOpen, editing, accounts, computedAccount
     setCalcExpr('');
     setCatDropdownOpen(false);
     setSubDropdownOpen(false);
+    if (profileId) {
+      loadGroceryPantryList(profileId)
+        .then(setPantrySuggestions)
+        .catch(() => {});
+    }
     if (editing) {
       const d = new Date(editing.timestamp);
       setType(editing.type);
@@ -76,34 +93,41 @@ export function useTransactionModal({ isOpen, editing, accounts, computedAccount
       setDateStr(toDatePart(d));
       setTimeStr(toTimePart(d));
       setNotes(editing.notes || '');
+      const existingItems = Array.isArray(editing.items) ? editing.items : [];
+      setLineItems(existingItems);
+      setItemsOpen(existingItems.length > 0);
+      setSyncToGrocery(false);
       setAddingCategory(false);
       setCustomCategory('');
       setCatSearch('');
     } else {
       const now = new Date();
+      const initCat =
+        defaultCategory && categories.includes(defaultCategory)
+          ? defaultCategory
+          : defaultType === 'income'
+          ? 'Salary'
+          : categories[0] || 'others';
       setType(defaultType);
       setAmount('');
       setAccount('');
       setToAccount('');
       setBucketAccount('');
-      setCategory(
-        defaultCategory && categories.includes(defaultCategory)
-          ? defaultCategory
-          : defaultType === 'income'
-          ? 'Salary'
-          : categories[0] || 'others'
-      );
+      setCategory(initCat);
       setSubCategory('');
       setAddingSubCategory(false);
       setCustomSubCategory('');
       setDateStr(toDatePart(now));
       setTimeStr(toTimePart(now));
       setNotes('');
+      setLineItems([]);
+      setItemsOpen(false);
+      setSyncToGrocery(isGroceryLikeCategory(initCat, ''));
       setAddingCategory(false);
       setCustomCategory('');
       setCatSearch('');
     }
-  }, [isOpen, editing, defaultType, defaultCategory, defaultAccount, accounts, categories]);
+  }, [isOpen, profileId, editing, defaultType, defaultCategory, defaultAccount, accounts, categories]);
 
   const filteredCategories = useMemo(() => {
     const q = catSearch.trim().toLowerCase();
@@ -382,6 +406,10 @@ export function useTransactionModal({ isOpen, editing, accounts, computedAccount
 
     const isCardExpense =
       type === 'expense' && isCreditCardName(account, buildCreditCardNameSet(computedAccounts));
+    const validItems =
+      type === 'expense' ? lineItems.filter((it) => it.name.trim().length > 0) : [];
+    const summaryLine = validItems.length > 0 ? formatItemsSummaryLine(validItems) : '';
+    const finalNotes = notes.trim() || summaryLine;
     const txn: Transaction = {
       id: editing?.id || `txn_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
       timestamp: safeDate.toISOString(),
@@ -393,7 +421,8 @@ export function useTransactionModal({ isOpen, editing, accounts, computedAccount
       account,
       toAccount: type === 'transfer' ? toAccount : undefined,
       bucketAccount: isCardExpense && bucketAccount ? bucketAccount : undefined,
-      notes: notes.trim(),
+      notes: finalNotes,
+      items: validItems.length > 0 ? validItems : undefined,
       updatedAt: nowIso,
     };
 
@@ -402,7 +431,8 @@ export function useTransactionModal({ isOpen, editing, accounts, computedAccount
       addingCategory && customCategory.trim() ? customCategory.trim() : undefined,
       addingSubCategory && customSubCategory.trim()
         ? { parent: chosenCat, name: customSubCategory.trim() }
-        : undefined
+        : undefined,
+      validItems.length > 0 && syncToGrocery ? { syncGrocery: true } : undefined
     );
     onClose();
   };
@@ -435,11 +465,15 @@ export function useTransactionModal({ isOpen, editing, accounts, computedAccount
     handleSetNow,
     handleSubmit,
     isOpen,
+    itemsOpen,
+    lineItems,
     livePreview,
     notes,
     onClose,
     onDelete,
+    pantrySuggestions,
     paydayPlan,
+    profileId,
     setAccount,
     setAddingCategory,
     setAddingSubCategory,
@@ -452,12 +486,15 @@ export function useTransactionModal({ isOpen, editing, accounts, computedAccount
     setCustomCategory,
     setCustomSubCategory,
     setDateStr,
+    setItemsOpen,
+    setLineItems,
     setNotes,
     setShowCalc,
     setSplitMode,
     setSplits,
     setSubCategory,
     setSubDropdownOpen,
+    setSyncToGrocery,
     setTimeStr,
     setToAccount,
     setType,
@@ -468,6 +505,7 @@ export function useTransactionModal({ isOpen, editing, accounts, computedAccount
     subCategoriesMap,
     subCategory,
     subDropdownOpen,
+    syncToGrocery,
     timeStr,
     toAccount,
     type,

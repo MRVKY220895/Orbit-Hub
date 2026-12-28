@@ -16,7 +16,10 @@ import {
   Landmark,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  ShoppingBasket,
 } from 'lucide-react';
+import { buildItemsSearchBlob, formatBillItemQty } from '../billItems';
 import { formatINR, type ComputedAccount } from '../store';
 import { getAccountBadge, getCategoryIcon } from '../icons';
 import { AccountDrilldownCharts } from './AccountDrilldownCharts';
@@ -73,6 +76,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   const [typeFilter, setTypeFilter] = useState<'all' | TransactionType>('all');
   const [subCategoryFilter, setSubCategoryFilter] = useState<string>('ALL');
   const [visibleCount, setVisibleCount] = useState(60);
+  const [expandedItemsIds, setExpandedItemsIds] = useState<Set<string>>(new Set());
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkCat, setBulkCat] = useState(categories[0] || 'others');
@@ -133,7 +137,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       if (categoryFilter !== 'ALL' && t.category !== categoryFilter) return false;
       if (subCategoryFilter !== 'ALL' && (t.subCategory || '') !== subCategoryFilter) return false;
       if (q) {
-        const hay = `${t.category} ${t.subCategory || ''} ${t.account} ${t.toAccount || ''} ${t.notes} ${t.amount} ${t.displayTime || ''} ${t.type}`.toLowerCase();
+        const hay = `${t.category} ${t.subCategory || ''} ${t.account} ${t.toAccount || ''} ${t.notes} ${t.amount} ${t.displayTime || ''} ${t.type} ${buildItemsSearchBlob(t.items)}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -647,6 +651,44 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                             {t.notes}
                           </p>
                         )}
+                        {t.items && t.items.length > 0 && (() => {
+                          const isExpanded = expandedItemsIds.has(t.id);
+                          return (
+                            <div className="mt-1 space-y-1.5" onClick={(e) => e.stopPropagation()}>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedItemsIds((prev) => {
+                                    const next = new Set(prev);
+                                    if (next.has(t.id)) next.delete(t.id);
+                                    else next.add(t.id);
+                                    return next;
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/12 border border-emerald-500/30 text-[10.5px] font-semibold text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
+                              >
+                                <ShoppingBasket className="w-3 h-3" />
+                                <span>{t.items.length} item{t.items.length === 1 ? '' : 's'}</span>
+                                <ChevronDown className={`w-3 h-3 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                              </button>
+                              {isExpanded && (
+                                <div className="rounded-lg bg-orbit-bg border border-white/8 divide-y divide-white/5 text-[11px] max-w-md overflow-hidden">
+                                  {t.items.map((it) => (
+                                    <div key={it.id} className="flex items-center justify-between gap-2 px-2.5 py-1.5">
+                                      <span className="text-slate-200 truncate">{it.name}</span>
+                                      <span className="inline-flex items-center gap-2 font-mono-num shrink-0">
+                                        {formatBillItemQty(it) && (
+                                          <span className="text-slate-400">{formatBillItemQty(it)}</span>
+                                        )}
+                                        <span className="font-semibold text-white">{formatINR(it.price)}</span>
+                                      </span>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
 

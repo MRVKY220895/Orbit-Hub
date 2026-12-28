@@ -681,6 +681,7 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
       {/* Add/Edit/Split Transaction Modal */}
       <TransactionModal
         isOpen={modalOpen}
+        profileId={profile.id}
         editing={editingTxn}
         accounts={accountNames}
         computedAccounts={computedAccounts}

@@ -1,10 +1,10 @@
 import React from 'react';
-import { getCurrencySymbol } from '../../../core/currency';
 import { ResponsiveContainer, AreaChart, Area, Tooltip, XAxis } from 'recharts';
-import { TrendingUp, TrendingDown, Wallet, Sparkles, Layers, ArrowRight, CheckCircle2, Clock, Zap, CalendarClock, LayoutGrid, List, PieChart, ChevronDown, ChevronRight, AlertCircle } from 'lucide-react';
+import { TrendingUp, TrendingDown, Wallet, Sparkles, ArrowRight, CheckCircle2, Clock, Zap, CalendarClock, ChevronDown, ChevronRight, AlertCircle } from 'lucide-react';
 import { buildCreditCardNameSet, computeEnvelopeMonthStatus, formatINR, formatMonthLabel, getMonthKey, resolveEnvelopeForTransaction } from '../store';
 import { getAccountBadge, getCategoryIcon } from '../icons';
 import { describeDateRange } from './DateRangeBar';
+import { BucketUsageSection } from './overview/BucketUsageSection';
 import { useOverviewView, type OverviewViewProps } from './overview/useOverviewView';
 import { QUICK_PRESETS } from './overview/overviewMeta';
 
@@ -208,247 +208,21 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
         </div>
       )}
 
-      {/* Budget Envelopes Usage & Remaining Strip (Custom View: Pie / Compact / Table) */}
-      {envelopeSummary.allActiveEnvelopes.length > 0 && (() => {
-        const filteredEnvs = envelopeSummary.allActiveEnvelopes.filter((e) => {
-          if (envFilter === 'daily') return e.mode === 'stay';
-          if (envFilter === 'tight') return e.pct >= 75;
-          if (envFilter === 'unused') return e.spent === 0;
-          return true;
-        });
-        const displayedEnvs = showAllEnvelopes ? filteredEnvs : filteredEnvs.slice(0, 6);
-
-        return (
-          <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Layers className="w-4 h-4 text-indigo-400" />
-                <h3 className="text-sm font-semibold text-white">
-                  Bucket Usage & Remaining ({formatMonthLabel(activeMonth)})
-                </h3>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {/* Filter Pill */}
-                <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-orbit-bg border border-white/8">
-                  {(
-                    [
-                      { id: 'all', label: 'All' },
-                      { id: 'unused', label: `Unused (${getCurrencySymbol()}0)` },
-                      { id: 'daily', label: 'Daily' },
-                      { id: 'tight', label: '≥75%' },
-                    ] as const
-                  ).map((f) => (
-                    <button
-                      key={f.id}
-                      type="button"
-                      onClick={() => setEnvFilter(f.id)}
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-semibold transition ${
-                        envFilter === f.id ? 'bg-indigo-500/20 text-indigo-300' : 'text-slate-400 hover:text-white'
-                      }`}
-                    >
-                      {f.label}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Custom Layout Switcher */}
-                <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-orbit-bg border border-white/8">
-                  <button
-                    type="button"
-                    onClick={() => changeEnvViewMode('pie')}
-                    title="Pie Ring Cards"
-                    className={`p-1 rounded-md transition ${
-                      envViewMode === 'pie' ? 'bg-emerald-500/20 text-emerald-400' : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    <PieChart className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => changeEnvViewMode('compact')}
-                    title="Compact Grid"
-                    className={`p-1 rounded-md transition ${
-                      envViewMode === 'compact' ? 'bg-emerald-500/20 text-emerald-400' : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    <LayoutGrid className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => changeEnvViewMode('table')}
-                    title="Table View"
-                    className={`p-1 rounded-md transition ${
-                      envViewMode === 'table' ? 'bg-emerald-500/20 text-emerald-400' : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    <List className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                {filteredEnvs.length > 6 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowAllEnvelopes((v) => !v)}
-                    className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition"
-                  >
-                    {showAllEnvelopes ? 'Show top 6' : `Show all (${filteredEnvs.length})`}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={onOpenPayday}
-                  className="text-xs font-medium text-emerald-400 hover:text-emerald-300 transition"
-                >
-                  Manage →
-                </button>
-              </div>
-            </div>
-
-            {displayedEnvs.length === 0 ? (
-              <p className="text-xs text-slate-500 py-4 text-center">No buckets match this filter.</p>
-            ) : envViewMode === 'pie' ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {displayedEnvs.map((env) => {
-                  const over = env.remaining < 0;
-                  const clampedPct = Math.min(100, Math.max(0, env.pct));
-                  const radius = 16;
-                  const circumference = 2 * Math.PI * radius;
-                  const dashOffset = circumference - (clampedPct / 100) * circumference;
-                  const strokeColor = over ? '#F43F5E' : env.pct >= 80 ? '#F59E0B' : '#10B981';
-                  const iconStyle = getCategoryIcon(env.category, 'expense', 'w-3.5 h-3.5', customCategoryIcons);
-
-                  return (
-                    <button
-                      key={env.id}
-                      type="button"
-                      onClick={() => onSelectCategoryLedger(env.category)}
-                      className="text-left p-3 rounded-xl bg-orbit-bg/80 border border-white/6 hover:border-emerald-500/40 transition flex items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0 flex-1 space-y-1.5">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${iconStyle.bg} ${iconStyle.text}`}>
-                            {iconStyle.icon}
-                          </span>
-                          <div className="min-w-0">
-                            <div className="text-xs font-semibold text-white truncate flex items-center gap-1">
-                              <span className="truncate">{env.label}</span>
-                              {env.carryIn > 0 && (
-                                <span className="text-[9px] px-1 py-0.5 rounded bg-indigo-500/15 text-indigo-400 shrink-0">
-                                  +roll
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-[10px] text-slate-500 truncate">{env.account}</div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 text-[11px] font-mono-num">
-                          <span className="text-slate-400">
-                            Used <strong className="text-slate-200">{formatINR(env.spent, true)}</strong>
-                          </span>
-                          <span className="text-slate-600">·</span>
-                          <span className={over ? 'text-rose-400 font-semibold' : 'text-emerald-400 font-semibold'}>
-                            {over ? `Over ${formatINR(Math.abs(env.remaining), true)}` : `Left ${formatINR(env.remaining, true)}`}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="relative w-12 h-12 shrink-0 flex items-center justify-center">
-                        <svg className="w-12 h-12 -rotate-90" viewBox="0 0 40 40">
-                          <circle cx="20" cy="20" r={radius} fill="none" stroke="rgba(148,163,184,0.18)" strokeWidth="4.5" />
-                          <circle
-                            cx="20"
-                            cy="20"
-                            r={radius}
-                            fill="none"
-                            stroke={strokeColor}
-                            strokeWidth="4.5"
-                            strokeLinecap="round"
-                            strokeDasharray={circumference}
-                            strokeDashoffset={dashOffset}
-                          />
-                        </svg>
-                        <span className={`absolute text-[10px] font-bold font-mono-num ${over ? 'text-rose-400' : 'text-slate-200'}`}>
-                          {Math.round(env.pct)}%
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : envViewMode === 'compact' ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
-                {displayedEnvs.map((env) => {
-                  const over = env.remaining < 0;
-                  const iconStyle = getCategoryIcon(env.category, 'expense', 'w-3 h-3', customCategoryIcons);
-                  return (
-                    <button
-                      key={env.id}
-                      type="button"
-                      onClick={() => onSelectCategoryLedger(env.category)}
-                      className="text-left p-2.5 rounded-xl bg-orbit-bg/80 border border-white/6 hover:border-emerald-500/40 transition space-y-1.5"
-                    >
-                      <div className="flex items-center justify-between gap-1.5">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${iconStyle.bg} ${iconStyle.text}`}>
-                            {iconStyle.icon}
-                          </span>
-                          <span className="text-[11px] font-semibold text-white truncate">{env.label}</span>
-                        </div>
-                        <span className={`text-[10px] font-mono-num font-bold ${over ? 'text-rose-400' : 'text-slate-300'}`}>
-                          {Math.round(env.pct)}%
-                        </span>
-                      </div>
-                      <div className="text-[11px] font-mono-num flex items-center justify-between">
-                        <span className="text-slate-500">{formatINR(env.spent, true)}</span>
-                        <span className={over ? 'text-rose-400 font-semibold' : 'text-emerald-400 font-semibold'}>
-                          {over ? `-${formatINR(Math.abs(env.remaining), true)}` : `${formatINR(env.remaining, true)}`}
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="text-[10px] uppercase tracking-wider text-slate-500 border-b border-white/8">
-                      <th className="text-left py-2">Bucket</th>
-                      <th className="text-left py-2">Account</th>
-                      <th className="text-right py-2">Budget</th>
-                      <th className="text-right py-2">Used</th>
-                      <th className="text-right py-2">Remaining</th>
-                      <th className="text-right py-2">%</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/5 font-mono-num">
-                    {displayedEnvs.map((env) => {
-                      const over = env.remaining < 0;
-                      return (
-                        <tr
-                          key={env.id}
-                          onClick={() => onSelectCategoryLedger(env.category)}
-                          className="hover:bg-white/[0.03] cursor-pointer"
-                        >
-                          <td className="py-2 pr-2 font-sans font-medium text-slate-200">{env.label}</td>
-                          <td className="py-2 pr-2 font-sans text-[11px] text-slate-500 truncate max-w-[140px]">{env.account}</td>
-                          <td className="py-2 text-right text-slate-400">{formatINR(env.allocated + env.carryIn)}</td>
-                          <td className="py-2 text-right text-slate-200">{formatINR(env.spent)}</td>
-                          <td className={`py-2 text-right font-semibold ${over ? 'text-rose-400' : 'text-emerald-400'}`}>
-                            {over ? `-${formatINR(Math.abs(env.remaining))}` : formatINR(env.remaining)}
-                          </td>
-                          <td className="py-2 text-right text-slate-400">{Math.round(env.pct)}%</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        );
-      })()}
+      {/* Budget Envelopes Usage & Remaining — Per-Account Rollup + Full Filters */}
+      <BucketUsageSection
+        activeMonth={activeMonth}
+        allActiveEnvelopes={envelopeSummary.allActiveEnvelopes}
+        accounts={accounts}
+        customCategoryIcons={customCategoryIcons}
+        envViewMode={envViewMode}
+        envFilter={envFilter}
+        showAllEnvelopes={showAllEnvelopes}
+        onChangeEnvViewMode={changeEnvViewMode}
+        onChangeEnvFilter={setEnvFilter}
+        onToggleShowAll={() => setShowAllEnvelopes((v) => !v)}
+        onSelectCategoryLedger={onSelectCategoryLedger}
+        onOpenPayday={onOpenPayday}
+      />
 
       {/* Upcoming Unpaid Bills Countdown Strip */}
       {envelopeSummary.upcomingBills.length > 0 && (

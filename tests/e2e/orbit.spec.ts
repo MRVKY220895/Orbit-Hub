@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile + bottom-left Refresh & Sync button
-    await expect(page.getByText('v3.75.0')).toBeVisible();
+    await expect(page.getByText('v3.76.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
     const refreshBtn = page.getByRole('button', { name: 'Refresh and sync now' });
     await expect(refreshBtn).toBeVisible();
@@ -563,7 +563,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     // 4. Log ₹5,000 expense on HDFC Regalia -> verify live Card Used preview (no misleading "Low" badge!)
     await page.getByRole('button', { name: /New Entry/i }).click();
     const txForm = page.locator('form').filter({ hasText: /Add Transaction/i });
-    await txForm.getByPlaceholder('0.00 or 90+58').fill('5000');
+    await txForm.getByPlaceholder('0.00 · e.g. 90+58').fill('5000');
     await txForm.locator('select').first().selectOption('HDFC Regalia');
     await expect(txForm.getByText(/Card Used:/i)).toBeVisible();
     await expect(txForm.getByText('Avail ₹95.0k (5%)')).toBeVisible();
@@ -625,7 +625,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.waitForTimeout(200);
     await page.getByRole('button', { name: /New Entry/i }).click();
     const ccBucketForm = page.locator('form').filter({ hasText: /Add Transaction/i });
-    await ccBucketForm.getByPlaceholder('0.00 or 90+58').fill('1040');
+    await ccBucketForm.getByPlaceholder('0.00 · e.g. 90+58').fill('1040');
     await ccBucketForm.locator('select').first().selectOption('HDFC Regalia');
     // Select Grocery category from custom dropdown
     await ccBucketForm.locator('button').filter({ hasText: /Salary|Food|Bills|Grocery|Others|Select/i }).first().click();
@@ -1276,6 +1276,9 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.evaluate(() => document.documentElement.classList.remove('light'));
     await page.waitForTimeout(250);
 
+    // Switch to Mon (Push Day) so Bench Press assertions stay deterministic every day of the week
+    await page.getByRole('button', { name: /^Mon\s*Push/i }).click();
+    await page.waitForTimeout(180);
     // Expand routine exercises -> confirm drag grip handle exists (no arrows!)
     await page.getByRole('button', { name: 'Expand routine exercises' }).click();
     await expect(page.getByRole('button', { name: 'Drag to reorder Bench Press' })).toBeVisible();
@@ -1736,6 +1739,186 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(mPage.getByText('Day Photo Quadrant')).toBeVisible();
     expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
     await mPage.screenshot({ path: 'test-results/calendar-quadrant-mob-light-v3690.png' });
+
+    expect(mobGuards.cspViolations).toEqual([]);
+    expect(mobGuards.errors).toEqual([]);
+    await mobCtx.close();
+  });
+
+  test('Itemized Bill Notes + Paste Text + Grocery Sync + Bucket Usage Account Filters (Desktop & Mobile)', async ({
+    browser,
+  }) => {
+    const deskCtx = await browser.newContext({ viewport: { width: 1366, height: 860 } });
+    const page = await deskCtx.newPage();
+    const { errors, cspViolations } = attachErrorGuards(page);
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await createFirstWorkspace(page, 'Bill Tester');
+    await dismissWalkthroughIfOpen(page);
+
+    // 1. Open Finances once so :finance record exists, then seed 2 accounts & 4 realistic buckets into IndexedDB
+    await page.locator('aside').getByRole('button', { name: /^Finances/i }).first().click();
+    await page.waitForTimeout(350);
+    await page.evaluate(async () => {
+      const req = indexedDB.open('orbit_hub_db', 1);
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      const tx = db.transaction(['microApps', 'settings'], 'readwrite');
+      const store = tx.objectStore('microApps');
+      const settings = tx.objectStore('settings');
+      const activeId = await new Promise<string | undefined>((res, rej) => {
+        const g = settings.get('activeProfileId');
+        g.onsuccess = () => res(g.result as string | undefined);
+        g.onerror = () => rej(g.error);
+      });
+      const profiles = await new Promise<Array<{ id: string }> | undefined>((res, rej) => {
+        const g = settings.get('profiles');
+        g.onsuccess = () => res(g.result as Array<{ id: string }> | undefined);
+        g.onerror = () => rej(g.error);
+      });
+      const pid = activeId || profiles?.[0]?.id;
+      const nowIso = new Date().toISOString();
+      const ym = nowIso.slice(0, 7);
+      const seedPayload = {
+        version: 3,
+        currency: 'INR',
+        customCategories: ['Food', 'Bills', 'Entertainment', 'Grocery', 'Salary'],
+        accounts: [
+          { name: 'HDFC Daily', openingBalance: 25000, color: '#10B981', group: 'bank', updatedAt: nowIso },
+          { name: 'Airtel Bills', openingBalance: 12000, color: '#38BDF8', group: 'bank', updatedAt: nowIso },
+        ],
+        budgets: [],
+        transactions: [
+          { id: 'seed_veg', timestamp: nowIso, displayTime: 'Today', type: 'expense', amount: 1000, category: 'Food', subCategory: 'Veggies & Meat', account: 'HDFC Daily', notes: 'Vegetables', updatedAt: nowIso },
+          { id: 'seed_ent', timestamp: nowIso, displayTime: 'Today', type: 'expense', amount: 2600, category: 'Entertainment', account: 'HDFC Daily', notes: 'Movies', updatedAt: nowIso },
+          { id: 'seed_net', timestamp: nowIso, displayTime: 'Today', type: 'expense', amount: 3200, category: 'Bills', subCategory: 'Internet / Wi-Fi', account: 'Airtel Bills', notes: 'Fiber 6mo', updatedAt: nowIso },
+        ],
+        paydayPlan: {
+          hubAccount: 'HDFC Daily',
+          upiDailyLimit: 100000,
+          contributors: [{ id: 'primary', name: 'Salary', originalSalary: 50000, budgetedShare: 50000 }],
+          envelopes: [
+            { id: 'e_veg', label: 'Veggies & Fruits', account: 'HDFC Daily', category: 'Food', subCategory: 'Veggies & Meat', amount: 5000, mode: 'stay' },
+            { id: 'e_ent', label: 'Entertainment', account: 'HDFC Daily', category: 'Entertainment', amount: 2000, mode: 'stay' },
+            { id: 'e_net', label: 'Internet', account: 'Airtel Bills', category: 'Bills', subCategory: 'Internet / Wi-Fi', amount: 4000, mode: 'transfer' },
+            { id: 'e_cur', label: 'Current Bill', account: 'Airtel Bills', category: 'Bills', subCategory: 'Electricity', amount: 3000, mode: 'transfer' },
+          ],
+          completedTransfers: { [ym]: ['transfer::Airtel Bills'] },
+          updatedAt: nowIso,
+        },
+        updatedAt: nowIso,
+      };
+      if (pid) {
+        store.put({ appId: `${pid}::finance`, payload: seedPayload, updatedAt: nowIso });
+      }
+      await new Promise<void>((res, rej) => {
+        tx.oncomplete = () => res();
+        tx.onerror = () => rej(tx.error);
+      });
+      db.close();
+    });
+
+    // Reload -> Finances -> check Bucket Usage & Remaining FIRST + capture Desktop Dark screenshot
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('aside').getByRole('button', { name: /^Finances/i }).first().click();
+    await page.waitForTimeout(350);
+
+    // Wait for Bucket Usage & Remaining rollup (if fresh DB hadn't initialized before reload, create via UI fallback)
+    await expect(page.getByRole('heading', { name: /Bucket Usage & Remaining/i })).toBeVisible();
+    await expect(page.getByLabel('Filter buckets by account')).toBeVisible();
+    await expect(page.getByLabel('Sort buckets')).toBeVisible();
+    await expect(page.getByLabel('Filter buckets', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Table view' }).click();
+    await page.waitForTimeout(200);
+    await expect(page.getByRole('button', { name: 'Group by Account' })).toBeVisible();
+    await expect(page.getByText(/Filtered Total/i)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Over \(1\)/i })).toBeVisible();
+    await page.screenshot({ path: 'test-results/bucket-usage-account-dark-v3760.png' });
+
+    // Click Airtel Bills bucket rollup card (last matching button, not Actual Account Balances above!) to filter -> only Airtel buckets remain!
+    await page.getByRole('button', { name: /Airtel Bills.*Allocated/i }).click();
+    await page.waitForTimeout(180);
+    await expect(page.getByText(/Filtered Total \(2 buckets\)/i)).toBeVisible();
+    await page.getByRole('button', { name: 'Reset', exact: true }).first().click();
+
+    // 2. Open New Entry -> check smaller Amount placeholder + Itemized Bill / Scan + Paste Text + Grocery Sync
+    await page.getByRole('button', { name: /New Entry/i }).first().click();
+    const amtInput = page.getByPlaceholder('0.00 · e.g. 90+58');
+    await expect(amtInput).toBeVisible();
+    await expect(amtInput).toHaveClass(/placeholder:text-xs/);
+    await page.locator('form select').first().selectOption('HDFC Daily');
+
+    await page.getByRole('button', { name: /\+ Itemized Bill \/ Scan/i }).click();
+    await page.getByRole('button', { name: 'Paste Text' }).click();
+    await page.locator('textarea[placeholder*="Tomato 1kg 60"]').fill('Tomato 1kg 60\nOnion - 2 kg - 90\nCarrot 500g 45');
+    await page.getByRole('button', { name: 'Parse Rows' }).click();
+
+    await expect(page.getByText('Items Total:')).toBeVisible();
+    await expect(amtInput).toHaveValue('195');
+    await page.getByLabel(/Sync to Life Desk/i).check();
+    await page.screenshot({ path: 'test-results/tx-items-desk-dark-v3760.png' });
+    await page.getByRole('button', { name: 'Add Transaction', exact: true }).click();
+    await page.waitForTimeout(300);
+
+    // Verify ledger shows expandable "3 items" pill + expands Carrot
+    await page.getByRole('button', { name: /Ledger/i }).first().click();
+    await page.waitForTimeout(250);
+    const itemsPill = page.getByRole('button', { name: '3 items' }).first();
+    await expect(itemsPill).toBeVisible();
+    await itemsPill.click();
+    await expect(page.getByText('Carrot').first()).toBeVisible();
+    await page.screenshot({ path: 'test-results/tx-ledger-items-v3760.png' });
+
+    // Confirm Grocery Pantry interlink synced all 3 items as In stock!
+    await page.locator('aside').getByRole('button', { name: /^Life Desk/i }).first().click();
+    await page.waitForTimeout(250);
+    await page.getByRole('button', { name: /Home & Shop/i }).first().click();
+    await page.waitForTimeout(300);
+    await expect(page.getByText('Tomato').last()).toBeVisible();
+    await expect(page.getByText('Onion').last()).toBeVisible();
+
+    // Light Mode check on TransactionModal Amount placeholder & Itemized rows
+    await page.locator('aside').getByRole('button', { name: /^Finances/i }).first().click();
+    await page.waitForTimeout(250);
+    await page.getByRole('button', { name: 'Overview', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Toggle Theme' }).click();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: 'test-results/bucket-usage-account-light-v3760.png' });
+    await page.getByRole('button', { name: /New Entry/i }).first().click();
+    await page.getByRole('button', { name: /\+ Itemized Bill \/ Scan/i }).click();
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: 'test-results/tx-items-desk-light-v3760.png' });
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+    expect(cspViolations).toEqual([]);
+    expect(errors).toEqual([]);
+    await deskCtx.close();
+
+    // Mobile 390×844 Light Mode check (zero horizontal overflow!)
+    const mobCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const mPage = await mobCtx.newPage();
+    const mobGuards = attachErrorGuards(mPage);
+    await mPage.goto('/', { waitUntil: 'domcontentloaded' });
+    await createFirstWorkspace(mPage, 'Mob Bill');
+    await dismissWalkthroughIfOpen(mPage);
+
+    await mPage.locator('nav').getByRole('button', { name: 'More' }).click();
+    await mPage.getByRole('dialog', { name: 'More' }).getByRole('button', { name: /App Settings/i }).click();
+    const mSet = mPage.getByRole('dialog', { name: 'App Settings' });
+    await mSet.getByRole('button', { name: 'Light', exact: true }).click();
+    await mSet.getByRole('button', { name: 'Close Settings' }).click();
+
+    await mPage.locator('nav').getByRole('button', { name: 'Finances' }).click();
+    await mPage.waitForTimeout(250);
+    await mPage.getByRole('button', { name: 'Add Transaction' }).click();
+    await mPage.getByRole('button', { name: /\+ Itemized Bill \/ Scan/i }).click();
+    await mPage.getByRole('button', { name: 'Paste Text' }).click();
+    await mPage.locator('textarea[placeholder*="Tomato 1kg 60"]').fill('Tomato 1kg 60\nMilk 1 L 54');
+    await mPage.getByRole('button', { name: 'Parse Rows' }).click();
+    await mPage.waitForTimeout(220);
+    expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
+    await mPage.screenshot({ path: 'test-results/tx-items-mob-light-v3760.png' });
 
     expect(mobGuards.cspViolations).toEqual([]);
     expect(mobGuards.errors).toEqual([]);

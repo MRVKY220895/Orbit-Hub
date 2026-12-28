@@ -1,16 +1,18 @@
 import React from 'react';
 import { getCurrencySymbol } from '../../../core/currency';
-import { X, ArrowRight, Trash2, Plus, Search, Calendar, Clock, Split, Wallet, Layers, AlertTriangle, Calculator, Delete, ChevronDown, CreditCard } from 'lucide-react';
+import { X, ArrowRight, Trash2, Plus, Search, Calendar, Clock, Split, Wallet, Layers, AlertTriangle, Calculator, Delete, ChevronDown, CreditCard, ListPlus } from 'lucide-react';
 import { computeCreditCardStats, isCreditCardAccount } from '../creditCardEngine';
 import { getCategoryIcon } from '../icons';
+import { isGroceryLikeCategory } from '../billItems';
 import { formatINR } from '../store';
 import type { TransactionType } from '../types';
+import { TransactionItemsEditor } from './txmodal/TransactionItemsEditor';
 import { useTransactionModal, type TransactionModalProps } from './txmodal/useTransactionModal';
 import { safeEvalCalc } from './txmodal/txModalMeta';
 
 export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
   const ctx = useTransactionModal(props);
-  const { account, accountBalanceMap, accountMetaMap, accounts, addingCategory, addingSubCategory, amount, amountIsExpr, bucketAccount, calcExpr, catDropdownOpen, catSearch, categories, category, computedAccounts, customCategory, customCategoryIcons, customSubCategory, dateStr, editing, enableSplitMode, evaluatedAmount, filteredCategories, handleSetNow, handleSubmit, livePreview, notes, onClose, onDelete, setAccount, setAddingCategory, setAddingSubCategory, setAmount, setBucketAccount, setCalcExpr, setCatDropdownOpen, setCatSearch, setCategory, setCustomCategory, setCustomSubCategory, setDateStr, setNotes, setShowCalc, setSplitMode, setSplits, setSubCategory, setSubDropdownOpen, setTimeStr, setToAccount, setType, showCalc, splitMode, splitTotal, splits, subCategoriesMap, subCategory, subDropdownOpen, timeStr, toAccount, type } = ctx;
+  const { account, accountBalanceMap, accountMetaMap, accounts, addingCategory, addingSubCategory, amount, amountIsExpr, bucketAccount, calcExpr, catDropdownOpen, catSearch, categories, category, computedAccounts, customCategory, customCategoryIcons, customSubCategory, dateStr, editing, enableSplitMode, evaluatedAmount, filteredCategories, handleSetNow, handleSubmit, itemsOpen, lineItems, livePreview, notes, onClose, onDelete, pantrySuggestions, profileId, setAccount, setAddingCategory, setAddingSubCategory, setAmount, setBucketAccount, setCalcExpr, setCatDropdownOpen, setCatSearch, setCategory, setCustomCategory, setCustomSubCategory, setDateStr, setItemsOpen, setLineItems, setNotes, setShowCalc, setSplitMode, setSplits, setSubCategory, setSubDropdownOpen, setSyncToGrocery, setTimeStr, setToAccount, setType, showCalc, splitMode, splitTotal, splits, subCategoriesMap, subCategory, subDropdownOpen, syncToGrocery, timeStr, toAccount, type } = ctx;
   if (!ctx.isOpen) return null;
   const formatAccountOption = (a: string) => {
     const meta = accountMetaMap.get(a);
@@ -122,7 +124,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                     inputMode="decimal"
                     required
                     autoFocus
-                    placeholder="0.00 or 90+58"
+                    placeholder="0.00 · e.g. 90+58"
                     value={amount}
                     onChange={(e) => {
                       const val = e.target.value.replace(/[^0-9.+\-*/×÷−()\s]/g, '');
@@ -142,7 +144,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                         setCalcExpr(String(evaluatedAmount));
                       }
                     }}
-                    className={`w-full pl-8 ${amountIsExpr ? 'pr-24' : 'pr-3'} py-2.5 rounded-xl bg-orbit-bg border border-white/10 focus:border-emerald-500/60 focus:outline-none text-xl font-bold font-mono-num text-white placeholder:text-slate-600`}
+                    className={`w-full pl-8 ${amountIsExpr ? 'pr-24' : 'pr-3'} py-2.5 rounded-xl bg-orbit-bg border border-white/10 focus:border-emerald-500/60 focus:outline-none text-xl font-bold font-mono-num text-white placeholder:text-xs placeholder:font-normal placeholder:font-sans placeholder:text-slate-500`}
                   />
                   {amountIsExpr && evaluatedAmount > 0 && (
                     <button
@@ -919,18 +921,72 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
             </div>
           </div>
 
-          {/* Notes */}
-          <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-1">
-              Notes
-            </label>
+          {/* Notes + Optional Itemized Bill Breakdown & Grocery Sync */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                Notes
+              </label>
+              {type === 'expense' && !splitMode && (
+                <button
+                  type="button"
+                  aria-expanded={itemsOpen}
+                  onClick={() => {
+                    setItemsOpen((v) => {
+                      const next = !v;
+                      if (next && lineItems.length === 0 && isGroceryLikeCategory(livePreview.chosenCat, livePreview.chosenSub)) {
+                        setSyncToGrocery(true);
+                      }
+                      return next;
+                    });
+                  }}
+                  className={`orbit-tap inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10.5px] font-semibold cursor-pointer transition ${
+                    itemsOpen || lineItems.length > 0
+                      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                      : 'bg-orbit-bg border-white/10 text-slate-300 hover:border-emerald-500/40 hover:text-emerald-300'
+                  }`}
+                >
+                  <ListPlus className="w-3 h-3" />
+                  <span>
+                    {lineItems.length > 0 ? `Items (${lineItems.length})` : '+ Itemized Bill / Scan'}
+                  </span>
+                </button>
+              )}
+            </div>
             <textarea
               rows={2}
-              placeholder="Optional description or breakdown..."
+              placeholder={
+                lineItems.length > 0
+                  ? 'Optional merchant note (item breakdown auto-attached)...'
+                  : 'Optional description or breakdown...'
+              }
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-sm text-white placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none resize-none"
             />
+            {type === 'expense' && !splitMode && itemsOpen && (
+              <TransactionItemsEditor
+                profileId={profileId}
+                items={lineItems}
+                pantrySuggestions={pantrySuggestions}
+                enteredAmount={evaluatedAmount}
+                syncToGrocery={syncToGrocery}
+                onChangeItems={setLineItems}
+                onApplyTotalToAmount={(total) => {
+                  const val = String(Math.round(total * 100) / 100);
+                  setAmount(val);
+                  if (showCalc) setCalcExpr(val);
+                }}
+                onChangeSyncToGrocery={setSyncToGrocery}
+                onScannedMeta={(meta) => {
+                  if (meta.merchant && !notes.trim()) setNotes(meta.merchant);
+                  if (meta.date && !editing) setDateStr(meta.date);
+                  if (isGroceryLikeCategory(livePreview.chosenCat, livePreview.chosenSub)) {
+                    setSyncToGrocery(true);
+                  }
+                }}
+              />
+            )}
           </div>
 
           {type === 'transfer' && account === toAccount && (

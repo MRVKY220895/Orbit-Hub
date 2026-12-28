@@ -1,6 +1,36 @@
 export type TransactionType = 'income' | 'expense' | 'transfer';
 export type CategoryKind = 'need' | 'want' | 'savings';
 
+export type LineItemQtyUnit =
+  | ''
+  | 'kg'
+  | 'g'
+  | 'L'
+  | 'ml'
+  | 'nos'
+  | 'pkt'
+  | 'doz'
+  | 'btl'
+  | 'box'
+  | 'bag';
+
+export interface TransactionLineItem {
+  id: string;
+  name: string;
+  qtyValue?: number;
+  qtyUnit?: LineItemQtyUnit;
+  /** Formatted quantity string e.g. "1 kg", "500 g", "2 pkt" */
+  qty?: string;
+  /** Optional unit price */
+  unitPrice?: number;
+  /** Line total amount in active currency */
+  price: number;
+  /** Linked GroceryPantryItem ID when synced with Life Desk -> Home & Shop */
+  groceryItemId?: string;
+  /** Optional category matching GroceryCategory for pantry sync */
+  groceryCategory?: string;
+}
+
 export interface Transaction {
   id: string;
   /** ISO 8601 timestamp e.g. 2025-04-30T14:03:00.000Z */
@@ -19,6 +49,8 @@ export interface Transaction {
   /** Optional Bank/Wallet account whose budget bucket funds this Credit Card expense (use '__none__' for Card Only) */
   bucketAccount?: string;
   notes: string;
+  /** Optional itemized receipt breakdown (e.g. vegetables, grocery items, bill lines) */
+  items?: TransactionLineItem[];
   /** Sync metadata for conflict-free multi-device merge */
   updatedAt: string;
   deletedAt?: string;
