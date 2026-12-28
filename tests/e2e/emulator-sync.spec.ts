@@ -112,7 +112,7 @@ test.describe('Authenticated CRUD + Firebase Emulator E2E Sync', () => {
 
     // Record Expense ₹425 ("E2E Specialty Coffee") from HDFC E2E Bank
     await page1.getByRole('button', { name: /New Entry/i }).click();
-    await page1.getByPlaceholder(/0\.00 or 90\+58/i).fill('425');
+    await page1.getByPlaceholder(/0\.00 · e\.g\. 90\+58/i).fill('425');
     await page1.locator('form select').first().selectOption('HDFC E2E Bank');
     const notesInput = page1.locator('form input[type="text"], form textarea').last();
     await notesInput.fill('E2E Specialty Coffee');
