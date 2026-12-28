@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { formatDisplayTime } from '../../csvCodec';
-import { formatItemsSummaryLine, isGroceryLikeCategory, loadGroceryPantryList } from '../../billItems';
+import { formatItemsSummaryLine, loadGroceryPantryList } from '../../billItems';
 import { buildCreditCardNameSet, computeEnvelopeMonthStatus, getMonthKey, isCreditCardName, resolveEnvelopeForTransaction } from '../../store';
 import type { ComputedAccount } from '../../store';
 import type { GroceryPantryItem } from '../../../tasks/types';
@@ -34,7 +34,7 @@ export interface TransactionModalProps {
     txns: Transaction[],
     newCategory?: string,
     newSubCategory?: { parent: string; name: string },
-    options?: { syncGrocery?: boolean }
+    options?: { syncGroceryIds?: string[]; syncTargets?: Record<string, string> }
   ) => void;
   onDelete?: (id: string) => void;
 }
@@ -56,8 +56,12 @@ export function useTransactionModal({ isOpen, profileId, editing, accounts, comp
   const [timeStr, setTimeStr] = useState(toTimePart(new Date()));
   const [notes, setNotes] = useState('');
   const [lineItems, setLineItems] = useState<TransactionLineItem[]>([]);
-  const [itemsOpen, setItemsOpen] = useState(false);
   const [syncToGrocery, setSyncToGrocery] = useState(false);
+  const [syncRowIds, setSyncRowIds] = useState<string[]>([]);
+  const [syncTargets, setSyncTargets] = useState<Record<string, string>>({});
+  const [itemsPasteOpen, setItemsPasteOpen] = useState(false);
+  const [itemsPickerOpen, setItemsPickerOpen] = useState(false);
+  const [itemsFeedback, setItemsFeedback] = useState<{ tone: 'ok' | 'err'; msg: string } | null>(null);
   const [pantrySuggestions, setPantrySuggestions] = useState<GroceryPantryItem[]>([]);
   const [splitMode, setSplitMode] = useState(false);
   const [splits, setSplits] = useState<SplitRow[]>([]);
@@ -95,8 +99,12 @@ export function useTransactionModal({ isOpen, profileId, editing, accounts, comp
       setNotes(editing.notes || '');
       const existingItems = Array.isArray(editing.items) ? editing.items : [];
       setLineItems(existingItems);
-      setItemsOpen(existingItems.length > 0);
       setSyncToGrocery(false);
+      setSyncRowIds([]);
+      setSyncTargets({});
+      setItemsPasteOpen(false);
+      setItemsPickerOpen(false);
+      setItemsFeedback(null);
       setAddingCategory(false);
       setCustomCategory('');
       setCatSearch('');
@@ -121,8 +129,12 @@ export function useTransactionModal({ isOpen, profileId, editing, accounts, comp
       setTimeStr(toTimePart(now));
       setNotes('');
       setLineItems([]);
-      setItemsOpen(false);
-      setSyncToGrocery(isGroceryLikeCategory(initCat, ''));
+      setSyncToGrocery(false);
+      setSyncRowIds([]);
+      setSyncTargets({});
+      setItemsPasteOpen(false);
+      setItemsPickerOpen(false);
+      setItemsFeedback(null);
       setAddingCategory(false);
       setCustomCategory('');
       setCatSearch('');
@@ -432,7 +444,9 @@ export function useTransactionModal({ isOpen, profileId, editing, accounts, comp
       addingSubCategory && customSubCategory.trim()
         ? { parent: chosenCat, name: customSubCategory.trim() }
         : undefined,
-      validItems.length > 0 && syncToGrocery ? { syncGrocery: true } : undefined
+      validItems.length > 0 && syncToGrocery && syncRowIds.length > 0
+        ? { syncGroceryIds: syncRowIds, syncTargets }
+        : undefined
     );
     onClose();
   };
@@ -465,7 +479,9 @@ export function useTransactionModal({ isOpen, profileId, editing, accounts, comp
     handleSetNow,
     handleSubmit,
     isOpen,
-    itemsOpen,
+    itemsFeedback,
+    itemsPasteOpen,
+    itemsPickerOpen,
     lineItems,
     livePreview,
     notes,
@@ -486,7 +502,9 @@ export function useTransactionModal({ isOpen, profileId, editing, accounts, comp
     setCustomCategory,
     setCustomSubCategory,
     setDateStr,
-    setItemsOpen,
+    setItemsFeedback,
+    setItemsPasteOpen,
+    setItemsPickerOpen,
     setLineItems,
     setNotes,
     setShowCalc,
@@ -494,6 +512,8 @@ export function useTransactionModal({ isOpen, profileId, editing, accounts, comp
     setSplits,
     setSubCategory,
     setSubDropdownOpen,
+    setSyncRowIds,
+    setSyncTargets,
     setSyncToGrocery,
     setTimeStr,
     setToAccount,
@@ -505,6 +525,8 @@ export function useTransactionModal({ isOpen, profileId, editing, accounts, comp
     subCategoriesMap,
     subCategory,
     subDropdownOpen,
+    syncRowIds,
+    syncTargets,
     syncToGrocery,
     timeStr,
     toAccount,

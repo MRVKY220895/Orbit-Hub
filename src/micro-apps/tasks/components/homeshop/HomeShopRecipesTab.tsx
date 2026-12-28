@@ -70,7 +70,7 @@ export const HomeShopRecipesTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                 rows={3}
                 value={rSteps}
                 onChange={(e) => setRSteps(e.target.value)}
-                placeholder={'Steps (one step per line for Cook Mode!)\n1. SautÃ© onions & tomatoes\n2. Blend into smooth gravy\n3. Simmer with paneer for 8 mins'}
+                placeholder={'Steps (one step per line for Cook Mode!)\n1. Sauté onions & tomatoes\n2. Blend into smooth gravy\n3. Simmer with paneer for 8 mins'}
                 className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
               />
             </div>
@@ -139,7 +139,7 @@ export const HomeShopRecipesTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                           </span>
                         </div>
                         <div className="text-[11px] text-slate-400 mt-0.5">
-                          {r.mealType} Â· â± {r.prepMins} min Â· ðŸ½ {r.servings} servings
+                          {r.mealType} · ⏱ {r.prepMins} min · 🍽 {r.servings} servings
                         </div>
                       </div>
                       <div className="flex items-center gap-1">
@@ -176,7 +176,7 @@ export const HomeShopRecipesTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                       onClick={() => handleSendMissingIngredientsToGrocery(r)}
                       className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
                     >
-                      <Package className="w-3.5 h-3.5" /> Missing â†’ Grocery
+                      <Package className="w-3.5 h-3.5" /> Missing → Grocery
                     </button>
                     {r.link && (
                       <a href={r.link} target="_blank" rel="noreferrer" className="px-2 py-1 rounded-lg bg-white/5 text-indigo-300 text-[11px] flex items-center gap-1">

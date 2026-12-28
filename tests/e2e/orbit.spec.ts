@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile + bottom-left Refresh & Sync button
-    await expect(page.getByText('v3.76.0')).toBeVisible();
+    await expect(page.getByText('v3.77.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
     const refreshBtn = page.getByRole('button', { name: 'Refresh and sync now' });
     await expect(refreshBtn).toBeVisible();
@@ -895,12 +895,13 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(page.getByText('Book Cupboard').first()).toBeVisible();
     await expect(page.getByText('Movies & Series').first()).toBeVisible();
 
-    // Add a Book manually with Start Date, Complete Date & Initial Record
+    // Add a Book manually — verify Search & Add now uses automatic Books | Movies & Series | Manual tabs (no Open Lib/Big Book/TMDB picker!)
     await page.getByRole('button', { name: /Search & Add/i }).first().click();
-    // Big Book tab must NOT render any API key password input
-    await page.getByRole('button', { name: 'Big Book', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Books', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Movies & Series', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Open Lib', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Big Book', exact: true })).toHaveCount(0);
     await expect(page.locator('input[type="password"]')).toHaveCount(0);
-    await expect(page.getByPlaceholder('Search English books...')).toBeVisible();
     await page.getByRole('button', { name: 'Manual', exact: true }).click();
     await page.getByPlaceholder('Title (any language)').fill('Ponniyin Selvan');
     await page.getByPlaceholder('Optional').fill('Kalki');
@@ -911,17 +912,33 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.getByRole('button', { name: /\+ Add to Books with Record/i }).click();
     await page.waitForTimeout(250);
 
-    // Verify Books Collection List shows date span & record
+    // Compact Title Card Grid — full Quotes/Review/Records hidden until clicked!
     await expect(page.getByText('2026-12-01 → 2026-12-10')).toBeVisible();
-    await expect(page.getByText('10d')).toBeVisible();
+    await expect(page.getByText(/My Review/i)).toHaveCount(0);
+    await page.screenshot({ path: 'test-results/media-books-cards-light-check-v3770.png' });
+    await page.getByRole('button', { name: /Ponniyin Selvan/i }).click();
+    const bookDlg = page.getByRole('dialog', { name: 'Ponniyin Selvan' });
+    await expect(bookDlg).toBeVisible();
+    await expect(bookDlg.getByText('10d')).toBeVisible();
+    await expect(bookDlg.getByText('Start Date')).toBeVisible();
+    await expect(bookDlg.getByText('Complete Date')).toBeVisible();
+    await bookDlg.getByRole('button', { name: 'Close details' }).click();
 
-    // Add a Movie manually too
+    // Add a Movie manually -> verify ONLY single "Watched Date" (no Start/Complete pair!)
     await page.getByRole('button', { name: /Add/i }).first().click();
     await page.getByRole('button', { name: 'Manual', exact: true }).click();
     await page.locator('select').first().selectOption('movie');
+    await expect(page.getByText('Watched Date')).toBeVisible();
+    await expect(page.getByText('Start Date')).toHaveCount(0);
     await page.getByPlaceholder('Title (any language)').fill('Interstellar');
     await page.getByRole('button', { name: /\+ Add to Movies & Series with Record/i }).click();
     await page.waitForTimeout(200);
+    await page.getByRole('button', { name: /Interstellar/i }).click();
+    const movDlg = page.getByRole('dialog', { name: 'Interstellar' });
+    await expect(movDlg.getByText('Watched Date')).toBeVisible();
+    await expect(movDlg.getByText('Start Date')).toHaveCount(0);
+    await page.screenshot({ path: 'test-results/media-movie-detail-v3770.png' });
+    await movDlg.getByRole('button', { name: 'Close details' }).click();
 
     // Dashboard overview screenshot (nth(1) targets Media & Journal's Dashboard, not Life Desk's)
     await page.getByRole('button', { name: 'Dashboard', exact: true }).nth(1).click();
@@ -1702,9 +1719,10 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.getByRole('button', { name: 'Shashti', exact: true }).click();
     await page.getByRole('button', { name: 'Events & Bills', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Shashti', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    // Collapsible Quick Add drawer opens cleanly
+    // Collapsible Quick Add drawer opens cleanly with photo attachment control!
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.getByText('Quick Add Reminder')).toBeVisible();
+    await expect(page.getByLabel('Attach photo')).toBeVisible();
     await page.getByRole('button', { name: 'Close reminder form' }).click();
     await page.screenshot({ path: 'test-results/calendar-quadrant-desk-dark-v3690.png' });
 
@@ -1842,22 +1860,27 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(page.getByText(/Filtered Total \(2 buckets\)/i)).toBeVisible();
     await page.getByRole('button', { name: 'Reset', exact: true }).first().click();
 
-    // 2. Open New Entry -> check smaller Amount placeholder + Itemized Bill / Scan + Paste Text + Grocery Sync
+    // 2. Open New Entry -> check smaller Amount placeholder + compact Notes icons (no giant idle box!) + Paste Text + opt-in Grocery Sync
     await page.getByRole('button', { name: /New Entry/i }).first().click();
     const amtInput = page.getByPlaceholder('0.00 · e.g. 90+58');
     await expect(amtInput).toBeVisible();
     await expect(amtInput).toHaveClass(/placeholder:text-xs/);
     await page.locator('form select').first().selectOption('HDFC Daily');
 
-    await page.getByRole('button', { name: /\+ Itemized Bill \/ Scan/i }).click();
-    await page.getByRole('button', { name: 'Paste Text' }).click();
+    await expect(page.getByRole('button', { name: 'Scan bill photo' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Pick Grocery items' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add item row' })).toBeVisible();
+    await page.getByRole('button', { name: 'Paste bill text' }).click();
     await page.locator('textarea[placeholder*="Tomato 1kg 60"]').fill('Tomato 1kg 60\nOnion - 2 kg - 90\nCarrot 500g 45');
     await page.getByRole('button', { name: 'Parse Rows' }).click();
 
     await expect(page.getByText('Items Total:')).toBeVisible();
     await expect(amtInput).toHaveValue('195');
-    await page.getByLabel(/Sync to Life Desk/i).check();
-    await page.screenshot({ path: 'test-results/tx-items-desk-dark-v3760.png' });
+    // Grocery stock sync MUST default to unchecked (strictly opt-in!)
+    const syncBox = page.getByLabel(/Update Grocery stock on save/i);
+    await expect(syncBox).not.toBeChecked();
+    await syncBox.check();
+    await page.screenshot({ path: 'test-results/tx-items-desk-dark-v3770.png' });
     await page.getByRole('button', { name: 'Add Transaction', exact: true }).click();
     await page.waitForTimeout(300);
 
@@ -1886,9 +1909,9 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.waitForTimeout(250);
     await page.screenshot({ path: 'test-results/bucket-usage-account-light-v3760.png' });
     await page.getByRole('button', { name: /New Entry/i }).first().click();
-    await page.getByRole('button', { name: /\+ Itemized Bill \/ Scan/i }).click();
+    await page.getByRole('button', { name: 'Add item row' }).click();
     await page.waitForTimeout(200);
-    await page.screenshot({ path: 'test-results/tx-items-desk-light-v3760.png' });
+    await page.screenshot({ path: 'test-results/tx-items-desk-light-v3770.png' });
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
 
     expect(cspViolations).toEqual([]);
@@ -1912,13 +1935,12 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await mPage.locator('nav').getByRole('button', { name: 'Finances' }).click();
     await mPage.waitForTimeout(250);
     await mPage.getByRole('button', { name: 'Add Transaction' }).click();
-    await mPage.getByRole('button', { name: /\+ Itemized Bill \/ Scan/i }).click();
-    await mPage.getByRole('button', { name: 'Paste Text' }).click();
+    await mPage.getByRole('button', { name: 'Paste bill text' }).click();
     await mPage.locator('textarea[placeholder*="Tomato 1kg 60"]').fill('Tomato 1kg 60\nMilk 1 L 54');
     await mPage.getByRole('button', { name: 'Parse Rows' }).click();
     await mPage.waitForTimeout(220);
     expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
-    await mPage.screenshot({ path: 'test-results/tx-items-mob-light-v3760.png' });
+    await mPage.screenshot({ path: 'test-results/tx-items-mob-light-v3770.png' });
 
     expect(mobGuards.cspViolations).toEqual([]);
     expect(mobGuards.errors).toEqual([]);

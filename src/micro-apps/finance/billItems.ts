@@ -356,21 +356,27 @@ export async function loadGroceryPantryList(profileId: string): Promise<GroceryP
   return tdb?.groceryItems || [];
 }
 
-/** Pulls active cart-checked or out-of-stock/running-low items from Grocery Pantry into receipt rows */
-export async function pullPendingGroceryToLineItems(profileId: string): Promise<TransactionLineItem[]> {
+/** Pulls ALL Grocery Pantry items for user opt-in selection (NEVER auto-inserts, NEVER pre-fills old qty/price!) */
+export async function loadGroceryPickerItems(profileId: string): Promise<GroceryPantryItem[]> {
   const pantry = await loadGroceryPantryList(profileId);
-  const pending = pantry.filter(
-    (g) => g.checked || g.stockStatus === 'out_of_stock' || g.stockStatus === 'running_low'
-  );
-  // Prioritize checked-in-cart items first
-  pending.sort((a, b) => Number(b.checked) - Number(a.checked));
-  return pending.map((g) => ({
+  // Show cart-checked & out-of-stock/running-low items first for convenience, user selects manually
+  return [...pantry].sort((a, b) => {
+    const score = (g: GroceryPantryItem) =>
+      g.checked ? 0 : g.stockStatus === 'out_of_stock' ? 1 : g.stockStatus === 'running_low' ? 2 : 3;
+    const d = score(a) - score(b);
+    return d !== 0 ? d : a.name.localeCompare(b.name);
+  });
+}
+
+/** Converts explicitly selected grocery items into EMPTY rows (name only — user enters actual qty & paid price) */
+export function buildEmptyRowsFromGrocerySelection(selected: GroceryPantryItem[]): TransactionLineItem[] {
+  return selected.map((g) => ({
     id: makeLineItemId(),
     name: g.name,
-    qtyValue: g.qtyValue,
-    qtyUnit: g.qtyUnit,
-    qty: g.qty || undefined,
-    price: g.estPrice && g.estPrice > 0 ? g.estPrice : 0,
+    qtyValue: undefined,
+    qtyUnit: g.qtyUnit || 'kg',
+    qty: undefined,
+    price: 0,
     groceryItemId: g.id,
     groceryCategory: g.category,
   }));

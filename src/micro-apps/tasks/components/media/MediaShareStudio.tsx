@@ -55,7 +55,7 @@ function drawWrappedText(
     if (ctx.measureText(test).width > maxWidth && line) {
       lines++;
       if (lines >= maxLines) {
-        ctx.fillText(`${line.slice(0, -1)}â€¦`, x, currY);
+        ctx.fillText(`${line.slice(0, -1)}…`, x, currY);
         return currY + lineHeight;
       }
       ctx.fillText(line, x, currY);
@@ -134,23 +134,23 @@ export const MediaShareStudio: React.FC<MediaShareStudioProps> = ({
   const buildCaption = () => {
     if (format === 'single' && activeItem) {
       return [
-        `${isBookItem(activeItem) ? 'ðŸ“–' : 'ðŸŽ¬'} ${activeItem.title}${activeItem.releaseYear ? ` (${activeItem.releaseYear})` : ''}`,
+        `${isBookItem(activeItem) ? '📖' : '🎬'} ${activeItem.title}${activeItem.releaseYear ? ` (${activeItem.releaseYear})` : ''}`,
         showRating && activeItem.rating ? `${formatHalfStarsText(activeItem.rating)} (${activeItem.rating.toFixed(1)}/5)` : '',
-        showQuote && activeQuote ? `â€œ${activeQuote}â€` : '',
+        showQuote && activeQuote ? `“${activeQuote}”` : '',
         showReview && activeItem.review ? activeItem.review : '',
         showDate ? dateRangeLabel(activeItem) : '',
-        `${handle} Â· Track yours free on Orbit Hub: ${shelfShareUrl}`,
+        `${handle} · Track yours free on Orbit Hub: ${shelfShareUrl}`,
       ]
         .filter(Boolean)
         .join('\n');
     }
     if (format === 'shelfie') {
-      return `ðŸ“š My ${curMonth.slice(0, 4)} Shelfie â€” ${books.length} books & ${movies.length} movies/series.\n${handle} Â· Orbit Hub: ${shelfShareUrl}`;
+      return `📚 My ${curMonth.slice(0, 4)} Shelfie — ${books.length} books & ${movies.length} movies/series.\n${handle} · Orbit Hub: ${shelfShareUrl}`;
     }
     if (format === 'top4') {
-      return `ðŸ† My Top 4:\n${top4.map((t, i) => `${i + 1}. ${t.title}`).join('\n')}\n${handle} Â· Orbit Hub: ${shelfShareUrl}`;
+      return `🏆 My Top 4:\n${top4.map((t, i) => `${i + 1}. ${t.title}`).join('\n')}\n${handle} · Orbit Hub: ${shelfShareUrl}`;
     }
-    return `ðŸ”’ ${curMonth} Mood Pixel Recap (private text hidden).\n${handle} Â· Orbit Hub: ${shelfShareUrl}`;
+    return `🔒 ${curMonth} Mood Pixel Recap (private text hidden).\n${handle} · Orbit Hub: ${shelfShareUrl}`;
   };
 
   const buildPosterCanvas = async (): Promise<HTMLCanvasElement | null> => {
@@ -215,7 +215,7 @@ export const MediaShareStudio: React.FC<MediaShareStudioProps> = ({
         ctx.fillStyle = theme.mutedColor;
         ctx.font = '600 26px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
         ctx.fillText(
-          [activeItem.author, activeItem.releaseYear, itemSizeBadge(activeItem)].filter(Boolean).join(' Â· '),
+          [activeItem.author, activeItem.releaseYear, itemSizeBadge(activeItem)].filter(Boolean).join(' · '),
           W / 2,
           y + 12
         );
@@ -229,7 +229,7 @@ export const MediaShareStudio: React.FC<MediaShareStudioProps> = ({
         if (showQuote && activeQuote) {
           ctx.fillStyle = theme.mutedColor;
           ctx.font = 'italic 400 28px Georgia, serif';
-          y = drawWrappedText(ctx, `â€œ${activeQuote}â€`, W / 2, y + 20, W - 200, 40, 2);
+          y = drawWrappedText(ctx, `“${activeQuote}”`, W / 2, y + 20, W - 200, 40, 2);
         }
         if (showReview && activeItem.review) {
           ctx.fillStyle = theme.textColor;
@@ -249,9 +249,9 @@ export const MediaShareStudio: React.FC<MediaShareStudioProps> = ({
         ctx.fillStyle = theme.mutedColor;
         const summary =
           format === 'top4'
-            ? top4.map((t) => t.title).join(' Â· ')
+            ? top4.map((t) => t.title).join(' · ')
             : format === 'shelfie'
-            ? `${books.length} Books Â· ${movies.length} Movies & Series`
+            ? `${books.length} Books · ${movies.length} Movies & Series`
             : `${journalEntries.length} private entries logged`;
         drawWrappedText(ctx, summary, W / 2, 400, W - 200, 46, 4);
       }
@@ -389,7 +389,7 @@ export const MediaShareStudio: React.FC<MediaShareStudioProps> = ({
                     ['all', 'All'],
                     ['book', 'Books'],
                     ['movie', 'Movies'],
-                    ['top', '4.5â˜…+'],
+                    ['top', '4.5★+'],
                     ['recent', 'This Month'],
                   ] as const
                 ).map(([k, l]) => (
@@ -430,11 +430,11 @@ export const MediaShareStudio: React.FC<MediaShareStudioProps> = ({
                     <div className="min-w-0 flex-1">
                       <div className="text-xs font-bold text-white truncate">{p.title}</div>
                       <div className="text-[10px] text-slate-400 truncate">
-                        {isBookItem(p) ? 'Book' : 'Screen'} Â· {p.author || p.platform}
+                        {isBookItem(p) ? 'Book' : 'Screen'} · {p.author || p.platform}
                       </div>
                     </div>
                     <span className="text-[10.5px] font-mono-num font-bold text-amber-300">
-                      {p.rating ? `${p.rating.toFixed(1)}â˜…` : 'â€”'}
+                      {p.rating ? `${p.rating.toFixed(1)}★` : '—'}
                     </span>
                   </button>
                 ))}
@@ -522,7 +522,7 @@ export const MediaShareStudio: React.FC<MediaShareStudioProps> = ({
                       : 'bg-orbit-bg border-white/10 text-slate-400'
                   }`}
                 >
-                  {on ? 'âœ“ ' : ''}
+                  {on ? '✓ ' : ''}
                   {label}
                 </button>
               ))}
@@ -549,7 +549,7 @@ export const MediaShareStudio: React.FC<MediaShareStudioProps> = ({
         </button>
 
         <SocialShareBar
-          title={activeItem ? `${activeItem.title} â€” Orbit Hub` : 'My Orbit Hub Shelfie'}
+          title={activeItem ? `${activeItem.title} — Orbit Hub` : 'My Orbit Hub Shelfie'}
           text={buildCaption()}
           url={shelfShareUrl}
           hashtags={['orbithub', format === 'single' && activeItem && isBookItem(activeItem) ? 'books' : 'movies']}
@@ -603,7 +603,7 @@ export const MediaShareStudio: React.FC<MediaShareStudioProps> = ({
               <div className="text-[10.5px] opacity-75">
                 {[activeItem.author, activeItem.releaseYear, itemSizeBadge(activeItem)]
                   .filter(Boolean)
-                  .join(' Â· ')}
+                  .join(' · ')}
               </div>
               {showRating && activeItem.rating ? (
                 <div className="font-mono-num text-xs font-extrabold text-amber-400">
@@ -611,7 +611,7 @@ export const MediaShareStudio: React.FC<MediaShareStudioProps> = ({
                 </div>
               ) : null}
               {showQuote && activeQuote && (
-                <div className="font-serif italic text-[11px] opacity-85">â€œ{activeQuote}â€</div>
+                <div className="font-serif italic text-[11px] opacity-85">“{activeQuote}”</div>
               )}
               {showReview && activeItem.review && (
                 <div className="text-[11px] opacity-90 leading-snug line-clamp-3">{activeItem.review}</div>
@@ -667,7 +667,7 @@ export const MediaShareStudio: React.FC<MediaShareStudioProps> = ({
                   <div key={i} className={`aspect-square rounded ${moodColor(m)}`} />
                 ))}
               </div>
-              <div className="text-[10px] opacity-75">ðŸ”’ Private text hidden</div>
+              <div className="text-[10px] opacity-75">🔒 Private text hidden</div>
             </div>
           )}
 

@@ -61,7 +61,7 @@ export const MediaDashboard: React.FC<MediaDashboardProps> = ({
     () =>
       rated.length > 0
         ? (rated.reduce((sum, x) => sum + (x.rating || 0), 0) / rated.length).toFixed(1)
-        : 'â€”',
+        : '—',
     [rated]
   );
   const pagesRead = useMemo(
@@ -105,7 +105,7 @@ export const MediaDashboard: React.FC<MediaDashboardProps> = ({
   const renderCoverStrip = (list: WatchlistItem[]) => (
     <div className="flex items-end gap-1.5 min-h-[62px]">
       {list.length === 0 ? (
-        <span className="text-[11px] text-slate-500">No titles yet â€” add from Search &amp; Add</span>
+        <span className="text-[11px] text-slate-500">No titles yet — add from Search &amp; Add</span>
       ) : (
         list.slice(0, 5).map((item) =>
           item.posterUrl ? (
@@ -133,7 +133,7 @@ export const MediaDashboard: React.FC<MediaDashboardProps> = ({
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <span className="text-xs font-bold text-slate-400">
-          Overview {timeline === 'all' ? 'Â· All Time' : `Â· ${timelineOptions.find((o) => o.value === timeline)?.label || ''}`}
+          Overview {timeline === 'all' ? '· All Time' : `· ${timelineOptions.find((o) => o.value === timeline)?.label || ''}`}
         </span>
         <select
           aria-label="Filter dashboard timeline"
@@ -242,7 +242,7 @@ export const MediaDashboard: React.FC<MediaDashboardProps> = ({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         <div className="p-3.5 rounded-2xl bg-orbit-card border border-white/10">
           <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Avg Rating</div>
-          <div className="text-2xl font-extrabold font-mono-num text-amber-300 mt-1">â˜… {avgRating}</div>
+          <div className="text-2xl font-extrabold font-mono-num text-amber-300 mt-1">★ {avgRating}</div>
           <div className="text-[10px] text-slate-500">{rated.length} rated</div>
         </div>
         <div className="p-3.5 rounded-2xl bg-orbit-card border border-white/10">
@@ -281,7 +281,7 @@ export const MediaDashboard: React.FC<MediaDashboardProps> = ({
                   key={b.star}
                   type="button"
                   onClick={() => onFilterByStar(b.star)}
-                  title={`${b.star.toFixed(1)}â˜… (${b.count})`}
+                  title={`${b.star.toFixed(1)}★ (${b.count})`}
                   className="flex-1 flex flex-col items-center gap-1 cursor-pointer group"
                 >
                   <div className="w-full h-20 flex items-end">
@@ -293,7 +293,7 @@ export const MediaDashboard: React.FC<MediaDashboardProps> = ({
                     />
                   </div>
                   <span className="text-[9px] font-mono-num text-slate-400">
-                    {b.star % 1 === 0 ? b.star : 'Â½'}
+                    {b.star % 1 === 0 ? b.star : '½'}
                   </span>
                 </button>
               );
@@ -332,8 +332,8 @@ export const MediaDashboard: React.FC<MediaDashboardProps> = ({
                       <div className="text-[10px] text-slate-400 truncate">
                         {book
                           ? `${item.pagesRead || 0}/${item.pages || 260}p`
-                          : `S${item.season || 1}E${item.episode || 1} Â· ${item.platform}`}
-                        {item.startDate ? ` Â· Started ${item.startDate}` : ''}
+                          : `S${item.season || 1}E${item.episode || 1} · ${item.platform}`}
+                        {item.startDate ? ` · Started ${item.startDate}` : ''}
                       </div>
                     </div>
                     <button

@@ -131,7 +131,7 @@ export const GroceryMobileCards: React.FC<GroceryMobileCardsProps> = ({
                   )}
                   {item.lastCheckedOn && (
                     <span className="font-mono-num text-[10px] text-slate-500">
-                      Â· {item.lastCheckedOn}
+                      · {item.lastCheckedOn}
                     </span>
                   )}
                 </div>
@@ -161,7 +161,7 @@ export const GroceryMobileCards: React.FC<GroceryMobileCardsProps> = ({
                       qty: nextQty,
                     });
                   }}
-                  placeholder="â€”"
+                  placeholder="—"
                   className="w-full h-10 px-2.5 rounded-xl bg-orbit-bg border border-white/10 text-white font-mono-num focus:outline-none focus:border-emerald-500/50"
                 />
               </label>

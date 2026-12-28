@@ -174,7 +174,7 @@ export function useFinanceApp({ profile, onDataMutated, syncVersion, theme, font
     txns: Transaction[],
     newCategory?: string,
     newSubCategory?: { parent: string; name: string },
-    options?: { syncGrocery?: boolean }
+    options?: { syncGroceryIds?: string[]; syncTargets?: Record<string, string> }
   ) => {
     if (!dbRef.current || txns.length === 0) return;
     const existed = dbRef.current.transactions.some((t) => t.id === txns[0].id);
@@ -183,22 +183,38 @@ export function useFinanceApp({ profile, onDataMutated, syncVersion, theme, font
     let addedGroceryCount = 0;
     let finalTxns = txns;
 
-    if (options?.syncGrocery) {
+    if (options?.syncGroceryIds?.length) {
+      const selectedSet = new Set(options.syncGroceryIds);
+      const targets = options.syncTargets || {};
       const enriched: Transaction[] = [];
       for (const txn of txns) {
         if (txn.items?.length) {
-          try {
-            const res = await syncReceiptItemsToGrocery(
-              profile.id,
-              txn.items,
-              txn.timestamp.slice(0, 10)
-            );
-            updatedGroceryCount += res.updatedCount;
-            addedGroceryCount += res.addedCount;
-            enriched.push({ ...txn, items: res.linkedItems });
-            continue;
-          } catch {
-            // Non-blocking: still save the transaction even if pantry sync fails
+          const toSync = txn.items
+            .filter((it) => selectedSet.has(it.id) && it.name.trim())
+            .map((it) => {
+              const target = targets[it.id];
+              if (target === '__new__') return { ...it, groceryItemId: undefined };
+              if (target) return { ...it, groceryItemId: target };
+              return it;
+            });
+          if (toSync.length > 0) {
+            try {
+              const res = await syncReceiptItemsToGrocery(
+                profile.id,
+                toSync,
+                txn.timestamp.slice(0, 10)
+              );
+              updatedGroceryCount += res.updatedCount;
+              addedGroceryCount += res.addedCount;
+              const linkedById = new Map(res.linkedItems.map((x) => [x.id, x]));
+              enriched.push({
+                ...txn,
+                items: txn.items.map((orig) => linkedById.get(orig.id) || orig),
+              });
+              continue;
+            } catch {
+              // Non-blocking: still save the transaction even if pantry sync fails
+            }
           }
         }
         enriched.push(txn);

@@ -14,7 +14,7 @@ interface MovieShareCardModalProps {
 function formatStarLine(rating: number): string {
   const full = Math.floor(rating);
   const half = rating - full >= 0.5 ? 1 : 0;
-  return 'â˜…'.repeat(full) + (half ? 'Â½' : '') + 'â˜†'.repeat(Math.max(0, 5 - full - half));
+  return '★'.repeat(full) + (half ? '½' : '') + '☆'.repeat(Math.max(0, 5 - full - half));
 }
 
 function loadCorsImage(url: string): Promise<HTMLImageElement | null> {
@@ -45,7 +45,7 @@ function drawWrappedText(
     if (ctx.measureText(test).width > maxWidth && line) {
       lines++;
       if (lines >= maxLines) {
-        ctx.fillText(`${line.slice(0, -1)}â€¦`, x, currY);
+        ctx.fillText(`${line.slice(0, -1)}…`, x, currY);
         return currY + lineHeight;
       }
       ctx.fillText(line, x, currY);
@@ -80,10 +80,10 @@ export const MovieShareCardModal: React.FC<MovieShareCardModalProps> = ({
   const cinemaUrl = buildOrbitDeepLink({ ref: 'cinema', app: 'tasks' });
   const buildReviewText = () =>
     [
-      `ðŸŽ¬ ${item.title}${item.releaseYear ? ` (${item.releaseYear})` : ''}`,
-      `${item.kind.toUpperCase()} Â· ${item.platform}${rating > 0 ? ` Â· ${starStr} (${rating.toFixed(1)}/5)` : ''}`,
-      item.review ? `â€œ${item.review}â€` : item.overview ? item.overview.slice(0, 140) : '',
-      `â€” Reviewed by ${reviewerName} on Orbit Hub`,
+      `🎬 ${item.title}${item.releaseYear ? ` (${item.releaseYear})` : ''}`,
+      `${item.kind.toUpperCase()} · ${item.platform}${rating > 0 ? ` · ${starStr} (${rating.toFixed(1)}/5)` : ''}`,
+      item.review ? `“${item.review}”` : item.overview ? item.overview.slice(0, 140) : '',
+      `— Reviewed by ${reviewerName} on Orbit Hub`,
       cinemaUrl,
     ]
       .filter(Boolean)
@@ -187,9 +187,9 @@ export const MovieShareCardModal: React.FC<MovieShareCardModalProps> = ({
         item.releaseYear,
         item.kind.toUpperCase(),
         item.platform,
-        item.tmdbRating ? `TMDB â˜… ${item.tmdbRating}` : '',
+        item.tmdbRating ? `TMDB ★ ${item.tmdbRating}` : '',
       ].filter(Boolean);
-      ctx.fillText(metaParts.join('  Â·  '), W / 2, afterTitleY + 18);
+      ctx.fillText(metaParts.join('  ·  '), W / 2, afterTitleY + 18);
 
       // Gold Personal Star Rating
       ctx.fillStyle = '#FBBF24';
@@ -204,7 +204,7 @@ export const MovieShareCardModal: React.FC<MovieShareCardModalProps> = ({
 
       // Personal Review Quote
       const quoteText = item.review
-        ? `â€œ${item.review}â€`
+        ? `“${item.review}”`
         : item.overview
         ? item.overview
         : 'Logged in my personal cinema diary.';
@@ -236,7 +236,7 @@ export const MovieShareCardModal: React.FC<MovieShareCardModalProps> = ({
       a.click();
       onNotify('Downloaded PNG Cinema Share Card!');
     } catch {
-      onNotify('Could not render PNG â€” copied text summary instead.');
+      onNotify('Could not render PNG — copied text summary instead.');
       handleCopyText();
     } finally {
       setDownloading(false);
@@ -292,7 +292,7 @@ export const MovieShareCardModal: React.FC<MovieShareCardModalProps> = ({
 
               <h3 className="text-base font-extrabold text-white mt-3.5 leading-tight">{item.title}</h3>
               <div className="text-[11px] text-slate-300 mt-1">
-                {[item.releaseYear, item.kind.toUpperCase(), item.platform].filter(Boolean).join(' Â· ')}
+                {[item.releaseYear, item.kind.toUpperCase(), item.platform].filter(Boolean).join(' · ')}
               </div>
 
               <div className="flex items-center justify-center gap-1.5 mt-2.5 text-amber-300 font-bold text-lg">
@@ -304,7 +304,7 @@ export const MovieShareCardModal: React.FC<MovieShareCardModalProps> = ({
 
               {(item.review || item.overview) && (
                 <p className="text-xs italic text-slate-200 mt-2.5 line-clamp-3 max-w-xs">
-                  {item.review ? `â€œ${item.review}â€` : item.overview}
+                  {item.review ? `“${item.review}”` : item.overview}
                 </p>
               )}
 
@@ -366,7 +366,7 @@ export const MovieShareCardModal: React.FC<MovieShareCardModalProps> = ({
           </div>
 
           <SocialShareBar
-            title={`${item.title} â€” Orbit Hub Review`}
+            title={`${item.title} — Orbit Hub Review`}
             text={buildReviewText()}
             url={cinemaUrl}
             hashtags={['orbithub', 'movies', 'review']}

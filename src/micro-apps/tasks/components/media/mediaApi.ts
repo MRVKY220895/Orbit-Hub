@@ -212,6 +212,61 @@ export async function searchBigBookApi(query: string): Promise<MediaSearchHit[]>
   return hits;
 }
 
+export interface CombinedBookSearchResult {
+  hits: MediaSearchHit[];
+  sourcesUsed: string[];
+  warning?: string;
+}
+
+/**
+ * Automatically searches ALL configured book providers in parallel
+ * (Open Library + Big Book API when key & quota are available),
+ * deduplicates by normalized title + creator, and ranks hits with covers first.
+ */
+export async function searchAllBooks(query: string, lang = ''): Promise<CombinedBookSearchResult> {
+  const q = query.trim();
+  if (q.length < 2) return { hits: [], sourcesUsed: [] };
+
+  const shouldTryBigBook = hasBigBookKey() && !isBigBookQuotaExhausted() && (!lang || lang === 'eng');
+  const tasks: Array<Promise<{ source: string; hits: MediaSearchHit[] }>> = [
+    searchOpenLibrary(q, lang).then((hits) => ({ source: 'Open Library', hits })),
+  ];
+  if (shouldTryBigBook) {
+    tasks.push(searchBigBookApi(q).then((hits) => ({ source: 'Big Book', hits })));
+  }
+
+  const settled = await Promise.allSettled(tasks);
+  const sourcesUsed: string[] = [];
+  const merged: MediaSearchHit[] = [];
+  const byKey = new Map<string, number>();
+  let warning: string | undefined;
+
+  for (const r of settled) {
+    if (r.status === 'fulfilled') {
+      if (r.value.hits.length > 0) sourcesUsed.push(r.value.source);
+      for (const h of r.value.hits) {
+        const key = `${h.title.toLowerCase().replace(/[^a-z0-9\u0b80-\u0bff\u0900-\u097f]+/g, '')}__${(h.creator || '').toLowerCase().split(' ')[0] || ''}`;
+        const existingIdx = byKey.get(key);
+        if (existingIdx !== undefined) {
+          const prev = merged[existingIdx];
+          // Prefer entry that has a real cover image & metadata
+          if (!prev.coverUrl && h.coverUrl) {
+            merged[existingIdx] = { ...prev, coverUrl: h.coverUrl, year: prev.year || h.year };
+          }
+          continue;
+        }
+        byKey.set(key, merged.length);
+        merged.push(h);
+      }
+    } else if (!warning) {
+      warning = r.reason instanceof Error ? r.reason.message : undefined;
+    }
+  }
+
+  merged.sort((a, b) => Number(Boolean(b.coverUrl)) - Number(Boolean(a.coverUrl)));
+  return { hits: merged.slice(0, 14), sourcesUsed, warning: merged.length === 0 ? warning : undefined };
+}
+
 interface TmdbResult {
   id: number;
   media_type: 'movie' | 'tv' | 'person';

@@ -247,7 +247,7 @@ export const HomeShopWishlistTab: React.FC<{ ctx: HomeShopController }> = ({ ctx
                         }}
                         className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
                       >
-                        <ArrowUpRight className="w-3 h-3" /> Bought â†’ Log
+                        <ArrowUpRight className="w-3 h-3" /> Bought → Log
                       </button>
                     ) : (
                       <button

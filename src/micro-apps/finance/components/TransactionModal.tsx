@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { getCurrencySymbol } from '../../../core/currency';
-import { X, ArrowRight, Trash2, Plus, Search, Calendar, Clock, Split, Wallet, Layers, AlertTriangle, Calculator, Delete, ChevronDown, CreditCard, ListPlus } from 'lucide-react';
+import { compressImageFileToDataUrl } from '../../../core/imageCompress';
+import { X, ArrowRight, Trash2, Plus, Search, Calendar, Clock, Split, Wallet, Layers, AlertTriangle, Calculator, Delete, ChevronDown, CreditCard, Camera, ClipboardPaste, ShoppingBasket, Loader2 } from 'lucide-react';
 import { computeCreditCardStats, isCreditCardAccount } from '../creditCardEngine';
 import { getCategoryIcon } from '../icons';
-import { isGroceryLikeCategory } from '../billItems';
+import { computeItemsTotal, makeLineItemId, scanBillImageWithGemini } from '../billItems';
 import { formatINR } from '../store';
 import type { TransactionType } from '../types';
 import { TransactionItemsEditor } from './txmodal/TransactionItemsEditor';
@@ -12,7 +13,9 @@ import { safeEvalCalc } from './txmodal/txModalMeta';
 
 export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
   const ctx = useTransactionModal(props);
-  const { account, accountBalanceMap, accountMetaMap, accounts, addingCategory, addingSubCategory, amount, amountIsExpr, bucketAccount, calcExpr, catDropdownOpen, catSearch, categories, category, computedAccounts, customCategory, customCategoryIcons, customSubCategory, dateStr, editing, enableSplitMode, evaluatedAmount, filteredCategories, handleSetNow, handleSubmit, itemsOpen, lineItems, livePreview, notes, onClose, onDelete, pantrySuggestions, profileId, setAccount, setAddingCategory, setAddingSubCategory, setAmount, setBucketAccount, setCalcExpr, setCatDropdownOpen, setCatSearch, setCategory, setCustomCategory, setCustomSubCategory, setDateStr, setItemsOpen, setLineItems, setNotes, setShowCalc, setSplitMode, setSplits, setSubCategory, setSubDropdownOpen, setSyncToGrocery, setTimeStr, setToAccount, setType, showCalc, splitMode, splitTotal, splits, subCategoriesMap, subCategory, subDropdownOpen, syncToGrocery, timeStr, toAccount, type } = ctx;
+  const { account, accountBalanceMap, accountMetaMap, accounts, addingCategory, addingSubCategory, amount, amountIsExpr, bucketAccount, calcExpr, catDropdownOpen, catSearch, categories, category, computedAccounts, customCategory, customCategoryIcons, customSubCategory, dateStr, editing, enableSplitMode, evaluatedAmount, filteredCategories, handleSetNow, handleSubmit, itemsFeedback, itemsPasteOpen, itemsPickerOpen, lineItems, livePreview, notes, onClose, onDelete, pantrySuggestions, profileId, setAccount, setAddingCategory, setAddingSubCategory, setAmount, setBucketAccount, setCalcExpr, setCatDropdownOpen, setCatSearch, setCategory, setCustomCategory, setCustomSubCategory, setDateStr, setItemsFeedback, setItemsPasteOpen, setItemsPickerOpen, setLineItems, setNotes, setShowCalc, setSplitMode, setSplits, setSubCategory, setSubDropdownOpen, setSyncRowIds, setSyncTargets, setSyncToGrocery, setTimeStr, setToAccount, setType, showCalc, splitMode, splitTotal, splits, subCategoriesMap, subCategory, subDropdownOpen, syncRowIds, syncTargets, syncToGrocery, timeStr, toAccount, type } = ctx;
+  const billFileRef = useRef<HTMLInputElement | null>(null);
+  const [billScanning, setBillScanning] = useState(false);
   if (!ctx.isOpen) return null;
   const formatAccountOption = (a: string) => {
     const meta = accountMetaMap.get(a);
@@ -921,36 +924,115 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
             </div>
           </div>
 
-          {/* Notes + Optional Itemized Bill Breakdown & Grocery Sync */}
+          {/* Notes + Compact Icon Tools (Scan Bill · Paste Text · Pick Grocery · Add Row) */}
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <label className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
-                Notes
+                Notes{lineItems.length > 0 ? ` · ${lineItems.length} item${lineItems.length === 1 ? '' : 's'}` : ''}
               </label>
               {type === 'expense' && !splitMode && (
-                <button
-                  type="button"
-                  aria-expanded={itemsOpen}
-                  onClick={() => {
-                    setItemsOpen((v) => {
-                      const next = !v;
-                      if (next && lineItems.length === 0 && isGroceryLikeCategory(livePreview.chosenCat, livePreview.chosenSub)) {
-                        setSyncToGrocery(true);
+                <div className="flex items-center gap-1">
+                  <input
+                    ref={billFileRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      setBillScanning(true);
+                      setItemsFeedback(null);
+                      try {
+                        const compressed = await compressImageFileToDataUrl(file, {
+                          maxDim: 1280,
+                          quality: 0.82,
+                          preferWebP: false,
+                        });
+                        const res = await scanBillImageWithGemini(compressed.dataUrl);
+                        const next = [...lineItems.filter((r) => r.name.trim() || r.price > 0), ...res.items];
+                        setLineItems(next);
+                        if (res.merchant && !notes.trim()) setNotes(res.merchant);
+                        if (res.date && !editing) setDateStr(res.date);
+                        const sum = computeItemsTotal(next);
+                        if (sum > 0 && evaluatedAmount <= 0) {
+                          setAmount(String(sum));
+                          if (showCalc) setCalcExpr(String(sum));
+                        }
+                        setItemsFeedback({
+                          tone: 'ok',
+                          msg: `Scanned ${res.items.length} item${res.items.length === 1 ? '' : 's'}${res.merchant ? ` from ${res.merchant}` : ''}`,
+                        });
+                      } catch (err) {
+                        setItemsFeedback({
+                          tone: 'err',
+                          msg: err instanceof Error ? err.message : 'Could not scan bill photo.',
+                        });
+                      } finally {
+                        setBillScanning(false);
                       }
-                      return next;
-                    });
-                  }}
-                  className={`orbit-tap inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10.5px] font-semibold cursor-pointer transition ${
-                    itemsOpen || lineItems.length > 0
-                      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                      : 'bg-orbit-bg border-white/10 text-slate-300 hover:border-emerald-500/40 hover:text-emerald-300'
-                  }`}
-                >
-                  <ListPlus className="w-3 h-3" />
-                  <span>
-                    {lineItems.length > 0 ? `Items (${lineItems.length})` : '+ Itemized Bill / Scan'}
-                  </span>
-                </button>
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={billScanning}
+                    onClick={() => billFileRef.current?.click()}
+                    aria-label="Scan bill photo"
+                    title="Scan bill photo"
+                    className="orbit-tap w-7 h-7 rounded-lg bg-orbit-bg border border-white/10 hover:border-emerald-500/45 text-emerald-400 flex items-center justify-center cursor-pointer disabled:opacity-50"
+                  >
+                    {billScanning ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setItemsPickerOpen(false);
+                      setItemsPasteOpen((v) => !v);
+                    }}
+                    aria-label="Paste bill text"
+                    title="Paste bill text (offline)"
+                    className={`orbit-tap w-7 h-7 rounded-lg border flex items-center justify-center cursor-pointer ${
+                      itemsPasteOpen
+                        ? 'bg-indigo-500/20 border-indigo-500/45 text-indigo-300'
+                        : 'bg-orbit-bg border-white/10 text-slate-300 hover:border-indigo-500/40 hover:text-indigo-300'
+                    }`}
+                  >
+                    <ClipboardPaste className="w-3.5 h-3.5" />
+                  </button>
+                  {profileId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setItemsPasteOpen(false);
+                        setItemsPickerOpen((v) => !v);
+                      }}
+                      aria-label="Pick Grocery items"
+                      title="Pick Grocery items (loads empty qty & price)"
+                      className={`orbit-tap w-7 h-7 rounded-lg border flex items-center justify-center cursor-pointer ${
+                        itemsPickerOpen
+                          ? 'bg-amber-500/20 border-amber-500/45 text-amber-300'
+                          : 'bg-orbit-bg border-white/10 text-amber-300 hover:border-amber-500/45'
+                      }`}
+                    >
+                      <ShoppingBasket className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLineItems((prev) => [
+                        ...prev,
+                        { id: makeLineItemId(), name: '', qtyValue: undefined, qtyUnit: 'kg', price: 0 },
+                      ])
+                    }
+                    aria-label="Add item row"
+                    title="Add empty item row"
+                    className="orbit-tap w-7 h-7 rounded-lg bg-orbit-bg border border-white/10 hover:border-emerald-500/45 text-slate-200 hover:text-emerald-300 flex items-center justify-center cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               )}
             </div>
             <textarea
@@ -964,13 +1046,21 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
               onChange={(e) => setNotes(e.target.value)}
               className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-sm text-white placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none resize-none"
             />
-            {type === 'expense' && !splitMode && itemsOpen && (
+            {type === 'expense' && !splitMode && (
               <TransactionItemsEditor
                 profileId={profileId}
                 items={lineItems}
                 pantrySuggestions={pantrySuggestions}
                 enteredAmount={evaluatedAmount}
+                pasteOpen={itemsPasteOpen}
+                pickerOpen={itemsPickerOpen}
                 syncToGrocery={syncToGrocery}
+                syncRowIds={syncRowIds}
+                syncTargets={syncTargets}
+                feedback={itemsFeedback}
+                onSetPasteOpen={setItemsPasteOpen}
+                onSetPickerOpen={setItemsPickerOpen}
+                onSetFeedback={setItemsFeedback}
                 onChangeItems={setLineItems}
                 onApplyTotalToAmount={(total) => {
                   const val = String(Math.round(total * 100) / 100);
@@ -978,13 +1068,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                   if (showCalc) setCalcExpr(val);
                 }}
                 onChangeSyncToGrocery={setSyncToGrocery}
-                onScannedMeta={(meta) => {
-                  if (meta.merchant && !notes.trim()) setNotes(meta.merchant);
-                  if (meta.date && !editing) setDateStr(meta.date);
-                  if (isGroceryLikeCategory(livePreview.chosenCat, livePreview.chosenSub)) {
-                    setSyncToGrocery(true);
-                  }
-                }}
+                onChangeSyncRowIds={setSyncRowIds}
+                onChangeSyncTargets={setSyncTargets}
               />
             )}
           </div>

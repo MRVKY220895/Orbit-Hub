@@ -1,5 +1,6 @@
 import React from 'react';
-import { MessageCircle, Plus, Volume2, X } from 'lucide-react';
+import { Camera, MessageCircle, Plus, Volume2, X } from 'lucide-react';
+import { compressImageFileToDataUrl } from '../../../../core/imageCompress';
 import { playReminderTone, REMINDER_TONES } from '../../../../core/reminderNotifier';
 import type { ReminderToneId } from '../../../../core/types';
 import type { ReminderCategory, ReminderRepeat } from '../../types';
@@ -12,6 +13,7 @@ interface AddReminderDrawerProps {
   category: ReminderCategory;
   tone: ReminderToneId;
   notes: string;
+  photoDataUrl: string;
   waEnabled: boolean;
   waPhone: string;
   waMsg: string;
@@ -22,6 +24,7 @@ interface AddReminderDrawerProps {
   setCategory: (v: ReminderCategory) => void;
   setTone: (v: ReminderToneId) => void;
   setNotes: (v: string) => void;
+  setPhotoDataUrl: (v: string) => void;
   setWaEnabled: React.Dispatch<React.SetStateAction<boolean>>;
   setWaPhone: (v: string) => void;
   setWaMsg: (v: string) => void;
@@ -37,6 +40,7 @@ export const AddReminderDrawer: React.FC<AddReminderDrawerProps> = ({
   category,
   tone,
   notes,
+  photoDataUrl,
   waEnabled,
   waPhone,
   waMsg,
@@ -47,6 +51,7 @@ export const AddReminderDrawer: React.FC<AddReminderDrawerProps> = ({
   setCategory,
   setTone,
   setNotes,
+  setPhotoDataUrl,
   setWaEnabled,
   setWaPhone,
   setWaMsg,
@@ -184,6 +189,33 @@ export const AddReminderDrawer: React.FC<AddReminderDrawerProps> = ({
           onChange={(e) => setNotes(e.target.value)}
           className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-orbit-card border border-white/10 text-xs text-white placeholder:text-slate-500 focus:outline-none"
         />
+        <label
+          title="Attach photo to agenda item"
+          aria-label="Attach photo"
+          className="orbit-tap w-9 h-9 rounded-xl bg-orbit-card border border-white/10 hover:border-emerald-500/40 text-slate-300 hover:text-emerald-300 flex items-center justify-center shrink-0 cursor-pointer"
+        >
+          <Camera className="w-4 h-4" />
+          <input
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (!file) return;
+              try {
+                const compressed = await compressImageFileToDataUrl(file, {
+                  maxDim: 720,
+                  quality: 0.78,
+                  preferWebP: true,
+                });
+                setPhotoDataUrl(compressed.dataUrl);
+              } catch {
+                // ignore
+              }
+            }}
+          />
+        </label>
         <button
           type="submit"
           disabled={!title.trim()}
@@ -192,6 +224,18 @@ export const AddReminderDrawer: React.FC<AddReminderDrawerProps> = ({
           <Plus className="w-3.5 h-3.5" /> Save
         </button>
       </div>
+      {photoDataUrl && (
+        <div className="flex items-center gap-2 pt-0.5">
+          <img src={photoDataUrl} alt="Agenda attachment" className="w-12 h-12 rounded-lg object-cover border border-white/10" />
+          <button
+            type="button"
+            onClick={() => setPhotoDataUrl('')}
+            className="text-[11px] text-rose-400 hover:underline cursor-pointer"
+          >
+            Remove photo
+          </button>
+        </div>
+      )}
     </form>
   );
 };

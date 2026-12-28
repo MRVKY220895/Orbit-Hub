@@ -6,6 +6,8 @@
   --color-orbit-card: var(--orbit-card);
   --color-orbit-text: var(--orbit-text);
   --color-orbit-muted: var(--orbit-muted);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
 }
 
 @layer base {
@@ -75,12 +77,15 @@
 
   html[data-text-size='compact'] {
     font-size: 14.5px;
+    --orbit-text-scale: 0.91;
   }
   html[data-text-size='default'] {
     font-size: 16px;
+    --orbit-text-scale: 1;
   }
   html[data-text-size='large'] {
     font-size: 17.5px;
+    --orbit-text-scale: 1.1;
   }
 
   html,
@@ -91,6 +96,14 @@
     overflow-x: hidden;
     font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Keep form controls & buttons faithfully synced with the user's selected Font Style */
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
   }
 
   h1,
@@ -107,11 +120,26 @@
     color-scheme: light;
   }
 
+  /* Tabular numerals inherit the chosen font style (avoids jarring dotted monospace zeros unless JetBrains Mono is selected) */
   .font-mono-num {
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     font-variant-numeric: tabular-nums;
   }
+
+  html[data-font='mono'] .font-mono-num {
+    font-family: var(--font-mono);
+  }
 }
+
+/* Scale pixel-locked micro-labels uniformly when Text Size (S / M / L) changes */
+.text-\[9px\] { font-size: calc(9px * var(--orbit-text-scale, 1)); }
+.text-\[9\.5px\] { font-size: calc(9.5px * var(--orbit-text-scale, 1)); }
+.text-\[10px\] { font-size: calc(10px * var(--orbit-text-scale, 1)); }
+.text-\[10\.5px\] { font-size: calc(10.5px * var(--orbit-text-scale, 1)); }
+.text-\[11px\] { font-size: calc(11px * var(--orbit-text-scale, 1)); }
+.text-\[12px\] { font-size: calc(12px * var(--orbit-text-scale, 1)); }
+.text-\[13px\] { font-size: calc(13px * var(--orbit-text-scale, 1)); }
+.text-\[15px\] { font-size: calc(15px * var(--orbit-text-scale, 1)); }
 
 @keyframes orbitSandStream {
   0% {

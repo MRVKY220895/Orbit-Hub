@@ -139,6 +139,8 @@ export interface CalendarReminder {
   whatsappPhone?: string;
   whatsappMessage?: string;
   whatsappAutoOpen?: boolean;
+  /** Optional compressed photo/invite image attached to this agenda item */
+  photoDataUrl?: string;
   notes?: string;
   done?: boolean;
   /** Tracks which YYYY-MM-DD occurrences were checked off for repeating reminders */

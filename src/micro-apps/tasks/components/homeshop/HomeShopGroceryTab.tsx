@@ -161,7 +161,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
     <>
       {subTab === 'grocery' && (
         <div className="space-y-3">
-          {/* MOBILE COMPACT 1-ROW TOOLBAR (Search Â· Filter Sheet Â· + Add) */}
+          {/* MOBILE COMPACT 1-ROW TOOLBAR (Search · Filter Sheet · + Add) */}
           <div className="sm:hidden space-y-2">
             <div className="flex items-center gap-2">
               {!gBulkMode ? (
@@ -299,7 +299,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
               )}
               {gBulkMode && (
                 <span className="text-xs font-bold text-emerald-300 px-1">
-                  Bulk spreadsheet mode â€” select rows for batch actions
+                  Bulk spreadsheet mode — select rows for batch actions
                 </span>
               )}
             </div>
@@ -355,7 +355,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                 {gBulkMode ? 'Done' : 'Bulk Edit'}
               </button>
 
-              {/* CLEAN CONSOLIDATED SHEET MENU (1 Import Â· 3 Exports Â· Copy & Checklist Link Â· Reset) */}
+              {/* CLEAN CONSOLIDATED SHEET MENU (1 Import · 3 Exports · Copy & Checklist Link · Reset) */}
               <div className="relative" ref={menuRef}>
                 <button
                   type="button"
@@ -384,7 +384,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                       className="w-full px-2.5 py-2 rounded-xl hover:bg-emerald-500/15 text-emerald-300 font-semibold flex items-center gap-2 text-left cursor-pointer"
                     >
                       <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
-                      Import Master / New Itemsâ€¦
+                      Import Master / New Items…
                     </button>
 
                     <div className="my-1 border-t border-white/8" />
@@ -454,7 +454,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                       className="w-full px-2.5 py-1.5 rounded-xl hover:bg-amber-500/15 text-amber-300 font-semibold flex items-center gap-2 text-left cursor-pointer"
                     >
                       <Star className="w-3.5 h-3.5 shrink-0" />
-                      Manage / Edit Master Listâ€¦
+                      Manage / Edit Master List…
                     </button>
                     {groceryMasterItems.length > 0 && (
                       <button
@@ -522,7 +522,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                         className="w-full px-2.5 py-1.5 rounded-xl hover:bg-rose-500/15 text-rose-300 flex items-center gap-2 text-left cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                        Clear Active Listâ€¦
+                        Clear Active List…
                       </button>
                     )}
                   </div>
@@ -702,7 +702,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
             <div className="p-10 text-center rounded-2xl border border-dashed border-white/10 text-xs text-slate-400 space-y-3">
               <p>
                 {groceryMasterItems.length > 0
-                  ? `Your Active list is empty. Your saved Master List (${groceryMasterItems.length} items) is safe â€” load it back in 1 click!`
+                  ? `Your Active list is empty. Your saved Master List (${groceryMasterItems.length} items) is safe — load it back in 1 click!`
                   : 'Your pantry list is empty. Import your own Master List CSV/Excel sheet, download the blank template, or add items one by one.'}
               </p>
               <div className="flex flex-wrap items-center justify-center gap-2">
@@ -819,8 +819,8 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                         {item.name}
                       </div>
                       <div className="text-[11px] text-slate-400 mt-0.5">
-                        {item.qty || 'No qty'} Â· {item.category}
-                        {item.estPrice ? ` Â· ${formatINR(item.estPrice)}` : ''}
+                        {item.qty || 'No qty'} · {item.category}
+                        {item.estPrice ? ` · ${formatINR(item.estPrice)}` : ''}
                       </div>
                       {item.lastCheckedOn && (
                         <div className="text-[10px] font-mono text-slate-500 mt-0.5">

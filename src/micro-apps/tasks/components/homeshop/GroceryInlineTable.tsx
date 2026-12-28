@@ -421,7 +421,7 @@ export const GroceryInlineTable: React.FC<GroceryInlineTableProps> = ({
                             qty: formatQuantifiedQty(nextVal, pq.qtyUnit),
                           });
                         }}
-                        placeholder="â€”"
+                        placeholder="—"
                         aria-label={`Quantity for ${item.name}`}
                         className="w-16 px-2 py-1 rounded-lg bg-transparent hover:bg-orbit-bg focus:bg-orbit-bg border border-transparent hover:border-white/10 focus:border-emerald-500/50 text-xs font-mono text-slate-200 focus:outline-none"
                       />
@@ -461,7 +461,7 @@ export const GroceryInlineTable: React.FC<GroceryInlineTableProps> = ({
                             estPrice: nextPrice && nextPrice > 0 ? nextPrice : undefined,
                           });
                         }}
-                        placeholder="â€”"
+                        placeholder="—"
                         aria-label={`Price for ${item.name}`}
                         className="w-16 px-1.5 py-1 rounded-lg bg-transparent hover:bg-orbit-bg focus:bg-orbit-bg border border-transparent hover:border-white/10 focus:border-emerald-500/50 text-xs font-mono text-emerald-300 focus:outline-none"
                       />

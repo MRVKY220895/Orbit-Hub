@@ -202,9 +202,17 @@ export function dateSpanDays(start?: string, end?: string, todayIso = todayIsoLo
   return `Day ${diff + 1}`;
 }
 
+export function isSingleDateMedia(item: Pick<WatchlistItem, 'kind'>): boolean {
+  return item.kind === 'movie' || item.kind === 'documentary';
+}
+
 export function dateRangeLabel(item: WatchlistItem): string {
   const s = item.startDate || '';
   const e = item.completedDate || item.watchedDate || '';
+  if (isSingleDateMedia(item)) {
+    const d = e || s;
+    return d ? `Watched ${d}` : (item.updatedAt || '').slice(0, 10) ? `Added ${(item.updatedAt || '').slice(0, 10)}` : 'No date';
+  }
   if (s && e) return s === e ? e : `${s} → ${e}`;
   if (e) return `Done ${e}`;
   if (s) return `Started ${s}`;

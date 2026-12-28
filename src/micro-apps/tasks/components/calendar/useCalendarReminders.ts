@@ -26,6 +26,7 @@ export function useCalendarReminders({ reminders, calendarImages, tasks, onSaveR
   const [editRepeat, setEditRepeat] = useState<ReminderRepeat>('none');
   const [editCategory, setEditCategory] = useState<ReminderCategory>('personal');
   const [editNotes, setEditNotes] = useState('');
+  const [editPhotoDataUrl, setEditPhotoDataUrl] = useState('');
 
   const startEditReminder = (rem: CalendarReminder) => {
     setEditingRemId(rem.id);
@@ -35,6 +36,7 @@ export function useCalendarReminders({ reminders, calendarImages, tasks, onSaveR
     setEditRepeat(rem.repeat);
     setEditCategory(rem.category);
     setEditNotes(rem.notes || '');
+    setEditPhotoDataUrl(rem.photoDataUrl || '');
   };
 
   const handleSaveEditedReminder = (e: React.FormEvent) => {
@@ -50,11 +52,13 @@ export function useCalendarReminders({ reminders, calendarImages, tasks, onSaveR
             repeat: editRepeat,
             category: editCategory,
             notes: editNotes.trim() || undefined,
+            photoDataUrl: editPhotoDataUrl || undefined,
           }
         : r
     );
     onSaveReminders(next);
     setEditingRemId(null);
+    setEditPhotoDataUrl('');
     showBulkMsg('Reminder updated.');
   };
 
@@ -171,6 +175,7 @@ export function useCalendarReminders({ reminders, calendarImages, tasks, onSaveR
   const [category, setCategory] = useState<ReminderCategory>('personal');
   const [tone, setTone] = useState<ReminderToneId>('chime');
   const [notes, setNotes] = useState('');
+  const [photoDataUrl, setPhotoDataUrl] = useState('');
   const [waEnabled, setWaEnabled] = useState(false);
   const [waPhone, setWaPhone] = useState('');
   const [waMsg, setWaMsg] = useState('');
@@ -265,6 +270,7 @@ export function useCalendarReminders({ reminders, calendarImages, tasks, onSaveR
       whatsappMessage: waEnabled && waMsg.trim() ? waMsg.trim() : undefined,
       whatsappAutoOpen: waEnabled ? waAutoOpen : undefined,
       sourceType: 'manual',
+      photoDataUrl: photoDataUrl || undefined,
       notes: notes.trim() || undefined,
       done: false,
       completedDates: [],
@@ -273,6 +279,7 @@ export function useCalendarReminders({ reminders, calendarImages, tasks, onSaveR
     onSaveReminders([next, ...reminders]);
     setTitle('');
     setNotes('');
+    setPhotoDataUrl('');
     setWaMsg('');
     setWaEnabled(false);
   };
@@ -330,6 +337,7 @@ export function useCalendarReminders({ reminders, calendarImages, tasks, onSaveR
     editCategory,
     editDate,
     editNotes,
+    editPhotoDataUrl,
     editRepeat,
     editTime,
     editTitle,
@@ -351,6 +359,7 @@ export function useCalendarReminders({ reminders, calendarImages, tasks, onSaveR
     month,
     monthLabel,
     notes,
+    photoDataUrl,
     onMarkTaskDone,
     onSaveCalendarImages,
     onSaveReminders,
@@ -366,11 +375,13 @@ export function useCalendarReminders({ reminders, calendarImages, tasks, onSaveR
     setEditCategory,
     setEditDate,
     setEditNotes,
+    setEditPhotoDataUrl,
     setEditRepeat,
     setEditTime,
     setEditTitle,
     setEditingRemId,
     setNotes,
+    setPhotoDataUrl,
     setRepeat,
     setSelectedDate,
     setTime,

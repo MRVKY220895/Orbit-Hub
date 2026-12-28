@@ -239,12 +239,12 @@ export const MediaCupboardView: React.FC<MediaCupboardViewProps> = ({
                 : 'bg-transparent border-white/10 text-slate-300 hover:border-emerald-500/40'
             }`}
           >
-            {allFace ? 'â†º Spine-In' : 'â†» Face-Out'}
+            {allFace ? '↺ Spine-In' : '↻ Face-Out'}
           </button>
         </div>
 
         <div className="text-[10.5px] text-slate-400 px-3 sm:px-4 pb-2.5">
-          Tap header for full list &amp; reviews Â· Click lifted title again (or Esc) to put back
+          Tap header for full list &amp; reviews · Click lifted title again (or Esc) to put back
         </div>
 
         {list.length === 0 ? (
@@ -289,7 +289,7 @@ export const MediaCupboardView: React.FC<MediaCupboardViewProps> = ({
                           </span>
                           {item.rating ? (
                             <span className="text-[8px] font-mono-num font-bold bg-black/80 text-amber-300 px-1 rounded">
-                              â˜…{item.rating.toFixed(1)}
+                              ★{item.rating.toFixed(1)}
                             </span>
                           ) : null}
                         </div>
@@ -394,7 +394,7 @@ export const MediaCupboardView: React.FC<MediaCupboardViewProps> = ({
                               </span>
                               {item.rating ? (
                                 <span className="text-[7.5px] font-mono-num font-bold bg-black/85 text-amber-300 px-1 rounded">
-                                  â˜…{item.rating.toFixed(1)}
+                                  ★{item.rating.toFixed(1)}
                                 </span>
                               ) : null}
                             </div>
@@ -427,7 +427,7 @@ export const MediaCupboardView: React.FC<MediaCupboardViewProps> = ({
         }
       }}
     >
-      {/* Permanent Fixed Left Inspector (Desktop â€” zero layout shift on click!) */}
+      {/* Permanent Fixed Left Inspector (Desktop — zero layout shift on click!) */}
       <aside
         className={`hidden lg:flex flex-col sticky top-4 rounded-2xl bg-orbit-card border p-3.5 min-h-[540px] max-h-[calc(100vh-2rem)] overflow-y-auto ${
           selectedItem ? 'border-emerald-500/45 shadow-lg' : 'border-white/10'
@@ -483,7 +483,7 @@ export const MediaCupboardView: React.FC<MediaCupboardViewProps> = ({
             <option value="recent">Recent First</option>
             <option value="size">Thickest</option>
             <option value="rating">Top Rated</option>
-            <option value="title">Aâ€“Z</option>
+            <option value="title">A–Z</option>
           </select>
           <div className="inline-flex p-0.5 rounded-xl bg-orbit-bg border border-white/10">
             <button
@@ -594,7 +594,7 @@ export const MediaCupboardView: React.FC<MediaCupboardViewProps> = ({
                   : 'bg-orbit-card border-white/10 text-slate-200'
               }`}
             >
-              {bothAllFace ? 'â†º Spine-In' : 'â†» Face-Out'}
+              {bothAllFace ? '↺ Spine-In' : '↻ Face-Out'}
             </button>
           </div>
           <div className="flex items-center justify-between gap-2 px-1">
@@ -625,7 +625,7 @@ export const MediaCupboardView: React.FC<MediaCupboardViewProps> = ({
         {starBucket > 0 && (
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 text-xs font-bold">
-              {starBucket.toFixed(1)}â˜… filter active
+              {starBucket.toFixed(1)}★ filter active
             </span>
             <button
               type="button"

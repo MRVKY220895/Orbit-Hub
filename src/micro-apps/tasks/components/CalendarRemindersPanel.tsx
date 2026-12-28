@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Bell,
   Calendar as CalendarIcon,
+  Camera,
   Check,
   CheckCircle2,
   CheckSquare,
@@ -42,16 +43,16 @@ import { useCalendarReminders, type CalendarRemindersPanelProps } from './calend
 export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (props) => {
   const ctx = useCalendarReminders(props);
   const {
-    bulkMsg, calendarCells, calendarImages, category, editCategory, editDate, editNotes,
+    bulkMsg, calendarCells, calendarImages, category, editCategory, editDate, editNotes, editPhotoDataUrl,
     editRepeat, editTime, editTitle, editingRemId, getIconStyle, handleAddReminder,
     handleDeleteReminder, handleDownloadFestivalTemplate, handleExportReminders,
     handleImportFestivalsFile, handleQuickLoadFestivals, handleRemoveDateImage,
     handleSaveEditedReminder, handleSyncAppsClick, handleToggleDone, isReminderDoneOn,
-    jumpToDate, month, monthLabel, notes, onMarkTaskDone, onSaveCalendarImages,
+    jumpToDate, month, monthLabel, notes, photoDataUrl, onMarkTaskDone, onSaveCalendarImages,
     onSyncAcrossApps, reminderOccursOn, reminders, repeat, selectedDate,
     selectedDayReminders, selectedDayTasks, selectedLabel, setCategory, setEditCategory,
-    setEditDate, setEditNotes, setEditRepeat, setEditTime, setEditTitle, setEditingRemId,
-    setNotes, setRepeat, setSelectedDate, setTime, setTitle, setTone, setViewDate,
+    setEditDate, setEditNotes, setEditPhotoDataUrl, setEditRepeat, setEditTime, setEditTitle, setEditingRemId,
+    setNotes, setPhotoDataUrl, setRepeat, setSelectedDate, setTime, setTitle, setTone, setViewDate,
     setWaAutoOpen, setWaEnabled, setWaMsg, setWaPhone, startEditReminder, syncingApps,
     tasksByDate, time, title, todayKey, tone, upcomingReminders, waAutoOpen, waEnabled,
     waMsg, waPhone, year,
@@ -72,6 +73,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
   const showEvents = viewPrefs.events;
   const [menuOpen, setMenuOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [previewPhoto, setPreviewPhoto] = useState<{ title: string; url: string } | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -605,6 +607,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
             category={category}
             tone={tone}
             notes={notes}
+            photoDataUrl={photoDataUrl}
             waEnabled={waEnabled}
             waPhone={waPhone}
             waMsg={waMsg}
@@ -615,6 +618,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
             setCategory={setCategory}
             setTone={setTone}
             setNotes={setNotes}
+            setPhotoDataUrl={setPhotoDataUrl}
             setWaEnabled={setWaEnabled}
             setWaPhone={setWaPhone}
             setWaMsg={setWaMsg}
@@ -701,20 +705,64 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
                           className="px-2 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-[11px] text-slate-200"
                         />
                       </div>
-                      <div className="flex justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setEditingRemId(null)}
-                          className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-[11px] text-slate-400 cursor-pointer"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="submit"
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-bold text-[11px] cursor-pointer"
-                        >
-                          <Check className="w-3 h-3" /> Save
-                        </button>
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <label className="orbit-tap inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 hover:border-emerald-500/40 text-[11px] font-semibold text-slate-200 cursor-pointer">
+                            <Camera className="w-3.5 h-3.5 text-emerald-400" />
+                            <span>{editPhotoDataUrl ? 'Change Photo' : 'Add Photo'}</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                e.target.value = '';
+                                if (!file) return;
+                                try {
+                                  const compressed = await compressImageFileToDataUrl(file, {
+                                    maxDim: 720,
+                                    quality: 0.78,
+                                    preferWebP: true,
+                                  });
+                                  setEditPhotoDataUrl(compressed.dataUrl);
+                                } catch {
+                                  // ignore
+                                }
+                              }}
+                            />
+                          </label>
+                          {editPhotoDataUrl && (
+                            <div className="flex items-center gap-1.5">
+                              <img
+                                src={editPhotoDataUrl}
+                                alt="Event photo preview"
+                                className="w-8 h-8 rounded-lg object-cover border border-white/10"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setEditPhotoDataUrl('')}
+                                className="text-[10.5px] text-rose-400 hover:underline cursor-pointer"
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setEditingRemId(null)}
+                            className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-[11px] text-slate-400 cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="submit"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-bold text-[11px] cursor-pointer"
+                          >
+                            <Check className="w-3 h-3" /> Save
+                          </button>
+                        </div>
                       </div>
                     </form>
                   );
@@ -769,6 +817,22 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
                           </span>
                         </div>
                         {rem.notes && <p className="text-[11px] text-slate-400 mt-1">{rem.notes}</p>}
+                        {rem.photoDataUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setPreviewPhoto({ title: rem.title, url: rem.photoDataUrl! })}
+                            aria-label={`View photo for ${rem.title}`}
+                            className="mt-1.5 block rounded-lg overflow-hidden border border-white/10 hover:border-emerald-500/45 cursor-pointer"
+                          >
+                            <img
+                              loading="lazy"
+                              decoding="async"
+                              src={rem.photoDataUrl}
+                              alt={rem.title}
+                              className="w-16 h-16 object-cover"
+                            />
+                          </button>
+                        )}
                         {rem.whatsappMessage && (
                           <button
                             type="button"
@@ -879,6 +943,29 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
           </div>
         )}
       </div>
+      {previewPhoto && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setPreviewPhoto(null)}
+        >
+          <div
+            className="max-w-lg w-full rounded-2xl bg-orbit-card border border-white/15 overflow-hidden shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-2.5 border-b border-white/8 flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-white truncate">{previewPhoto.title}</span>
+              <button
+                type="button"
+                onClick={() => setPreviewPhoto(null)}
+                className="text-xs text-slate-400 hover:text-white cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+            <img src={previewPhoto.url} alt={previewPhoto.title} className="w-full max-h-[75vh] object-contain bg-black" />
+          </div>
+        </div>
+      )}
     </div>
   );
 };
