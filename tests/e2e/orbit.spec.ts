@@ -2029,4 +2029,73 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     expect(mobGuards.errors).toEqual([]);
     await mobCtx.close();
   });
+
+  test('LifeGrid-inspired suite: ORBIS Brain Dump + Undo, Daily Score ring, Quick Calm, Sleep Log, Roadmap, Vision, Courses & Milestone Badge', async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await ctx.newPage();
+    const { errors, cspViolations } = attachErrorGuards(page);
+
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await createFirstWorkspace(page, 'LifeGrid Test');
+    await dismissWalkthroughIfOpen(page);
+
+    // 1. Daily Score ring renders on HubHome
+    await expect(page.getByLabel(/Daily score \d+ percent/i)).toBeVisible();
+
+    // 2. ORBIS Brain Dump splits multi-intent paragraph, commits checked items, and Undo all rolls back
+    await page.keyboard.press('Alt+o');
+    const orbis = page.getByRole('dialog', { name: 'ORBIS Local AI Assistant' });
+    await expect(orbis).toBeVisible();
+    await orbis.getByRole('button', { name: 'Open Brain Dump mode' }).click();
+    await orbis.locator('textarea').fill('Paid 250rs coffee, buy milk and onions, call dentist tomorrow 4pm');
+    await orbis.getByRole('button', { name: /Sort Free \(Offline\)/i }).click();
+    await expect(orbis.getByText(/Review items \(4\/4 selected\)/i)).toBeVisible();
+    await orbis.getByRole('button', { name: /Add 4 Selected/i }).click();
+    await expect(orbis.getByText(/Added 4 items/i)).toBeVisible();
+    await orbis.getByRole('button', { name: /Undo/i }).first().click();
+    await expect(orbis.getByText(/Undid 4 Brain Dump items/i)).toBeVisible();
+    await orbis.getByRole('button', { name: 'Close ORBIS' }).click();
+
+    // 3. Life Desk -> Life Goals -> Roadmap & Vision tabs
+    await page.locator('aside').getByRole('button', { name: /^Life Desk/i }).first().click();
+    await page.getByRole('button', { name: /^Life Goals$/i }).first().click();
+    await page.getByRole('button', { name: 'Roadmap', exact: true }).click();
+    await expect(page.getByText(/Year-at-a-Glance Roadmap/i)).toBeVisible();
+    await page.getByRole('button', { name: 'Vision', exact: true }).click();
+    await expect(page.getByText(/Your Vision Board is empty/i)).toBeVisible();
+
+    // 4. Life Desk -> Media & Journal -> Courses tab
+    await page.getByRole('button', { name: /Media & Journal/i }).first().click();
+    await page.getByRole('button', { name: 'Courses', exact: true }).click();
+    await page.getByPlaceholder('Course title...').fill('TypeScript Deep Dive');
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(page.getByText('TypeScript Deep Dive')).toBeVisible();
+    await expect(page.getByText('0/10 modules')).toBeVisible();
+
+    // 5. Life Desk -> Calendar & Reminders -> External Calendars (.ics) dialog
+    await page.getByRole('button', { name: /Calendar & Reminders/i }).first().click();
+    await page.getByRole('button', { name: 'Calendar actions' }).click();
+    await page.getByRole('button', { name: /External Calendars \(\.ics\)/i }).click();
+    const icsDlg = page.getByRole('dialog', { name: 'External Calendars (.ics)' });
+    await expect(icsDlg).toBeVisible();
+    await icsDlg.getByRole('button', { name: 'Close external calendars' }).click();
+
+    // 6. Habits -> Quick Calm breathing reset, Sleep Log & Milestone Badge
+    await page.locator('aside').getByRole('button', { name: /^Habits/i }).first().click();
+    await expect(page.getByText('Sleep Log')).toBeVisible();
+    await page.getByRole('button', { name: /Calm/i }).first().click();
+    const calmDlg = page.getByRole('dialog', { name: 'Quick Calm Breathing Reset' });
+    await expect(calmDlg).toBeVisible();
+    await calmDlg.getByRole('button', { name: 'Close Quick Calm' }).click();
+    await page.getByRole('button', { name: 'Stats', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Share milestone badge' }).click();
+    const badgeDlg = page.getByRole('dialog', { name: 'Privacy-Safe Milestone Badge' });
+    await expect(badgeDlg).toBeVisible();
+    await expect(badgeDlg.getByText('Zero private numbers shared')).toBeVisible();
+    await badgeDlg.getByRole('button', { name: 'Close badge modal' }).click();
+
+    expect(cspViolations).toEqual([]);
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
 });

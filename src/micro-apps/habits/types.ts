@@ -128,6 +128,14 @@ export interface DailyWellnessLog {
   proteinG?: number;
   waterL?: number;
   caloriesKcal?: number;
+  /** Optional HH:mm bedtime */
+  sleepStart?: string;
+  /** Optional HH:mm wake time */
+  sleepEnd?: string;
+  /** Computed sleep duration in minutes */
+  sleepMinutes?: number;
+  /** Self-rated sleep quality (1..5) */
+  sleepQuality?: 1 | 2 | 3 | 4 | 5;
 }
 
 export type MealSlotDiet = 'Breakfast' | 'Lunch' | 'Dinner' | 'Snack';

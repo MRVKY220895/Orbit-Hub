@@ -1,6 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { getCurrencySymbol } from '../../../core/currency';
+import { loadMicroAppData } from '../../../core/db';
 import { orbitConfirm } from '../../../shell/ConfirmDialog';
+import type { TravelDatabase, TravelTrip } from '../../travel/types';
+import { YearRoadmapView } from './goals/YearRoadmapView';
+import { VisionBoardView } from './goals/VisionBoardView';
 import {
   Target,
   Plus,
@@ -13,11 +17,14 @@ import {
   Check,
   Clock,
 } from 'lucide-react';
-import type { GoalCategory, GoalHorizon, LifeGoal } from '../types';
+import type { GoalCategory, GoalHorizon, LifeGoal, VisionBoardItem } from '../types';
 
 interface GoalsPanelProps {
+  profileId?: string;
   goals: LifeGoal[];
+  visionItems?: VisionBoardItem[];
   onSaveGoals: (next: LifeGoal[]) => void;
+  onSaveVisionItems?: (next: VisionBoardItem[]) => void;
   onSyncGoalCalendar: (goal: LifeGoal | null, deletedId?: string) => void;
 }
 
@@ -115,11 +122,34 @@ function buildWhatsAppAllGoalsText(goals: LifeGoal[]): string {
 }
 
 export const GoalsPanel: React.FC<GoalsPanelProps> = ({
+  profileId,
   goals,
+  visionItems = [],
   onSaveGoals,
+  onSaveVisionItems,
   onSyncGoalCalendar,
 }) => {
+  const [viewMode, setViewMode] = useState<'list' | 'roadmap' | 'vision'>('list');
+  const [trips, setTrips] = useState<TravelTrip[]>([]);
   const [filterHorizon, setFilterHorizon] = useState<'all' | GoalHorizon>('all');
+
+  useEffect(() => {
+    if (!profileId || viewMode !== 'roadmap') return;
+    loadMicroAppData<TravelDatabase>(profileId, 'travel')
+      .then((tdb) => {
+        if (tdb?.trips) setTrips(tdb.trips);
+      })
+      .catch(() => {});
+  }, [profileId, viewMode]);
+
+  const handleRescheduleGoalMonth = (goalId: string, monthIndex: number, year: number) => {
+    const targetDate = `${year}-${String(monthIndex + 1).padStart(2, '0')}-28`;
+    const target = goals.find((g) => g.id === goalId);
+    if (!target) return;
+    const updated = { ...target, targetDate, updatedAt: new Date().toISOString() };
+    onSaveGoals(goals.map((g) => (g.id === goalId ? updated : g)));
+    onSyncGoalCalendar(updated);
+  };
   const [title, setTitle] = useState('');
   const [horizon, setHorizon] = useState<GoalHorizon>('short');
   const [category, setCategory] = useState<GoalCategory>('personal');
@@ -197,6 +227,46 @@ export const GoalsPanel: React.FC<GoalsPanelProps> = ({
 
   return (
     <div className="space-y-5">
+      {/* Goals / Roadmap / Vision Mode Switcher */}
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 rounded-xl bg-orbit-card border border-white/8 w-full sm:w-auto">
+          {(
+            [
+              { id: 'list', label: 'Goals' },
+              { id: 'roadmap', label: 'Roadmap' },
+              { id: 'vision', label: 'Vision' },
+            ] as const
+          ).map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => setViewMode(m.id)}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                viewMode === m.id
+                  ? 'bg-emerald-500/20 text-emerald-300'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {viewMode === 'roadmap' ? (
+        <YearRoadmapView
+          goals={goals}
+          trips={trips}
+          onRescheduleGoalMonth={handleRescheduleGoalMonth}
+        />
+      ) : viewMode === 'vision' ? (
+        <VisionBoardView
+          items={visionItems}
+          goals={goals}
+          onSaveItems={(next) => onSaveVisionItems?.(next)}
+        />
+      ) : (
+      <>
       {/* Top Filter, Summary & Share All Strip */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -566,6 +636,8 @@ export const GoalsPanel: React.FC<GoalsPanelProps> = ({
             );
           })}
         </div>
+      )}
+      </>
       )}
     </div>
   );

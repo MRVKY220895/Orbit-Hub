@@ -92,11 +92,13 @@ export const RecipeDetailPanel: React.FC<RecipeDetailPanelProps> = ({
               </>
             ) : null}
             <span
-              className={`font-sans font-semibold ${
-                match.allReady ? 'text-emerald-400' : 'text-amber-300'
+              className={`font-mono-num lining-nums tabular-nums font-semibold px-2 py-0.5 rounded-md border ${
+                match.pct >= 80
+                  ? 'text-emerald-400 bg-emerald-500/12 border-emerald-500/30'
+                  : 'text-amber-300 bg-amber-500/10 border-amber-500/25'
               }`}
             >
-              {match.ready}/{match.total} in pantry
+              {match.ready}/{match.total} in stock · {match.pct}%
             </span>
           </div>
         </div>
@@ -229,13 +231,19 @@ export const RecipeDetailPanel: React.FC<RecipeDetailPanelProps> = ({
             );
           })()}
           {onMissingToGrocery && match.missingNames.length > 0 && (
-            <button
-              type="button"
-              onClick={() => onMissingToGrocery(recipe)}
-              className="w-full py-1.5 rounded-xl bg-emerald-500/12 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 font-semibold text-[11px] cursor-pointer transition"
-            >
-              + Add {match.missingNames.length} Missing → Grocery
-            </button>
+            <div className="space-y-1.5">
+              <p className="text-[11px] text-amber-300/90">
+                Missing: {match.missingNames.slice(0, 5).join(', ')}
+                {match.missingNames.length > 5 ? ` +${match.missingNames.length - 5} more` : ''}
+              </p>
+              <button
+                type="button"
+                onClick={() => onMissingToGrocery(recipe)}
+                className="w-full py-2 rounded-xl bg-emerald-500/14 hover:bg-emerald-500/22 border border-emerald-500/35 text-emerald-300 font-bold text-xs cursor-pointer transition"
+              >
+                Add {match.missingNames.length} missing to Grocery
+              </button>
+            </div>
           )}
         </div>
 

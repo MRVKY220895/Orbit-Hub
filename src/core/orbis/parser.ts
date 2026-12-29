@@ -462,7 +462,7 @@ function cleanNoteText(raw: string, matchedAmount: string): string {
     .trim();
 }
 
-function parseSingleClause(
+export function parseSingleClause(
   clause: string,
   history: OrbisHistoryStats,
   aliases: OrbisAliasRule[],

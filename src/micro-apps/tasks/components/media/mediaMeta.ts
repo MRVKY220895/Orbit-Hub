@@ -1,6 +1,6 @@
 import type { MediaRecordEntry, MediaRecordType, WatchlistItem } from '../../types';
 
-export type MediaTabId = 'dashboard' | 'shelf' | 'books' | 'movies' | 'search' | 'journal' | 'share';
+export type MediaTabId = 'dashboard' | 'shelf' | 'books' | 'movies' | 'search' | 'journal' | 'share' | 'courses';
 export type MediaSortKey = 'custom' | 'recent' | 'size' | 'rating' | 'title';
 export type MediaDisplayMode = 'cupboard' | 'covers';
 export type ShareFormat = 'single' | 'shelfie' | 'top4' | 'journal';

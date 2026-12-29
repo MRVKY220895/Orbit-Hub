@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { BarChart3, BookHeart, Library, Plus, Search, Sparkles } from 'lucide-react';
-import type { JournalEntry, WatchlistItem } from '../types';
+import { BarChart3, BookHeart, GraduationCap, Library, Plus, Search, Sparkles } from 'lucide-react';
+import type { CourseItem, JournalEntry, WatchlistItem } from '../types';
+import { CoursesTrackerPanel } from './media/CoursesTrackerPanel';
 import { MediaCollectionList } from './media/MediaCollectionList';
 import { MediaCupboardView } from './media/MediaCupboardView';
 import { MediaDashboard } from './media/MediaDashboard';
@@ -12,6 +13,8 @@ import { MediaShareStudio } from './media/MediaShareStudio';
 interface LifestylePanelProps {
   journalEntries: JournalEntry[];
   watchlist: WatchlistItem[];
+  courses?: CourseItem[];
+  onSaveCourses?: (courses: CourseItem[]) => void;
   creatorProfileHandle?: string;
   onSaveCreatorHandle?: (handle: string) => void;
   onSaveJournal: (entries: JournalEntry[]) => void;
@@ -23,6 +26,8 @@ interface LifestylePanelProps {
 export const LifestylePanel: React.FC<LifestylePanelProps> = ({
   journalEntries,
   watchlist,
+  courses = [],
+  onSaveCourses,
   creatorProfileHandle = '',
   onSaveCreatorHandle,
   onSaveJournal,
@@ -147,6 +152,7 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
             [
               ['dashboard', 'Dashboard', BarChart3],
               ['shelf', 'Cupboard', Library],
+              ['courses', 'Courses', GraduationCap],
               ['search', 'Search & Add', Search],
               ['journal', 'Journal', BookHeart],
               ['share', 'Share', Sparkles],
@@ -168,12 +174,13 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
           ))}
         </div>
 
-        {/* Mobile 4-Tab Bar */}
-        <div className="sm:hidden grid grid-cols-4 gap-1 p-1 rounded-2xl bg-orbit-card border border-white/10 w-full">
+        {/* Mobile 5-Tab Bar */}
+        <div className="sm:hidden grid grid-cols-5 gap-1 p-1 rounded-2xl bg-orbit-card border border-white/10 w-full">
           {(
             [
               ['dashboard', 'Home'],
               ['shelf', 'Shelf'],
+              ['courses', 'Learn'],
               ['journal', 'Journal'],
               ['share', 'Share'],
             ] as const
@@ -274,6 +281,13 @@ export const LifestylePanel: React.FC<LifestylePanelProps> = ({
             setTab('share');
           }}
           onNotify={onNotify}
+        />
+      )}
+
+      {tab === 'courses' && (
+        <CoursesTrackerPanel
+          courses={courses}
+          onSaveCourses={(next) => onSaveCourses?.(next)}
         />
       )}
 

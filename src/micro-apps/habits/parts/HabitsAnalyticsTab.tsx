@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  Award,
   Download,
   Dumbbell,
   FileJson,
@@ -40,6 +41,7 @@ import {
 } from '../fitnessExport';
 import { formatPace } from '../store';
 import { GoalPlanSection } from './GoalPlanSection';
+import { MilestoneBadgeModal } from './MilestoneBadgeModal';
 import type { HabitsAppController } from './useHabitsApp';
 
 type RangeKey = '7d' | '30d' | '90d' | 'all';
@@ -64,6 +66,7 @@ export const HabitsAnalyticsTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
   const [section, setSection] = useState<StatsViewKey>('all');
   const [selectedEx, setSelectedEx] = useState<string>('');
   const [exportOpen, setExportOpen] = useState(false);
+  const [badgeOpen, setBadgeOpen] = useState(false);
   const exportRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -320,6 +323,15 @@ export const HabitsAnalyticsTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
             )}
           </div>
 
+          <button
+            type="button"
+            onClick={() => setBadgeOpen(true)}
+            aria-label="Share milestone badge"
+            className="orbit-tap inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-orbit-card border border-white/10 text-[11px] sm:text-xs font-semibold text-amber-300 hover:border-amber-500/40 cursor-pointer shrink-0 whitespace-nowrap"
+          >
+            <Award className="w-3.5 h-3.5" />
+            Badge
+          </button>
           <button
             type="button"
             onClick={() => setSheet({ kind: 'plan_architect' })}
@@ -705,6 +717,13 @@ export const HabitsAnalyticsTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
             </table>
           </div>
         </div>
+      )}
+      {badgeOpen && (
+        <MilestoneBadgeModal
+          bestStreak={ctx.bestStreak}
+          workoutCount={db?.workoutSessions.length || 0}
+          onClose={() => setBadgeOpen(false)}
+        />
       )}
     </div>
   );

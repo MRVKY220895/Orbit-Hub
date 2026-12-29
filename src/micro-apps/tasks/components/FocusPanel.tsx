@@ -14,7 +14,9 @@ import {
   Target,
   Hourglass,
   Clock,
+  Wind,
 } from 'lucide-react';
+import { BreathingResetModal } from '../../../shell/BreathingResetModal';
 import type { FocusSessionLog, TaskItem } from '../types';
 import {
   getPomodoroState,
@@ -58,6 +60,7 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
   const [pomo, setPomo] = useState<PomodoroState>(() => getPomodoroState());
   const [isFlipping, setIsFlipping] = useState(false);
   const [ambientOn, setAmbientOn] = useState(false);
+  const [calmOpen, setCalmOpen] = useState(false);
 
   const ambientCtxRef = useRef<AudioContext | null>(null);
   const openTasks = useMemo(() => tasks.filter((t) => !t.deletedAt && t.status !== 'done'), [tasks]);
@@ -203,6 +206,15 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
             >
               {ambientOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
               Ambient
+            </button>
+            <button
+              type="button"
+              onClick={() => setCalmOpen(true)}
+              title="Open Quick Calm guided breathing reset"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-teal-500/15 hover:bg-teal-500/25 text-teal-300 border border-teal-500/35 transition cursor-pointer"
+            >
+              <Wind className="w-3.5 h-3.5" />
+              Calm
             </button>
           </div>
         </div>
@@ -609,6 +621,7 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
           </div>
         </div>
       </div>
+      {calmOpen && <BreathingResetModal onClose={() => setCalmOpen(false)} />}
     </div>
   );
 };

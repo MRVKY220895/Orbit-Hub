@@ -471,15 +471,65 @@ export interface JournalEntry {
   updatedAt: string;
 }
 
+export interface ExternalCalendarFeed {
+  id: string;
+  name: string;
+  color: string;
+  /** Stored only for desktop/proxy live refresh; omitted for local .ics file imports */
+  feedUrl?: string;
+  enabled: boolean;
+  lastSyncedAt?: string;
+}
+
+export interface ExternalCalendarEvent {
+  id: string;
+  calendarId: string;
+  title: string;
+  date: string; // YYYY-MM-DD
+  endDate?: string;
+  startTime?: string; // HH:mm
+  endTime?: string;
+  location?: string;
+  allDay?: boolean;
+}
+
+export interface VisionBoardItem {
+  id: string;
+  imageDataUrl: string;
+  caption: string;
+  goalId?: string;
+  category?: GoalCategory;
+  createdAt: string;
+}
+
+export interface CourseItem {
+  id: string;
+  title: string;
+  provider: string;
+  url?: string;
+  totalModules: number;
+  completedModules: number;
+  targetDate?: string;
+  notes?: string;
+  updatedAt: string;
+}
+
 export interface TasksDatabase {
   version: number;
   tasks: TaskItem[];
   /** Calendar & recurring reminders */
   reminders?: CalendarReminder[];
+  /** Read-only imported external calendars (.ics) */
+  externalCalendars?: ExternalCalendarFeed[];
+  externalEventsCache?: ExternalCalendarEvent[];
   /** Optional photo/image per YYYY-MM-DD calendar date (compressed JPEG data URL) */
   calendarImages?: Record<string, string>;
   /** Long-term & short-term life goals */
   goals?: LifeGoal[];
+  /** Vision Board cards (compressed photo thumbnails) */
+  visionItems?: VisionBoardItem[];
+  /** Courses & learning progress tracker */
+  courses?: CourseItem[];
   /** OneNote-style notebooks/sections and rich pages */
   noteSections?: NoteSection[];
   notePages?: NotePage[];

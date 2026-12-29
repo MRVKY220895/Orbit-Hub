@@ -15,11 +15,15 @@ import {
   Sun,
   MessageSquare,
   AudioWaveform,
+  Layers,
 } from 'lucide-react';
 import { parseOrbisInput, todayIso } from '../core/orbis/parser';
+import { parseBrainDump, looksLikeBrainDump } from '../core/orbis/brainDump';
+import { OrbisBrainDumpPanel } from './OrbisBrainDumpPanel';
 import {
   buildGroundedPromptContext,
   executeOrbisAction,
+  executeOrbisBatchActions,
   learnOrbisAlias,
   loadOrbisContext,
   undoOrbisAction,
@@ -139,9 +143,10 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const [speaking, setSpeaking] = useState(false);
   const [voicePrefs, setVoicePrefs] = useState<OrbisVoicePrefs>(() => loadOrbisVoicePrefs());
-  const [displayMode, setDisplayMode] = useState<'chat' | 'orb'>(() =>
+  const [displayMode, setDisplayMode] = useState<'chat' | 'orb' | 'dump'>(() =>
     theme === 'jarvis' ? 'orb' : 'chat'
   );
+  const [dumpSeedText, setDumpSeedText] = useState('');
   const [lastCaption, setLastCaption] = useState('');
   const [captionProgress, setCaptionProgress] = useState(0);
 
@@ -684,6 +689,54 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
     maybeSpeak(text);
   };
 
+  const handleCommitBrainDump = async (actions: OrbisAction[]) => {
+    if (!profile || actions.length === 0) return;
+    setBusy(true);
+    try {
+      const res = await executeOrbisBatchActions(
+        profile.id,
+        profile.name,
+        profile.currency || 'INR',
+        actions
+      );
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: makeMsgId('orb'),
+          role: 'orbis',
+          text: res.message,
+          engine: 'core',
+          undo: res.undo,
+          createdAt: new Date().toISOString(),
+        },
+      ]);
+      setDisplayMode('chat');
+      setDumpSeedText('');
+      setInput('');
+      playOrbisCue('confirm', voicePrefs.soundCues);
+      onDataMutated();
+      await refreshContext();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAiSortBrainDump = async (rawText: string): Promise<OrbisAction[] | null> => {
+    if (!ctx || !geminiActive) return null;
+    try {
+      const prompt = `Split this personal brain dump into separate actionable items and reply ONLY with a JSON array of short normalized commands (each under 12 words, e.g. ["pay EB 2000 Friday", "buy milk", "call dentist tomorrow 4pm"]). Never add anything unrelated.\n\nText: ${rawText}`;
+      const reply = await askGeminiOrbis(prompt, '', [], aiCfg, profile?.name);
+      const match = reply.match(/\[[\s\S]*\]/);
+      if (!match) return null;
+      const arr = JSON.parse(match[0]);
+      if (!Array.isArray(arr)) return null;
+      const joined = arr.filter((x): x is string => typeof x === 'string' && x.trim().length > 1).join('\n');
+      return joined ? parseBrainDump(joined, ctx.history, ctx.aliases) : null;
+    } catch {
+      return null;
+    }
+  };
+
   const handleUndo = async (msg: OrbisChatMessage) => {
     if (!profile || !msg.undo) return;
     setBusy(true);
@@ -777,6 +830,27 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
+              onClick={() => {
+                if (displayMode === 'dump') {
+                  setDisplayMode('chat');
+                } else {
+                  setDumpSeedText(input);
+                  setDisplayMode('dump');
+                }
+              }}
+              aria-label={displayMode === 'dump' ? 'Exit Brain Dump mode' : 'Open Brain Dump mode'}
+              title="Multi-item Brain Dump (split messy note into Tasks, Groceries, Reminders & Expenses)"
+              className={`orbit-tap px-2 h-8 rounded-xl border inline-flex items-center gap-1 text-[10.5px] font-bold cursor-pointer ${
+                displayMode === 'dump'
+                  ? 'border-emerald-400/55 bg-emerald-500/20 text-emerald-300'
+                  : 'border-white/10 bg-white/[0.04] text-slate-300 hover:text-emerald-300'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Dump</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setDisplayMode((m) => (m === 'orb' ? 'chat' : 'orb'))}
               aria-label={displayMode === 'orb' ? 'Switch to Chat View' : 'Switch to Voice Orb View'}
               title={displayMode === 'orb' ? 'Show text chat' : 'Show voice animation stage'}
@@ -848,8 +922,20 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
           </div>
         </div>
 
-        {/* Main Body: Audio-Reactive Voice Stage OR Minimal Chat Stream */}
-        {displayMode === 'orb' ? (
+        {/* Main Body: Brain Dump Review, Audio-Reactive Voice Stage, OR Minimal Chat Stream */}
+        {displayMode === 'dump' && ctx ? (
+          <OrbisBrainDumpPanel
+            history={ctx.history}
+            aliases={ctx.aliases}
+            currency={profile?.currency || 'INR'}
+            busy={busy}
+            geminiAvailable={geminiActive}
+            initialText={dumpSeedText}
+            onAiSort={handleAiSortBrainDump}
+            onCommitSelected={handleCommitBrainDump}
+            onCancel={() => setDisplayMode('chat')}
+          />
+        ) : displayMode === 'orb' ? (
           <OrbisVoiceStage
             theme={theme}
             mode={
@@ -1224,6 +1310,21 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
           className="shrink-0 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] border-t border-white/8 bg-orbit-sidebar/70"
         >
           {voiceNotice && <p className="text-[10.5px] text-amber-300 px-1 pb-1.5">{voiceNotice}</p>}
+          {displayMode !== 'dump' && looksLikeBrainDump(input) && (
+            <button
+              type="button"
+              onClick={() => {
+                setDumpSeedText(input);
+                setDisplayMode('dump');
+              }}
+              className="mb-1.5 w-full px-2.5 py-1.5 rounded-xl bg-emerald-500/12 border border-emerald-500/30 text-[11px] font-semibold text-emerald-300 flex items-center justify-between cursor-pointer hover:bg-emerald-500/20 transition"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5" /> Multiple items detected — split in Brain Dump?
+              </span>
+              <span>Review →</span>
+            </button>
+          )}
           <div className="flex items-center gap-2 rounded-2xl bg-orbit-bg border border-white/12 px-2.5 py-1.5 focus-within:border-cyan-400/55 transition">
             <button
               type="button"

@@ -29,6 +29,8 @@ import { getThemeScene } from '../core/themes';
 import { LiveSceneCanvas, LiveSceneFxLayer } from './LiveSceneCanvas';
 import { OrbisCoreOrb } from './OrbisCoreOrb';
 import { WeatherPill } from './WeatherPill';
+import { DailyScoreRing } from './DailyScoreRing';
+import { computeDailyScore } from '../core/dailyScore';
 import type {
   MicroAppDefinition,
   TabOrderPreferences,
@@ -98,10 +100,13 @@ interface TodaySnapshot {
   savingsBalance: number;
   openTasks: number;
   dueTodayTasks: number;
+  dueTodayTasksDone: number;
   todayReminders: Array<{ id: string; title: string; time?: string }>;
   markedDates: string[];
   habitsDone: number;
   habitsTotal: number;
+  workoutDoneToday: boolean;
+  dietLoggedToday: boolean;
   todayGymSplit?: string;
   nextTrip?: { title: string; destination: string; startDate: string; daysLeft: number };
 }
@@ -232,6 +237,9 @@ export const HubHome: React.FC<HubHomeProps> = ({
       // Tasks, Reminders & current-month Calendar dots
       const activeTasks = (tasks?.tasks || []).filter((t) => !t.deletedAt && t.status !== 'done');
       const dueTodayTasks = activeTasks.filter((t) => t.dueDate && t.dueDate <= todayKey).length;
+      const dueTodayTasksDone = (tasks?.tasks || []).filter(
+        (t) => !t.deletedAt && t.status === 'done' && t.dueDate === todayKey
+      ).length;
       const allReminders = tasks?.reminders || [];
       const todayReminders = allReminders
         .filter(
@@ -252,6 +260,8 @@ export const HubHome: React.FC<HubHomeProps> = ({
       // Habits & Gym
       const allHabits = habits?.habits || [];
       const habitsDone = allHabits.filter((h) => h.completedDates.includes(todayKey)).length;
+      const workoutDoneToday = (habits?.workoutSessions || []).some((s) => s.date === todayKey);
+      const dietLoggedToday = (habits?.calTrackLogs || []).some((l) => l.date === todayKey);
       const todaySplit = (habits?.workoutPlans || []).find((p) =>
         (p.dayLabel || '').toLowerCase().includes(todayShort)
       );
@@ -285,10 +295,13 @@ export const HubHome: React.FC<HubHomeProps> = ({
         savingsBalance,
         openTasks: activeTasks.length,
         dueTodayTasks,
+        dueTodayTasksDone,
         todayReminders,
         markedDates: Array.from(markedSet),
         habitsDone,
         habitsTotal: allHabits.length,
+        workoutDoneToday,
+        dietLoggedToday,
         todayGymSplit: todaySplit?.name,
         nextTrip,
       });
@@ -409,7 +422,7 @@ export const HubHome: React.FC<HubHomeProps> = ({
                   </span>
                   <span>{timeLabel}</span>
                 </div>
-                <div className="mt-2.5">
+                <div className="mt-2.5 flex items-center gap-2.5 flex-wrap">
                   <WeatherPill
                     variant="banner"
                     darkSurface={scene.isDarkBanner}
@@ -418,6 +431,36 @@ export const HubHome: React.FC<HubHomeProps> = ({
                     bannerInk={scene.heroInk}
                     onOpenSettings={onOpenWeatherSettings}
                   />
+                  {snap && (showTasks || showHabits) && (
+                    <div
+                      className="inline-flex items-center gap-2 pr-2.5 pl-1 py-0.5 rounded-full backdrop-blur-md"
+                      style={{
+                        backgroundColor: scene.wxBg,
+                        border: `1px solid ${scene.wxBorder}`,
+                      }}
+                    >
+                      <DailyScoreRing
+                        size={36}
+                        stroke={3.5}
+                        result={computeDailyScore({
+                          dueTasksDone: snap.dueTodayTasksDone,
+                          dueTasksTotal: snap.dueTodayTasks + snap.dueTodayTasksDone,
+                          habitsDone: snap.habitsDone,
+                          habitsTotal: snap.habitsTotal,
+                          workoutDone: snap.workoutDoneToday,
+                          dietLogged: snap.dietLoggedToday,
+                          enabledApps: { tasks: showTasks, habits: showHabits },
+                        })}
+                        onClick={() => onSelectApp(showHabits ? 'habits' : 'tasks')}
+                      />
+                      <span
+                        className="text-[10.5px] font-bold tracking-tight whitespace-nowrap"
+                        style={{ color: scene.heroInk }}
+                      >
+                        Today
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
 

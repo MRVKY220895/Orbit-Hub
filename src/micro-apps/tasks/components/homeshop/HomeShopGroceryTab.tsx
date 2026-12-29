@@ -26,7 +26,10 @@ import {
   MoreHorizontal,
   Share2,
   SlidersHorizontal,
+  Camera,
 } from 'lucide-react';
+import { PhotoToPantryModal } from './PhotoToPantryModal';
+import type { DetectedPantryItem } from './photoToPantry';
 import type { GroceryCategory, GroceryQtyUnit, PantryStockStatus } from '../../types';
 import { GROCERY_CATS, STOCK_META, STOCK_ORDER, formatINR } from './homeShopMeta';
 import { GROCERY_QTY_UNITS, todayIsoDate } from './groceryMaster';
@@ -116,7 +119,49 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
   const [showAddForm, setShowAddForm] = useState(false);
   const [sheetMenuOpen, setSheetMenuOpen] = useState(false);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const [photoScanOpen, setPhotoScanOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  const handleApplyPhotoPantry = (detected: DetectedPantryItem[]) => {
+    const nowIso = new Date().toISOString();
+    const today = todayIsoDate();
+    const next = [...groceryItems];
+    let updatedCount = 0;
+    let addedCount = 0;
+
+    for (const d of detected) {
+      const idx = d.matchedExistingId
+        ? next.findIndex((i) => i.id === d.matchedExistingId)
+        : next.findIndex((i) => i.name.toLowerCase() === d.name.toLowerCase());
+      if (idx >= 0) {
+        next[idx] = {
+          ...next[idx],
+          stockStatus: 'in_pantry',
+          qty: d.qty || next[idx].qty,
+          lastCheckedOn: today,
+          checked: false,
+          updatedAt: nowIso,
+        };
+        updatedCount++;
+      } else {
+        next.unshift({
+          id: `grc_scan_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+          name: d.name.trim(),
+          qty: d.qty || '',
+          category: d.category,
+          stockStatus: 'in_pantry',
+          lastCheckedOn: today,
+          checked: false,
+          updatedAt: nowIso,
+        });
+        addedCount++;
+      }
+    }
+
+    onSaveGrocery(next);
+    setPhotoScanOpen(false);
+    onNotify?.(`Pantry updated: ${updatedCount} restocked, ${addedCount} added.`);
+  };
 
   useEffect(() => {
     if (editingGId) setShowAddForm(true);
@@ -176,6 +221,15 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                       className="w-full h-11 pl-9 pr-3 rounded-xl bg-orbit-card border border-white/10 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-500/50"
                     />
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setPhotoScanOpen(true)}
+                    aria-label="Scan fridge or shelf photo"
+                    title="Photo to Pantry (scan fridge or shelf)"
+                    className="orbit-tap h-11 w-11 rounded-xl bg-orbit-card border border-white/10 text-emerald-400 hover:border-emerald-500/40 flex items-center justify-center shrink-0 cursor-pointer"
+                  >
+                    <Camera className="w-4 h-4" />
+                  </button>
                   <button
                     type="button"
                     onClick={() => setFilterSheetOpen(true)}
@@ -282,6 +336,16 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                       </option>
                     ))}
                   </select>
+                  <button
+                    type="button"
+                    onClick={() => setPhotoScanOpen(true)}
+                    title="Scan fridge or shelf photo to update pantry stock"
+                    aria-label="Scan pantry photo"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/10 hover:border-emerald-500/40 text-xs font-semibold text-emerald-400 cursor-pointer transition"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                    <span className="hidden xl:inline">Scan</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => setMasterModalOpen(true)}
@@ -919,6 +983,13 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
             onResetQtyMaster={() => handleResetAllQuantities('master')}
             onClearActiveList={() => { void handleClearActiveList(); }}
           />
+          {photoScanOpen && (
+            <PhotoToPantryModal
+              existingItems={groceryItems}
+              onClose={() => setPhotoScanOpen(false)}
+              onApply={handleApplyPhotoPantry}
+            />
+          )}
         </div>
       )}
     </>

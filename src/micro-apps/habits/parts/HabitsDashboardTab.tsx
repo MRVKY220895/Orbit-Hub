@@ -1,7 +1,11 @@
-import React from 'react';
-import { BarChart3, Calendar, Play, Trophy } from 'lucide-react';
+import React, { useState } from 'react';
+import { BarChart3, Calendar, Play, Trophy, Wind } from 'lucide-react';
 import { ResponsiveContainer, AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
+import { computeDailyScore } from '../../../core/dailyScore';
+import { DailyScoreRing } from '../../../shell/DailyScoreRing';
+import { BreathingResetModal } from '../../../shell/BreathingResetModal';
 import { formatPace } from '../store';
+import { SleepLogCard } from './SleepLogCard';
 import type { HabitsAppController } from './useHabitsApp';
 
 export const HabitsDashboardTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx }) => {
@@ -24,26 +28,50 @@ export const HabitsDashboardTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
     weightDelta,
   } = ctx;
 
+  const [calmOpen, setCalmOpen] = useState(false);
   if (!db || tab !== 'dashboard') return null;
+
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const workoutDoneToday = db.workoutSessions.some((s) => s.date === todayKey);
+  const dietLoggedToday = (db.calTrackLogs || []).some((l) => l.date === todayKey);
+  const dailyScore = computeDailyScore({
+    dueTasksDone: 0,
+    dueTasksTotal: 0,
+    habitsDone: habitsDoneToday,
+    habitsTotal: db.habits.length,
+    workoutDone: workoutDoneToday,
+    dietLogged: dietLoggedToday,
+  });
 
   return (
     <div className="space-y-4">
-      {/* Today's Hero Card */}
+      {/* Today's Hero Card + Daily Score Ring */}
       <div className="rounded-2xl bg-orbit-card border border-emerald-500/30 p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-0.5 min-w-0">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-            Today · {todayDow}
+        <div className="flex items-center gap-3 min-w-0">
+          <DailyScoreRing result={dailyScore} size={56} stroke={4.5} />
+          <div className="space-y-0.5 min-w-0">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+              Today · {todayDow}
+            </div>
+            <h2 className="text-sm sm:text-base font-bold text-white truncate">
+              {activeDayPlan ? activeDayPlan.name : 'Rest & Active Recovery Day'}
+            </h2>
+            <p className="text-[11px] text-slate-400">
+              {dailyScore.pillars
+                .filter((p) => p.active)
+                .map((p) => `${p.label}: ${p.summary}`)
+                .join(' · ')}
+            </p>
           </div>
-          <h2 className="text-sm sm:text-base font-bold text-white truncate">
-            {activeDayPlan ? activeDayPlan.name : 'Rest & Active Recovery Day'}
-          </h2>
-          <p className="text-[11px] text-slate-400">
-            {activeDayPlan
-              ? `${activeDayPlan.exercises.length} exercises queued · Readiness score ${fitnessScore.score}/100`
-              : `Habits ${habitsDoneToday}/${db.habits.length} done · Readiness ${fitnessScore.score}/100`}
-          </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setCalmOpen(true)}
+            className="orbit-tap inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-teal-500/15 border border-teal-500/35 text-xs font-semibold text-teal-300 cursor-pointer"
+          >
+            <Wind className="w-3.5 h-3.5" /> Calm
+          </button>
           <button
             type="button"
             onClick={() => setTab('diet')}
@@ -73,6 +101,23 @@ export const HabitsDashboardTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
           )}
         </div>
       </div>
+
+      {/* Daily Sleep Log + 7-Day Trend */}
+      <SleepLogCard
+        todayKey={todayKey}
+        dailyWellness={db.dailyWellness || {}}
+        onSaveSleep={(dKey, patch) => {
+          void ctx.persistPatch((curr) => ({
+            ...curr,
+            dailyWellness: {
+              ...(curr.dailyWellness || {}),
+              [dKey]: { ...(curr.dailyWellness?.[dKey] || {}), ...patch },
+            },
+          }));
+        }}
+      />
+
+      {calmOpen && <BreathingResetModal onClose={() => setCalmOpen(false)} />}
 
       {/* 4 KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

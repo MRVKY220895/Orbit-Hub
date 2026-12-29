@@ -36,7 +36,7 @@ export const RecipesVaultPanel: React.FC<RecipesVaultPanelProps> = ({
 }) => {
   const [search, setSearch] = useState('');
   const [mealFilter, setMealFilter] = useState<'all' | 'break' | 'lunch' | 'dinner' | 'snack'>('all');
-  const [dietFilter, setDietFilter] = useState<'all' | 'veg' | 'vegan' | 'egg' | 'non-veg' | 'ready'>('all');
+  const [dietFilter, setDietFilter] = useState<'all' | 'veg' | 'vegan' | 'egg' | 'non-veg' | 'cookable' | 'ready'>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const detailRef = useRef<HTMLDivElement | null>(null);
 
@@ -47,7 +47,8 @@ export const RecipesVaultPanel: React.FC<RecipesVaultPanelProps> = ({
     return activeRecipes.filter((r) => {
       const match = computePantryMatch(r, groceryItems);
       if (dietFilter === 'ready' && !match.allReady) return false;
-      if (dietFilter !== 'all' && dietFilter !== 'ready' && r.diet !== dietFilter) return false;
+      if (dietFilter === 'cookable' && match.pct < 80) return false;
+      if (dietFilter !== 'all' && dietFilter !== 'ready' && dietFilter !== 'cookable' && r.diet !== dietFilter) return false;
       if (mealFilter !== 'all') {
         const ml = r.mealType.toLowerCase();
         if (mealFilter === 'dinner' && !ml.includes('dinner') && !ml.includes('supper')) return false;
@@ -122,7 +123,8 @@ export const RecipesVaultPanel: React.FC<RecipesVaultPanelProps> = ({
             <option value="vegan">Vegan</option>
             <option value="egg">Egg</option>
             <option value="non-veg">Non-Veg</option>
-            <option value="ready">Ready in Pantry</option>
+            <option value="cookable">Cookable Now (80%+)</option>
+            <option value="ready">100% Ready in Pantry</option>
           </select>
         </div>
 
@@ -200,11 +202,15 @@ export const RecipesVaultPanel: React.FC<RecipesVaultPanelProps> = ({
                     {r.rating ? ` · ★${r.rating}` : ''}
                   </span>
                   <span
-                    className={`font-semibold shrink-0 ${
-                      match.allReady ? 'text-emerald-400' : 'text-amber-300'
+                    className={`font-semibold shrink-0 px-1.5 py-0.5 rounded-md border text-[10.5px] font-mono-num lining-nums tabular-nums ${
+                      match.pct >= 80
+                        ? 'text-emerald-400 bg-emerald-500/12 border-emerald-500/30'
+                        : match.pct >= 50
+                        ? 'text-amber-300 bg-amber-500/10 border-amber-500/25'
+                        : 'text-slate-300 bg-white/5 border-white/10'
                     }`}
                   >
-                    {match.ready}/{match.total}
+                    {match.ready}/{match.total} · {match.pct}%
                   </span>
                 </div>
 

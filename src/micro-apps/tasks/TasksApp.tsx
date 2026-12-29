@@ -389,8 +389,11 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
           </div>
         ) : tab === 'goals' ? (
           <GoalsPanel
+            profileId={profile.id}
             goals={db.goals || []}
+            visionItems={db.visionItems || []}
             onSaveGoals={handleSaveGoals}
+            onSaveVisionItems={(visionItems) => persistPatch((curr) => ({ ...curr, visionItems }))}
             onSyncGoalCalendar={handleSyncGoalCalendar}
           />
         ) : tab === 'vault' ? (
@@ -402,9 +405,19 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
           <CalendarRemindersPanel
             profileId={profile.id}
             reminders={db.reminders || []}
+            externalCalendars={db.externalCalendars || []}
+            externalEventsCache={db.externalEventsCache || []}
             calendarImages={db.calendarImages || {}}
             tasks={activeTasks}
             onSaveReminders={handleSaveReminders}
+            onSaveExternalCalendars={(feeds, events) => {
+              persistPatch((prev) => ({
+                ...prev,
+                externalCalendars: feeds,
+                externalEventsCache: events,
+              }));
+              showToast('External calendars updated.');
+            }}
             onSaveCalendarImages={handleSaveCalendarImages}
             onMarkTaskDone={(id) => handleMoveStatus(id, 'done')}
             onSyncAcrossApps={handleSyncAcrossApps}
@@ -944,6 +957,8 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
           <LifestylePanel
             journalEntries={db.journalEntries || []}
             watchlist={db.watchlist || []}
+            courses={db.courses || []}
+            onSaveCourses={(courses) => persistPatch((curr) => ({ ...curr, courses }))}
             creatorProfileHandle={db.creatorProfileHandle || ''}
             onSaveCreatorHandle={(creatorProfileHandle) =>
               persistPatch((curr) => ({ ...curr, creatorProfileHandle }))

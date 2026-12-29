@@ -102,6 +102,7 @@ export function findMatchingPantryItem(
 export interface PantryMatchSummary {
   ready: number;
   total: number;
+  pct: number;
   allReady: boolean;
   missingNames: string[];
 }
@@ -123,9 +124,11 @@ export function computePantryMatch(
       missingNames.push(ing.name);
     }
   }
+  const pct = total > 0 ? Math.round((ready / total) * 100) : 0;
   return {
     ready,
     total,
+    pct,
     allReady: total > 0 && ready === total,
     missingNames,
   };

@@ -140,6 +140,8 @@ export interface OrbisUndoRecord {
   createdRecordId: string;
   previousGroceryItem?: unknown;
   previousHabitDates?: string[];
+  /** Present when multiple Brain Dump actions were committed together for one-click Undo all */
+  batchItems?: OrbisUndoRecord[];
   timestamp: string;
 }
 

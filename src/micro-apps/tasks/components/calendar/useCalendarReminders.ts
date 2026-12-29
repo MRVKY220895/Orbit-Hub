@@ -2,15 +2,18 @@ import React, { useMemo, useState } from 'react';
 import { buildFestivalTemplateCSV, downloadTextFile, exportRemindersToCSV, parseFestivalsCSV } from '../../festivalCodec';
 import { getArtworkForFestivalTitle, SHASHTI_AND_FESTIVALS_PACK } from '../../festivalArtwork';
 import type { ReminderToneId } from '../../../../core/types';
-import type { CalendarReminder, ReminderCategory, ReminderRepeat, TaskItem } from '../../types';
+import type { CalendarReminder, ExternalCalendarEvent, ExternalCalendarFeed, ReminderCategory, ReminderRepeat, TaskItem } from '../../types';
 import { getIconStyle, isReminderDoneOn, reminderOccursOn, resizeImageToDataUrl, toDateKey } from './calendarMeta';
 
 export interface CalendarRemindersPanelProps {
   profileId?: string;
   reminders: CalendarReminder[];
+  externalCalendars?: ExternalCalendarFeed[];
+  externalEventsCache?: ExternalCalendarEvent[];
   calendarImages: Record<string, string>;
   tasks: TaskItem[];
   onSaveReminders: (next: CalendarReminder[]) => void;
+  onSaveExternalCalendars?: (feeds: ExternalCalendarFeed[], events: ExternalCalendarEvent[]) => void;
   onSaveCalendarImages: (next: Record<string, string>) => void;
   onMarkTaskDone: (id: string) => void;
   onSyncAcrossApps?: () => Promise<void>;

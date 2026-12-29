@@ -429,12 +429,55 @@ export async function executeOrbisAction(
   };
 }
 
+export async function executeOrbisBatchActions(
+  profileId: string,
+  profileName: string,
+  currency: string,
+  actions: OrbisAction[]
+): Promise<{ message: string; undo?: OrbisUndoRecord; navigateTo?: string }> {
+  const undoItems: OrbisUndoRecord[] = [];
+  const summaries: string[] = [];
+  let navigateTo: string | undefined;
+
+  for (const act of actions) {
+    const res = await executeOrbisAction(profileId, profileName, currency, act);
+    summaries.push(res.message);
+    if (res.undo) undoItems.push(res.undo);
+    if (res.navigateTo) navigateTo = res.navigateTo;
+  }
+
+  const batchUndo: OrbisUndoRecord | undefined =
+    undoItems.length > 0
+      ? {
+          id: makeId('batch'),
+          label: `${undoItems.length} Brain Dump item${undoItems.length === 1 ? '' : 's'}`,
+          appId: undoItems[0].appId,
+          createdRecordId: undoItems[0].createdRecordId,
+          batchItems: undoItems,
+          timestamp: new Date().toISOString(),
+        }
+      : undefined;
+
+  return {
+    message: `Added ${actions.length} item${actions.length === 1 ? '' : 's'}:\n${summaries.map((s) => `• ${s}`).join('\n')}`,
+    undo: batchUndo,
+    navigateTo,
+  };
+}
+
 export async function undoOrbisAction(
   profileId: string,
   profileName: string,
   currency: string,
   undo: OrbisUndoRecord
 ): Promise<string> {
+  if (undo.batchItems && undo.batchItems.length > 0) {
+    // Roll back in reverse order so updates to the same grocery item restore accurately
+    for (let i = undo.batchItems.length - 1; i >= 0; i--) {
+      await undoOrbisAction(profileId, profileName, currency, undo.batchItems[i]);
+    }
+    return `Undid ${undo.batchItems.length} Brain Dump item${undo.batchItems.length === 1 ? '' : 's'}.`;
+  }
   if (undo.appId === 'finance') {
     const fin = await loadFinanceDB(profileId, profileName, currency);
     await saveFinanceDB(profileId, {

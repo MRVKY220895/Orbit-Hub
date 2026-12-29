@@ -38,6 +38,7 @@ import {
   type SavedCalendarViewPrefs,
 } from './calendar/dayPhotoAggregator';
 import { DayQuadrantCard } from './calendar/DayQuadrantCard';
+import { ExternalCalendarsModal } from './calendar/ExternalCalendarsModal';
 import { useCalendarReminders, type CalendarRemindersPanelProps } from './calendar/useCalendarReminders';
 
 export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (props) => {
@@ -73,8 +74,27 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
   const showEvents = viewPrefs.events;
   const [menuOpen, setMenuOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [icsModalOpen, setIcsModalOpen] = useState(false);
+  const [showExternal, setShowExternal] = useState(true);
   const [previewPhoto, setPreviewPhoto] = useState<{ title: string; url: string } | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+
+  const enabledExtFeedIds = useMemo(
+    () => new Set((props.externalCalendars || []).filter((f) => f.enabled).map((f) => f.id)),
+    [props.externalCalendars]
+  );
+  const extFeedMap = useMemo(
+    () => new Map((props.externalCalendars || []).map((f) => [f.id, f])),
+    [props.externalCalendars]
+  );
+  const selectedDayExternal = useMemo(() => {
+    if (!showExternal) return [];
+    return (props.externalEventsCache || []).filter(
+      (ev) =>
+        enabledExtFeedIds.has(ev.calendarId) &&
+        (ev.date === selectedDate || (ev.endDate && selectedDate >= ev.date && selectedDate <= ev.endDate))
+    );
+  }, [showExternal, props.externalEventsCache, enabledExtFeedIds, selectedDate]);
 
   useEffect(() => {
     const onPrefsSynced = () => setViewPrefs(loadSavedCalendarView());
@@ -327,6 +347,17 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
                     type="button"
                     onClick={() => {
                       setMenuOpen(false);
+                      setIcsModalOpen(true);
+                    }}
+                    className="orbit-tap w-full px-3 py-2 rounded-xl hover:bg-orbit-bg text-left text-xs font-semibold text-sky-300 flex items-center gap-2 cursor-pointer"
+                  >
+                    <CalendarIcon className="w-3.5 h-3.5" />
+                    <span>External Calendars (.ics)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
                       handleExportReminders();
                     }}
                     className="orbit-tap w-full px-3 py-2 rounded-xl hover:bg-orbit-bg text-left text-xs text-slate-200 flex items-center gap-2 cursor-pointer"
@@ -349,6 +380,9 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
               { id: 'diet' as const, label: 'Diet', dot: '#10B981', on: layers.diet, onCls: 'bg-emerald-500/18 border-emerald-500/45 text-emerald-300', toggle: () => toggleLayer('diet') },
               { id: 'workout' as const, label: 'Workout', dot: '#38BDF8', on: layers.workout, onCls: 'bg-sky-500/18 border-sky-500/45 text-sky-300', toggle: () => toggleLayer('workout') },
               { id: 'events' as const, label: 'Events & Bills', dot: '#F59E0B', on: showEvents, onCls: 'bg-amber-500/18 border-amber-500/45 text-amber-300', toggle: toggleEvents },
+              ...((props.externalCalendars?.length || 0) > 0
+                ? [{ id: 'external' as const, label: 'External', dot: '#38BDF8', on: showExternal, onCls: 'bg-sky-500/18 border-sky-500/45 text-sky-300', toggle: () => setShowExternal((v) => !v) }]
+                : []),
             ]
           ).map((p) => (
             <button
@@ -423,6 +457,16 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
             if (layers.workout && dayQuad.hasWorkout) dotColors.push('#38BDF8');
             if (showEvents && dayRems.some((r) => !['festival', 'birthday'].includes(r.category))) {
               dotColors.push('#F59E0B');
+            }
+            if (
+              showExternal &&
+              (props.externalEventsCache || []).some(
+                (ev) =>
+                  enabledExtFeedIds.has(ev.calendarId) &&
+                  (ev.date === cell.dateKey || (ev.endDate && cell.dateKey! >= ev.date && cell.dateKey! <= ev.endDate))
+              )
+            ) {
+              dotColors.push('#38BDF8');
             }
             if (dayTasks.length > 0 && !dotColors.includes('#F59E0B')) dotColors.push('#F59E0B');
 
@@ -874,6 +918,45 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
             </div>
           )}
 
+          {selectedDayExternal.length > 0 && (
+            <div className="pt-2.5 border-t border-white/8 space-y-2">
+              <div className="flex items-center justify-between gap-2 text-[10.5px] font-bold uppercase tracking-wider text-sky-300">
+                <span className="inline-flex items-center gap-1.5">
+                  <CalendarIcon className="w-3.5 h-3.5" /> External (.ics) ({selectedDayExternal.length})
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-[10px] font-semibold normal-case">
+                  Read-only
+                </span>
+              </div>
+              {selectedDayExternal.map((ev) => {
+                const feed = extFeedMap.get(ev.calendarId);
+                return (
+                  <div
+                    key={ev.id}
+                    className="p-2.5 rounded-xl bg-orbit-bg border border-sky-500/20 flex items-center justify-between gap-2"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: feed?.color || '#38BDF8' }}
+                      />
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-white truncate">{ev.title}</div>
+                        <div className="text-[10px] text-slate-400 truncate">
+                          {ev.allDay ? 'All day' : `${ev.startTime || ''}${ev.endTime ? `–${ev.endTime}` : ''}`}
+                          {ev.location ? ` · ${ev.location}` : ''}
+                        </div>
+                      </div>
+                    </div>
+                    <span className="text-[10px] text-slate-500 shrink-0 truncate max-w-[90px]">
+                      {feed?.name || 'External'}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           {selectedDayTasks.length > 0 && (
             <div className="pt-2.5 border-t border-white/8 space-y-2">
               <div className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-amber-300">
@@ -943,6 +1026,14 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
           </div>
         )}
       </div>
+      {icsModalOpen && props.onSaveExternalCalendars && (
+        <ExternalCalendarsModal
+          feeds={props.externalCalendars || []}
+          events={props.externalEventsCache || []}
+          onClose={() => setIcsModalOpen(false)}
+          onSave={(feeds, events) => props.onSaveExternalCalendars?.(feeds, events)}
+        />
+      )}
       {previewPhoto && (
         <div
           className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
