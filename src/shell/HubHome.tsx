@@ -429,24 +429,26 @@ export const HubHome: React.FC<HubHomeProps> = ({
                   onClick={() => onOpenOrbis?.()}
                   aria-label="Try ORBIS Local AI"
                   title="ORBIS — Local AI (Alt+O)"
-                  className="orbit-tap orbit-orbis-float rounded-full shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 transition-transform hover:scale-105"
+                  className="orbit-tap rounded-full shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 transition-transform hover:scale-105"
                 >
-                  <OrbisCoreOrb
-                    size="md"
-                    neuralActive={orbisNeuralActive}
-                    primaryColor={scene.orbPrimary}
-                    secondaryColor={scene.orbSecondary}
-                    coreBg={scene.orbCoreBg}
-                    mode={
-                      orbisThinking
-                        ? 'thinking'
-                        : wakeListening
-                        ? 'listening'
-                        : orbisOpen
-                        ? 'active'
-                        : 'idle'
-                    }
-                  />
+                  <span className="inline-flex orbit-orbis-float">
+                    <OrbisCoreOrb
+                      size="md"
+                      neuralActive={orbisNeuralActive}
+                      primaryColor={scene.orbPrimary}
+                      secondaryColor={scene.orbSecondary}
+                      coreBg={scene.orbCoreBg}
+                      mode={
+                        orbisThinking
+                          ? 'thinking'
+                          : wakeListening
+                          ? 'listening'
+                          : orbisOpen
+                          ? 'active'
+                          : 'idle'
+                      }
+                    />
+                  </span>
                 </button>
               </div>
             </div>
