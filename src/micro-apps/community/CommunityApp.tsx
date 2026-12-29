@@ -255,7 +255,7 @@ export const CommunityApp: React.FC<MicroAppProps> = (props) => {
 
       {/* Primary Underline Tab Bar + Integrated Search */}
       <nav aria-label="Community sections" className="border-b border-white/8 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
+        <div className="flex flex-wrap items-center gap-1 max-w-full">
           {(
             [
               { id: 'shares', label: 'Shares', count: shares.length, Icon: LayoutGrid },

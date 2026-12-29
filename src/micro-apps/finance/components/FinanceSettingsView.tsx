@@ -183,7 +183,7 @@ export const FinanceSettingsView: React.FC<FinanceSettingsViewProps> = ({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left Navigation Sidebar */}
-        <div className="lg:col-span-3 flex lg:flex-col gap-1.5 overflow-x-auto pb-1 lg:pb-0">
+        <div className="lg:col-span-3 flex flex-wrap lg:flex-col gap-1.5 pb-1 lg:pb-0">
           {navItems.map((item) => {
             const active = section === item.id;
             return (

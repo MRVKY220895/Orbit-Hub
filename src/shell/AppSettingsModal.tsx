@@ -376,46 +376,18 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
                 </div>
               )}
 
-              {/* Theme Segmented Toggle */}
-              <div className="space-y-1.5">
-                <div className="text-[11px] font-medium text-slate-400">Theme</div>
-                <div className="grid grid-cols-3 p-1 gap-1 rounded-xl bg-orbit-bg border border-white/8">
-                  {(
-                    [
-                      { id: 'dark', label: 'Dark', Icon: Moon },
-                      { id: 'light', label: 'Light', Icon: Sun },
-                      { id: 'jarvis', label: 'JARVIS', Icon: Cpu },
-                    ] as const
-                  ).map(({ id, label, Icon }) => {
-                    const active = theme === id;
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        onClick={() => pickTheme(id)}
-                        className={`h-8 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
-                          active
-                            ? id === 'jarvis'
-                              ? 'bg-cyan-500/20 text-cyan-300 font-semibold'
-                              : 'bg-emerald-500/15 text-emerald-400 font-semibold'
-                            : 'text-slate-400 hover:text-white'
-                        }`}
-                      >
-                        <Icon className="w-3.5 h-3.5" />
-                        {label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* 10 Curated Theme Palettes */}
-              {onSelectPalette && (
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px] font-medium text-slate-400">
-                    <span>Color Theme (10 Presets)</span>
-                    <span className="text-[10.5px] font-semibold text-emerald-400">
-                      {ORBIT_THEMES.find((p) => p.id === themePalette)?.name || 'Midnight Emerald'}
+              {/* Merged Unified Theme Picker (10 Presets incl. Light, Dark & JARVIS HUD) */}
+              {onSelectPalette ? (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-slate-400">
+                    <span>Theme</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="font-semibold text-white">
+                        {ORBIT_THEMES.find((p) => p.id === themePalette)?.name || 'Midnight Emerald'}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded-full bg-white/8 text-[9.5px] font-semibold uppercase tracking-wide text-slate-300">
+                        {theme === 'jarvis' ? 'HUD' : theme}
+                      </span>
                     </span>
                   </div>
                   <div className="grid grid-cols-5 gap-1.5">
@@ -426,7 +398,7 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
                           key={preset.id}
                           type="button"
                           onClick={() => onSelectPalette(preset.id)}
-                          title={`${preset.name} (${preset.baseMode})`}
+                          title={`${preset.name} (${preset.baseMode === 'jarvis' ? 'HUD' : preset.baseMode})`}
                           aria-label={`Apply ${preset.name} theme`}
                           className={`orbit-tap p-1.5 rounded-xl border flex flex-col items-center gap-1 cursor-pointer transition ${
                             active
@@ -442,6 +414,38 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
                           <span className={`text-[9.5px] leading-tight truncate max-w-full ${active ? 'font-bold text-white' : 'font-medium text-slate-400'}`}>
                             {preset.shortName}
                           </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-medium text-slate-400">Theme</div>
+                  <div className="grid grid-cols-3 p-1 gap-1 rounded-xl bg-orbit-bg border border-white/8">
+                    {(
+                      [
+                        { id: 'dark', label: 'Dark', Icon: Moon },
+                        { id: 'light', label: 'Light', Icon: Sun },
+                        { id: 'jarvis', label: 'JARVIS', Icon: Cpu },
+                      ] as const
+                    ).map(({ id, label, Icon }) => {
+                      const active = theme === id;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => pickTheme(id)}
+                          className={`h-8 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                            active
+                              ? id === 'jarvis'
+                                ? 'bg-cyan-500/20 text-cyan-300 font-semibold'
+                                : 'bg-emerald-500/15 text-emerald-400 font-semibold'
+                              : 'text-slate-400 hover:text-white'
+                          }`}
+                        >
+                          <Icon className="w-3.5 h-3.5" />
+                          {label}
                         </button>
                       );
                     })}

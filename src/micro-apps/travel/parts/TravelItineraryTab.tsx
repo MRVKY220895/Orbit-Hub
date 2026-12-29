@@ -40,7 +40,7 @@ export const TravelItineraryTab: React.FC<{ ctx: TravelAppController }> = ({ ctx
                   }
                 />
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     {Array.from({ length: activeTrip.numDays }, (_, i) => i + 1).map((dayNum) => {
                       const count = activeTrip.stops.filter((s) => s.dayNumber === dayNum).length;
                       if (!db || !activeTrip) return null;

@@ -300,7 +300,7 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
         )}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-orbit-card border border-white/8 overflow-x-auto no-scrollbar max-w-full">
+        <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-orbit-card border border-white/8 max-w-full">
           {(
             [
               ['all', 'All'],

@@ -320,8 +320,8 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
   return (
     <div className="flex flex-col h-full">
       {/* Sub-navigation bar + Unified Global Date Range Filter */}
-      <div className="sticky top-0 z-20 bg-orbit-bg/90 backdrop-blur-md border-b border-white/6 px-3 sm:px-6 py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
+      <div className="sticky top-0 z-20 bg-orbit-bg/90 backdrop-blur-md border-b border-white/6 px-3 sm:px-6 py-2 sm:py-2.5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2">
+        <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1 w-full sm:w-auto min-w-0">
           {tabs.map((t) => {
             const active = tab === t.id;
             return (
@@ -332,21 +332,21 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
                 <button
                   onClick={() => setTab(t.id)}
                   title={`${t.label} (Shortcut: ${t.shortcut})`}
-                  className={`orbit-tap flex items-center gap-1.5 px-2.5 py-2 sm:py-1.5 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 transition cursor-pointer ${
+                  className={`orbit-tap flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-2 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-medium whitespace-nowrap shrink-0 transition cursor-pointer min-w-0 ${
                     active
                       ? 'orbit-accent-pill bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
                       : 'text-slate-400 hover:text-white hover:bg-white/5 border border-transparent'
                   }`}
                 >
-                  {t.icon}
-                  <span>{t.label}</span>
+                  <span className="shrink-0">{t.icon}</span>
+                  <span className="truncate">{t.label === 'Bills & Targets' ? 'Bills' : t.label === 'Subs & Staff' ? 'Subs' : t.label === 'Wealth & Loans' ? 'Wealth' : t.label}</span>
                 </button>
               </React.Fragment>
             );
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 ml-auto">
+        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 w-full sm:w-auto sm:ml-auto">
           {showDateFilter && (
             <DateRangeBar
               filter={dateRange}

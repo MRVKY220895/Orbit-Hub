@@ -45,7 +45,7 @@ export const HomeShopPanel: React.FC<ExtendedHomeShopPanelProps> = (props) => {
   return (
     <div className="space-y-4">
       {/* Sub-navigation (1-line scrollable pills on mobile, zero 4-line wrapping!) */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         <div className="flex items-center gap-1 p-1 rounded-2xl bg-orbit-card border border-white/8 shrink-0">
           <button
             type="button"

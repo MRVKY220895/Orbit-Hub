@@ -234,7 +234,7 @@ export const AppShell: React.FC<AppShellProps> = ({
     <div className="h-dvh w-full max-w-full flex flex-col bg-orbit-bg text-slate-100 overflow-hidden">
       {/* Top Bar (Frameless Windows Desktop Titlebar + Clean Mobile Header with safe-area) */}
       <header className="orbit-topbar-themed pt-safe shrink-0 bg-orbit-sidebar border-b border-white/6 app-drag select-none">
-        <div className="h-[52px] sm:h-12 flex items-center justify-between px-3 sm:px-3.5 gap-2">
+        <div className="h-[52px] sm:h-12 flex items-center justify-between sm:grid sm:grid-cols-[1fr_auto_1fr] px-3 sm:px-3.5 gap-2">
         <div className="flex items-center gap-2 min-w-0 app-no-drag">
           <button
             type="button"
@@ -248,31 +248,38 @@ export const AppShell: React.FC<AppShellProps> = ({
           <span className="sm:hidden text-[15px] font-extrabold tracking-tight text-white truncate">
             {mobileShortTitle}
           </span>
-          <button
-            data-tour="search"
-            onClick={onOpenCommandPalette}
-            title="Quick Search & Jump (Ctrl+K)"
-            className="hidden sm:inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-emerald-500/40 text-[11px] transition cursor-pointer shrink-0"
-          >
-            <Search className="w-3 h-3" />
-            <span>Search</span>
-            <kbd className="px-1 py-0.2 rounded bg-white/8 text-[9px] font-mono-num">Ctrl K</kbd>
-          </button>
           {currentApp && (
             <>
-              <span className="hidden sm:inline text-slate-600 text-xs">/</span>
+              <span className="hidden sm:inline text-slate-500 text-xs">/</span>
               <span className="hidden sm:inline text-xs font-semibold text-slate-300 truncate">{currentApp.name}</span>
             </>
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 app-no-drag relative shrink-0">
+        {/* True-Centered Desktop Quick Search */}
+        <div className="hidden sm:flex items-center justify-center app-no-drag">
+          <button
+            type="button"
+            data-tour="search"
+            onClick={onOpenCommandPalette}
+            title="Quick Search & Jump (Ctrl+K)"
+            className="orbit-topbar-pill inline-flex items-center justify-between gap-3 h-8 w-56 md:w-72 px-3 rounded-full border border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-emerald-500/40 text-xs transition cursor-pointer shrink-0"
+          >
+            <span className="inline-flex items-center gap-2 min-w-0 truncate">
+              <Search className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Search Orbit...</span>
+            </span>
+            <kbd className="px-1.5 py-0.5 rounded bg-white/8 border border-white/10 text-[9.5px] font-mono-num shrink-0">Ctrl K</kbd>
+          </button>
+        </div>
+
+        <div className="flex items-center justify-end gap-1.5 sm:gap-2 app-no-drag relative shrink-0">
           {/* Mobile Search */}
           <button
             type="button"
             onClick={onOpenCommandPalette}
             aria-label="Search Orbit"
-            className="orbit-tap sm:hidden w-8 h-8 rounded-full border border-white/10 bg-white/[0.04] text-slate-200 flex items-center justify-center cursor-pointer"
+            className="orbit-tap orbit-topbar-pill sm:hidden w-8 h-8 rounded-full border border-white/10 bg-white/[0.04] text-slate-200 flex items-center justify-center cursor-pointer"
           >
             <Search className="w-3.5 h-3.5" />
           </button>
@@ -301,7 +308,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           )}
 
           {/* Unified sleek top-right utility capsule */}
-          <div className="flex items-center gap-0.5 p-0.5 rounded-full border border-white/8 bg-white/[0.03]">
+          <div className="orbit-topbar-pill flex items-center gap-0.5 p-0.5 rounded-full border border-white/8 bg-white/[0.03]">
             <button
               type="button"
               onClick={onTogglePrivacyBlur}

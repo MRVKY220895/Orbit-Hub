@@ -353,7 +353,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
         <div
           role="tablist"
           aria-label="Analytics section filter"
-          className="flex items-center gap-0.5 p-0.5 rounded-xl bg-orbit-card border border-white/8 overflow-x-auto no-scrollbar max-w-full"
+          className="flex flex-wrap items-center gap-0.5 p-0.5 rounded-xl bg-orbit-card border border-white/8 max-w-full"
         >
           {(
             [

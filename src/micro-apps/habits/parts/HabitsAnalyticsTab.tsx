@@ -196,7 +196,7 @@ export const HabitsAnalyticsTab: React.FC<{ ctx: HabitsAppController }> = ({ ctx
     <div className="space-y-4">
       {/* Organised Controls Row: View Switcher + Time Range + Export + Goal Architect */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full bg-orbit-card p-1 rounded-xl border border-white/10">
+        <div className="flex flex-wrap items-center gap-1 max-w-full bg-orbit-card p-1 rounded-xl border border-white/10">
           {(
             [
               { id: 'all', label: 'Overview' },

@@ -341,7 +341,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
         </div>
 
         {/* Row 2: Single-Line Unified Filter + Color Legend Strip (never wraps!) */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {(
             [
               { id: 'shashti' as const, label: 'Shashti', dot: '#D946EF', on: layers.shashti, onCls: 'bg-fuchsia-500/18 border-fuchsia-500/45 text-fuchsia-300', toggle: () => toggleLayer('shashti') },

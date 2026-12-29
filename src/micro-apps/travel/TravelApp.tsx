@@ -45,7 +45,7 @@ export const TravelApp: React.FC<MicroAppProps> = (props) => {
   return (
     <div className="flex flex-col h-full">
       <div className="sticky top-0 z-20 bg-orbit-bg/90 backdrop-blur-md border-b border-white/6 px-3 sm:px-6 py-2 sm:py-2.5 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
           {/* Mode Switcher */}
           <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-orbit-card border border-white/10 shrink-0">
             <button
@@ -346,7 +346,7 @@ export const TravelApp: React.FC<MicroAppProps> = (props) => {
             </div>
 
             {/* Inner Trip Tabs */}
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
                   { id: 'itinerary', label: `Day-by-Day Route (${activeTrip.stops.length})`, icon: <Navigation className="w-3.5 h-3.5" /> },

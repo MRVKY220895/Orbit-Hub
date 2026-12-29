@@ -1661,6 +1661,122 @@ html.light[data-palette] .bg-orbit-card {
   background-color: var(--orbit-card) !important;
 }
 
+/* Root light-palette harmony — arrests ALL missed neutral & emerald Tailwind utility leaks */
+html.light[data-palette] .border-white\/5,
+html.light[data-palette] .border-white\/6,
+html.light[data-palette] .border-white\/8,
+html.light[data-palette] .border-white\/10,
+html.light[data-palette] .border-white\/12,
+html.light[data-palette] .border-white\/15 {
+  border-color: var(--orbit-border) !important;
+}
+html.light[data-palette] .divide-white\/5 > :not(:last-child),
+html.light[data-palette] .divide-white\/6 > :not(:last-child),
+html.light[data-palette] .divide-white\/8 > :not(:last-child) {
+  border-color: var(--orbit-border) !important;
+}
+html.light[data-palette] .bg-white\/5,
+html.light[data-palette] .bg-white\/\[0\.02\],
+html.light[data-palette] .bg-white\/\[0\.03\],
+html.light[data-palette] .bg-white\/\[0\.04\],
+html.light[data-palette] .bg-white\/\[0\.06\] {
+  background-color: color-mix(in srgb, var(--orbit-text) 4.5%, transparent) !important;
+}
+html.light[data-palette] .bg-white\/8,
+html.light[data-palette] .bg-white\/10,
+html.light[data-palette] .bg-white\/12 {
+  background-color: color-mix(in srgb, var(--orbit-text) 8%, transparent) !important;
+}
+html.light[data-palette] .hover\:bg-white\/5:hover,
+html.light[data-palette] .hover\:bg-white\/6:hover,
+html.light[data-palette] .hover\:bg-white\/8:hover,
+html.light[data-palette] .hover\:bg-white\/10:hover,
+html.light[data-palette] .hover\:bg-white\/\[0\.02\]:hover,
+html.light[data-palette] .hover\:bg-white\/\[0\.025\]:hover {
+  background-color: color-mix(in srgb, var(--orbit-text) 7%, transparent) !important;
+}
+
+/* Remap Tailwind emerald UI tints, borders, progress fills & active pills to active theme accent */
+html.light[data-palette] :is(
+  [class*="bg-emerald-500/10"],
+  [class*="bg-emerald-500/12"],
+  [class*="bg-emerald-500/14"],
+  [class*="bg-emerald-500/15"],
+  [class*="bg-emerald-500/18"],
+  [class*="bg-emerald-500/20"],
+  [class*="bg-emerald-500/25"]
+) {
+  background-color: var(--orbit-accent-soft) !important;
+}
+html.light[data-palette] :is(
+  [class*="border-emerald-500/20"],
+  [class*="border-emerald-500/25"],
+  [class*="border-emerald-500/30"],
+  [class*="border-emerald-500/35"],
+  [class*="border-emerald-500/40"],
+  [class*="border-emerald-500/45"],
+  [class*="border-emerald-500/50"],
+  .border-emerald-500
+) {
+  border-color: var(--orbit-accent-border) !important;
+}
+html.light[data-palette] .ring-emerald-500\/40 {
+  --tw-ring-color: var(--orbit-accent-border) !important;
+}
+html.light[data-palette] :is(
+  [class*="hover:border-emerald-500/"]:hover,
+  [class*="focus:border-emerald-500/"]:focus
+) {
+  border-color: var(--orbit-accent) !important;
+}
+html.light[data-palette] :is(
+  [class*="bg-emerald-500/10"],
+  [class*="bg-emerald-500/12"],
+  [class*="bg-emerald-500/14"],
+  [class*="bg-emerald-500/15"],
+  [class*="bg-emerald-500/18"],
+  [class*="bg-emerald-500/20"],
+  [class*="bg-emerald-500/25"]
+):is([class*="text-emerald-300"], [class*="text-emerald-400"]),
+html.light[data-palette] :is(
+  [class*="bg-emerald-500/10"],
+  [class*="bg-emerald-500/12"],
+  [class*="bg-emerald-500/14"],
+  [class*="bg-emerald-500/15"],
+  [class*="bg-emerald-500/18"],
+  [class*="bg-emerald-500/20"],
+  [class*="bg-emerald-500/25"]
+) :is([class*="text-emerald-300"], [class*="text-emerald-400"]) {
+  color: var(--orbit-accent) !important;
+}
+html.light[data-palette] :not(.game-overlay) .bg-emerald-500:not(button):not(a) {
+  background-color: var(--orbit-accent) !important;
+}
+html.light[data-palette] .orbit-kpi-p2 .bg-emerald-500,
+html.light[data-palette] .orbit-kpi-p2 .bg-amber-400 {
+  background-color: var(--orbit-accent) !important;
+}
+html.light[data-palette] .orbit-topbar-pill {
+  background-color: var(--orbit-card) !important;
+  border-color: var(--orbit-border) !important;
+  color: var(--orbit-text) !important;
+}
+html.light[data-palette] .orbit-topbar-pill kbd {
+  background-color: color-mix(in srgb, var(--orbit-text) 6%, transparent) !important;
+  border-color: var(--orbit-border) !important;
+  color: var(--orbit-muted) !important;
+}
+html.light:is([data-palette='indigo'], [data-palette='navy']) header.orbit-topbar-themed .orbit-topbar-pill {
+  background-color: var(--orbit-topbar-pill) !important;
+  border-color: var(--orbit-topbar-border) !important;
+  color: var(--orbit-topbar-text) !important;
+}
+html.light:is([data-palette='indigo'], [data-palette='navy']) header.orbit-topbar-themed .orbit-topbar-pill kbd {
+  background-color: rgba(255, 255, 255, 0.14) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  color: var(--orbit-topbar-text) !important;
+}
+
 /* Light theme mobile dock uses clean white/card surface (never dark-sidebar tint) */
 html.light[data-palette] .orbit-mobile-dock {
   background-color: var(--orbit-card) !important;
@@ -1766,6 +1882,10 @@ html.light[data-palette] .orbit-hero-card .text-emerald-400 {
 }
 html.light[data-palette] .orbit-hero-card .text-slate-400 {
   color: var(--orbit-hero-muted) !important;
+}
+html.light[data-palette] .orbit-hero-card [class*="bg-emerald-500/"] {
+  background-color: rgba(255, 255, 255, 0.14) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
 }
 html.light[data-palette] .orbit-hero-card button.bg-emerald-500 {
   background-color: #FFFFFF !important;

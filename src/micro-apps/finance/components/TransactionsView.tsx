@@ -321,7 +321,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
           {/* 1-Click Top Account Switcher Pills */}
           {canCycle && (
-            <div className="flex items-center gap-1.5 overflow-x-auto pt-2.5 border-t border-white/6">
+            <div className="flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-white/6">
               {computedAccounts.map((acc) => {
                 const isActive = acc.name === selectedAccountMeta.name;
                 return (

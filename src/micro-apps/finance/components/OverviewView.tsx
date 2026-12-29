@@ -24,7 +24,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
         </div>
 
         <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full pb-0.5 sm:pb-0">
+          <div className="flex flex-wrap items-center gap-1.5 max-w-full">
             <span className="text-[10px] uppercase tracking-wider text-slate-500 flex items-center gap-1 mr-0.5 shrink-0">
               <Zap className="w-3 h-3 text-amber-400" />
               <span className="hidden sm:inline">Quick Add:</span>
@@ -177,7 +177,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
               Total: {formatINR(totalNetWorth)}
             </span>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:[grid-template-columns:repeat(auto-fit,minmax(148px,1fr))] gap-2">
             {accounts.map((acc) => {
               const badge = getAccountBadge(acc.name, 'w-3.5 h-3.5', customAccountIcons);
               return (
