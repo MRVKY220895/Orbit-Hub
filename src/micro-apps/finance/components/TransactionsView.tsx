@@ -1,5 +1,4 @@
 import React, { useMemo, useState, useRef } from 'react';
-import { getCurrencySymbol } from '../../../core/currency';
 import { orbitConfirm } from '../../../shell/ConfirmDialog';
 import {
   Search,
@@ -208,7 +207,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   };
 
   return (
-    <div className="space-y-4 pb-20 sm:pb-0">
+    <div className="space-y-4 pb-28 sm:pb-0">
       {/* Selected Account Ledger Banner with Top Account Switcher */}
       {selectedAccountMeta && (() => {
         const currentIdx = computedAccounts.findIndex((a) => a.name === selectedAccountMeta.name);
@@ -363,13 +362,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder={`Search notes, category, item, ${getCurrencySymbol()}...`}
+            placeholder="Search notes, category, item"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
               setVisibleCount(60);
             }}
-            className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-orbit-card border border-white/8 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:border-emerald-500/60 focus:outline-none"
+            className="w-full min-h-[42px] sm:min-h-0 pl-10 pr-9 py-2.5 rounded-xl bg-orbit-card border border-white/8 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:border-emerald-500/60 focus:outline-none"
           />
           {search && (
             <button
@@ -383,17 +382,17 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition ${
+            className={`min-h-[40px] sm:min-h-0 flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl border text-xs font-medium whitespace-nowrap transition cursor-pointer ${
               selectMode
                 ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
                 : 'bg-orbit-card border-white/8 hover:border-white/20 text-slate-200'
             }`}
           >
-            <CheckSquare className="w-3.5 h-3.5" /> {selectMode ? `Done (${selectedIds.size})` : 'Bulk Edit'}
+            <CheckSquare className="w-3.5 h-3.5 shrink-0" /> <span>{selectMode ? `Done (${selectedIds.size})` : 'Bulk Edit'}</span>
           </button>
 
           <input
@@ -405,15 +404,15 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           />
           <button
             onClick={() => fileRef.current?.click()}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-orbit-card border border-white/8 hover:border-white/20 text-xs font-medium text-slate-200 transition"
+            className="min-h-[40px] sm:min-h-0 flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-orbit-card border border-white/8 hover:border-white/20 text-xs font-medium text-slate-200 whitespace-nowrap transition cursor-pointer"
           >
-            <Upload className="w-3.5 h-3.5 text-emerald-400" /> Import CSV
+            <Upload className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> <span>Import</span><span className="hidden sm:inline"> CSV</span>
           </button>
           <button
             onClick={onExportCSV}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-orbit-card border border-white/8 hover:border-white/20 text-xs font-medium text-slate-200 transition"
+            className="min-h-[40px] sm:min-h-0 flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-orbit-card border border-white/8 hover:border-white/20 text-xs font-medium text-slate-200 whitespace-nowrap transition cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5 text-indigo-400" /> Export CSV
+            <Download className="w-3.5 h-3.5 text-indigo-400 shrink-0" /> <span>Export</span><span className="hidden sm:inline"> CSV</span>
           </button>
         </div>
       </div>
@@ -500,27 +499,28 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       )}
 
       {/* Filters Row */}
-      <div className="p-3 rounded-2xl bg-orbit-card border border-white/8 space-y-2 sm:space-y-0 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
-        <div className="flex items-center justify-between gap-2 min-w-0 sm:w-auto">
-          <div className="flex items-center gap-2 min-w-0">
-            <Filter className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-            <div className="flex items-center gap-1 bg-orbit-bg p-0.5 rounded-lg border border-white/6 overflow-x-auto no-scrollbar">
-              {(['all', 'expense', 'income', 'transfer'] as const).map((t) => (
-                <button
-                  key={t}
-                  onClick={() => setTypeFilter(t)}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium capitalize whitespace-nowrap transition cursor-pointer ${
-                    typeFilter === t ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
+      <div className="p-3 rounded-2xl bg-orbit-card border border-white/8 space-y-2.5 sm:space-y-0 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0 sm:w-auto">
+          <div className="flex sm:hidden items-center justify-between text-[11px] font-medium text-slate-400">
+            <span className="inline-flex items-center gap-1.5">
+              <Filter className="w-3.5 h-3.5 shrink-0" /> Filter entries
+            </span>
+            <span className="font-mono-num shrink-0">{filtered.length} matching</span>
           </div>
-          <span className="sm:hidden text-[11px] text-slate-500 font-mono-num shrink-0">
-            {filtered.length} matching
-          </span>
+          <Filter className="hidden sm:block w-3.5 h-3.5 text-slate-500 shrink-0" />
+          <div className="grid grid-cols-4 sm:flex items-center gap-1 bg-orbit-bg p-0.5 rounded-lg border border-white/6 w-full sm:w-auto">
+            {(['all', 'expense', 'income', 'transfer'] as const).map((t) => (
+              <button
+                key={t}
+                onClick={() => setTypeFilter(t)}
+                className={`min-h-[34px] sm:min-h-0 px-2 sm:px-2.5 py-1 rounded-md text-[11px] font-medium capitalize whitespace-nowrap transition cursor-pointer ${
+                  typeFilter === t ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 flex-1 min-w-0">
@@ -528,7 +528,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             aria-label="Filter transactions by account"
             value={accountFilter}
             onChange={(e) => onAccountFilterChange(e.target.value)}
-            className="w-full sm:w-auto min-w-0 px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/8 text-xs text-slate-200 focus:outline-none sm:max-w-[180px] truncate cursor-pointer"
+            className="w-full sm:w-auto min-w-0 h-[40px] sm:h-auto px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/8 text-xs text-slate-200 focus:outline-none sm:max-w-[180px] truncate cursor-pointer"
           >
             <option value="ALL" className="bg-orbit-card">All Accounts</option>
             {accounts.map((a) => (
@@ -545,7 +545,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               onCategoryFilterChange(e.target.value);
               setSubCategoryFilter('ALL');
             }}
-            className="w-full sm:w-auto min-w-0 px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/8 text-xs text-slate-200 focus:outline-none sm:max-w-[170px] truncate cursor-pointer"
+            className="w-full sm:w-auto min-w-0 h-[40px] sm:h-auto px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/8 text-xs text-slate-200 focus:outline-none sm:max-w-[170px] truncate cursor-pointer"
           >
             <option value="ALL" className="bg-orbit-card">All Categories</option>
             {categories.map((c) => (
@@ -560,7 +560,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               aria-label="Filter transactions by sub-category"
               value={subCategoryFilter}
               onChange={(e) => setSubCategoryFilter(e.target.value)}
-              className="col-span-2 sm:col-span-1 w-full sm:w-auto min-w-0 px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/8 text-xs text-slate-200 focus:outline-none sm:max-w-[170px] truncate cursor-pointer"
+              className="col-span-2 sm:col-span-1 w-full sm:w-auto min-w-0 h-[40px] sm:h-auto px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/8 text-xs text-slate-200 focus:outline-none sm:max-w-[170px] truncate cursor-pointer"
             >
               <option value="ALL" className="bg-orbit-card">All Sub-Categories</option>
               {availableSubCategories.map((sub) => (

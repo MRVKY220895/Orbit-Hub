@@ -71,8 +71,8 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
 
       {/* 4 Upgraded KPI Cards — Mobile: Hero Bezel + 2-up Income/Spent + Full Remaining */}
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3.5">
-        <div className="orbit-bezel col-span-2 sm:col-span-1">
-          <div className="orbit-bezel-inner h-full bg-gradient-to-br from-[#151B28] to-[#11141D] p-3.5 sm:p-4">
+        <div className="orbit-bezel orbit-hero-bezel col-span-2 sm:col-span-1">
+          <div className="orbit-bezel-inner orbit-hero-card h-full bg-gradient-to-br from-[#151B28] to-[#11141D] p-3.5 sm:p-4">
             <div className="flex items-center justify-between mb-1.5 sm:mb-2.5">
               <span className="text-xs font-medium text-slate-400">Total Net Balance</span>
               <div className="w-7 h-7 rounded-lg bg-emerald-500/15 flex items-center justify-center text-emerald-400">
@@ -90,7 +90,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
           </div>
         </div>
 
-        <div className="rounded-2xl bg-orbit-card border border-white/8 p-3.5 sm:p-4 min-w-0">
+        <div className="orbit-kpi-p1 rounded-2xl bg-orbit-card border border-white/8 p-3.5 sm:p-4 min-w-0">
           <div className="flex items-center justify-between gap-1 mb-1.5 sm:mb-2.5">
             <span className="text-[11px] sm:text-xs font-medium text-slate-400 truncate">Income ({describeDateRange(dateRange)})</span>
             <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-emerald-500/15 flex items-center justify-center text-emerald-400 shrink-0">
@@ -110,7 +110,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
           </div>
         </div>
 
-        <div className="rounded-2xl bg-orbit-card border border-white/8 p-3.5 sm:p-4 min-w-0">
+        <div className="orbit-kpi-p2 rounded-2xl bg-orbit-card border border-white/8 p-3.5 sm:p-4 min-w-0">
           <div className="flex items-center justify-between gap-1 mb-1.5 sm:mb-2.5">
             <span className="text-[11px] sm:text-xs font-medium text-slate-400 truncate">Spent vs Plan</span>
             <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-rose-500/15 flex items-center justify-center text-rose-400 shrink-0">
@@ -143,7 +143,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
           </div>
         </div>
 
-        <div className="col-span-2 sm:col-span-1 rounded-2xl bg-orbit-card border border-white/8 p-3.5 sm:p-4 flex sm:block items-center justify-between gap-3">
+        <div className="orbit-kpi-p3 col-span-2 sm:col-span-1 rounded-2xl bg-orbit-card border border-white/8 p-3.5 sm:p-4 flex sm:block items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center justify-between mb-1 sm:mb-2.5">
               <span className="text-xs font-medium text-slate-400">Plan Remaining ({formatMonthLabel(activeMonth)})</span>

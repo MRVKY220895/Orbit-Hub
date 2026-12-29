@@ -37,7 +37,8 @@ import { MICRO_APPS } from './core/registry';
 import { startReminderWatcher, snoozeNotificationAlert, type LiveAlertPayload } from './core/reminderNotifier';
 import { ModuleSkeleton } from './shell/ModuleSkeleton';
 import { loadTabOrderPreferences, syncTabPrefsFromLocalStorage, TAB_ORDER_EVENT } from './core/tabOrder';
-import type { FontStyleMode, SyncState, TabOrderPreferences, TextSizeMode, ThemeMode, UserProfile } from './core/types';
+import { defaultPaletteForMode, getThemePreset, isThemePaletteId } from './core/themes';
+import type { FontStyleMode, SyncState, TabOrderPreferences, TextSizeMode, ThemeMode, ThemePaletteId, UserProfile } from './core/types';
 import { AppShell } from './shell/AppShell';
 import { AppLockOverlay } from './shell/AppLockOverlay';
 import { AppSettingsModal } from './shell/AppSettingsModal';
@@ -63,6 +64,8 @@ export default function App() {
 
   const [activeAppId, setActiveAppId] = useState<string>('hub');
   const [theme, setTheme] = useState<ThemeMode>('dark');
+  const [themePalette, setThemePalette] = useState<ThemePaletteId>('obsidian');
+  const [lastLightPalette, setLastLightPalette] = useState<ThemePaletteId>('pine');
   const [fontStyle, setFontStyle] = useState<FontStyleMode>('jakarta');
   const [textSize, setTextSize] = useState<TextSizeMode>('default');
   const [syncState, setSyncState] = useState<SyncState>(navigator.onLine ? 'disconnected' : 'offline');
@@ -127,16 +130,24 @@ export default function App() {
       loadProfiles(),
       getActiveProfileId(),
       loadSetting<ThemeMode>('themeMode', 'dark'),
+      loadSetting<ThemePaletteId | null>('themePalette', null),
       loadSetting<FontStyleMode>('fontStyle', 'jakarta'),
       loadSetting<TextSizeMode>('textSize', 'default'),
       loadSetting<string>('startupAppId', 'hub'),
       loadTabOrderPreferences(),
-    ]).then(([profs, activeId, savedTheme, savedFont, savedSize, savedStartup, tabPrefs]) => {
+    ]).then(([profs, activeId, savedTheme, savedPalette, savedFont, savedSize, savedStartup, tabPrefs]) => {
       setProfiles(profs);
       setActiveId(
         activeId && profs.some((p) => p.id === activeId) ? activeId : profs[0]?.id || null
       );
       setTheme(savedTheme);
+      const validPalette = isThemePaletteId(savedPalette)
+        ? savedPalette
+        : defaultPaletteForMode(savedTheme, 'pine');
+      setThemePalette(validPalette);
+      if (getThemePreset(validPalette).baseMode === 'light') {
+        setLastLightPalette(validPalette);
+      }
       setFontStyle(savedFont);
       setTextSize(savedSize);
       const hiddenApps = tabPrefs.hiddenDockApps || [];
@@ -162,16 +173,14 @@ export default function App() {
     root.classList.remove('dark', 'light', 'jarvis');
     root.classList.add(theme);
     root.classList.toggle('privacy-blur', privacyBlur);
+    root.setAttribute('data-palette', themePalette);
     root.setAttribute('data-font', fontStyle);
     root.setAttribute('data-text-size', textSize);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      meta.setAttribute(
-        'content',
-        theme === 'light' ? '#F4F6FA' : theme === 'jarvis' ? '#020813' : '#0B0D12'
-      );
+      meta.setAttribute('content', getThemePreset(themePalette).themeColor);
     }
-  }, [theme, fontStyle, textSize, privacyBlur]);
+  }, [theme, themePalette, fontStyle, textSize, privacyBlur]);
 
   // Initialize optional Orbit Cloud (Firebase) real-time E2EE listener + CRDT finance merge + auto-push flush
   useEffect(() => {
@@ -187,11 +196,12 @@ export default function App() {
         loadProfiles(),
         getActiveProfileId(),
         loadSetting<ThemeMode>('themeMode', 'dark'),
+        loadSetting<ThemePaletteId | null>('themePalette', null),
         loadSetting<FontStyleMode>('fontStyle', 'jakarta'),
         loadSetting<TextSizeMode>('textSize', 'default'),
         loadTabOrderPreferences(),
       ])
-        .then(([profs, restoredActiveId, savedTheme, savedFont, savedSize, tabPrefs]) => {
+        .then(([profs, restoredActiveId, savedTheme, savedPalette, savedFont, savedSize, tabPrefs]) => {
           setProfiles(profs);
           if (restoredActiveId && profs.some((p) => p.id === restoredActiveId)) {
             setActiveId(restoredActiveId);
@@ -199,6 +209,14 @@ export default function App() {
             setActiveId(profs[0].id);
           }
           setTheme(savedTheme);
+          if (isThemePaletteId(savedPalette)) {
+            setThemePalette(savedPalette);
+            if (getThemePreset(savedPalette).baseMode === 'light') {
+              setLastLightPalette(savedPalette);
+            }
+          } else {
+            setThemePalette(defaultPaletteForMode(savedTheme, 'pine'));
+          }
           setFontStyle(savedFont);
           setTextSize(savedSize);
           window.dispatchEvent(new CustomEvent(TAB_ORDER_EVENT, { detail: tabPrefs }));
@@ -391,16 +409,33 @@ export default function App() {
     });
   }, [activeProfileId, syncVersion]);
 
+  const handleSelectPalette = (nextPalette: ThemePaletteId) => {
+    const preset = getThemePreset(nextPalette);
+    setThemePalette(preset.id);
+    setTheme(preset.baseMode);
+    if (preset.baseMode === 'light') setLastLightPalette(preset.id);
+    setFontStyle(preset.recommendedFont);
+    saveSetting('themePalette', preset.id);
+    saveSetting('themeMode', preset.baseMode);
+    saveSetting('fontStyle', preset.recommendedFont);
+  };
+
   const handleToggleTheme = () => {
     const next: ThemeMode =
       theme === 'dark' ? 'light' : theme === 'light' ? 'jarvis' : 'dark';
+    const nextPalette = defaultPaletteForMode(next, lastLightPalette);
     setTheme(next);
+    setThemePalette(nextPalette);
     saveSetting('themeMode', next);
+    saveSetting('themePalette', nextPalette);
   };
 
   const handleSetTheme = (next: ThemeMode) => {
+    const nextPalette = defaultPaletteForMode(next, lastLightPalette);
     setTheme(next);
+    setThemePalette(nextPalette);
     saveSetting('themeMode', next);
+    saveSetting('themePalette', nextPalette);
   };
 
   const handleChangeFontStyle = (next: FontStyleMode) => {
@@ -778,6 +813,7 @@ export default function App() {
         onToggleOrbisWake={setOrbisWakeEnabled}
         profile={activeProfile}
         theme={theme}
+        themePalette={themePalette}
         fontStyle={fontStyle}
         textSize={textSize}
         onClose={() => {
@@ -786,6 +822,7 @@ export default function App() {
         }}
         onToggleTheme={handleToggleTheme}
         onSetTheme={handleSetTheme}
+        onSelectPalette={handleSelectPalette}
         onChangeFontStyle={handleChangeFontStyle}
         onChangeTextSize={handleChangeTextSize}
         onUpdateProfilePhoto={async (dataUrl) => {

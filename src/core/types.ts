@@ -2,6 +2,17 @@ import type { ComponentType } from 'react';
 
 export type SyncState = 'disconnected' | 'idle' | 'syncing' | 'synced' | 'error' | 'offline';
 export type ThemeMode = 'dark' | 'light' | 'jarvis';
+export type ThemePaletteId =
+  | 'pine'
+  | 'teal'
+  | 'espresso'
+  | 'olive'
+  | 'indigo'
+  | 'navy'
+  | 'stone'
+  | 'nordic'
+  | 'obsidian'
+  | 'jarvis';
 export type FontStyleMode =
   | 'jakarta'
   | 'inter'

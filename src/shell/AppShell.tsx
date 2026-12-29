@@ -233,7 +233,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   return (
     <div className="h-dvh w-full max-w-full flex flex-col bg-orbit-bg text-slate-100 overflow-hidden">
       {/* Top Bar (Frameless Windows Desktop Titlebar + Clean Mobile Header with safe-area) */}
-      <header className="pt-safe shrink-0 bg-orbit-sidebar border-b border-white/6 app-drag select-none">
+      <header className="orbit-topbar-themed pt-safe shrink-0 bg-orbit-sidebar border-b border-white/6 app-drag select-none">
         <div className="h-[52px] sm:h-12 flex items-center justify-between px-3 sm:px-3.5 gap-2">
         <div className="flex items-center gap-2 min-w-0 app-no-drag">
           <button
@@ -482,7 +482,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           onMouseLeave={() => {
             if (!railPinned) setRailExpanded(false);
           }}
-          className={`hidden sm:flex shrink-0 flex-col py-3 bg-orbit-sidebar border-r border-white/6 transition-[width] duration-200 ${
+          className={`orbit-side-themed hidden sm:flex shrink-0 flex-col py-3 bg-orbit-sidebar border-r border-white/6 transition-[width] duration-200 ${
             isSidebarOpen ? 'w-52 px-2.5' : 'w-16 items-center'
           }`}
         >
@@ -528,6 +528,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           <div className="flex flex-col gap-1.5 flex-1">
             <button
               onClick={() => onSelectApp('hub')}
+              data-active={activeAppId === 'hub' ? 'true' : undefined}
               title="Orbit Hub (All Micro-Apps)"
               className={`rounded-xl flex items-center transition cursor-pointer ${
                 isSidebarOpen ? 'w-full px-3 py-2.5 gap-2.5 justify-start' : 'w-10 h-10 justify-center mx-auto'
@@ -550,6 +551,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <button
                   key={app.id}
                   data-tour={`dock-${app.id}`}
+                  data-active={active ? 'true' : undefined}
                   disabled={disabled}
                   onClick={() => !disabled && onSelectApp(app.id)}
                   title={`${app.name}${disabled ? ' (Coming Soon)' : ''}`}
@@ -664,7 +666,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           style={{
             gridTemplateColumns: `repeat(${2 + primaryMobileApps.length}, minmax(0, 1fr))`,
           }}
-          className="pointer-events-auto h-16 rounded-[26px] bg-orbit-sidebar/88 backdrop-blur-2xl border border-white/12 shadow-[0_14px_38px_rgba(0,0,0,0.38)] grid items-center px-1"
+          className="orbit-mobile-dock pointer-events-auto h-16 rounded-[26px] bg-orbit-sidebar/88 backdrop-blur-2xl border border-white/12 shadow-[0_14px_38px_rgba(0,0,0,0.38)] grid items-center px-1"
         >
           {[
             { id: 'hub', label: 'Home', icon: <Grid2X2 className="w-[19px] h-[19px]" />, active: activeAppId === 'hub', onClick: () => onSelectApp('hub') },

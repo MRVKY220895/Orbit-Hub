@@ -334,7 +334,7 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
                   title={`${t.label} (Shortcut: ${t.shortcut})`}
                   className={`orbit-tap flex items-center gap-1.5 px-2.5 py-2 sm:py-1.5 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 transition cursor-pointer ${
                     active
-                      ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                      ? 'orbit-accent-pill bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
                       : 'text-slate-400 hover:text-white hover:bg-white/5 border border-transparent'
                   }`}
                 >
@@ -363,7 +363,7 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
               setModalType('expense');
               setModalOpen(true);
             }}
-            className="hidden sm:flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-semibold text-slate-950 transition shrink-0"
+            className="orbit-accent-btn hidden sm:flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-semibold text-slate-950 transition shrink-0 cursor-pointer"
             title="Shortcut: Press N"
           >
             <Plus className="w-4 h-4" /> New Entry
@@ -372,7 +372,7 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
       </div>
 
       {/* Main Content */}
-      <div className="flex-1 overflow-y-auto px-3.5 sm:px-6 py-4 sm:py-5 pb-28 sm:pb-8 max-w-7xl w-full mx-auto">
+      <div className="flex-1 overflow-y-auto px-3.5 sm:px-6 py-4 sm:py-5 pb-36 sm:pb-8 max-w-7xl w-full mx-auto">
         {tab === 'overview' && (
           <OverviewView
             transactions={filteredTransactions}
@@ -669,7 +669,7 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
           setModalType('expense');
           setModalOpen(true);
         }}
-        className="orbit-tap sm:hidden fixed right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] z-30 w-14 h-14 rounded-[18px] bg-emerald-500 text-slate-950 shadow-[0_10px_28px_rgba(16,185,129,0.38)] flex items-center justify-center cursor-pointer"
+        className="orbit-tap orbit-accent-btn sm:hidden fixed right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] z-30 w-14 h-14 rounded-[18px] bg-emerald-500 text-slate-950 shadow-[0_10px_28px_rgba(16,185,129,0.38)] flex items-center justify-center cursor-pointer"
         aria-label="Add Transaction"
       >
         <Plus className="w-6 h-6 stroke-[2.5]" />

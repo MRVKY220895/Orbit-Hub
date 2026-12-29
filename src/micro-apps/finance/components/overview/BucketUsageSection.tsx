@@ -501,7 +501,7 @@ export const BucketUsageSection: React.FC<BucketUsageSectionProps> = ({
                         {iconStyle.icon}
                       </span>
                       <div className="hidden sm:block min-w-0 flex-1 space-y-0.5">
-                        <div className="text-[11px] font-bold text-white leading-tight truncate">{b.label}</div>
+                        <div className="text-[11px] font-bold text-white leading-tight line-clamp-2">{b.label}</div>
                         <div
                           className={`text-[10px] font-mono-num tabular-nums font-bold leading-tight flex items-center gap-1 truncate ${
                             b.over
@@ -546,7 +546,7 @@ export const BucketUsageSection: React.FC<BucketUsageSectionProps> = ({
 
                     {/* Mobile text row */}
                     <div className="sm:hidden min-w-0 w-full">
-                      <div className="text-[11px] font-bold text-white truncate">{b.label}</div>
+                      <div className="text-[11px] font-bold text-white leading-tight line-clamp-2">{b.label}</div>
                       <div
                         className={`text-[10px] font-mono-num font-bold truncate ${
                           b.over

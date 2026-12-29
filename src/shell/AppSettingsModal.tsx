@@ -40,12 +40,14 @@ import {
   loadTabOrderPreferences,
   saveTabOrderPreferences,
 } from '../core/tabOrder';
+import { ORBIT_THEMES } from '../core/themes';
 import type {
   FontStyleMode,
   ReminderToneId,
   TabOrderPreferences,
   TextSizeMode,
   ThemeMode,
+  ThemePaletteId,
   UserProfile,
 } from '../core/types';
 
@@ -53,11 +55,13 @@ interface AppSettingsModalProps {
   isOpen: boolean;
   profile: UserProfile | null;
   theme: ThemeMode;
+  themePalette?: ThemePaletteId;
   fontStyle: FontStyleMode;
   textSize: TextSizeMode;
   onClose: () => void;
   onToggleTheme: () => void;
   onSetTheme?: (mode: ThemeMode) => void;
+  onSelectPalette?: (palette: ThemePaletteId) => void;
   onChangeFontStyle: (mode: FontStyleMode) => void;
   onChangeTextSize: (size: TextSizeMode) => void;
   onUpdateProfilePhoto: (dataUrl: string | undefined) => Promise<void>;
@@ -115,11 +119,13 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
   isOpen,
   profile,
   theme,
+  themePalette,
   fontStyle,
   textSize,
   onClose,
   onToggleTheme,
   onSetTheme,
+  onSelectPalette,
   onChangeFontStyle,
   onChangeTextSize,
   onUpdateProfilePhoto,
@@ -403,6 +409,46 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
                 </div>
               </div>
 
+              {/* 10 Curated Theme Palettes */}
+              {onSelectPalette && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-medium text-slate-400">
+                    <span>Color Theme (10 Presets)</span>
+                    <span className="text-[10.5px] font-semibold text-emerald-400">
+                      {ORBIT_THEMES.find((p) => p.id === themePalette)?.name || 'Midnight Emerald'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {ORBIT_THEMES.map((preset) => {
+                      const active = themePalette === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => onSelectPalette(preset.id)}
+                          title={`${preset.name} (${preset.baseMode})`}
+                          aria-label={`Apply ${preset.name} theme`}
+                          className={`orbit-tap p-1.5 rounded-xl border flex flex-col items-center gap-1 cursor-pointer transition ${
+                            active
+                              ? 'border-emerald-500 bg-emerald-500/12 ring-1 ring-emerald-500/40'
+                              : 'border-white/8 bg-orbit-bg hover:border-white/20'
+                          }`}
+                        >
+                          <span className="w-full h-4 rounded-md overflow-hidden grid grid-cols-3 border border-white/10">
+                            <span style={{ backgroundColor: preset.swatchSidebar }} />
+                            <span style={{ backgroundColor: preset.swatchCanvas }} />
+                            <span style={{ backgroundColor: preset.swatchAccent }} />
+                          </span>
+                          <span className={`text-[9.5px] leading-tight truncate max-w-full ${active ? 'font-bold text-white' : 'font-medium text-slate-400'}`}>
+                            {preset.shortName}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Font Style Dropdown + 1-Icon Cycling Text Size Button */}
               <div className="space-y-1.5">
                 <div className="text-[11px] font-medium text-slate-400 flex items-center gap-1.5">
@@ -431,6 +477,10 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
                     <ALargeSmall className="w-4 h-4 text-emerald-400" />
                     <span className="font-mono-num w-3 text-center">{TEXT_SIZE_BADGE[textSize]}</span>
                   </button>
+                </div>
+                <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-orbit-bg/70 border border-white/6 text-[10.5px] text-slate-400">
+                  <span>Baseline number check</span>
+                  <span className="font-mono-num font-bold text-white">₹1,98,420.50 · 67%</span>
                 </div>
               </div>
 
