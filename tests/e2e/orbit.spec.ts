@@ -136,7 +136,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
       if (label === 'Finances') {
         const monthSel = page.getByLabel('Active finance month');
         await expect(monthSel).toBeVisible();
-        await expect(page.getByRole('button', { name: /Bills & Targets/i })).toBeVisible();
+        await expect(page.getByRole('button', { name: /^Bills$/i })).toBeVisible();
         const selectedLabel = await monthSel.evaluate(
           (el) => (el as HTMLSelectElement).selectedOptions[0]?.textContent?.trim() || ''
         );
@@ -452,12 +452,13 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
 
-    // Summon ORBIS from inside Finances using Alt+O & confirm Search Ctrl K stays left of breadcrumb!
+    // Summon ORBIS from inside Finances using Alt+O & confirm Search Ctrl K is centered in topbar!
     await page.locator('aside').getByRole('button', { name: /^Finances/i }).first().click();
     await page.waitForTimeout(300);
+    const headerBox = await page.locator('header').boundingBox();
     const searchBox = await page.locator('header [data-tour="search"]').boundingBox();
     const crumbBox = await page.locator('header').getByText('Finances', { exact: true }).last().boundingBox();
-    expect(Boolean(searchBox && crumbBox && searchBox.x < crumbBox.x)).toBe(true);
+    expect(Boolean(headerBox && searchBox && crumbBox && searchBox.x > crumbBox.x && Math.abs((searchBox.x + searchBox.width / 2) - (headerBox.x + headerBox.width / 2)) < 8)).toBe(true);
     await page.keyboard.press('Alt+o');
     await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');
@@ -685,7 +686,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(page.getByText('Monthly Commitments Breakdown')).toBeVisible();
     await page.screenshot({ path: 'test-results/finance-analytics-v350.png' });
 
-    await page.getByRole('button', { name: /Wealth & Loans/i }).click();
+    await page.getByRole('button', { name: /^Wealth$/i }).click();
     await page.waitForTimeout(250);
     await page.getByRole('button', { name: /Add Manually/i }).click();
     await expect(page.getByLabel('EMI debit account or credit card')).toBeVisible();
@@ -1105,7 +1106,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await moreDlg.getByRole('button', { name: /App Settings|Settings/i }).first().click();
     const dlg = page.getByRole('dialog', { name: 'App Settings' });
     await expect(dlg).toBeVisible();
-    await dlg.getByRole('button', { name: 'Light', exact: true }).click();
+    await dlg.getByRole('button', { name: 'Apply Pine & Blush theme' }).click();
     await page.waitForTimeout(150);
 
     // Verify 1-icon text size cycles S -> M -> L -> S
@@ -1233,7 +1234,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await mPage.locator('nav').getByRole('button', { name: 'More' }).click();
     await mPage.getByRole('dialog', { name: 'More' }).getByRole('button', { name: /App Settings/i }).click();
     const mDlg = mPage.getByRole('dialog', { name: 'App Settings' });
-    await mDlg.getByRole('button', { name: 'Light', exact: true }).click();
+    await mDlg.getByRole('button', { name: 'Apply Pine & Blush theme' }).click();
     await mDlg.getByRole('button', { name: /Advanced Settings/i }).click();
     await mDlg.getByRole('button', { name: /Tabs & Apps/i }).click();
     await expect(mDlg.getByRole('button', { name: /Drag to reorder/i }).first()).toBeVisible();
@@ -1483,7 +1484,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await mPage.locator('nav').getByRole('button', { name: 'More' }).click();
     await mPage.getByRole('dialog', { name: 'More' }).getByRole('button', { name: /App Settings/i }).click();
     const mSet = mPage.getByRole('dialog', { name: 'App Settings' });
-    await mSet.getByRole('button', { name: 'Light', exact: true }).click();
+    await mSet.getByRole('button', { name: 'Apply Pine & Blush theme' }).click();
     await mSet.getByRole('button', { name: 'Close Settings' }).click();
     await mPage.waitForTimeout(240);
     await expect(mPage.getByText('Goals vs Plan vs Achieved')).toBeVisible();
@@ -1596,7 +1597,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await mPage.locator('nav').getByRole('button', { name: 'More' }).click();
     await mPage.getByRole('dialog', { name: 'More' }).getByRole('button', { name: /App Settings/i }).click();
     const mSet = mPage.getByRole('dialog', { name: 'App Settings' });
-    await mSet.getByRole('button', { name: 'Light', exact: true }).click();
+    await mSet.getByRole('button', { name: 'Apply Pine & Blush theme' }).click();
     await mSet.getByRole('button', { name: 'Close Settings' }).click();
 
     await mPage.locator('nav').getByRole('button', { name: 'Habits' }).click();
@@ -1741,7 +1742,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await mPage.locator('nav').getByRole('button', { name: 'More' }).click();
     await mPage.getByRole('dialog', { name: 'More' }).getByRole('button', { name: /App Settings/i }).click();
     const mSet = mPage.getByRole('dialog', { name: 'App Settings' });
-    await mSet.getByRole('button', { name: 'Light', exact: true }).click();
+    await mSet.getByRole('button', { name: 'Apply Pine & Blush theme' }).click();
     await mSet.getByRole('button', { name: 'Close Settings' }).click();
     await mPage.waitForTimeout(200);
     expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
@@ -2005,7 +2006,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await mPage.locator('nav').getByRole('button', { name: 'More' }).click();
     await mPage.getByRole('dialog', { name: 'More' }).getByRole('button', { name: /App Settings/i }).click();
     const mSet = mPage.getByRole('dialog', { name: 'App Settings' });
-    await mSet.getByRole('button', { name: 'Light', exact: true }).click();
+    await mSet.getByRole('button', { name: 'Apply Pine & Blush theme' }).click();
     await mSet.getByRole('button', { name: 'Close Settings' }).click();
 
     await mPage.locator('nav').getByRole('button', { name: 'Finances' }).click();
