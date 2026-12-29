@@ -493,6 +493,24 @@ export interface ExternalCalendarEvent {
   allDay?: boolean;
 }
 
+export type VisionBoardRatio = '916' | '45' | 'a4' | '169';
+export type VisionBoardPreset = 'scrapbook' | 'editorial' | 'freeform';
+export type VisionBoardStampMode = 'bold' | 'editorial' | 'glass' | 'off';
+export type VisionItemFrame = 'cream' | 'polaroid' | 'none';
+export type VisionItemFilter = 'natural' | 'warm' | 'soft' | 'bw';
+export type VisionQuoteStyle = 'q-torn' | 'q-serif' | 'q-label' | 'q-tape' | 'q-stamp' | 'q-1111';
+
+export interface VisionBoardConfig {
+  ratio: VisionBoardRatio;
+  preset: VisionBoardPreset;
+  bgColor: string;
+  stampText: string;
+  stampMode: VisionBoardStampMode;
+  stampSize: number;
+  stampY: number;
+  showPrintMarks: boolean;
+}
+
 export interface VisionBoardItem {
   id: string;
   imageDataUrl: string;
@@ -500,6 +518,20 @@ export interface VisionBoardItem {
   goalId?: string;
   category?: GoalCategory;
   createdAt: string;
+  /** Optional Vision Studio collage placement fields (backward compatible) */
+  kind?: 'photo' | 'quote' | 'sticker';
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
+  rotation?: number;
+  zIndex?: number;
+  frame?: VisionItemFrame;
+  filter?: VisionItemFilter;
+  radius?: number;
+  qStyle?: VisionQuoteStyle;
+  subText?: string;
+  hiddenFromBoard?: boolean;
 }
 
 export interface CourseItem {
@@ -526,8 +558,10 @@ export interface TasksDatabase {
   calendarImages?: Record<string, string>;
   /** Long-term & short-term life goals */
   goals?: LifeGoal[];
-  /** Vision Board cards (compressed photo thumbnails) */
+  /** Vision Board cards (compressed photo thumbnails & quote tiles) */
   visionItems?: VisionBoardItem[];
+  /** Vision Board Studio canvas configuration (ratio, year stamp, paper bg, print marks) */
+  visionBoardConfig?: VisionBoardConfig;
   /** Courses & learning progress tracker */
   courses?: CourseItem[];
   /** OneNote-style notebooks/sections and rich pages */

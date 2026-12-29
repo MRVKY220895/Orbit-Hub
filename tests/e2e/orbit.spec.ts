@@ -2067,7 +2067,10 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.getByRole('button', { name: 'Roadmap', exact: true }).click();
     await expect(page.getByText(/Year-at-a-Glance Roadmap/i)).toBeVisible();
     await page.getByRole('button', { name: 'Vision', exact: true }).click();
-    await expect(page.getByText(/Your Vision Board is empty/i)).toBeVisible();
+    await expect(page.getByText(/Your Vision Canvas is ready/i)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Warm Scrapbook' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Photos (0)' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Print A4' })).toBeVisible();
 
     // 4. Life Desk -> Media & Journal -> Courses tab
     await page.getByRole('button', { name: /Media & Journal/i }).first().click();

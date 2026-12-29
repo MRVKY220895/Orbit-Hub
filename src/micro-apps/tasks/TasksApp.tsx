@@ -417,8 +417,12 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
             profileId={profile.id}
             goals={db.goals || []}
             visionItems={db.visionItems || []}
+            visionConfig={db.visionBoardConfig}
             onSaveGoals={handleSaveGoals}
             onSaveVisionItems={(visionItems) => persistPatch((curr) => ({ ...curr, visionItems }))}
+            onSaveVisionConfig={(visionBoardConfig) =>
+              persistPatch((curr) => ({ ...curr, visionBoardConfig }))
+            }
             onSyncGoalCalendar={handleSyncGoalCalendar}
           />
         ) : tab === 'vault' ? (

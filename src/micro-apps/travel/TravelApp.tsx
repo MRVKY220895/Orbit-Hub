@@ -81,6 +81,23 @@ export const TravelApp: React.FC<MicroAppProps> = (props) => {
           ]}
         />
         <div className="hidden sm:flex sm:flex-wrap items-center gap-2 min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={() => {
+              setPlannerMode('trips');
+              setSelectedTripId('');
+              setCreatingTrip(false);
+            }}
+            className={`orbit-tap inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap border transition shrink-0 cursor-pointer ${
+              plannerMode === 'trips' && !selectedTripId && !creatingTrip
+                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                : 'bg-orbit-card border-white/8 text-slate-400 hover:text-white'
+            }`}
+          >
+            <LayoutGrid className="w-3.5 h-3.5" />
+            <span className="sm:hidden">Home</span>
+            <span className="hidden sm:inline">Dashboard</span>
+          </button>
           {/* Mode Switcher */}
           <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-orbit-card border border-white/10 shrink-0">
             <button
@@ -115,44 +132,24 @@ export const TravelApp: React.FC<MicroAppProps> = (props) => {
             </button>
           </div>
 
-          {plannerMode === 'trips' && (
-            <>
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedTripId('');
-                  setCreatingTrip(false);
-                }}
-                className={`orbit-tap inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap border transition shrink-0 cursor-pointer ${
-                  !selectedTripId && !creatingTrip
-                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                    : 'bg-orbit-card border-white/8 text-slate-400 hover:text-white'
-                }`}
-              >
-                <LayoutGrid className="w-3.5 h-3.5" />
-                <span className="sm:hidden">Home</span>
-                <span className="hidden sm:inline">Dashboard</span>
-              </button>
-              {db.trips.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedTripId(t.id);
-                    setSelectedDay(1);
-                    setCreatingTrip(false);
-                  }}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition ${
-                    activeTrip?.id === t.id && !creatingTrip
-                      ? 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300'
-                      : 'bg-orbit-card border-white/8 text-slate-400 hover:text-white'
-                  }`}
-                >
-                  {t.destination} <span className="text-[10px] opacity-80">({t.numDays}d)</span>
-                </button>
-              ))}
-            </>
-          )}
+          {plannerMode === 'trips' && db.trips.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => {
+                setSelectedTripId(t.id);
+                setSelectedDay(1);
+                setCreatingTrip(false);
+              }}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition ${
+                activeTrip?.id === t.id && !creatingTrip
+                  ? 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300'
+                  : 'bg-orbit-card border-white/8 text-slate-400 hover:text-white'
+              }`}
+            >
+              {t.destination} <span className="text-[10px] opacity-80">({t.numDays}d)</span>
+            </button>
+          ))}
         </div>
 
         {plannerMode === 'trips' && (

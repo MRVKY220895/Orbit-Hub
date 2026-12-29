@@ -17,14 +17,16 @@ import {
   Check,
   Clock,
 } from 'lucide-react';
-import type { GoalCategory, GoalHorizon, LifeGoal, VisionBoardItem } from '../types';
+import type { GoalCategory, GoalHorizon, LifeGoal, VisionBoardConfig, VisionBoardItem } from '../types';
 
 interface GoalsPanelProps {
   profileId?: string;
   goals: LifeGoal[];
   visionItems?: VisionBoardItem[];
+  visionConfig?: VisionBoardConfig;
   onSaveGoals: (next: LifeGoal[]) => void;
   onSaveVisionItems?: (next: VisionBoardItem[]) => void;
+  onSaveVisionConfig?: (next: VisionBoardConfig) => void;
   onSyncGoalCalendar: (goal: LifeGoal | null, deletedId?: string) => void;
 }
 
@@ -125,8 +127,10 @@ export const GoalsPanel: React.FC<GoalsPanelProps> = ({
   profileId,
   goals,
   visionItems = [],
+  visionConfig,
   onSaveGoals,
   onSaveVisionItems,
+  onSaveVisionConfig,
   onSyncGoalCalendar,
 }) => {
   const [viewMode, setViewMode] = useState<'list' | 'roadmap' | 'vision'>('list');
@@ -263,7 +267,9 @@ export const GoalsPanel: React.FC<GoalsPanelProps> = ({
         <VisionBoardView
           items={visionItems}
           goals={goals}
+          config={visionConfig}
           onSaveItems={(next) => onSaveVisionItems?.(next)}
+          onSaveConfig={(next) => onSaveVisionConfig?.(next)}
         />
       ) : (
       <>

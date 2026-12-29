@@ -288,7 +288,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({
             </div>
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-[10px] text-slate-400">{`Pending Principal ${getCurrencySymbol()} *`}</label>
+                <label className="text-[10px] text-slate-400" title="Balance printed on your bank loan statement (before any elapsed EMIs since statement date)">{`Statement Baseline ${getCurrencySymbol()} *`}</label>
                 <button
                   type="button"
                   onClick={() => {
@@ -675,10 +675,15 @@ export const LoansSection: React.FC<LoansSectionProps> = ({
                     </span>
                   </div>
                   <div className="p-3 rounded-xl bg-orbit-card border border-rose-500/25">
-                    <span className="block text-[10px] text-rose-400">Pending Principal</span>
+                    <span className="block text-[10px] text-rose-400">Live Pending Principal</span>
                     <span className="text-sm font-bold font-mono-num text-rose-400">
                       {formatINR(analytics.livePrincipal)}
                     </span>
+                    {Math.abs(analytics.statementPrincipal - analytics.livePrincipal) >= 1 && (
+                      <span className="block text-[10px] text-slate-500 font-mono-num mt-0.5">
+                        Baseline: {formatINR(analytics.statementPrincipal, true)}
+                      </span>
+                    )}
                   </div>
                   <div className="p-3 rounded-xl bg-orbit-card border border-white/6">
                     <span className="block text-[10px] text-slate-500">EMIs Paid / Left</span>
@@ -773,9 +778,17 @@ export const LoansSection: React.FC<LoansSectionProps> = ({
                       className="flex items-center gap-1.5 text-xs font-semibold text-emerald-400 hover:text-emerald-300 transition"
                     >
                       {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                      {isExpanded
-                        ? `EMI Amortization Schedule (${analytics.schedule.length} EMIs until ${getCurrencySymbol()}0)`
-                        : `Show EMI Amortization Schedule (${analytics.schedule.length} EMIs until ${getCurrencySymbol()}0)`}
+                      {(() => {
+                        const elapsedCnt = analytics.schedule.filter((r) => r.isElapsedSinceStatement).length;
+                        const remCnt = analytics.schedule.length - elapsedCnt;
+                        const summary =
+                          elapsedCnt > 0
+                            ? `${analytics.schedule.length} EMIs (${elapsedCnt} elapsed · ${remCnt} left until ${getCurrencySymbol()}0)`
+                            : `${analytics.schedule.length} EMIs until ${getCurrencySymbol()}0`;
+                        return isExpanded
+                          ? `EMI Amortization Schedule (${summary})`
+                          : `Show EMI Amortization Schedule (${summary})`;
+                      })()}
                     </button>
 
                     {isExpanded && (
