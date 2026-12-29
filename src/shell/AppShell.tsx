@@ -720,7 +720,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   {cloud.user ? cloud.user.email : 'Local workspace · Not signed in'}
                 </div>
               </div>
-              <span className={`px-2 py-0.5 rounded-full border text-[9px] font-bold uppercase shrink-0 ${ROLE_META[userRole].badgeCls}`}>
+              <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase shrink-0 ${ROLE_META[userRole].badgeCls}`}>
                 {ROLE_META[userRole].label}
               </span>
             </div>

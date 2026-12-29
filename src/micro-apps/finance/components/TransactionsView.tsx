@@ -208,7 +208,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 pb-20 sm:pb-0">
       {/* Selected Account Ledger Banner with Top Account Switcher */}
       {selectedAccountMeta && (() => {
         const currentIdx = computedAccounts.findIndex((a) => a.name === selectedAccountMeta.name);
@@ -363,13 +363,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder={`Find transaction (notes, category, sub-category, account, ${getCurrencySymbol()})...`}
+            placeholder={`Search notes, category, item, ${getCurrencySymbol()}...`}
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
               setVisibleCount(60);
             }}
-            className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-orbit-card border border-white/8 text-sm text-white placeholder:text-slate-500 focus:border-emerald-500/60 focus:outline-none"
+            className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-orbit-card border border-white/8 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:border-emerald-500/60 focus:outline-none"
           />
           {search && (
             <button
@@ -500,66 +500,77 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       )}
 
       {/* Filters Row */}
-      <div className="flex flex-wrap items-center gap-2 p-3 rounded-2xl bg-orbit-card border border-white/8">
-        <Filter className="w-3.5 h-3.5 text-slate-500 mr-1" />
-
-        <div className="flex items-center gap-1 bg-orbit-bg p-0.5 rounded-lg border border-white/6">
-          {(['all', 'expense', 'income', 'transfer'] as const).map((t) => (
-            <button
-              key={t}
-              onClick={() => setTypeFilter(t)}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-medium capitalize transition ${
-                typeFilter === t ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              {t}
-            </button>
-          ))}
+      <div className="p-3 rounded-2xl bg-orbit-card border border-white/8 space-y-2 sm:space-y-0 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+        <div className="flex items-center justify-between gap-2 min-w-0 sm:w-auto">
+          <div className="flex items-center gap-2 min-w-0">
+            <Filter className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            <div className="flex items-center gap-1 bg-orbit-bg p-0.5 rounded-lg border border-white/6 overflow-x-auto no-scrollbar">
+              {(['all', 'expense', 'income', 'transfer'] as const).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setTypeFilter(t)}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium capitalize whitespace-nowrap transition cursor-pointer ${
+                    typeFilter === t ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+          </div>
+          <span className="sm:hidden text-[11px] text-slate-500 font-mono-num shrink-0">
+            {filtered.length} matching
+          </span>
         </div>
 
-        <select
-          value={accountFilter}
-          onChange={(e) => onAccountFilterChange(e.target.value)}
-          className="px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/8 text-xs text-slate-200 focus:outline-none max-w-[180px]"
-        >
-          <option value="ALL" className="bg-orbit-card">All Accounts</option>
-          {accounts.map((a) => (
-            <option key={a} value={a} className="bg-orbit-card">
-              {a}
-            </option>
-          ))}
-        </select>
-
-        <select
-          value={categoryFilter}
-          onChange={(e) => {
-            onCategoryFilterChange(e.target.value);
-            setSubCategoryFilter('ALL');
-          }}
-          className="px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/8 text-xs text-slate-200 focus:outline-none max-w-[170px]"
-        >
-          <option value="ALL" className="bg-orbit-card">All Categories</option>
-          {categories.map((c) => (
-            <option key={c} value={c} className="bg-orbit-card">
-              {c}
-            </option>
-          ))}
-        </select>
-
-        {availableSubCategories.length > 0 && (
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 flex-1 min-w-0">
           <select
-            value={subCategoryFilter}
-            onChange={(e) => setSubCategoryFilter(e.target.value)}
-            className="px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/8 text-xs text-slate-200 focus:outline-none max-w-[170px]"
+            aria-label="Filter transactions by account"
+            value={accountFilter}
+            onChange={(e) => onAccountFilterChange(e.target.value)}
+            className="w-full sm:w-auto min-w-0 px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/8 text-xs text-slate-200 focus:outline-none sm:max-w-[180px] truncate cursor-pointer"
           >
-            <option value="ALL" className="bg-orbit-card">All Sub-Categories</option>
-            {availableSubCategories.map((sub) => (
-              <option key={sub} value={sub} className="bg-orbit-card">
-                {sub}
+            <option value="ALL" className="bg-orbit-card">All Accounts</option>
+            {accounts.map((a) => (
+              <option key={a} value={a} className="bg-orbit-card">
+                {a}
               </option>
             ))}
           </select>
-        )}
+
+          <select
+            aria-label="Filter transactions by category"
+            value={categoryFilter}
+            onChange={(e) => {
+              onCategoryFilterChange(e.target.value);
+              setSubCategoryFilter('ALL');
+            }}
+            className="w-full sm:w-auto min-w-0 px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/8 text-xs text-slate-200 focus:outline-none sm:max-w-[170px] truncate cursor-pointer"
+          >
+            <option value="ALL" className="bg-orbit-card">All Categories</option>
+            {categories.map((c) => (
+              <option key={c} value={c} className="bg-orbit-card">
+                {c}
+              </option>
+            ))}
+          </select>
+
+          {availableSubCategories.length > 0 && (
+            <select
+              aria-label="Filter transactions by sub-category"
+              value={subCategoryFilter}
+              onChange={(e) => setSubCategoryFilter(e.target.value)}
+              className="col-span-2 sm:col-span-1 w-full sm:w-auto min-w-0 px-2.5 py-1.5 rounded-lg bg-orbit-bg border border-white/8 text-xs text-slate-200 focus:outline-none sm:max-w-[170px] truncate cursor-pointer"
+            >
+              <option value="ALL" className="bg-orbit-card">All Sub-Categories</option>
+              {availableSubCategories.map((sub) => (
+                <option key={sub} value={sub} className="bg-orbit-card">
+                  {sub}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
 
         {(search || typeFilter !== 'all' || accountFilter !== 'ALL' || categoryFilter !== 'ALL' || subCategoryFilter !== 'ALL') && (
           <button
@@ -577,7 +588,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           </button>
         )}
 
-        <span className="ml-auto text-[11px] text-slate-500 font-mono-num">
+        <span className="hidden sm:inline ml-auto text-[11px] text-slate-500 font-mono-num">
           {filtered.length} matching
         </span>
       </div>

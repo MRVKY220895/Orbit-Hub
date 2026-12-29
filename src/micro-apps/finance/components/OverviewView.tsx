@@ -127,17 +127,19 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
               </span>
             )}
           </div>
-          <div className="h-1.5 rounded-full bg-white/6 overflow-hidden mt-2">
-            <div
-              className={`h-full rounded-full transition-all ${
-                envelopeSummary.usagePct >= 95
-                  ? 'bg-rose-500'
-                  : envelopeSummary.usagePct >= 75
-                  ? 'bg-amber-400'
-                  : 'bg-emerald-500'
-              }`}
-              style={{ width: `${envelopeSummary.usagePct}%` }}
-            />
+          <div className="h-1.5 rounded-full bg-white/8 overflow-hidden mt-2">
+            {envelopeSummary.usagePct > 0 && (
+              <div
+                className={`h-full rounded-full transition-all ${
+                  envelopeSummary.usagePct >= 95
+                    ? 'bg-rose-500'
+                    : envelopeSummary.usagePct >= 75
+                    ? 'bg-amber-400'
+                    : 'bg-emerald-500'
+                }`}
+                style={{ width: `${Math.min(100, envelopeSummary.usagePct)}%` }}
+              />
+            )}
           </div>
         </div>
 
@@ -159,7 +161,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
               {stats.net >= 0 ? '+' : ''}
               {formatINR(stats.net, true)}
             </span>
-            {stats.income > 0 ? ` (${stats.savingsRate}%)` : ''}
+            {stats.income >= 100 && Math.abs(stats.savingsRate) <= 999 ? ` (${stats.savingsRate}%)` : ''}
           </p>
         </div>
       </div>

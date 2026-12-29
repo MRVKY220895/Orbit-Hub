@@ -418,7 +418,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
           {showIssuerSettings && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
               <label className="sm:col-span-2 flex flex-col gap-1">
-                <span className="text-[9px] font-bold uppercase text-slate-400">Your Name / Registered Company</span>
+                <span className="text-[10px] font-bold uppercase text-slate-400">Your Name / Registered Company</span>
                 <input
                   value={issuer.name}
                   onChange={(e) => updateIssuer({ name: e.target.value })}
@@ -427,7 +427,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-[9px] font-bold uppercase text-slate-400">Contact (Phone / Email)</span>
+                <span className="text-[10px] font-bold uppercase text-slate-400">Contact (Phone / Email)</span>
                 <input
                   value={issuer.contact}
                   onChange={(e) => updateIssuer({ contact: e.target.value })}
@@ -436,7 +436,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-[9px] font-bold uppercase text-slate-400">GSTIN</span>
+                <span className="text-[10px] font-bold uppercase text-slate-400">GSTIN</span>
                 <input
                   value={issuer.gstin}
                   onChange={(e) => updateIssuer({ gstin: e.target.value.toUpperCase() })}
@@ -445,7 +445,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-[9px] font-bold uppercase text-slate-400">PAN</span>
+                <span className="text-[10px] font-bold uppercase text-slate-400">PAN</span>
                 <input
                   value={issuer.pan}
                   onChange={(e) => updateIssuer({ pan: e.target.value.toUpperCase() })}
@@ -454,7 +454,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-[9px] font-bold uppercase text-slate-400">UPI ID</span>
+                <span className="text-[10px] font-bold uppercase text-slate-400">UPI ID</span>
                 <input
                   value={issuer.upiId}
                   onChange={(e) => updateIssuer({ upiId: e.target.value })}
@@ -463,7 +463,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
                 />
               </label>
               <label className="sm:col-span-2 flex flex-col gap-1">
-                <span className="text-[9px] font-bold uppercase text-slate-400">Registered Address</span>
+                <span className="text-[10px] font-bold uppercase text-slate-400">Registered Address</span>
                 <input
                   value={issuer.address}
                   onChange={(e) => updateIssuer({ address: e.target.value })}
@@ -472,7 +472,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-[9px] font-bold uppercase text-slate-400">Bank / A/C / IFSC</span>
+                <span className="text-[10px] font-bold uppercase text-slate-400">Bank / A/C / IFSC</span>
                 <input
                   value={issuer.bankDetails}
                   onChange={(e) => updateIssuer({ bankDetails: e.target.value })}
@@ -481,7 +481,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-[9px] font-bold uppercase text-slate-400">Serial Prefix</span>
+                <span className="text-[10px] font-bold uppercase text-slate-400">Serial Prefix</span>
                 <input
                   value={issuer.serialPrefix}
                   onChange={(e) => updateIssuer({ serialPrefix: e.target.value })}
@@ -490,7 +490,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-[9px] font-bold uppercase text-slate-400">Next Serial #</span>
+                <span className="text-[10px] font-bold uppercase text-slate-400">Next Serial #</span>
                 <input
                   type="number"
                   min={1}
@@ -561,7 +561,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
         {/* Invoice Meta + Client Fields with Permanent Labels */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <label className="flex flex-col gap-1">
-            <span className="text-[9px] font-bold uppercase text-slate-400">Registered Invoice #</span>
+            <span className="text-[10px] font-bold uppercase text-slate-400">Registered Invoice #</span>
             <input
               value={invoiceNo}
               onChange={(e) => setInvoiceNo(e.target.value)}
@@ -570,7 +570,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-[9px] font-bold uppercase text-slate-400">Issue Date</span>
+            <span className="text-[10px] font-bold uppercase text-slate-400">Issue Date</span>
             <input
               type="date"
               value={issueDate}
@@ -579,7 +579,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-[9px] font-bold uppercase text-slate-400">Due Date</span>
+            <span className="text-[10px] font-bold uppercase text-slate-400">Due Date</span>
             <input
               type="date"
               value={dueDate}
@@ -589,7 +589,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
           </label>
 
           <label className="flex flex-col gap-1">
-            <span className="text-[9px] font-bold uppercase text-slate-400">
+            <span className="text-[10px] font-bold uppercase text-slate-400">
               {kind === 'staff' ? 'Staff Name & Role' : 'Bill To (Client / Company)'}
             </span>
             <input
@@ -600,7 +600,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-[9px] font-bold uppercase text-slate-400">Client Contact / UPI</span>
+            <span className="text-[10px] font-bold uppercase text-slate-400">Client Contact / UPI</span>
             <input
               value={toContact}
               onChange={(e) => setToContact(e.target.value)}
@@ -609,7 +609,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-[9px] font-bold uppercase text-slate-400">Client GSTIN / PAN (Optional)</span>
+            <span className="text-[10px] font-bold uppercase text-slate-400">Client GSTIN / PAN (Optional)</span>
             <input
               value={toGstinPan}
               onChange={(e) => setToGstinPan(e.target.value.toUpperCase())}
@@ -621,7 +621,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
           {kind === 'external' && (
             <div className="sm:col-span-3 flex flex-wrap items-end gap-2">
               <label className="flex-1 min-w-[200px] flex flex-col gap-1">
-                <span className="text-[9px] font-bold uppercase text-slate-400">Client Address (Optional)</span>
+                <span className="text-[10px] font-bold uppercase text-slate-400">Client Address (Optional)</span>
                 <input
                   value={toAddress}
                   onChange={(e) => setToAddress(e.target.value)}
@@ -723,7 +723,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
         </div>
 
         <label className="flex flex-col gap-1">
-          <span className="text-[9px] font-bold uppercase text-slate-400">Notes / Payment Terms</span>
+          <span className="text-[10px] font-bold uppercase text-slate-400">Notes / Payment Terms</span>
           <input
             value={notes}
             onChange={(e) => setNotes(e.target.value)}

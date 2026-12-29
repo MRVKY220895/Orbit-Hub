@@ -220,7 +220,7 @@ export const RhythmHeatmapCard: React.FC<RhythmHeatmapCardProps> = ({
               {SLOTS.map((s) => (
                 <div key={s.id} className="text-center leading-tight">
                   <div>{s.label}</div>
-                  <div className="text-[9px] text-slate-500 font-normal">{s.sub}</div>
+                  <div className="text-[10px] text-slate-500 font-normal">{s.sub}</div>
                 </div>
               ))}
             </div>

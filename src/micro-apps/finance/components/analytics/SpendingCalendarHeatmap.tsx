@@ -195,7 +195,7 @@ export const SpendingCalendarHeatmap: React.FC<SpendingCalendarHeatmapProps> = (
                 <>
                   <span className="text-[10px] font-semibold leading-none opacity-85">{c.dayNum}</span>
                   {c.spent > 0 && (
-                    <span className="text-[9px] font-mono-num font-bold leading-none truncate w-full text-left">
+                    <span className="text-[10px] font-mono-num font-bold leading-none truncate w-full text-left">
                       {formatINR(c.spent, true)}
                     </span>
                   )}

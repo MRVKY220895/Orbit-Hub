@@ -147,7 +147,7 @@ export const GroceryFilterSheet: React.FC<GroceryFilterSheetProps> = ({
         <select
           value={gCatFilter}
           onChange={(e) => onChangeCatFilter(e.target.value)}
-          className="w-full h-11 px-3 rounded-xl bg-orbit-bg border border-white/10 text-slate-100"
+          className="w-full h-11 px-3 rounded-xl bg-orbit-bg border border-white/10 text-xs sm:text-sm text-slate-100"
         >
           <option value="ALL" className="bg-orbit-card">All Categories</option>
           {GROCERY_CATS.map((c) => (

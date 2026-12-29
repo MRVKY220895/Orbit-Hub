@@ -435,8 +435,10 @@ export const MoneyFlowSankey: React.FC<MoneyFlowSankeyProps> = ({
           Add income or expenses in this date range to render the live flow map.
         </p>
       ) : (
-        <div className="overflow-x-auto -mx-1 px-1">
-          <svg
+        <div className="space-y-1">
+          <p className="sm:hidden text-[10px] text-slate-500 text-right">Swipe diagram →</p>
+          <div className="overflow-x-auto -mx-1 px-1">
+            <svg
             viewBox={`0 0 ${SVG_W} ${SVG_H}`}
             className="w-full min-w-[580px] h-auto select-none"
             role="img"
@@ -535,7 +537,7 @@ export const MoneyFlowSankey: React.FC<MoneyFlowSankeyProps> = ({
                       y={ty + 12}
                       textAnchor={textAnchor}
                       dominantBaseline="middle"
-                      className="fill-orbit-muted text-[9.5px] font-mono-num"
+                      className="fill-orbit-muted text-[10px] font-mono-num"
                     >
                       {formatINR(n.value, true)}
                     </text>
@@ -544,6 +546,7 @@ export const MoneyFlowSankey: React.FC<MoneyFlowSankeyProps> = ({
               );
             })}
           </svg>
+          </div>
         </div>
       )}
 

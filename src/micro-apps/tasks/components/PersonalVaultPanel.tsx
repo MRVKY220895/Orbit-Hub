@@ -525,7 +525,7 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
                         className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/6 group"
                       >
                         <div className="min-w-0 flex-1">
-                          <span className="block text-[9px] uppercase tracking-wider text-slate-500">
+                          <span className="block text-[10px] uppercase tracking-wider text-slate-500">
                             {f.label}
                           </span>
                           <span className="block text-xs font-mono-num text-slate-100 truncate">

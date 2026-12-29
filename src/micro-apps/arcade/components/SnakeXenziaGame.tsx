@@ -393,7 +393,7 @@ export const SnakeXenziaGame: React.FC<SnakeXenziaGameProps> = ({
             aria-label="Snake speed"
             value={speedMode}
             onChange={(e) => setSpeedMode(e.target.value as SpeedPreset)}
-            className="media-select px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-[11px] text-slate-200"
+            className="media-select min-w-[114px] px-2.5 py-1 rounded-lg bg-orbit-bg border border-white/10 text-[11px] text-slate-200"
           >
             <option value="adaptive">Adaptive</option>
             <option value="relaxed">Relaxed</option>

@@ -65,13 +65,15 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="w-full sm:w-auto grid grid-cols-3 sm:flex items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => (onOpenPaydayInBills ? onOpenPaydayInBills() : setPaydayOpen(true))}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-xs font-semibold text-white transition"
+            className="flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-[11px] sm:text-xs font-semibold text-white transition whitespace-nowrap"
           >
-            <Send className="w-3.5 h-3.5" /> Run Payday Split
+            <Send className="w-3.5 h-3.5 shrink-0" />
+            <span className="sm:hidden">Payday</span>
+            <span className="hidden sm:inline">Run Payday Split</span>
             {accountInsights.pendingPaydayCount > 0 && (
               <span className="px-1.5 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-mono-num">
                 {accountInsights.pendingPaydayCount}
@@ -80,15 +82,17 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
           </button>
           <button
             onClick={onQuickTransfer}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-xs font-semibold text-slate-200 transition"
+            className="flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-[11px] sm:text-xs font-semibold text-slate-200 transition whitespace-nowrap"
           >
-            <ArrowLeftRight className="w-3.5 h-3.5" /> Transfer
+            <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" /> Transfer
           </button>
           <button
             onClick={() => setShowAdd((v) => !v)}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-semibold text-slate-950 transition"
+            className="flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[11px] sm:text-xs font-semibold text-slate-950 transition whitespace-nowrap"
           >
-            <Plus className="w-3.5 h-3.5" /> Add Account
+            <Plus className="w-3.5 h-3.5 shrink-0" />
+            <span className="sm:hidden">Account</span>
+            <span className="hidden sm:inline">Add Account</span>
           </button>
         </div>
       </div>

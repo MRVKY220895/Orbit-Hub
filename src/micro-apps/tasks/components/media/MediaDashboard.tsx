@@ -139,7 +139,7 @@ export const MediaDashboard: React.FC<MediaDashboardProps> = ({
           aria-label="Filter dashboard timeline"
           value={timeline}
           onChange={(e) => onTimelineChange(e.target.value)}
-          className="media-select px-3 py-1.5 rounded-xl bg-orbit-card border border-white/10 text-xs font-semibold text-white"
+          className="media-select min-w-[132px] px-3 py-1.5 rounded-xl bg-orbit-card border border-white/10 text-xs font-semibold text-white"
         >
           {timelineOptions.map((opt) => (
             <option key={opt.value} value={opt.value}>

@@ -141,7 +141,7 @@ export const GroceryMobileCards: React.FC<GroceryMobileCardsProps> = ({
             {/* Inline Qty / Unit / Price Grid (visible without horizontal scroll) */}
             <div className="grid grid-cols-3 gap-1.5">
               <label className="block">
-                <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
                   Qty
                 </span>
                 <input
@@ -162,12 +162,12 @@ export const GroceryMobileCards: React.FC<GroceryMobileCardsProps> = ({
                     });
                   }}
                   placeholder="—"
-                  className="w-full h-10 px-2.5 rounded-xl bg-orbit-bg border border-white/10 text-white font-mono-num focus:outline-none focus:border-emerald-500/50"
+                  className="w-full h-10 px-2.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white font-mono-num focus:outline-none focus:border-emerald-500/50"
                 />
               </label>
 
               <label className="block">
-                <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
                   Unit
                 </span>
                 <select
@@ -178,7 +178,7 @@ export const GroceryMobileCards: React.FC<GroceryMobileCardsProps> = ({
                     const nextQty = formatQuantifiedQty(qtyValue, nextUnit, item.qty);
                     onInlinePatch(item.id, { qtyUnit: nextUnit, qty: nextQty });
                   }}
-                  className="w-full h-10 px-2 rounded-xl bg-orbit-bg border border-white/10 text-slate-200 focus:outline-none focus:border-emerald-500/50"
+                  className="w-full h-10 px-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200 focus:outline-none focus:border-emerald-500/50"
                 >
                   {GROCERY_QTY_UNITS.map((u) => (
                     <option key={u.value || 'none'} value={u.value} className="bg-orbit-card">
@@ -189,7 +189,7 @@ export const GroceryMobileCards: React.FC<GroceryMobileCardsProps> = ({
               </label>
 
               <label className="block">
-                <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
                   Est {getCurrencySymbol()}
                 </span>
                 <input
@@ -206,7 +206,7 @@ export const GroceryMobileCards: React.FC<GroceryMobileCardsProps> = ({
                     });
                   }}
                   placeholder="0"
-                  className="w-full h-10 px-2.5 rounded-xl bg-orbit-bg border border-white/10 text-white font-mono-num focus:outline-none focus:border-emerald-500/50"
+                  className="w-full h-10 px-2.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white font-mono-num focus:outline-none focus:border-emerald-500/50"
                 />
               </label>
             </div>

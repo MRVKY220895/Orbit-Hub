@@ -308,15 +308,15 @@ export const GoalPlanSection: React.FC<{ ctx: HabitsAppController }> = ({ ctx })
                 </div>
                 <div className="grid grid-cols-3 gap-1 text-[10.5px]">
                   <div className="rounded-lg bg-orbit-bg px-2 py-1">
-                    <div className="text-[9px] uppercase text-slate-500">Goal</div>
+                    <div className="text-[10px] uppercase text-slate-500">Goal</div>
                     <div className="text-slate-300 truncate">{r.goalText}</div>
                   </div>
                   <div className="rounded-lg bg-orbit-bg px-2 py-1">
-                    <div className="text-[9px] uppercase text-slate-500">Plan</div>
+                    <div className="text-[10px] uppercase text-slate-500">Plan</div>
                     <div className="font-mono-num text-indigo-300 truncate">{r.planText}</div>
                   </div>
                   <div className="rounded-lg bg-orbit-bg px-2 py-1">
-                    <div className="text-[9px] uppercase text-slate-500">Achieved</div>
+                    <div className="text-[10px] uppercase text-slate-500">Achieved</div>
                     <div className="font-mono-num font-bold text-white truncate">{r.achievedText}</div>
                   </div>
                 </div>

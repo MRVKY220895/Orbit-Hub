@@ -173,7 +173,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                       onChange={(e) => setGSearch(e.target.value)}
                       placeholder="Search pantry..."
                       aria-label="Search grocery items"
-                      className="w-full h-11 pl-9 pr-3 rounded-xl bg-orbit-card border border-white/10 text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-500/50"
+                      className="w-full h-11 pl-9 pr-3 rounded-xl bg-orbit-card border border-white/10 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-500/50"
                     />
                   </div>
                   <button
