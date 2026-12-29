@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { MobileTabDropdown } from '../../shell/MobileTabDropdown';
 import { getCurrencySymbol } from '../../core/currency';
 import { orbitConfirm } from '../../shell/ConfirmDialog';
 import { LayoutDashboard, ListOrdered, Landmark, Settings, Trophy, PieChart, Plus, UserCircle2, Users, Repeat } from 'lucide-react';
@@ -319,9 +320,29 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
 
   return (
     <div className="flex flex-col h-full">
-      {/* Sub-navigation bar + Unified Global Date Range Filter (max 2 compact rows on mobile) */}
-      <div className="sticky top-0 z-20 bg-orbit-bg/90 backdrop-blur-md border-b border-white/6 px-2 sm:px-6 py-1.5 sm:py-2.5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-1.5 sm:gap-2">
-        <div className="grid grid-cols-5 sm:flex sm:flex-wrap items-center gap-0.5 sm:gap-1 w-full sm:w-auto min-w-0">
+      {/* Sub-navigation bar: compact dropdown on mobile, horizontal strip on desktop */}
+      <div className="sticky top-0 z-20 bg-orbit-bg/90 backdrop-blur-md border-b border-white/6 px-3 sm:px-6 py-2 sm:py-2.5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2">
+        <MobileTabDropdown
+          ariaLabel="Finances tabs"
+          className="w-full"
+          activeId={tab}
+          onSelect={(id) => setTab(id as FinanceTab)}
+          options={tabs.map((t) => ({
+            id: t.id,
+            label: t.label,
+            shortLabel:
+              t.label === 'Bills & Targets'
+                ? 'Bills & Targets'
+                : t.label === 'Subs & Staff'
+                ? 'Subs & Staff'
+                : t.label === 'Wealth & Loans'
+                ? 'Wealth & Loans'
+                : t.label,
+            icon: t.icon,
+          }))}
+        />
+
+        <div className="hidden sm:flex sm:flex-wrap items-center gap-1 min-w-0">
           {tabs.map((t) => {
             const active = tab === t.id;
             return (

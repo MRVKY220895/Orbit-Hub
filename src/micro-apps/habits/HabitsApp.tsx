@@ -1,4 +1,5 @@
 import React from 'react';
+import { MobileTabDropdown } from '../../shell/MobileTabDropdown';
 import {
   BarChart3,
   Dumbbell,
@@ -169,9 +170,23 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
 
   return (
     <div className="flex flex-col h-full w-full max-w-full relative">
-      {/* Slim Segmented Header Bar — Unified compact mobile tabs */}
-      <div className="sticky top-0 z-20 bg-orbit-bg/92 backdrop-blur-md border-b border-white/6 px-2 sm:px-6 py-1.5 sm:py-2 flex items-center justify-center sm:justify-start w-full max-w-full">
-        <div className="grid grid-cols-6 sm:flex items-center gap-0.5 sm:gap-1.5 w-full sm:w-auto min-w-0">
+      {/* Slim Segmented Header Bar — dropdown on mobile, horizontal strip on desktop */}
+      <div className="sticky top-0 z-20 bg-orbit-bg/92 backdrop-blur-md border-b border-white/6 px-3 sm:px-6 py-2 flex items-center justify-start w-full max-w-full">
+        <MobileTabDropdown
+          ariaLabel="Habits tabs"
+          className="w-full"
+          activeId={tab}
+          onSelect={(id) => setTab(id as typeof tab)}
+          options={TABS.map((t) => {
+            const Icon = t.icon;
+            return {
+              id: t.id,
+              label: t.label,
+              icon: <Icon className="w-4 h-4" />,
+            };
+          })}
+        />
+        <div className="hidden sm:flex items-center gap-1.5 min-w-0">
           {TABS.map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;

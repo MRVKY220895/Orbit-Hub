@@ -1,4 +1,5 @@
 import React from 'react';
+import { MobileTabDropdown } from '../../shell/MobileTabDropdown';
 import { Kanban, LayoutDashboard, ListTodo, CalendarClock, CalendarDays, ShieldCheck, BookOpen, Flame, Target, Plus, Search, CheckCircle2, Circle, Clock, AlertTriangle, Briefcase, User, ChevronRight, ChevronLeft, CheckSquare, X, ShoppingCart, BookHeart, ListChecks } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, AreaChart, Area, Cell } from 'recharts';
 import { addCrossAppGoalToFinance, logCrossAppExpenseToFinance } from '../../core/crossAppSync';
@@ -31,9 +32,33 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
 
   return (
     <div className="flex flex-col h-full">
-      {/* Sub-navigation bar */}
-      <div className="sticky top-0 z-20 bg-orbit-bg/90 backdrop-blur-md border-b border-white/6 px-3.5 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2">
-        <div className="grid grid-cols-5 sm:flex sm:flex-wrap items-center gap-1 w-full sm:w-auto min-w-0">
+      {/* Sub-navigation bar: compact dropdown on mobile, horizontal strip on desktop */}
+      <div className="sticky top-0 z-20 bg-orbit-bg/90 backdrop-blur-md border-b border-white/6 px-3 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2">
+        <MobileTabDropdown
+          ariaLabel="Life Desk tabs"
+          className="w-full"
+          activeId={tab}
+          onSelect={(id) => setTab(id as TasksTab)}
+          options={filterVisibleItems(
+            applyItemOrder(
+              [
+                { id: 'dashboard' as TasksTab, label: 'Dashboard', shortLabel: 'Dashboard', icon: <LayoutDashboard className="w-4 h-4 text-indigo-400" /> },
+                { id: 'tasks' as TasksTab, label: 'Tasks', shortLabel: 'Tasks', icon: <Kanban className="w-4 h-4 text-emerald-400" /> },
+                { id: 'calendar' as TasksTab, label: 'Calendar & Reminders', shortLabel: 'Calendar & Reminders', icon: <CalendarDays className="w-4 h-4 text-cyan-400" /> },
+                { id: 'checklists' as TasksTab, label: 'Checklists', shortLabel: 'Checklists', icon: <ListChecks className="w-4 h-4 text-cyan-300" /> },
+                { id: 'shopping' as TasksTab, label: 'Home & Shop', shortLabel: 'Home & Shop', icon: <ShoppingCart className="w-4 h-4 text-emerald-400" /> },
+                { id: 'lifestyle' as TasksTab, label: 'Media & Journal', shortLabel: 'Media & Journal', icon: <BookHeart className="w-4 h-4 text-pink-400" /> },
+                { id: 'goals' as TasksTab, label: 'Life Goals', shortLabel: 'Life Goals', icon: <Target className="w-4 h-4 text-amber-400" /> },
+                { id: 'notes' as TasksTab, label: 'Notes', shortLabel: 'Notes', icon: <BookOpen className="w-4 h-4 text-indigo-400" /> },
+                { id: 'focus' as TasksTab, label: 'Focus & Pomodoro', shortLabel: 'Focus & Pomodoro', icon: <Flame className="w-4 h-4 text-amber-400" /> },
+                { id: 'vault' as TasksTab, label: 'Personal Vault', shortLabel: 'Personal Vault', icon: <ShieldCheck className="w-4 h-4 text-emerald-400" /> },
+              ],
+              tasksTabOrder
+            ),
+            hiddenTasksTabs
+          )}
+        />
+        <div className="hidden sm:flex sm:flex-wrap items-center gap-1 min-w-0">
           {filterVisibleItems(
             applyItemOrder(
               [

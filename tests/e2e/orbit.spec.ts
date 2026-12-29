@@ -51,6 +51,13 @@ async function dismissWalkthroughIfOpen(page: Page) {
   await expect(dialog).toBeHidden();
 }
 
+async function selectMobileTab(page: Page, groupLabel: string, optionName: RegExp | string) {
+  await page.getByRole('button', { name: new RegExp(`^${groupLabel}:`, 'i') }).click();
+  const menu = page.getByRole('menu', { name: new RegExp(`^${groupLabel}$`, 'i') });
+  await expect(menu).toBeVisible();
+  await menu.getByRole('menuitem', { name: optionName }).first().click();
+}
+
 test.describe('Orbit Hub Real-Browser E2E', () => {
   test('onboarding creates isolated non-Admin profile and launches transparent frosted walkthrough (dark & light)', async ({
     page,
@@ -237,7 +244,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await assertNoOverflow('Life Desk');
 
     // Open Home & Shop -> Filter & Sheet Tools bottom sheet
-    await page.getByRole('button', { name: /Shop/i }).first().click();
+    await selectMobileTab(page, 'Life Desk tabs', /Home & Shop/i);
     await page.waitForTimeout(300);
     const filterBtn = page.getByRole('button', { name: 'Filter and sheet tools' });
     await expect(filterBtn).toBeVisible();
@@ -272,7 +279,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.screenshot({ path: 'test-results/arcade-mobile.png' });
 
     for (const gameLabel of ['Tetris', '2048', 'Memory']) {
-      await page.getByRole('button', { name: gameLabel, exact: true }).first().click();
+      await selectMobileTab(page, 'Arcade games', new RegExp(`^${gameLabel}$`, 'i'));
       await page.waitForTimeout(220);
       await assertNoOverflow(`Arcade ${gameLabel}`);
     }
@@ -286,9 +293,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.waitForTimeout(350);
     await assertNoOverflow('Community');
 
-    const ranksTab = page.getByRole('button', { name: /Arcade/i });
-    await expect(ranksTab).toBeVisible();
-    await ranksTab.click();
+    await selectMobileTab(page, 'Community tabs', /Arcade/i);
     await page.waitForTimeout(250);
     await expect(page.getByText('Global leaderboard')).toBeVisible();
     await expect(page.getByText('Vote next game')).toBeVisible();
@@ -864,7 +869,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await dismissWalkthroughIfOpen(vPage);
     await vPage.locator('nav').getByRole('button', { name: 'Life Desk' }).click();
     await vPage.waitForTimeout(250);
-    await vPage.getByRole('button', { name: /Shop/i }).first().click();
+    await selectMobileTab(vPage, 'Life Desk tabs', /Home & Shop/i);
     await vPage.waitForTimeout(250);
     await vPage.getByRole('button', { name: /Meals/i }).first().click();
     await vPage.waitForTimeout(250);
@@ -1005,7 +1010,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await dismissWalkthroughIfOpen(mPage);
     await mPage.locator('nav').getByRole('button', { name: 'Life Desk' }).click();
     await mPage.waitForTimeout(250);
-    await mPage.getByRole('button', { name: /Media/i }).first().click();
+    await selectMobileTab(mPage, 'Life Desk tabs', /Media & Journal/i);
     await mPage.waitForTimeout(200);
     await mPage.getByRole('button', { name: 'Add title' }).click();
     await mPage.getByRole('button', { name: 'Manual', exact: true }).click();
@@ -1077,11 +1082,11 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await mPage.locator('nav').getByRole('button', { name: 'More' }).click();
     await mPage.getByRole('dialog', { name: 'More' }).getByRole('button', { name: /Arcade/i }).click();
     await mPage.waitForTimeout(300);
-    await mPage.getByRole('button', { name: 'Tetris', exact: true }).first().click();
+    await selectMobileTab(mPage, 'Arcade games', /^Tetris$/i);
     await mPage.waitForTimeout(250);
     expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
     await mPage.screenshot({ path: 'test-results/arcade-tetris-mob-v3590.png' });
-    await mPage.getByRole('button', { name: 'Memory', exact: true }).first().click();
+    await selectMobileTab(mPage, 'Arcade games', /^Memory$/i);
     await mPage.waitForTimeout(220);
     expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
     await mPage.screenshot({ path: 'test-results/arcade-memory-mob-v3590.png' });
@@ -1261,7 +1266,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.waitForTimeout(300);
 
     // Confirm Home tab is first & default, zero Hevy/CalTrack copy
-    const firstTabText = await page.locator('main button').first().innerText();
+    const firstTabText = await page.locator('main button:visible').first().innerText();
     expect(firstTabText.trim()).toBe('Home');
     expect(await page.locator('body').innerText()).not.toMatch(/Hevy|CalTrack/i);
 
@@ -1457,7 +1462,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
 
     await mPage.locator('nav').getByRole('button', { name: 'Habits' }).click();
     await mPage.waitForTimeout(250);
-    await mPage.getByRole('button', { name: 'Gym', exact: true }).click();
+    await selectMobileTab(mPage, 'Habits tabs', /^Gym$/i);
     await mPage.waitForTimeout(250);
     await expect(mPage.getByText('Weekly routine')).toBeVisible();
     await expect(mPage.getByRole('button', { name: 'Expand routine exercises' })).toBeVisible();
@@ -1478,7 +1483,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     }
 
     // Switch to Light mode via More -> App Settings and check Analytics on Mobile 390×844
-    await mPage.getByRole('button', { name: 'Stats', exact: true }).click();
+    await selectMobileTab(mPage, 'Habits tabs', /^Stats$/i);
     await mPage.waitForTimeout(250);
     expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
     await mPage.locator('nav').getByRole('button', { name: 'More' }).click();
@@ -1602,7 +1607,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
 
     await mPage.locator('nav').getByRole('button', { name: 'Habits' }).click();
     await mPage.waitForTimeout(250);
-    await mPage.getByRole('button', { name: 'Diet', exact: true }).first().click();
+    await selectMobileTab(mPage, 'Habits tabs', /^Diet$/i);
     await mPage.waitForTimeout(300);
     await expect(mPage.getByText('kcal remaining')).toBeVisible();
     await mPage.getByRole('button', { name: 'Water cup 5' }).click();
@@ -1750,7 +1755,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
 
     await mPage.locator('nav').getByRole('button', { name: 'Life Desk' }).click();
     await mPage.waitForTimeout(250);
-    await mPage.getByRole('button', { name: /Calendar/i }).first().click();
+    await selectMobileTab(mPage, 'Life Desk tabs', /Calendar & Reminders/i);
     await mPage.waitForTimeout(300);
     await mPage.getByRole('button', { name: 'Calendar actions' }).click();
     await mPage.getByRole('button', { name: /Shashti & Festivals \+ Art/i }).click();
@@ -2011,11 +2016,11 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
 
     await mPage.locator('nav').getByRole('button', { name: 'Finances' }).click();
     await mPage.waitForTimeout(250);
-    await mPage.getByRole('button', { name: 'Analytics', exact: true }).first().click();
+    await selectMobileTab(mPage, 'Finances tabs', /^Analytics$/i);
     await mPage.waitForTimeout(350);
     expect(await mPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
     await mPage.screenshot({ path: 'test-results/analytics-studio-mob-v3780.png' });
-    await mPage.getByRole('button', { name: 'Overview', exact: true }).first().click();
+    await selectMobileTab(mPage, 'Finances tabs', /^Overview$/i);
     await mPage.waitForTimeout(200);
     await mPage.getByRole('button', { name: 'Add Transaction' }).click();
     await mPage.getByRole('button', { name: 'Paste bill text' }).click();

@@ -1,4 +1,5 @@
 import React from 'react';
+import { MobileTabDropdown } from '../../shell/MobileTabDropdown';
 import {
   Activity,
   AlertCircle,
@@ -253,9 +254,24 @@ export const CommunityApp: React.FC<MicroAppProps> = (props) => {
         </div>
       )}
 
-      {/* Primary Underline Tab Bar + Integrated Search */}
-      <nav aria-label="Community sections" className="border-b border-white/8 flex items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1 max-w-full">
+      {/* Primary Tab Bar: dropdown on mobile, underline strip on desktop */}
+      <nav aria-label="Community sections" className="border-b border-white/8 flex items-center justify-between gap-3 pb-2 sm:pb-0">
+        <MobileTabDropdown
+          ariaLabel="Community tabs"
+          className="w-full"
+          activeId={section}
+          onSelect={(id) => setSection(id as typeof section)}
+          options={[
+            { id: 'shares', label: `Shares (${shares.length})`, icon: <LayoutGrid className="w-4 h-4 text-emerald-400" /> },
+            { id: 'issues', label: `Ideas & Bugs (${posts.length})`, icon: <CheckCircle2 className="w-4 h-4 text-indigo-400" /> },
+            { id: 'leaderboard', label: `Arcade (${gameSuggestions.length})`, icon: <Trophy className="w-4 h-4 text-amber-400" /> },
+            { id: 'threads', label: `Threads (${threads.length})`, icon: <MessageSquare className="w-4 h-4 text-cyan-400" /> },
+            ...(isAdmin
+              ? [{ id: 'admin', label: `Admin (${onlineCount} online)`, icon: <Activity className="w-4 h-4 text-emerald-400" /> }]
+              : []),
+          ]}
+        />
+        <div className="hidden sm:flex sm:flex-wrap items-center gap-1 max-w-full">
           {(
             [
               { id: 'shares', label: 'Shares', count: shares.length, Icon: LayoutGrid },

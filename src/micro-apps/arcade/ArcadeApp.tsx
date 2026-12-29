@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { MobileTabDropdown } from '../../shell/MobileTabDropdown';
 import {
   Gamepad2,
   Grid2x2,
@@ -123,9 +124,22 @@ export const ArcadeApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
 
   return (
     <div className={`flex flex-col h-full ${focusMode ? 'fixed inset-0 z-50 bg-orbit-bg' : ''}`}>
-      {/* Clean Underline Game Switcher + Utility Actions */}
-      <div className="sticky top-0 z-20 bg-orbit-bg/95 backdrop-blur-md border-b border-white/8 px-3 sm:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0 sm:gap-2">
-        <div className="grid grid-cols-4 sm:flex sm:items-center sm:gap-1 w-full sm:w-auto">
+      {/* Game Switcher: compact dropdown inline on mobile, underline bar on desktop */}
+      <div className="sticky top-0 z-20 bg-orbit-bg/95 backdrop-blur-md border-b border-white/8 px-3 sm:px-6 flex items-center justify-between gap-2 py-2 sm:py-0">
+        <MobileTabDropdown
+          ariaLabel="Arcade games"
+          compact
+          className="flex-1 min-w-0"
+          activeId={activeGame}
+          onSelect={(id) => setActiveGame(id as GameId)}
+          options={ARCADE_GAMES.map((g) => ({
+            id: g.id,
+            label: g.name,
+            shortLabel: g.shortName,
+            icon: <g.Icon className="w-3.5 h-3.5" />,
+          }))}
+        />
+        <div className="hidden sm:flex sm:items-center sm:gap-1">
           {ARCADE_GAMES.map((g) => {
             const active = activeGame === g.id;
             return (
@@ -148,7 +162,7 @@ export const ArcadeApp: React.FC<MicroAppProps> = ({ profile, onDataMutated, syn
           })}
         </div>
 
-        <div className="flex items-center justify-end gap-1.5 shrink-0 py-1.5 border-t border-white/6 sm:border-t-0">
+        <div className="flex items-center justify-end gap-1.5 shrink-0 sm:py-1.5">
           <button
             type="button"
             onClick={toggleSound}

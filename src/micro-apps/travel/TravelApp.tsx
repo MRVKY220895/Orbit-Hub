@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { MobileTabDropdown } from '../../shell/MobileTabDropdown';
 import { getCurrencySymbol } from '../../core/currency';
 import { buildTripWhatsAppUrl, publishSharedTrip } from '../../core/sharedTrip';
 import { Compass, MapPin, Navigation, Hotel, Plane, CheckSquare, Plus, Trash2, ExternalLink, Calendar, Users, Wallet, FileSpreadsheet, FileText, Split, LayoutGrid, Bell, ChevronLeft, PartyPopper, Share2, Copy, X } from 'lucide-react';
@@ -45,7 +46,41 @@ export const TravelApp: React.FC<MicroAppProps> = (props) => {
   return (
     <div className="flex flex-col h-full">
       <div className="sticky top-0 z-20 bg-orbit-bg/90 backdrop-blur-md border-b border-white/6 px-3 sm:px-6 py-2 sm:py-2.5 flex items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+        <MobileTabDropdown
+          ariaLabel="Planner tabs"
+          className="flex-1 min-w-0"
+          activeId={
+            plannerMode === 'events'
+              ? 'events'
+              : activeTrip && !creatingTrip
+              ? `trip:${activeTrip.id}`
+              : 'trips'
+          }
+          onSelect={(id) => {
+            if (id === 'events') {
+              setPlannerMode('events');
+            } else if (id === 'trips') {
+              setPlannerMode('trips');
+              setSelectedTripId('');
+              setCreatingTrip(false);
+            } else if (id.startsWith('trip:')) {
+              setPlannerMode('trips');
+              setSelectedTripId(id.slice(5));
+              setSelectedDay(1);
+              setCreatingTrip(false);
+            }
+          }}
+          options={[
+            { id: 'trips', label: `Trips Dashboard (${db.trips.length})`, icon: <Compass className="w-4 h-4 text-cyan-400" /> },
+            { id: 'events', label: `Events Planner (${(db.events || []).length})`, icon: <PartyPopper className="w-4 h-4 text-purple-400" /> },
+            ...db.trips.map((t) => ({
+              id: `trip:${t.id}`,
+              label: `${t.destination} (${t.numDays}d)`,
+              icon: <MapPin className="w-4 h-4 text-emerald-400" />,
+            })),
+          ]}
+        />
+        <div className="hidden sm:flex sm:flex-wrap items-center gap-2 min-w-0 flex-1">
           {/* Mode Switcher */}
           <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-orbit-card border border-white/10 shrink-0">
             <button
