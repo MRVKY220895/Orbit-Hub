@@ -286,7 +286,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
               <button
                 type="button"
                 onClick={handleCheckoutCheckedToFinance}
-                className="orbit-tap w-full h-11 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer shadow-lg shadow-emerald-500/20"
+                className="orbit-tap w-full h-9 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer shadow-md shadow-emerald-500/20"
               >
                 <ArrowUpRight className="w-4 h-4" />
                 {checkedTotal > 0 ? `Record Spend (${formatINR(checkedTotal)})` : `Record Spend (${checkedItems.length})`}

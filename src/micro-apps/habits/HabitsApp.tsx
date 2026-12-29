@@ -169,9 +169,9 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
 
   return (
     <div className="flex flex-col h-full w-full max-w-full relative">
-      {/* Slim Segmented Header Bar — Fits cleanly on 390px Mobile */}
-      <div className="sticky top-0 z-20 bg-orbit-bg/92 backdrop-blur-md border-b border-white/6 px-2 sm:px-6 py-2 flex items-center justify-center sm:justify-start w-full max-w-full">
-        <div className="grid grid-cols-6 sm:flex items-center gap-1 sm:gap-1.5 w-full sm:w-auto min-w-0">
+      {/* Slim Segmented Header Bar — Unified compact mobile tabs */}
+      <div className="sticky top-0 z-20 bg-orbit-bg/92 backdrop-blur-md border-b border-white/6 px-2 sm:px-6 py-1.5 sm:py-2 flex items-center justify-center sm:justify-start w-full max-w-full">
+        <div className="grid grid-cols-6 sm:flex items-center gap-0.5 sm:gap-1.5 w-full sm:w-auto min-w-0">
           {TABS.map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;
@@ -180,7 +180,7 @@ export const HabitsApp: React.FC<MicroAppProps> = (props) => {
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`orbit-tap flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-3.5 py-1.5 rounded-xl text-[10.5px] sm:text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+                className={`orbit-tap flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-3.5 py-1 sm:py-1.5 rounded-xl text-[10px] sm:text-xs font-medium whitespace-nowrap transition cursor-pointer min-h-[38px] sm:min-h-0 ${
                   active
                     ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/35'
                     : 'text-slate-400 hover:text-white hover:bg-white/5 border border-transparent'

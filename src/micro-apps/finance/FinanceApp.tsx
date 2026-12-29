@@ -319,9 +319,9 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
 
   return (
     <div className="flex flex-col h-full">
-      {/* Sub-navigation bar + Unified Global Date Range Filter */}
-      <div className="sticky top-0 z-20 bg-orbit-bg/90 backdrop-blur-md border-b border-white/6 px-3 sm:px-6 py-2 sm:py-2.5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2">
-        <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1 w-full sm:w-auto min-w-0">
+      {/* Sub-navigation bar + Unified Global Date Range Filter (max 2 compact rows on mobile) */}
+      <div className="sticky top-0 z-20 bg-orbit-bg/90 backdrop-blur-md border-b border-white/6 px-2 sm:px-6 py-1.5 sm:py-2.5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-1.5 sm:gap-2">
+        <div className="grid grid-cols-5 sm:flex sm:flex-wrap items-center gap-0.5 sm:gap-1 w-full sm:w-auto min-w-0">
           {tabs.map((t) => {
             const active = tab === t.id;
             return (
@@ -332,7 +332,7 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
                 <button
                   onClick={() => setTab(t.id)}
                   title={`${t.label} (Shortcut: ${t.shortcut})`}
-                  className={`orbit-tap flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-2 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-medium whitespace-nowrap shrink-0 transition cursor-pointer min-w-0 ${
+                  className={`orbit-tap flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-0.5 sm:gap-1.5 px-1 sm:px-2.5 py-1 sm:py-1.5 rounded-xl text-[10px] sm:text-xs font-medium whitespace-nowrap shrink-0 transition cursor-pointer min-h-[38px] sm:min-h-0 min-w-0 ${
                     active
                       ? 'orbit-accent-pill bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
                       : 'text-slate-400 hover:text-white hover:bg-white/5 border border-transparent'

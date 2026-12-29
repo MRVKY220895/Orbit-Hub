@@ -55,7 +55,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
-              className={`orbit-tap flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-0.5 sm:gap-1.5 px-1 sm:px-2.5 py-1.5 rounded-xl text-[10px] sm:text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer min-h-[42px] sm:min-h-0 min-w-0 ${
+              className={`orbit-tap flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-0.5 sm:gap-1.5 px-1 sm:px-2.5 py-1 sm:py-1.5 rounded-xl text-[10px] sm:text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer min-h-[38px] sm:min-h-0 min-w-0 ${
                 tab === t.id
                   ? 'orbit-accent-pill bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
                   : 'text-slate-400 hover:text-white hover:bg-white/5 border border-transparent'

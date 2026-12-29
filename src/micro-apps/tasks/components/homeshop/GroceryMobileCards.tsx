@@ -64,7 +64,7 @@ export const GroceryMobileCards: React.FC<GroceryMobileCardsProps> = ({
   }
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-1.5 pb-20 sm:pb-0">
       {items.map((item) => {
         const isMaster = masterKeySet.has(normalizeGroceryKey(item.name));
         const { qtyValue, qtyUnit } = getQtyParts(item);
@@ -72,57 +72,59 @@ export const GroceryMobileCards: React.FC<GroceryMobileCardsProps> = ({
         return (
           <div
             key={item.id}
-            className={`p-3 rounded-2xl border transition space-y-2.5 ${
+            className={`p-2 rounded-xl border transition space-y-1.5 ${
               item.checked
                 ? 'bg-emerald-500/10 border-emerald-500/35'
                 : 'bg-orbit-card border-white/10'
             }`}
           >
-            {/* Top row: 42px Check + Title + Master badge */}
-            <div className="flex items-start gap-2">
+            {/* Row 1: Compact Check + Title + inline actions */}
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => onInlinePatch(item.id, { checked: !item.checked })}
                 aria-label={item.checked ? `Uncheck ${item.name}` : `Check ${item.name}`}
-                className="orbit-tap w-10 h-10 -ml-1 -mt-0.5 rounded-xl flex items-center justify-center shrink-0 cursor-pointer"
+                className="orbit-tap w-8 h-8 -ml-0.5 rounded-lg flex items-center justify-center shrink-0 cursor-pointer"
               >
                 {item.checked ? (
-                  <CheckSquare className="w-6 h-6 text-emerald-400" />
+                  <CheckSquare className="w-5 h-5 text-emerald-400" />
                 ) : (
-                  <Square className="w-6 h-6 text-slate-500" />
+                  <Square className="w-5 h-5 text-slate-500" />
                 )}
               </button>
 
               {item.imageUrl && (
-                <img loading="lazy" decoding="async"
+                <img
+                  loading="lazy"
+                  decoding="async"
                   src={item.imageUrl}
                   alt={item.name}
-                  className="w-10 h-10 rounded-xl object-cover border border-white/10 shrink-0"
+                  className="w-7 h-7 rounded-lg object-cover border border-white/10 shrink-0"
                 />
               )}
 
-              <div className="min-w-0 flex-1 pt-0.5">
-                <div className="flex items-start justify-between gap-1.5">
-                  <div
-                    className={`text-[15px] font-bold leading-snug break-words ${
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1 min-w-0">
+                  <span
+                    className={`text-[13px] font-bold leading-tight truncate ${
                       item.checked ? 'line-through text-slate-400' : 'text-white'
                     }`}
                   >
                     {item.name}
-                  </div>
+                  </span>
                   {item.link && item.link.startsWith('http') && (
                     <a
                       href={item.link}
                       target="_blank"
                       rel="noreferrer"
                       aria-label={`Open link for ${item.name}`}
-                      className="orbit-tap p-1.5 rounded-lg text-cyan-400 hover:bg-cyan-500/10 shrink-0"
+                      className="text-cyan-400 shrink-0"
                     >
-                      <ExternalLink className="w-3.5 h-3.5" />
+                      <ExternalLink className="w-3 h-3" />
                     </a>
                   )}
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] text-slate-400">
+                <div className="flex items-center gap-1 text-[10px] text-slate-400 truncate">
                   <span>{item.category}</span>
                   {isMaster && (
                     <span className="inline-flex items-center gap-0.5 text-amber-300 font-semibold">
@@ -130,67 +132,84 @@ export const GroceryMobileCards: React.FC<GroceryMobileCardsProps> = ({
                     </span>
                   )}
                   {item.lastCheckedOn && (
-                    <span className="font-mono-num text-[10px] text-slate-500">
-                      · {item.lastCheckedOn}
-                    </span>
+                    <span className="font-mono-num text-slate-500">· {item.lastCheckedOn}</span>
                   )}
                 </div>
               </div>
+
+              <div className="flex items-center gap-0.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onAddToMaster([item])}
+                  aria-label={`Add ${item.name} to Master List`}
+                  className={`orbit-tap w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer ${
+                    isMaster ? 'text-amber-300 bg-amber-500/10' : 'text-slate-400 hover:bg-white/8'
+                  }`}
+                >
+                  <Star className={`w-3.5 h-3.5 ${isMaster ? 'fill-amber-400/40' : ''}`} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onStartEdit(item)}
+                  aria-label={`Edit ${item.name}`}
+                  className="orbit-tap w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:bg-white/8 hover:text-white cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDelete(item.id)}
+                  aria-label={`Delete ${item.name}`}
+                  className="orbit-tap w-7 h-7 rounded-lg flex items-center justify-center text-slate-500 hover:bg-rose-500/10 hover:text-rose-400 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
 
-            {/* Inline Qty / Unit / Price Grid (visible without horizontal scroll) */}
-            <div className="grid grid-cols-3 gap-1.5">
-              <label className="block">
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
-                  Qty
-                </span>
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  inputMode="decimal"
-                  aria-label={`${item.name} quantity`}
-                  value={qtyValue ?? ''}
-                  onChange={(e) => {
-                    const raw = e.target.value;
-                    const nextVal = raw === '' ? undefined : Number(raw);
-                    const nextQty = formatQuantifiedQty(nextVal, qtyUnit, '');
-                    onInlinePatch(item.id, {
-                      qtyValue: nextVal !== undefined && Number.isFinite(nextVal) ? nextVal : undefined,
-                      qtyUnit,
-                      qty: nextQty,
-                    });
-                  }}
-                  placeholder="—"
-                  className="w-full h-10 px-2.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white font-mono-num focus:outline-none focus:border-emerald-500/50"
-                />
-              </label>
+            {/* Row 2: Single compact inline strip — Qty · Unit · Price · Status */}
+            <div className="flex items-center gap-1.5">
+              <input
+                type="number"
+                min="0"
+                step="any"
+                inputMode="decimal"
+                aria-label={`${item.name} quantity`}
+                value={qtyValue ?? ''}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  const nextVal = raw === '' ? undefined : Number(raw);
+                  const nextQty = formatQuantifiedQty(nextVal, qtyUnit, '');
+                  onInlinePatch(item.id, {
+                    qtyValue: nextVal !== undefined && Number.isFinite(nextVal) ? nextVal : undefined,
+                    qtyUnit,
+                    qty: nextQty,
+                  });
+                }}
+                placeholder="Qty"
+                className="w-[54px] h-8 px-2 rounded-lg bg-orbit-bg border border-white/10 text-[11px] text-white font-mono-num focus:outline-none focus:border-emerald-500/50 shrink-0"
+              />
 
-              <label className="block">
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
-                  Unit
-                </span>
-                <select
-                  aria-label={`${item.name} unit`}
-                  value={qtyUnit}
-                  onChange={(e) => {
-                    const nextUnit = e.target.value as GroceryQtyUnit;
-                    const nextQty = formatQuantifiedQty(qtyValue, nextUnit, item.qty);
-                    onInlinePatch(item.id, { qtyUnit: nextUnit, qty: nextQty });
-                  }}
-                  className="w-full h-10 px-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-200 focus:outline-none focus:border-emerald-500/50"
-                >
-                  {GROCERY_QTY_UNITS.map((u) => (
-                    <option key={u.value || 'none'} value={u.value} className="bg-orbit-card">
-                      {u.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <select
+                aria-label={`${item.name} unit`}
+                value={qtyUnit}
+                onChange={(e) => {
+                  const nextUnit = e.target.value as GroceryQtyUnit;
+                  const nextQty = formatQuantifiedQty(qtyValue, nextUnit, item.qty);
+                  onInlinePatch(item.id, { qtyUnit: nextUnit, qty: nextQty });
+                }}
+                className="w-[62px] h-8 px-1.5 rounded-lg bg-orbit-bg border border-white/10 text-[11px] text-slate-200 focus:outline-none focus:border-emerald-500/50 shrink-0"
+              >
+                {GROCERY_QTY_UNITS.map((u) => (
+                  <option key={u.value || 'none'} value={u.value} className="bg-orbit-card">
+                    {u.label}
+                  </option>
+                ))}
+              </select>
 
-              <label className="block">
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
-                  Est {getCurrencySymbol()}
+              <div className="relative w-[68px] shrink-0">
+                <span className="absolute left-1.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-500 pointer-events-none">
+                  {getCurrencySymbol()}
                 </span>
                 <input
                   type="number"
@@ -206,13 +225,10 @@ export const GroceryMobileCards: React.FC<GroceryMobileCardsProps> = ({
                     });
                   }}
                   placeholder="0"
-                  className="w-full h-10 px-2.5 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white font-mono-num focus:outline-none focus:border-emerald-500/50"
+                  className="w-full h-8 pl-4 pr-1.5 rounded-lg bg-orbit-bg border border-white/10 text-[11px] text-white font-mono-num focus:outline-none focus:border-emerald-500/50"
                 />
-              </label>
-            </div>
+              </div>
 
-            {/* Footer: Status selector + crisp 36px actions */}
-            <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/6">
               <select
                 value={item.stockStatus}
                 aria-label={`${item.name} pantry status`}
@@ -222,7 +238,7 @@ export const GroceryMobileCards: React.FC<GroceryMobileCardsProps> = ({
                     lastCheckedOn: todayIsoDate(),
                   })
                 }
-                className={`min-h-[38px] max-w-[165px] px-2.5 rounded-xl border text-xs font-semibold cursor-pointer ${STOCK_META[item.stockStatus].cls}`}
+                className={`flex-1 min-w-0 h-8 px-2 rounded-lg border text-[11px] font-semibold cursor-pointer truncate ${STOCK_META[item.stockStatus].cls}`}
               >
                 {STOCK_ORDER.map((st) => (
                   <option key={st} value={st} className="bg-orbit-card text-slate-100">
@@ -230,35 +246,6 @@ export const GroceryMobileCards: React.FC<GroceryMobileCardsProps> = ({
                   </option>
                 ))}
               </select>
-
-              <div className="flex items-center gap-0.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => onAddToMaster([item])}
-                  aria-label={`Add ${item.name} to Master List`}
-                  className={`orbit-tap w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer ${
-                    isMaster ? 'text-amber-300 bg-amber-500/10' : 'text-slate-400 hover:bg-white/8'
-                  }`}
-                >
-                  <Star className={`w-4 h-4 ${isMaster ? 'fill-amber-400/40' : ''}`} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onStartEdit(item)}
-                  aria-label={`Edit ${item.name}`}
-                  className="orbit-tap w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:bg-white/8 hover:text-white cursor-pointer"
-                >
-                  <Pencil className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onDelete(item.id)}
-                  aria-label={`Delete ${item.name}`}
-                  className="orbit-tap w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 hover:bg-rose-500/10 hover:text-rose-400 cursor-pointer"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
             </div>
           </div>
         );
