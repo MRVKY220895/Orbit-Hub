@@ -515,7 +515,7 @@ export const BucketUsageSection: React.FC<BucketUsageSectionProps> = ({
                         >
                           <span className="truncate">{statusTxt}</span>
                           {b.viaCardSpent && b.viaCardSpent > 0 ? (
-                            <span className="text-[8.5px] px-1 rounded bg-cyan-500/15 text-cyan-300 shrink-0">
+                            <span className="text-[9.5px] px-1 rounded bg-cyan-500/15 text-cyan-300 shrink-0">
                               CC
                             </span>
                           ) : null}

@@ -394,7 +394,7 @@ export const SubStaffPayrollTab: React.FC<{ ctx: SubStaffController }> = ({ ctx 
                                 className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-orbit-card border border-white/6 text-xs"
                               >
                                 <div className="flex items-center gap-2">
-                                  <span className="font-mono text-white font-semibold">{lv.date}</span>
+                                  <span className="font-mono-num text-white font-semibold">{lv.date}</span>
                                   <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/8 text-slate-200">
                                     {LEAVE_LABELS[lv.type]}
                                   </span>

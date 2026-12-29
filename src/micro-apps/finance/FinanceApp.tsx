@@ -714,7 +714,7 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
 
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-[#181C27] border border-emerald-500/40 text-xs font-medium text-emerald-300 shadow-2xl max-w-[90vw] truncate">
+        <div className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-orbit-card border border-emerald-500/40 text-xs font-medium text-emerald-300 shadow-2xl max-w-[90vw] truncate">
           {toast}
         </div>
       )}

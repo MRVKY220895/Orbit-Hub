@@ -251,8 +251,8 @@ export const HubHome: React.FC<HubHomeProps> = ({
 
       {/* Double-Bezel Hero Balance Card (full clean width — shown when Finances is enabled) */}
       {showFinance && (
-        <div className="orbit-bezel orbit-stagger-1 orbit-card-lift">
-          <div className="orbit-bezel-inner p-4 sm:p-5 bg-gradient-to-br from-[#151B28] to-[#11141D] flex flex-wrap items-center justify-between gap-4">
+        <div className="orbit-bezel orbit-hero-bezel orbit-stagger-1 orbit-card-lift">
+          <div className="orbit-bezel-inner orbit-hero-card p-4 sm:p-5 bg-gradient-to-br from-[#151B28] to-[#11141D] flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0">
               <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5">
                 <Wallet className="w-3.5 h-3.5 text-emerald-400" />

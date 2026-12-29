@@ -224,7 +224,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         };
 
         return (
-        <div className="rounded-2xl bg-gradient-to-r from-[#151B28] to-orbit-card border border-emerald-500/30 p-4 space-y-3">
+        <div className="orbit-surface-hero rounded-2xl border border-emerald-500/30 p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
             {onBackToAccounts && (

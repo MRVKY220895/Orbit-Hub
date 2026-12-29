@@ -319,7 +319,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
       {/* True Net Worth Hero + Asset Allocation Donut */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7 rounded-2xl bg-gradient-to-br from-[#151B28] to-orbit-card border border-white/8 p-5 flex flex-col justify-between space-y-5">
+        <div className="lg:col-span-7 orbit-surface-hero rounded-2xl border border-white/8 p-5 flex flex-col justify-between space-y-5">
           <div>
             <span className="text-xs font-semibold uppercase tracking-wider text-emerald-400">
               True Household Net Worth
@@ -702,7 +702,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         )}
 
         {/* SIP Compounding Wealth Projector */}
-        <div className="rounded-xl bg-gradient-to-r from-[#151B28] to-orbit-bg border border-indigo-500/20 p-4 flex flex-wrap items-center justify-between gap-4">
+        <div className="orbit-surface-hero rounded-xl border border-indigo-500/20 p-4 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             <Sparkles className="w-4 h-4 text-indigo-400 shrink-0" />
             <div>

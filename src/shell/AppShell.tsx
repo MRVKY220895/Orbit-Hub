@@ -643,7 +643,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               type="button"
               onClick={onOpenUpdates}
               title={`Orbit Hub v${appVersion} — Click to check for updates`}
-              className={`pt-1 flex items-center text-[10px] font-mono text-slate-500 hover:text-emerald-400 transition cursor-pointer ${
+              className={`pt-1 flex items-center text-[10px] font-mono-num text-slate-500 hover:text-emerald-400 transition cursor-pointer ${
                 isSidebarOpen ? 'justify-between px-2 w-full' : 'justify-center w-full'
               }`}
             >
@@ -894,7 +894,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   <DownloadCloud className="w-4 h-4" />
                   {isElectron ? 'Check for Updates' : 'Get Desktop App (Win / Mac)'}
                 </span>
-                <span className="text-[11px] font-mono">v{appVersion}</span>
+                <span className="text-[11px] font-mono-num">v{appVersion}</span>
               </button>
             </div>
           </div>

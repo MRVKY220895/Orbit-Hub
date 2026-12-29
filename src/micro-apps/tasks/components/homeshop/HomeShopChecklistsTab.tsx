@@ -100,7 +100,7 @@ export const HomeShopChecklistsTab: React.FC<{ ctx: HomeShopController }> = ({ c
               </div>
               {clRows.map((rowVal, idx) => (
                 <div key={idx} className="flex items-center gap-2">
-                  <span className="w-5 text-[10px] font-mono text-slate-500 text-right">{idx + 1}.</span>
+                  <span className="w-5 text-[10px] font-mono-num text-slate-500 text-right">{idx + 1}.</span>
                   <Square className="w-3.5 h-3.5 text-slate-600 shrink-0" />
                   <input
                     value={rowVal}

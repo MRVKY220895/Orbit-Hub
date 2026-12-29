@@ -823,7 +823,7 @@ export const HomeShopGroceryTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                         {item.estPrice ? ` · ${formatINR(item.estPrice)}` : ''}
                       </div>
                       {item.lastCheckedOn && (
-                        <div className="text-[10px] font-mono text-slate-500 mt-0.5">
+                        <div className="text-[10px] font-mono-num text-slate-500 mt-0.5">
                           Checked: {item.lastCheckedOn}
                         </div>
                       )}

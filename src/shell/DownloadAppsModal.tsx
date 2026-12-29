@@ -118,7 +118,7 @@ export const DownloadAppsModal: React.FC<DownloadAppsModalProps> = ({ isOpen, on
               {loading ? (
                 <Loader2 className="w-3.5 h-3.5 text-slate-400 animate-spin" />
               ) : (
-                <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-mono font-bold">
+                <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-mono-num font-bold">
                   {release?.tag_name || `v${APP_VERSION}`}
                 </span>
               )}

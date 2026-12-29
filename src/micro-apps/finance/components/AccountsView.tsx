@@ -96,7 +96,7 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
           </button>
         </div>
       </div>
-      <div className="rounded-2xl bg-gradient-to-br from-[#151B28] to-orbit-card border border-white/8 p-4 sm:p-5 space-y-4">
+      <div className="orbit-surface-hero rounded-2xl border border-white/8 p-4 sm:p-5 space-y-4">
         {/* Tier 1: Hero Net Balance + Contextual Cash Quick Action */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button

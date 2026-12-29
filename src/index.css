@@ -110,9 +110,11 @@
   }
 
   h1,
-  h2,
-  h3 {
+  h2 {
     font-family: var(--font-heading);
+  }
+  h3 {
+    font-family: var(--font-sans);
   }
 
   html.dark {
@@ -1758,12 +1760,92 @@ html.light[data-palette] .orbit-hero-card {
 }
 html.light[data-palette] .orbit-hero-card .text-white,
 html.light[data-palette] .orbit-hero-card .text-slate-200,
+html.light[data-palette] .orbit-hero-card .text-emerald-300,
 html.light[data-palette] .orbit-hero-card .text-emerald-400 {
   color: var(--orbit-hero-text) !important;
 }
 html.light[data-palette] .orbit-hero-card .text-slate-400 {
   color: var(--orbit-hero-muted) !important;
 }
+html.light[data-palette] .orbit-hero-card button.bg-emerald-500 {
+  background-color: #FFFFFF !important;
+  color: var(--orbit-hero-bg) !important;
+}
+html.light[data-palette] .orbit-hero-card button.bg-emerald-500 * {
+  color: var(--orbit-hero-bg) !important;
+}
+
+/* Unified secondary banner surface (replaces hardcoded from-[#151B28]) */
+.orbit-surface-hero {
+  background: linear-gradient(135deg, #151B28 0%, var(--orbit-card) 100%);
+}
+html.light[data-palette] .orbit-surface-hero {
+  background: linear-gradient(135deg, var(--orbit-accent-soft) 0%, var(--orbit-card) 72%) !important;
+}
+html.jarvis .orbit-surface-hero {
+  background: linear-gradient(135deg, #07192E 0%, var(--orbit-card) 100%);
+}
+
+/* Unified primary CTA button color across ALL 7 micro-apps in light themes */
+html.light[data-palette] :is(button, a).bg-emerald-500 {
+  background-color: var(--orbit-accent) !important;
+  color: #FFFFFF !important;
+}
+html.light[data-palette] :is(button, a).bg-emerald-500:hover {
+  filter: brightness(1.09);
+}
+html.light[data-palette] :is(button, a).bg-emerald-500 :is(span, svg) {
+  color: #FFFFFF !important;
+}
+
+/* Subtle right-edge scroll cue on dense horizontal sub-tab rails */
+.orbit-scroll-fade {
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 22px), transparent 100%);
+  padding-right: 20px;
+}
+
+/* Preserve razor-crisp white ink inside dark game canvas overlays & cinema share cards across ALL 10 themes */
+html.light[data-palette] .game-overlay,
+html.light[data-palette] .game-overlay .text-white,
+html.light[data-palette] .dark-surface,
+html.light[data-palette] .dark-surface .text-white {
+  color: #FFFFFF !important;
+}
+html.light[data-palette] .game-overlay .text-slate-200,
+html.light[data-palette] .game-overlay .text-slate-300,
+html.light[data-palette] .game-overlay .text-slate-400,
+html.light[data-palette] .dark-surface .text-slate-200,
+html.light[data-palette] .dark-surface .text-slate-300,
+html.light[data-palette] .dark-surface .text-slate-400 {
+  color: #E2E8F0 !important;
+}
+html.light[data-palette] .game-overlay .text-slate-500,
+html.light[data-palette] .dark-surface .text-slate-500 {
+  color: #CBD5E1 !important;
+}
+html.light[data-palette] .game-overlay [class*="text-amber-300"],
+html.light[data-palette] .dark-surface [class*="text-amber-300"] {
+  color: #FCD34D !important;
+}
+html.light[data-palette] .game-overlay [class*="text-emerald-300"],
+html.light[data-palette] .dark-surface [class*="text-emerald-300"] {
+  color: #6EE7B7 !important;
+}
+html.light[data-palette] .game-overlay button.bg-emerald-500 {
+  background-color: #10B981 !important;
+  color: #052E16 !important;
+}
+html.light[data-palette] .game-overlay button.bg-emerald-500 :is(span, svg) {
+  color: #052E16 !important;
+}
+
+/* Soften neon micro-app KPI border rings in light palettes for calmer cross-app consistency */
+html.light[data-palette] :is(.border-indigo-500\/25, .border-cyan-500\/25, .border-amber-500\/25, .border-emerald-500\/25, .border-purple-500\/25) {
+  border-color: var(--orbit-border) !important;
+}
+
+/* Ensure themed accent focus rings on all light palettes */
 html.light[data-palette] .orbit-kpi-p1 {
   background-color: var(--orbit-p1) !important;
   border-color: rgba(15, 23, 42, 0.06) !important;

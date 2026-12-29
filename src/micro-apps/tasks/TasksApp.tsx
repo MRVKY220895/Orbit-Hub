@@ -33,7 +33,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
     <div className="flex flex-col h-full">
       {/* Sub-navigation bar */}
       <div className="sticky top-0 z-20 bg-orbit-bg/90 backdrop-blur-md border-b border-white/6 px-3.5 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+        <div className="orbit-scroll-fade flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
           {filterVisibleItems(
             applyItemOrder(
               [
@@ -55,9 +55,9 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
-              className={`orbit-tap flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer min-h-[38px] sm:min-h-0 ${
+              className={`orbit-tap flex items-center gap-1.5 px-2.5 sm:px-2.5 py-2 sm:py-1.5 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer min-h-[38px] sm:min-h-0 ${
                 tab === t.id
-                  ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                  ? 'orbit-accent-pill bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
                   : 'text-slate-400 hover:text-white hover:bg-white/5 border border-transparent'
               }`}
             >
@@ -254,7 +254,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
                   <button
                     type="button"
                     onClick={() => setTab('calendar')}
-                    className="text-[11px] font-semibold text-cyan-300 hover:underline"
+                    className="text-[11px] font-semibold text-cyan-300 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     Open Calendar →
                   </button>

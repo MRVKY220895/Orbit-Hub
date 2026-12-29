@@ -2,4 +2,4 @@
  * Single Source of Truth for Orbit Hub application version.
  * Keep synced with package.json "version".
  */
-export const APP_VERSION = '3.82.0';
+export const APP_VERSION = '3.83.0';

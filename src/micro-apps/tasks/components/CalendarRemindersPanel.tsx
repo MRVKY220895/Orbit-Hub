@@ -511,7 +511,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
                   {layers.diet && dayQuad.totalKcal > 0 && (
                     <span
                       title={`${dayQuad.totalKcal} kcal · ${dayQuad.totalProteinG}g protein`}
-                      className={`hidden sm:inline px-1 rounded font-mono-num text-[8.5px] font-bold leading-tight ${
+                      className={`hidden sm:inline px-1 rounded font-mono-num text-[9.5px] font-bold leading-tight ${
                         hasPhoto
                           ? 'bg-emerald-500/80 text-slate-950'
                           : 'bg-emerald-500/20 text-emerald-300'

@@ -64,7 +64,7 @@ export const HomeShopRecipesTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                 value={rIngredientsRaw}
                 onChange={(e) => setRIngredientsRaw(e.target.value)}
                 placeholder={'Ingredients (one per line: Name - Qty)\nPaneer - 250g\nTomatoes - 3\nButter - 2 tbsp'}
-                className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white font-mono"
+                className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white font-mono-num"
               />
               <textarea
                 rows={3}

@@ -271,7 +271,7 @@ export const MasterListModal: React.FC<MasterListModalProps> = ({
                               });
                             }}
                             placeholder="—"
-                            className="w-16 px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-xs font-mono text-slate-200 focus:outline-none"
+                            className="w-16 px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-xs font-mono-num text-slate-200 focus:outline-none"
                           />
                           <select
                             value={pq.qtyUnit}

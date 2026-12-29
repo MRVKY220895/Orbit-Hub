@@ -441,7 +441,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
                   value={issuer.gstin}
                   onChange={(e) => updateIssuer({ gstin: e.target.value.toUpperCase() })}
                   placeholder="e.g. 33AAAAA0000A1Z5"
-                  className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white font-mono"
+                  className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white font-mono-num"
                 />
               </label>
               <label className="flex flex-col gap-1">
@@ -450,7 +450,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
                   value={issuer.pan}
                   onChange={(e) => updateIssuer({ pan: e.target.value.toUpperCase() })}
                   placeholder="e.g. ABCDE1234F"
-                  className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white font-mono"
+                  className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white font-mono-num"
                 />
               </label>
               <label className="flex flex-col gap-1">
@@ -486,7 +486,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
                   value={issuer.serialPrefix}
                   onChange={(e) => updateIssuer({ serialPrefix: e.target.value })}
                   placeholder="INV-2026-"
-                  className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white font-mono"
+                  className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white font-mono-num"
                 />
               </label>
               <label className="flex flex-col gap-1">
@@ -496,7 +496,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
                   min={1}
                   value={issuer.nextSerial}
                   onChange={(e) => updateIssuer({ nextSerial: Math.max(1, Number(e.target.value) || 1) })}
-                  className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white font-mono"
+                  className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white font-mono-num"
                 />
               </label>
             </div>
@@ -566,7 +566,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
               value={invoiceNo}
               onChange={(e) => setInvoiceNo(e.target.value)}
               placeholder="INV-2026-0001"
-              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white font-mono"
+              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white font-mono-num"
             />
           </label>
           <label className="flex flex-col gap-1">
@@ -614,7 +614,7 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
               value={toGstinPan}
               onChange={(e) => setToGstinPan(e.target.value.toUpperCase())}
               placeholder="GSTIN or PAN"
-              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white font-mono"
+              className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white font-mono-num"
             />
           </label>
 

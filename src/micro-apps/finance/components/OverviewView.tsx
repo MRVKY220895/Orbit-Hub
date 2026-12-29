@@ -314,7 +314,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
                     key={acc.name}
                     className="rounded-xl bg-orbit-bg/80 border border-white/5 overflow-hidden transition"
                   >
-                    <div className="flex items-center justify-between text-xs py-2 px-2.5 hover:bg-[#141824] transition">
+                    <div className="flex items-center justify-between text-xs py-2 px-2.5 hover:bg-white/[0.04] transition">
                       <div className="flex items-center gap-2 min-w-0">
                         {accBuckets.length > 0 ? (
                           <button

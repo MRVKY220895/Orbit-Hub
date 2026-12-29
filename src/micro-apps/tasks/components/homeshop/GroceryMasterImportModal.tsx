@@ -161,14 +161,14 @@ export const GroceryMasterImportModal: React.FC<GroceryMasterImportModalProps> =
                     {parsed.slice(0, 80).map((it, idx) => (
                       <tr key={`${it.name}-${idx}`}>
                         <td className="py-1.5 px-3 text-white font-semibold">{it.name}</td>
-                        <td className="py-1.5 px-2 font-mono text-slate-300">{it.qty || '—'}</td>
+                        <td className="py-1.5 px-2 font-mono-num text-slate-300">{it.qty || '—'}</td>
                         <td className="py-1.5 px-2 text-slate-300">{it.category}</td>
                         <td className="py-1.5 px-2">
                           <span className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold ${STOCK_META[it.stockStatus].cls}`}>
                             {STOCK_META[it.stockStatus].label}
                           </span>
                         </td>
-                        <td className="py-1.5 px-2 font-mono text-slate-400">{it.lastCheckedOn || '—'}</td>
+                        <td className="py-1.5 px-2 font-mono-num text-slate-400">{it.lastCheckedOn || '—'}</td>
                       </tr>
                     ))}
                   </tbody>

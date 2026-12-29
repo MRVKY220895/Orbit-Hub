@@ -1036,7 +1036,7 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
                             disabled={done}
                             value={draft.amount}
                             onChange={(e) => updateDraft(orig.id, { amount: Number(e.target.value) || 0 })}
-                            className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs font-mono text-white"
+                            className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs font-mono-num text-white"
                           />
                           {draft.txType !== 'transfer' ? (
                             <select
@@ -1134,8 +1134,8 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
 
                       {draft.kind === 'log_run' && (
                         <div className="grid grid-cols-3 gap-2">
-                          <input aria-label="Distance km" type="number" step="0.1" disabled={done} value={draft.distanceKm} onChange={(e) => updateDraft(orig.id, { distanceKm: Number(e.target.value) || 0 })} className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs font-mono text-white" />
-                          <input aria-label="Duration minutes" type="number" disabled={done} value={draft.durationMin} onChange={(e) => updateDraft(orig.id, { durationMin: Number(e.target.value) || 0 })} className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs font-mono text-white" />
+                          <input aria-label="Distance km" type="number" step="0.1" disabled={done} value={draft.distanceKm} onChange={(e) => updateDraft(orig.id, { distanceKm: Number(e.target.value) || 0 })} className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs font-mono-num text-white" />
+                          <input aria-label="Duration minutes" type="number" disabled={done} value={draft.durationMin} onChange={(e) => updateDraft(orig.id, { durationMin: Number(e.target.value) || 0 })} className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs font-mono-num text-white" />
                           <input aria-label="Run date" type="date" disabled={done} value={draft.date} onChange={(e) => updateDraft(orig.id, { date: e.target.value })} className="px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/12 text-xs text-white" />
                         </div>
                       )}
@@ -1147,7 +1147,7 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
                       )}
 
                       <div className="flex items-center justify-between pt-0.5">
-                        <span className="text-[11px] text-slate-400 font-mono">
+                        <span className="text-[11px] text-slate-400 font-mono-num">
                           {draft.kind === 'add_transaction'
                             ? `${formatMoney(draft.amount, ctx?.currency || profile?.currency || 'INR')} → ${
                                 draft.txType === 'transfer' ? draft.toAccount : draft.category

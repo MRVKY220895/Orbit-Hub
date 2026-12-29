@@ -423,7 +423,7 @@ export const GroceryInlineTable: React.FC<GroceryInlineTableProps> = ({
                         }}
                         placeholder="—"
                         aria-label={`Quantity for ${item.name}`}
-                        className="w-16 px-2 py-1 rounded-lg bg-transparent hover:bg-orbit-bg focus:bg-orbit-bg border border-transparent hover:border-white/10 focus:border-emerald-500/50 text-xs font-mono text-slate-200 focus:outline-none"
+                        className="w-16 px-2 py-1 rounded-lg bg-transparent hover:bg-orbit-bg focus:bg-orbit-bg border border-transparent hover:border-white/10 focus:border-emerald-500/50 text-xs font-mono-num text-slate-200 focus:outline-none"
                       />
                       <select
                         value={pq.qtyUnit}
@@ -463,7 +463,7 @@ export const GroceryInlineTable: React.FC<GroceryInlineTableProps> = ({
                         }}
                         placeholder="—"
                         aria-label={`Price for ${item.name}`}
-                        className="w-16 px-1.5 py-1 rounded-lg bg-transparent hover:bg-orbit-bg focus:bg-orbit-bg border border-transparent hover:border-white/10 focus:border-emerald-500/50 text-xs font-mono text-emerald-300 focus:outline-none"
+                        className="w-16 px-1.5 py-1 rounded-lg bg-transparent hover:bg-orbit-bg focus:bg-orbit-bg border border-transparent hover:border-white/10 focus:border-emerald-500/50 text-xs font-mono-num text-emerald-300 focus:outline-none"
                       />
                     </div>
                   </td>
@@ -506,7 +506,7 @@ export const GroceryInlineTable: React.FC<GroceryInlineTableProps> = ({
                       value={item.lastCheckedOn || ''}
                       onChange={(e) => onInlinePatch(item.id, { lastCheckedOn: e.target.value || undefined })}
                       aria-label={`Last checked date for ${item.name}`}
-                      className="w-full px-1.5 py-1 rounded-lg bg-transparent hover:bg-orbit-bg focus:bg-orbit-bg border border-transparent hover:border-white/10 text-[11px] font-mono text-slate-400 cursor-pointer focus:outline-none"
+                      className="w-full px-1.5 py-1 rounded-lg bg-transparent hover:bg-orbit-bg focus:bg-orbit-bg border border-transparent hover:border-white/10 text-[11px] font-mono-num text-slate-400 cursor-pointer focus:outline-none"
                     />
                   </td>
                   <td className="py-1.5 px-3">

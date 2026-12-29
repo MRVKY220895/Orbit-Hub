@@ -51,7 +51,7 @@ export const HomeShopCookModal: React.FC<{ ctx: HomeShopController }> = ({ ctx }
                         >
                           {done ? <CheckSquare className="w-4 h-4 text-emerald-400 shrink-0" /> : <Square className="w-4 h-4 text-slate-500 shrink-0" />}
                           <span className="font-semibold">{ing.name}</span>
-                          <span className="ml-auto text-slate-400 font-mono">{ing.qty}</span>
+                          <span className="ml-auto text-slate-400 font-mono-num">{ing.qty}</span>
                         </button>
                       );
                     })}
@@ -63,7 +63,7 @@ export const HomeShopCookModal: React.FC<{ ctx: HomeShopController }> = ({ ctx }
                   <div className="text-xs font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
                     <Timer className="w-4 h-4" /> Kitchen Timer
                   </div>
-                  <div className="text-3xl font-mono font-extrabold text-white text-center py-2">
+                  <div className="text-3xl font-mono-num font-extrabold text-white text-center py-2">
                     {formatTimer(cookTimerSec)}
                   </div>
                   <div className="grid grid-cols-4 gap-1.5">

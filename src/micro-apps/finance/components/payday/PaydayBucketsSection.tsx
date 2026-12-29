@@ -9,7 +9,7 @@ export const PaydayBucketsSection: React.FC<{ ctx: PaydayPlanController }> = ({ 
   const { accounts, categories, customAccountIcons, customCategoryIcons, envelopesByAccount, handleAddEnvelope, handleDeleteEnvelope, handleEnvelopeAmountChange, handleMoveEnvelopeToAccount, handleToggleRollover, inlineAddTarget, newAmount, newCategory, newLabel, newSubCategory, onOpenCategoryLedger, openInlineAdd, plan, setInlineAddTarget, setNewAmount, setNewCategory, setNewLabel, setNewSubCategory, setSubView, subCategoriesMap } = ctx;
   return (
         <div className="space-y-5">
-          <div className="rounded-2xl bg-gradient-to-r from-[#151B28] to-orbit-card border border-emerald-500/25 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="orbit-surface-hero rounded-2xl border border-emerald-500/25 p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <Wallet className="w-5 h-5 text-emerald-400 shrink-0" />
               <div>

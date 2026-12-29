@@ -78,7 +78,7 @@ export const OrbisPlanCard: React.FC<OrbisPlanCardProps> = ({ plan, saved, busy,
                   <div key={s.id} className="text-[11px] pl-1 border-l-2 border-cyan-500/35 space-y-0.5">
                     <div className="flex items-center gap-1.5 flex-wrap text-slate-100 font-semibold">
                       <Clock className="w-2.5 h-2.5 text-amber-300 shrink-0" />
-                      <span className="font-mono text-amber-200">{s.visitTime}</span>
+                      <span className="font-mono-num text-amber-200">{s.visitTime}</span>
                       <span>{s.placeName}</span>
                     </div>
                     <div className="text-[10px] text-slate-400 flex items-center gap-1.5 flex-wrap">
@@ -117,7 +117,7 @@ export const OrbisPlanCard: React.FC<OrbisPlanCardProps> = ({ plan, saved, busy,
           {plan.event.vendors.map((v) => (
             <div key={v.id} className="flex justify-between">
               <span>{v.role} — {v.name}</span>
-              <span className="font-mono text-emerald-300">₹{v.estimatedCost.toLocaleString('en-IN')}</span>
+              <span className="font-mono-num text-emerald-300">₹{v.estimatedCost.toLocaleString('en-IN')}</span>
             </div>
           ))}
         </div>
@@ -128,7 +128,7 @@ export const OrbisPlanCard: React.FC<OrbisPlanCardProps> = ({ plan, saved, busy,
           {plan.workout.exercises.map((e) => (
             <div key={e.id} className="flex justify-between gap-2">
               <span>{e.name}</span>
-              <span className="font-mono text-cyan-300 shrink-0">{e.targetSets}×{e.targetReps}</span>
+              <span className="font-mono-num text-cyan-300 shrink-0">{e.targetSets}×{e.targetReps}</span>
             </div>
           ))}
         </div>
@@ -142,7 +142,7 @@ export const OrbisPlanCard: React.FC<OrbisPlanCardProps> = ({ plan, saved, busy,
               className="rounded-lg bg-orbit-card/70 border border-white/8 px-2.5 py-1.5 flex justify-between gap-2"
             >
               <span className="text-slate-200 truncate">{e.label}</span>
-              <span className="font-mono text-emerald-300 shrink-0">₹{e.amount.toLocaleString('en-IN')}</span>
+              <span className="font-mono-num text-emerald-300 shrink-0">₹{e.amount.toLocaleString('en-IN')}</span>
             </div>
           ))}
         </div>

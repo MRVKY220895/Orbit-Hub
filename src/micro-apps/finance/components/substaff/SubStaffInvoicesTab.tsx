@@ -107,7 +107,7 @@ export const SubStaffInvoicesTab: React.FC<{ ctx: SubStaffController }> = ({ ctx
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-bold text-white">{inv.vendor}</span>
                       {inv.invoiceNo && (
-                        <span className="text-[11px] font-mono text-slate-400">#{inv.invoiceNo}</span>
+                        <span className="text-[11px] font-mono-num text-slate-400">#{inv.invoiceNo}</span>
                       )}
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${

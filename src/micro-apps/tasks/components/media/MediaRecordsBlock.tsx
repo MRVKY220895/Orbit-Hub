@@ -132,7 +132,7 @@ export const MediaRecordsBlock: React.FC<MediaRecordsBlockProps> = ({
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span
-                    className={`px-1.5 py-0.2 rounded-full text-[8.5px] font-extrabold uppercase ${
+                    className={`px-1.5 py-0.2 rounded-full text-[9.5px] font-extrabold uppercase ${
                       r.type === 'Finished'
                         ? 'bg-emerald-500/15 text-emerald-300'
                         : r.type === 'Started'

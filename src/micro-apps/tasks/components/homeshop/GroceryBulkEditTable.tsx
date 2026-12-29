@@ -413,7 +413,7 @@ export const GroceryBulkEditTable: React.FC<GroceryBulkEditTableProps> = ({
                               });
                             }}
                             placeholder="0"
-                            className="w-16 px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-xs font-mono text-slate-200 focus:border-emerald-500/50 focus:outline-none"
+                            className="w-16 px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-xs font-mono-num text-slate-200 focus:border-emerald-500/50 focus:outline-none"
                           />
                           <select
                             value={pq.qtyUnit}
@@ -475,7 +475,7 @@ export const GroceryBulkEditTable: React.FC<GroceryBulkEditTableProps> = ({
                       type="date"
                       value={row.lastCheckedOn || ''}
                       onChange={(e) => patchRow(row.id, { lastCheckedOn: e.target.value || undefined })}
-                      className="w-full px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-[11px] font-mono text-slate-300"
+                      className="w-full px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-[11px] font-mono-num text-slate-300"
                     />
                   </td>
                   <td className="py-1.5 px-2 text-right">
