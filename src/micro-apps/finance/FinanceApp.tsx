@@ -14,6 +14,7 @@ import { AccountsView } from './components/AccountsView';
 import { FinanceSettingsView } from './components/FinanceSettingsView';
 import { BudgetsView } from './components/BudgetsView';
 import { AnalyticsView } from './components/AnalyticsView';
+import { FinanceOverviewSkeleton } from './components/overview/FinanceOverviewSkeleton';
 import { ProfileView } from './components/ProfileView';
 import { SplitsView } from './components/SplitsView';
 import { SubscriptionsStaffView } from './components/SubscriptionsStaffView';
@@ -283,11 +284,7 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
   }, [financeTabOrder, hiddenFinanceTabs, setTab]);
 
   if (!db) {
-    return (
-      <div className="flex items-center justify-center h-64 text-sm text-slate-400">
-        Loading your finance ledger...
-      </div>
-    );
+    return <FinanceOverviewSkeleton />;
   }
 
   // Default order: Overview -> Accounts -> Ledger -> Splits -> Bills & Goals -> Analytics -> Wealth & Loans -> Settings (customizable in Orbit Settings)

@@ -109,7 +109,7 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(dialogLight).toBeHidden();
 
     // Confirm version badge & persisted profile + bottom-left Refresh & Sync button
-    await expect(page.getByText('v3.79.0')).toBeVisible();
+    await expect(page.getByText('v3.80.0')).toBeVisible();
     await expect(page.getByText('Tester One').first()).toBeVisible();
     const refreshBtn = page.getByRole('button', { name: 'Refresh and sync now' });
     await expect(refreshBtn).toBeVisible();
@@ -1805,23 +1805,32 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
         accounts: [
           { name: 'HDFC Daily', openingBalance: 25000, color: '#10B981', group: 'bank', updatedAt: nowIso },
           { name: 'Airtel Bills', openingBalance: 12000, color: '#38BDF8', group: 'bank', updatedAt: nowIso },
+          { name: 'SBI Savings', openingBalance: 40000, color: '#6366F1', group: 'savings', updatedAt: nowIso },
         ],
         budgets: [],
         transactions: [
           { id: 'seed_sal', timestamp: nowIso, displayTime: 'Today', type: 'income', amount: 45000, category: 'Salary', account: 'HDFC Daily', notes: 'Monthly Salary', updatedAt: nowIso },
           { id: 'seed_veg', timestamp: nowIso, displayTime: 'Today', type: 'expense', amount: 1000, category: 'Food', subCategory: 'Veggies & Meat', account: 'HDFC Daily', notes: 'Vegetables', items: [{ id: 'si1', name: 'Tomato', qtyValue: 2, qtyUnit: 'kg', qty: '2 kg', price: 110, groceryCategory: 'Produce' }], updatedAt: nowIso },
           { id: 'seed_ent', timestamp: nowIso, displayTime: 'Today', type: 'expense', amount: 2600, category: 'Entertainment', account: 'HDFC Daily', notes: 'Movies', updatedAt: nowIso },
+          { id: 'seed_ott', timestamp: nowIso, displayTime: 'Today', type: 'expense', amount: 765, category: 'Entertainment', subCategory: 'OTT', account: 'HDFC Daily', notes: 'OTT Transfer', updatedAt: nowIso },
+          { id: 'seed_med', timestamp: nowIso, displayTime: 'Today', type: 'expense', amount: 3600, category: 'Health', account: 'HDFC Daily', notes: 'Parents Insurance', updatedAt: nowIso },
           { id: 'seed_net', timestamp: nowIso, displayTime: 'Today', type: 'expense', amount: 3200, category: 'Bills', subCategory: 'Internet / Wi-Fi', account: 'Airtel Bills', notes: 'Fiber 6mo', updatedAt: nowIso },
+          { id: 'seed_sav', timestamp: nowIso, displayTime: 'Today', type: 'expense', amount: 4000, category: 'Savings', account: 'SBI Savings', notes: 'Gold SIP', updatedAt: nowIso },
         ],
         paydayPlan: {
           hubAccount: 'HDFC Daily',
           upiDailyLimit: 100000,
           contributors: [{ id: 'primary', name: 'Salary', originalSalary: 50000, budgetedShare: 50000 }],
           envelopes: [
-            { id: 'e_veg', label: 'Veggies & Fruits', account: 'HDFC Daily', category: 'Food', subCategory: 'Veggies & Meat', amount: 5000, mode: 'stay' },
+            { id: 'e_ott', label: 'OTT Transfer to Vaishu', account: 'HDFC Daily', category: 'Entertainment', subCategory: 'OTT', amount: 300, mode: 'stay' },
+            { id: 'e_med', label: 'Amma & Appa Insurance', account: 'HDFC Daily', category: 'Health', amount: 2000, mode: 'stay' },
             { id: 'e_ent', label: 'Entertainment', account: 'HDFC Daily', category: 'Entertainment', amount: 2000, mode: 'stay' },
-            { id: 'e_net', label: 'Internet', account: 'Airtel Bills', category: 'Bills', subCategory: 'Internet / Wi-Fi', amount: 4000, mode: 'transfer' },
-            { id: 'e_cur', label: 'Current Bill', account: 'Airtel Bills', category: 'Bills', subCategory: 'Electricity', amount: 3000, mode: 'transfer' },
+            { id: 'e_veg', label: 'Veggies & Fruits', account: 'HDFC Daily', category: 'Food', subCategory: 'Veggies & Meat', amount: 5000, mode: 'stay' },
+            { id: 'e_net', label: 'Internet / Wi-Fi', account: 'Airtel Bills', category: 'Bills', subCategory: 'Internet / Wi-Fi', amount: 4000, mode: 'transfer' },
+            { id: 'e_cur', label: 'Electricity (EB)', account: 'Airtel Bills', category: 'Bills', subCategory: 'Electricity', amount: 3000, mode: 'transfer' },
+            { id: 'e_gas', label: 'Gas Cylinder', account: 'Airtel Bills', category: 'Bills', subCategory: 'Gas', amount: 1200, mode: 'transfer' },
+            { id: 'e_gold', label: 'Gold Fund', account: 'SBI Savings', category: 'Savings', amount: 10000, mode: 'transfer' },
+            { id: 'e_trv', label: 'Travel Fund', account: 'SBI Savings', category: 'Savings', subCategory: 'Travel', amount: 8000, mode: 'transfer' },
           ],
           completedTransfers: { [ym]: ['transfer::Airtel Bills'] },
           updatedAt: nowIso,
@@ -1857,33 +1866,29 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.locator('aside').getByRole('button', { name: /^Finances/i }).first().click();
     await page.waitForTimeout(350);
 
-    // Wait for approved two-section Bucket Usage & Remaining (This Month | Incl. Rollover + Account/Category dropdowns + Bar/Pie)
+    // Wait for approved zero-scroll Ring Cards + Used Amount Details view (with progressive disclosure Filters button!)
     await expect(page.getByRole('heading', { name: /Bucket Usage & Remaining/i })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'This Month' })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Incl. Rollover' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Used Amount Details' })).toBeVisible();
+    await expect(page.getByText('Total Used', { exact: true })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Category', exact: true })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Account', exact: true })).toBeVisible();
+    await page.screenshot({ path: 'test-results/bucket-rings-dark-v3800.png' });
+
+    // Progressive disclosure: click Filters -> reveals Account & Category dropdowns + status pills!
+    await page.getByRole('button', { name: /^Filters/i }).click();
     await expect(page.getByLabel('Filter buckets by account')).toBeVisible();
     await expect(page.getByLabel('Filter buckets by category')).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'Bar', exact: true })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'Pie', exact: true })).toBeVisible();
-    await expect(page.getByText(/Bank Balance:/i)).toBeVisible();
-    await page.screenshot({ path: 'test-results/bucket-two-sec-bar-dark-v3790.png' });
-
-    // Switch Account dropdown to Airtel Bills + switch graph to Pie + toggle Incl. Rollover
     await page.getByLabel('Filter buckets by account').selectOption('Airtel Bills');
-    await page.getByRole('tab', { name: 'Pie', exact: true }).click();
-    await page.getByRole('tab', { name: 'Incl. Rollover' }).click();
-    await page.waitForTimeout(200);
-    await expect(page.getByText(/2 buckets/i)).toBeVisible();
-    await expect(page.getByRole('img', { name: 'Bucket utilisation pie chart' })).toBeVisible();
-    await page.screenshot({ path: 'test-results/bucket-two-sec-pie-dark-v3790.png' });
+    await page.getByRole('tab', { name: 'Account', exact: true }).click();
+    await page.waitForTimeout(180);
+    await expect(page.getByText(/3 buckets/i)).toBeVisible();
 
-    // Reset Account dropdown back to All Accounts & Category filter check
-    await page.getByLabel('Filter buckets by account').selectOption('ALL');
-    await page.getByLabel('Filter buckets by category').selectOption('Bills');
-    await expect(page.getByText(/2 buckets/i)).toBeVisible();
-    await page.getByLabel('Filter buckets by category').selectOption('ALL');
-    await page.getByRole('tab', { name: 'This Month' }).click();
-    await page.getByRole('tab', { name: 'Bar', exact: true }).click();
+    // Reset filters cleanly & switch back to Category detail mode + This Month basis
+    await page.getByRole('button', { name: 'Reset', exact: true }).click();
+    await page.getByRole('tab', { name: 'Category', exact: true }).click();
+    await page.getByRole('button', { name: /^Filters/i }).click();
 
     // Verify Analytics Studio renders interactive visuals
     await page.getByRole('button', { name: 'Analytics', exact: true }).click();
@@ -1953,16 +1958,19 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await expect(page.getByText('Tomato').last()).toBeVisible();
     await expect(page.getByText('Onion').last()).toBeVisible();
 
-    // Light Mode check on Bucket Usage two-section view (Pie + Bar) + Analytics Studio
+    // Light Mode check on zero-scroll Ring Cards + Used Amount Details + Analytics Studio
     await page.locator('aside').getByRole('button', { name: /^Finances/i }).first().click();
     await page.waitForTimeout(250);
     await page.getByRole('button', { name: 'Overview', exact: true }).first().click();
     await page.getByRole('button', { name: 'Toggle Theme' }).click();
     await page.waitForTimeout(250);
-    await page.getByRole('tab', { name: 'Pie', exact: true }).click();
-    await page.waitForTimeout(200);
-    await page.screenshot({ path: 'test-results/bucket-two-sec-pie-light-v3790.png' });
-    await page.getByRole('tab', { name: 'Bar', exact: true }).click();
+    await page.getByRole('heading', { name: /Bucket Usage & Remaining/i }).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: 'test-results/bucket-rings-light-v3800.png' });
+    await page.getByRole('tab', { name: 'Account', exact: true }).click();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: 'test-results/bucket-rings-acc-light-v3800.png' });
+    await page.getByRole('tab', { name: 'Category', exact: true }).click();
     await page.getByRole('button', { name: 'Analytics', exact: true }).click();
     await page.waitForTimeout(350);
     await page.screenshot({ path: 'test-results/analytics-studio-light-v3780.png', fullPage: true });
@@ -1974,11 +1982,13 @@ test.describe('Orbit Hub Real-Browser E2E', () => {
     await page.screenshot({ path: 'test-results/tx-items-desk-light-v3780.png' });
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
 
-    // Populated Mobile 390×844 screenshot of two-section Bucket Usage & Remaining (zero overflow!)
+    // Populated Mobile 390×844 screenshot scrolled directly to Bucket Usage Ring Cards (zero overflow!)
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(250);
+    await page.getByRole('heading', { name: /Bucket Usage & Remaining/i }).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(150);
     expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
-    await page.screenshot({ path: 'test-results/bucket-two-sec-mob-light-v3790.png' });
+    await page.screenshot({ path: 'test-results/bucket-rings-mob-light-v3800.png' });
 
     expect(cspViolations).toEqual([]);
     expect(errors).toEqual([]);
