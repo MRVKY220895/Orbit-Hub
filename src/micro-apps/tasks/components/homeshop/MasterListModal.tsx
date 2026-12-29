@@ -226,7 +226,7 @@ export const MasterListModal: React.FC<MasterListModalProps> = ({
             </div>
           ) : (
             <table className="w-full text-left border-collapse text-xs">
-              <thead className="sticky top-0 z-10 bg-orbit-sidebar border-b border-white/10 text-[10px] uppercase tracking-wide text-slate-300">
+              <thead className="sticky top-0 z-10 bg-orbit-bg border-b border-white/10 text-[10px] uppercase tracking-wide text-slate-300">
                 <tr>
                   <th className="py-2 px-4 min-w-[180px]">Item</th>
                   <th className="py-2 px-2 w-40">Default Qty</th>
@@ -359,7 +359,7 @@ export const MasterListModal: React.FC<MasterListModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 bg-orbit-sidebar/60">
+        <div className="px-5 py-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 bg-orbit-bg">
           <div>
             {masterItems.length > 0 && (
               <button

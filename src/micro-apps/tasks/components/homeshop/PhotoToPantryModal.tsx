@@ -227,7 +227,7 @@ export const PhotoToPantryModal: React.FC<PhotoToPantryModalProps> = ({
           )}
         </div>
 
-        <div className="px-4 py-3 border-t border-white/8 flex items-center justify-end gap-2 shrink-0 bg-orbit-sidebar/60">
+        <div className="px-4 py-3 border-t border-white/8 flex items-center justify-end gap-2 shrink-0 bg-orbit-bg">
           <button
             type="button"
             onClick={onClose}

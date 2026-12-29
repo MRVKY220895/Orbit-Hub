@@ -1,6 +1,12 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { formatDisplayTime } from '../../csvCodec';
 import { formatItemsSummaryLine, loadGroceryPantryList } from '../../billItems';
+import { loadOrbisAiConfig } from '../../../../core/orbis/geminiEngine';
+import {
+  predictTransactionCategory,
+  suggestCategoryWithGemini,
+  type CategorySuggestion,
+} from '../../smartCategorize';
 import { buildCreditCardNameSet, computeEnvelopeMonthStatus, getMonthKey, isCreditCardName, resolveEnvelopeForTransaction } from '../../store';
 import type { ComputedAccount } from '../../store';
 import type { GroceryPantryItem } from '../../../tasks/types';
@@ -69,6 +75,17 @@ export function useTransactionModal({ isOpen, profileId, editing, accounts, comp
   const [calcExpr, setCalcExpr] = useState('');
   const [catDropdownOpen, setCatDropdownOpen] = useState(false);
   const [subDropdownOpen, setSubDropdownOpen] = useState(false);
+  const [catPrediction, setCatPrediction] = useState<{ best: CategorySuggestion | null; alternatives: CategorySuggestion[] }>({
+    best: null,
+    alternatives: [],
+  });
+  const [autoAppliedInfo, setAutoAppliedInfo] = useState<CategorySuggestion | null>(null);
+  const [autoAppliedPrev, setAutoAppliedPrev] = useState<{ category: string; subCategory: string } | null>(null);
+  const [geminiCatBusy, setGeminiCatBusy] = useState(false);
+  const [geminiCatErr, setGeminiCatErr] = useState<string | null>(null);
+  const [hasGeminiKey, setHasGeminiKey] = useState(false);
+  const userLockedCategoryRef = useRef(false);
+  const baseCatRef = useRef({ category: categories[0] || 'others', subCategory: '' });
 
   useEffect(() => {
     if (!isOpen) return;
@@ -78,6 +95,13 @@ export function useTransactionModal({ isOpen, profileId, editing, accounts, comp
     setCalcExpr('');
     setCatDropdownOpen(false);
     setSubDropdownOpen(false);
+    setCatPrediction({ best: null, alternatives: [] });
+    setAutoAppliedInfo(null);
+    setAutoAppliedPrev(null);
+    setGeminiCatBusy(false);
+    setGeminiCatErr(null);
+    setHasGeminiKey(Boolean(loadOrbisAiConfig().geminiApiKey.trim()));
+    userLockedCategoryRef.current = Boolean(editing || defaultCategory);
     if (profileId) {
       loadGroceryPantryList(profileId)
         .then(setPantrySuggestions)
@@ -123,6 +147,7 @@ export function useTransactionModal({ isOpen, profileId, editing, accounts, comp
       setBucketAccount('');
       setCategory(initCat);
       setSubCategory('');
+      baseCatRef.current = { category: initCat, subCategory: '' };
       setAddingSubCategory(false);
       setCustomSubCategory('');
       setDateStr(toDatePart(now));
@@ -354,6 +379,119 @@ export function useTransactionModal({ isOpen, profileId, editing, accounts, comp
   ]);
 
 
+  const itemNamesKey = useMemo(
+    () =>
+      lineItems
+        .map((r) => r.name.trim())
+        .filter((n) => n.length >= 2)
+        .join('|'),
+    [lineItems]
+  );
+
+  // Instant history-first auto-categorization (debounced, zero API spend while typing)
+  useEffect(() => {
+    if (!isOpen || splitMode || type === 'transfer') {
+      setCatPrediction({ best: null, alternatives: [] });
+      return;
+    }
+    const itemNames = itemNamesKey ? itemNamesKey.split('|') : [];
+    const hasInput = notes.trim().length >= 3 || itemNames.length > 0;
+    if (!hasInput) {
+      setCatPrediction({ best: null, alternatives: [] });
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const pred = predictTransactionCategory({
+        text: notes,
+        itemNames,
+        type,
+        transactions: allTransactions,
+        categories,
+        subCategoriesMap,
+      });
+      setCatPrediction(pred);
+      setGeminiCatErr(null);
+      if (
+        !editing &&
+        !userLockedCategoryRef.current &&
+        !addingCategory &&
+        !addingSubCategory &&
+        pred.best &&
+        pred.best.confidence >= 0.7
+      ) {
+        setAutoAppliedPrev((prev) => prev ?? { ...baseCatRef.current });
+        setCategory(pred.best.category);
+        setSubCategory(pred.best.subCategory || '');
+        setAutoAppliedInfo(pred.best);
+      }
+    }, 240);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, splitMode, type, notes, itemNamesKey, allTransactions, categories, subCategoriesMap, editing, addingCategory, addingSubCategory]);
+
+  const markCategoryManuallyPicked = () => {
+    userLockedCategoryRef.current = true;
+    setAutoAppliedInfo(null);
+    setAutoAppliedPrev(null);
+  };
+
+  const applyCategorySuggestion = (sug: CategorySuggestion) => {
+    setAutoAppliedPrev((prev) => prev ?? { category, subCategory });
+    setAddingCategory(false);
+    setAddingSubCategory(false);
+    setCategory(sug.category);
+    setSubCategory(sug.subCategory || '');
+    setAutoAppliedInfo(sug);
+    setGeminiCatErr(null);
+    userLockedCategoryRef.current = true;
+  };
+
+  const undoAutoCategory = () => {
+    const restore = autoAppliedPrev ?? baseCatRef.current;
+    setCategory(restore.category);
+    setSubCategory(restore.subCategory);
+    setAutoAppliedInfo(null);
+    setAutoAppliedPrev(null);
+    userLockedCategoryRef.current = true;
+  };
+
+  const askGeminiCategory = async () => {
+    const itemNames = itemNamesKey ? itemNamesKey.split('|') : [];
+    if (!notes.trim() && itemNames.length === 0) return;
+    setGeminiCatBusy(true);
+    setGeminiCatErr(null);
+    try {
+      const sug = await suggestCategoryWithGemini({
+        text: notes,
+        itemNames,
+        type,
+        transactions: allTransactions,
+        categories,
+        subCategoriesMap,
+      });
+      if (!sug) {
+        setGeminiCatErr('No clear category match found.');
+      } else {
+        setCatPrediction((prev) => ({
+          best: sug,
+          alternatives: [prev.best, ...prev.alternatives]
+            .filter(
+              (x): x is CategorySuggestion =>
+                Boolean(x) &&
+                !(x!.category === sug.category && (x!.subCategory || '') === (sug.subCategory || ''))
+            )
+            .slice(0, 2),
+        }));
+        if (!editing) {
+          applyCategorySuggestion(sug);
+        }
+      }
+    } catch (err) {
+      setGeminiCatErr(err instanceof Error ? err.message : 'AI lookup failed.');
+    } finally {
+      setGeminiCatBusy(false);
+    }
+  };
+
   const handleSetNow = () => {
     const now = new Date();
     setDateStr(toDatePart(now));
@@ -460,10 +598,14 @@ export function useTransactionModal({ isOpen, profileId, editing, accounts, comp
     allTransactions,
     amount,
     amountIsExpr,
+    applyCategorySuggestion,
+    askGeminiCategory,
+    autoAppliedInfo,
     bucketAccount,
     budgets,
     calcExpr,
     catDropdownOpen,
+    catPrediction,
     catSearch,
     categories,
     category,
@@ -476,14 +618,18 @@ export function useTransactionModal({ isOpen, profileId, editing, accounts, comp
     enableSplitMode,
     evaluatedAmount,
     filteredCategories,
+    geminiCatBusy,
+    geminiCatErr,
     handleSetNow,
     handleSubmit,
+    hasGeminiKey,
     isOpen,
     itemsFeedback,
     itemsPasteOpen,
     itemsPickerOpen,
     lineItems,
     livePreview,
+    markCategoryManuallyPicked,
     notes,
     onClose,
     onDelete,
@@ -531,6 +677,7 @@ export function useTransactionModal({ isOpen, profileId, editing, accounts, comp
     timeStr,
     toAccount,
     type,
+    undoAutoCategory,
   };
 }
 

@@ -160,7 +160,7 @@ export const GroceryInlineTable: React.FC<GroceryInlineTableProps> = ({
   return (
     <div className="rounded-2xl bg-orbit-card border border-white/10 overflow-x-auto">
       <table className="w-full text-left border-collapse text-xs">
-        <thead className="bg-orbit-sidebar border-b border-white/10 text-[10px] uppercase tracking-wide text-slate-300">
+        <thead className="bg-orbit-bg border-b border-white/10 text-[10px] uppercase tracking-wide text-slate-300">
           <tr>
             <th className="pt-2.5 pb-1 px-3 w-8" />
             <th className="pt-2.5 pb-1 px-2 min-w-[165px]">

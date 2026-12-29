@@ -33,7 +33,7 @@ const STOP_WORDS = new Set([
 ]);
 
 /** Built-in English + Indian/Tanglish keyword fallback dictionary (used when history has no hit yet) */
-const KEYWORD_CATEGORY_MAP: Array<{
+export const KEYWORD_CATEGORY_MAP: Array<{
   keys: string[];
   category: string;
   subCategory?: string;

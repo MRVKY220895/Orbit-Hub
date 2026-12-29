@@ -148,7 +148,7 @@ export const GroceryMasterImportModal: React.FC<GroceryMasterImportModalProps> =
               </div>
               <div className="max-h-52 overflow-auto rounded-xl border border-white/10 bg-orbit-bg">
                 <table className="w-full text-left border-collapse text-[11px]">
-                  <thead className="sticky top-0 bg-orbit-sidebar border-b border-white/10 text-[10px] uppercase text-slate-300">
+                  <thead className="sticky top-0 bg-orbit-bg border-b border-white/10 text-[10px] uppercase text-slate-300">
                     <tr>
                       <th className="py-2 px-3">Item</th>
                       <th className="py-2 px-2">Quantity</th>
@@ -199,7 +199,7 @@ export const GroceryMasterImportModal: React.FC<GroceryMasterImportModalProps> =
           </div>
         </div>
 
-        <div className="px-5 py-3.5 border-t border-white/8 bg-orbit-sidebar flex flex-wrap items-center justify-end gap-2">
+        <div className="px-5 py-3.5 border-t border-white/8 bg-orbit-bg flex flex-wrap items-center justify-end gap-2">
           <button
             type="button"
             disabled={parsed.length === 0}

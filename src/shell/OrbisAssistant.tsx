@@ -1307,7 +1307,7 @@ export const OrbisAssistant: React.FC<OrbisAssistantProps> = ({
             e.preventDefault();
             handleSend();
           }}
-          className="shrink-0 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] border-t border-white/8 bg-orbit-sidebar/70"
+          className="shrink-0 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] border-t border-white/8 bg-orbit-bg/90"
         >
           {voiceNotice && <p className="text-[10.5px] text-amber-300 px-1 pb-1.5">{voiceNotice}</p>}
           {displayMode !== 'dump' && looksLikeBrainDump(input) && (

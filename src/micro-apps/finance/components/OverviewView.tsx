@@ -378,7 +378,7 @@ export const OverviewView: React.FC<OverviewViewProps> = (props) => {
 
                     {/* Expanded Accumulated Category Buckets */}
                     {isExpanded && accBuckets.length > 0 && (
-                      <div className="px-3 pb-2.5 pt-1.5 border-t border-white/5 space-y-1.5 bg-orbit-sidebar/60">
+                      <div className="px-3 pb-2.5 pt-1.5 border-t border-white/5 space-y-1.5 bg-orbit-bg/70">
                         {accBuckets.map((b) => {
                           const catStyle = getCategoryIcon(b.category, 'expense', 'w-3 h-3', customCategoryIcons);
                           const over = b.remaining < 0;

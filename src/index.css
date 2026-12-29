@@ -1927,7 +1927,42 @@ html.light[data-palette] :is(button, a).bg-emerald-500 :is(span, svg) {
   padding-right: 20px;
 }
 
-/* Preserve razor-crisp white ink inside dark game canvas overlays & cinema share cards across ALL 10 themes */
+/* Preserve razor-crisp white ink inside dark game canvas overlays, cinema share cards, dark scrim chips & solid colored CTAs across ALL 10 themes */
+html.light:is([data-palette='pine'], [data-palette='teal'], [data-palette='espresso'], [data-palette='indigo'], [data-palette='navy']) :is(main, [role='dialog'], .fixed) :is(.bg-orbit-sidebar, [class*="bg-orbit-sidebar/"]):not(aside.orbit-side-themed):not(header.orbit-topbar-themed):not(.orbit-mobile-dock) {
+  background-color: color-mix(in srgb, var(--orbit-text) 5.5%, var(--orbit-card)) !important;
+  color: var(--orbit-text) !important;
+}
+html.light:is([data-palette='pine'], [data-palette='teal'], [data-palette='espresso'], [data-palette='indigo'], [data-palette='navy']) table thead th {
+  color: var(--orbit-text) !important;
+}
+html.light:is([data-palette='pine'], [data-palette='teal'], [data-palette='espresso'], [data-palette='indigo'], [data-palette='navy']) table thead button {
+  color: var(--orbit-text) !important;
+}
+
+/* Dark scrim badges/buttons (e.g. photo overlays, media spine badges, Vision delete button) keep light ink */
+html.light[data-palette] :is([class*="bg-black/50"], [class*="bg-black/55"], [class*="bg-black/60"], [class*="bg-black/65"], [class*="bg-black/70"], [class*="bg-black/75"], [class*="bg-black/80"], [class*="bg-black/85"], [class*="bg-black/90"]):not(.fixed.inset-0):is(.text-white, button, span, div),
+html.light[data-palette] :is([class*="bg-black/50"], [class*="bg-black/55"], [class*="bg-black/60"], [class*="bg-black/65"], [class*="bg-black/70"], [class*="bg-black/75"], [class*="bg-black/80"], [class*="bg-black/85"], [class*="bg-black/90"]):not(.fixed.inset-0) .text-white {
+  color: #FFFFFF !important;
+}
+html.light[data-palette] :is([class*="bg-black/50"], [class*="bg-black/55"], [class*="bg-black/60"], [class*="bg-black/65"], [class*="bg-black/70"], [class*="bg-black/75"], [class*="bg-black/80"], [class*="bg-black/85"], [class*="bg-black/90"]):not(.fixed.inset-0)[class*="text-emerald-300"],
+html.light[data-palette] :is([class*="bg-black/50"], [class*="bg-black/55"], [class*="bg-black/60"], [class*="bg-black/65"], [class*="bg-black/70"], [class*="bg-black/75"], [class*="bg-black/80"], [class*="bg-black/85"], [class*="bg-black/90"]):not(.fixed.inset-0) [class*="text-emerald-300"] {
+  color: #6EE7B7 !important;
+}
+html.light[data-palette] :is([class*="bg-black/50"], [class*="bg-black/55"], [class*="bg-black/60"], [class*="bg-black/65"], [class*="bg-black/70"], [class*="bg-black/75"], [class*="bg-black/80"], [class*="bg-black/85"], [class*="bg-black/90"]):not(.fixed.inset-0)[class*="text-amber-300"],
+html.light[data-palette] :is([class*="bg-black/50"], [class*="bg-black/55"], [class*="bg-black/60"], [class*="bg-black/65"], [class*="bg-black/70"], [class*="bg-black/75"], [class*="bg-black/80"], [class*="bg-black/85"], [class*="bg-black/90"]):not(.fixed.inset-0) [class*="text-amber-300"] {
+  color: #FCD34D !important;
+}
+html.light[data-palette] :is([class*="bg-black/50"], [class*="bg-black/55"], [class*="bg-black/60"], [class*="bg-black/65"], [class*="bg-black/70"], [class*="bg-black/75"], [class*="bg-black/80"], [class*="bg-black/85"], [class*="bg-black/90"]):not(.fixed.inset-0)[class*="text-rose-300"],
+html.light[data-palette] :is([class*="bg-black/50"], [class*="bg-black/55"], [class*="bg-black/60"], [class*="bg-black/65"], [class*="bg-black/70"], [class*="bg-black/75"], [class*="bg-black/80"], [class*="bg-black/85"], [class*="bg-black/90"]):not(.fixed.inset-0) [class*="text-rose-300"] {
+  color: #FDA4AF !important;
+}
+
+/* Solid saturated buttons/pills keep crisp white ink in themed light palettes */
+html.light[data-palette] :is(.bg-emerald-600, .bg-indigo-600, .bg-rose-600, .bg-rose-500, .bg-blue-600, .bg-purple-600, .bg-violet-600, .bg-sky-600, .bg-teal-600, .bg-cyan-600, .bg-pink-600, .bg-amber-600).text-white,
+html.light[data-palette] :is(.bg-emerald-600, .bg-indigo-600, .bg-rose-600, .bg-rose-500, .bg-blue-600, .bg-purple-600, .bg-violet-600, .bg-sky-600, .bg-teal-600, .bg-cyan-600, .bg-pink-600, .bg-amber-600).text-white :is(span, svg) {
+  color: #FFFFFF !important;
+}
+
 html.light[data-palette] .game-overlay,
 html.light[data-palette] .game-overlay .text-white,
 html.light[data-palette] .dark-surface,

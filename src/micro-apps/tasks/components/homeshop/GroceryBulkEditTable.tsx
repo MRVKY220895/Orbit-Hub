@@ -339,7 +339,7 @@ export const GroceryBulkEditTable: React.FC<GroceryBulkEditTableProps> = ({
       {/* Spreadsheet Grid */}
       <div className="overflow-x-auto max-h-[60vh]">
         <table className="w-full text-left border-collapse text-xs">
-          <thead className="sticky top-0 z-10 bg-orbit-sidebar border-b border-white/10 text-[10px] uppercase tracking-wide text-slate-300">
+          <thead className="sticky top-0 z-10 bg-orbit-bg border-b border-white/10 text-[10px] uppercase tracking-wide text-slate-300">
             <tr>
               <th className="py-2.5 px-3 w-8">
                 <input

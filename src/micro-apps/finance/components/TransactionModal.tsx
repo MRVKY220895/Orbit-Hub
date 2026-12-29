@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { getCurrencySymbol } from '../../../core/currency';
 import { compressImageFileToDataUrl } from '../../../core/imageCompress';
-import { X, ArrowRight, Trash2, Plus, Search, Calendar, Clock, Split, Wallet, Layers, AlertTriangle, Calculator, Delete, ChevronDown, CreditCard, Camera, ClipboardPaste, ShoppingBasket, Loader2 } from 'lucide-react';
+import { X, ArrowRight, Trash2, Plus, Search, Calendar, Clock, Split, Wallet, Layers, AlertTriangle, Calculator, Delete, ChevronDown, CreditCard, Camera, ClipboardPaste, ShoppingBasket, Loader2, Sparkles, Undo2 } from 'lucide-react';
 import { computeCreditCardStats, isCreditCardAccount } from '../creditCardEngine';
 import { getCategoryIcon } from '../icons';
 import { computeItemsTotal, makeLineItemId, scanBillImageWithGemini } from '../billItems';
@@ -13,7 +13,7 @@ import { safeEvalCalc } from './txmodal/txModalMeta';
 
 export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
   const ctx = useTransactionModal(props);
-  const { account, accountBalanceMap, accountMetaMap, accounts, addingCategory, addingSubCategory, amount, amountIsExpr, bucketAccount, calcExpr, catDropdownOpen, catSearch, categories, category, computedAccounts, customCategory, customCategoryIcons, customSubCategory, dateStr, editing, enableSplitMode, evaluatedAmount, filteredCategories, handleSetNow, handleSubmit, itemsFeedback, itemsPasteOpen, itemsPickerOpen, lineItems, livePreview, notes, onClose, onDelete, pantrySuggestions, profileId, setAccount, setAddingCategory, setAddingSubCategory, setAmount, setBucketAccount, setCalcExpr, setCatDropdownOpen, setCatSearch, setCategory, setCustomCategory, setCustomSubCategory, setDateStr, setItemsFeedback, setItemsPasteOpen, setItemsPickerOpen, setLineItems, setNotes, setShowCalc, setSplitMode, setSplits, setSubCategory, setSubDropdownOpen, setSyncRowIds, setSyncTargets, setSyncToGrocery, setTimeStr, setToAccount, setType, showCalc, splitMode, splitTotal, splits, subCategoriesMap, subCategory, subDropdownOpen, syncRowIds, syncTargets, syncToGrocery, timeStr, toAccount, type } = ctx;
+  const { account, accountBalanceMap, accountMetaMap, accounts, addingCategory, addingSubCategory, amount, amountIsExpr, applyCategorySuggestion, askGeminiCategory, autoAppliedInfo, bucketAccount, calcExpr, catDropdownOpen, catPrediction, catSearch, categories, category, computedAccounts, customCategory, customCategoryIcons, customSubCategory, dateStr, editing, enableSplitMode, evaluatedAmount, filteredCategories, geminiCatBusy, geminiCatErr, handleSetNow, handleSubmit, hasGeminiKey, itemsFeedback, itemsPasteOpen, itemsPickerOpen, lineItems, livePreview, markCategoryManuallyPicked, notes, onClose, onDelete, pantrySuggestions, profileId, setAccount, setAddingCategory, setAddingSubCategory, setAmount, setBucketAccount, setCalcExpr, setCatDropdownOpen, setCatSearch, setCategory, setCustomCategory, setCustomSubCategory, setDateStr, setItemsFeedback, setItemsPasteOpen, setItemsPickerOpen, setLineItems, setNotes, setShowCalc, setSplitMode, setSplits, setSubCategory, setSubDropdownOpen, setSyncRowIds, setSyncTargets, setSyncToGrocery, setTimeStr, setToAccount, setType, showCalc, splitMode, splitTotal, splits, subCategoriesMap, subCategory, subDropdownOpen, syncRowIds, syncTargets, syncToGrocery, timeStr, toAccount, type, undoAutoCategory } = ctx;
   const billFileRef = useRef<HTMLInputElement | null>(null);
   const [billScanning, setBillScanning] = useState(false);
   if (!ctx.isOpen) return null;
@@ -762,6 +762,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                                   key={c}
                                   type="button"
                                   onClick={() => {
+                                    markCategoryManuallyPicked();
                                     setCategory(c);
                                     setSubCategory('');
                                     setAddingSubCategory(false);
@@ -845,6 +846,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                             <button
                               type="button"
                               onClick={() => {
+                                markCategoryManuallyPicked();
                                 setSubCategory('');
                                 setSubDropdownOpen(false);
                               }}
@@ -863,6 +865,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                                   key={sub}
                                   type="button"
                                   onClick={() => {
+                                    markCategoryManuallyPicked();
                                     setSubCategory(sub);
                                     setSubDropdownOpen(false);
                                   }}
@@ -930,8 +933,23 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
               <label className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
                 Notes{lineItems.length > 0 ? ` · ${lineItems.length} item${lineItems.length === 1 ? '' : 's'}` : ''}
               </label>
-              {type === 'expense' && !splitMode && (
+              {type !== 'transfer' && !splitMode && (
                 <div className="flex items-center gap-1">
+                  {hasGeminiKey && (notes.trim().length >= 3 || lineItems.some((r) => r.name.trim().length >= 2)) && (
+                    <button
+                      type="button"
+                      disabled={geminiCatBusy}
+                      onClick={() => void askGeminiCategory()}
+                      aria-label="Ask AI to classify category"
+                      title="Ask Gemini AI to classify Category & Sub-Category from your history"
+                      className="orbit-tap h-7 px-2 rounded-lg bg-orbit-bg border border-indigo-500/35 hover:border-indigo-500/60 text-indigo-300 flex items-center gap-1 text-[10px] font-semibold cursor-pointer disabled:opacity-50"
+                    >
+                      {geminiCatBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+                      AI
+                    </button>
+                  )}
+                  {type === 'expense' && (
+                  <>
                   <input
                     ref={billFileRef}
                     type="file"
@@ -1032,6 +1050,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                   >
                     <Plus className="w-3.5 h-3.5" />
                   </button>
+                  </>
+                  )}
                 </div>
               )}
             </div>
@@ -1046,6 +1066,77 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
               onChange={(e) => setNotes(e.target.value)}
               className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-sm text-white placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none resize-none"
             />
+            {type !== 'transfer' && !splitMode && (autoAppliedInfo || catPrediction.best || geminiCatErr) && (() => {
+              const best = catPrediction.best;
+              const bestMatchesCurrent = Boolean(
+                best &&
+                best.category.toLowerCase() === category.toLowerCase() &&
+                (best.subCategory || '').toLowerCase() === subCategory.toLowerCase()
+              );
+              const altChips = [
+                ...(autoAppliedInfo ? catPrediction.alternatives : bestMatchesCurrent ? catPrediction.alternatives : [best, ...catPrediction.alternatives]),
+              ]
+                .filter(
+                  (x): x is NonNullable<typeof x> =>
+                    Boolean(x) &&
+                    !(x!.category.toLowerCase() === category.toLowerCase() && (x!.subCategory || '').toLowerCase() === subCategory.toLowerCase()) &&
+                    !(x!.category.toLowerCase() === category.toLowerCase() && !x!.subCategory && Boolean(subCategory))
+                )
+                .slice(0, 2);
+
+              if (!autoAppliedInfo && altChips.length === 0 && !geminiCatErr) return null;
+
+              return (
+                <div className="flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-[11px]">
+                  <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  {autoAppliedInfo ? (
+                    <>
+                      <span className="text-slate-200 font-medium truncate">
+                        Auto-set:{' '}
+                        <strong className="text-emerald-300">
+                          {autoAppliedInfo.category}
+                          {autoAppliedInfo.subCategory ? ` › ${autoAppliedInfo.subCategory}` : ''}
+                        </strong>
+                      </span>
+                      <span className="text-[10px] text-slate-400 shrink-0">
+                        {autoAppliedInfo.source === 'gemini'
+                          ? 'Gemini'
+                          : autoAppliedInfo.hits
+                          ? `${autoAppliedInfo.hits} past txn${autoAppliedInfo.hits === 1 ? '' : 's'}`
+                          : 'Keyword'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={undoAutoCategory}
+                        className="ml-auto inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-white/8 hover:bg-white/12 text-[10px] font-semibold text-slate-200 cursor-pointer"
+                      >
+                        <Undo2 className="w-3 h-3" /> Undo
+                      </button>
+                    </>
+                  ) : (
+                    !geminiCatErr && <span className="text-slate-300 font-medium">Suggested:</span>
+                  )}
+                  {altChips.map((chip) => (
+                    <button
+                      key={`${chip.category}::${chip.subCategory || ''}`}
+                      type="button"
+                      onClick={() => applyCategorySuggestion(chip)}
+                      title={chip.reason}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-orbit-card border border-white/12 hover:border-emerald-500/50 text-[10.5px] font-semibold text-slate-200 cursor-pointer transition"
+                    >
+                      <span>
+                        {chip.category}
+                        {chip.subCategory ? ` › ${chip.subCategory}` : ''}
+                      </span>
+                      {chip.hits ? <span className="text-[10px] font-mono-num text-emerald-400">({chip.hits}×)</span> : null}
+                    </button>
+                  ))}
+                  {geminiCatErr && (
+                    <span className="text-[10.5px] text-rose-400">{geminiCatErr}</span>
+                  )}
+                </div>
+              );
+            })()}
             {type === 'expense' && !splitMode && (
               <TransactionItemsEditor
                 profileId={profileId}
