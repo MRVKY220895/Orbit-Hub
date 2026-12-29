@@ -17,12 +17,12 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                 onClick={() => setShowStep3Details((v) => !v)}
                 className="flex items-center gap-2 text-left group"
               >
-                <span className="w-6 h-6 rounded-full bg-indigo-500/20 text-indigo-300 text-xs font-bold flex items-center justify-center shrink-0">
+                <span className="w-7 h-7 rounded-full bg-indigo-500/20 text-indigo-300 text-xs font-extrabold flex items-center justify-center shrink-0">
                   3
                 </span>
                 <div>
-                  <h3 className="text-sm font-semibold text-white group-hover:text-indigo-300 transition flex items-center gap-1.5">
-                    Edit Transfer Breakdown by Bank & Direct Payouts
+                  <h3 className="text-sm font-bold text-white group-hover:text-indigo-300 transition flex items-center gap-1.5">
+                    Edit Transfer Breakdown by Bank &amp; Direct Payouts
                     {showStep3Details ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
                   </h3>
                   <p className="text-[11px] text-slate-400">
@@ -205,7 +205,7 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
                     <Clock className="w-3.5 h-3.5" /> Pending Bank Transfers ({pendingTransfers.length})
                   </h3>
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
                     {pendingTransfers.map((g) => renderTransferCard(g, false))}
                   </div>
                 </div>
@@ -391,7 +391,7 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                       return (
                         <div
                           key={item.id}
-                          className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-orbit-bg border border-white/6"
+                          className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-orbit-bg border border-white/6"
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${iconStyle.bg} ${iconStyle.text}`}>
@@ -460,7 +460,7 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
                     <CheckCircle2 className="w-3.5 h-3.5" /> Completed Bank Transfers ({completedTransfers.length})
                   </h3>
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
                     {completedTransfers.map((g) => renderTransferCard(g, true))}
                   </div>
                 </div>
@@ -691,7 +691,7 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                 return (
                   <div
                     key={item.id}
-                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/6 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/6 text-xs"
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <span className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${catIcon.bg} ${catIcon.text}`}>

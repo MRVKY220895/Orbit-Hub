@@ -27,8 +27,8 @@ export function usePaydayPlan({ plan: incomingPlan, transactions, accounts, cate
   const plan = incomingPlan || createDefaultPaydayPlan();
   const [subView, setSubView] = useState<'envelopes' | 'split'>(embeddedInAccounts ? 'split' : 'envelopes');
   const [splitFilter, setSplitFilter] = useState<'pending' | 'completed' | 'all'>('pending');
-  const [showStep1Salary, setShowStep1Salary] = useState(false);
-  const [showStep3Details, setShowStep3Details] = useState(false);
+  const [showStep1Salary, setShowStep1Salary] = useState(true);
+  const [showStep3Details, setShowStep3Details] = useState(true);
 
   // Contextual inline Add Budget form (lives directly inside each Bank Transfer card, Direct Payouts, or Hub)
   type InlineAddTarget =

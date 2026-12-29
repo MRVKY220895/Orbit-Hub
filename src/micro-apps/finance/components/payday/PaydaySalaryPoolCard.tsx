@@ -8,48 +8,50 @@ export const PaydaySalaryPoolCard: React.FC<{ ctx: PaydayPlanController }> = ({ 
   const { accounts, completedKeys, editingSalaryId, handleCopyPrevMonthOverrides, handleDeleteSalaryContributor, handleSaveSalaryContributor, markKeyDone, onLogSalaryIncome, plan, salBank, salBudgeted, salName, salOriginal, setEditingSalaryId, setSalBank, setSalBudgeted, setSalName, setSalOriginal, setShowSalaryForm, setShowStep1Salary, showSalaryForm, showStep1Salary, totalBudgetedSalary, totalNonBudgeted, totalOriginal, unallocated, unmarkKey, updatePlan } = ctx;
   return (
           <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={() => setShowStep1Salary((v) => !v)}
-                className="flex items-center gap-2 text-left group"
-              >
-                <span className="w-6 h-6 rounded-full bg-emerald-500/15 text-emerald-400 text-xs font-bold flex items-center justify-center shrink-0">
-                  1
-                </span>
-                <div>
-                  <h3 className="text-sm font-semibold text-white group-hover:text-emerald-300 transition flex items-center gap-1.5">
-                    Salary Pool & Hub Account
-                    {showStep1Salary ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
-                  </h3>
-                  <p className="text-[11px] text-slate-400">
-                    Hub: <strong className="text-emerald-400">{plan.hubAccount}</strong> · Click to edit salaries or log payday income
-                  </p>
-                </div>
-              </button>
-
-              <div className="flex flex-wrap items-center gap-4 text-xs font-mono-num">
-                <div>
-                  <span className="text-[10px] uppercase text-slate-500 block">Original</span>
-                  <span className="text-white font-semibold">{formatINR(totalOriginal)}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] uppercase text-slate-500 block">Budgeted</span>
-                  <span className="text-emerald-400 font-semibold">{formatINR(totalBudgetedSalary)}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] uppercase text-slate-500 block">Personal</span>
-                  <span className="text-indigo-400 font-semibold">{formatINR(totalNonBudgeted)}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] uppercase text-slate-500 block">Unallocated</span>
-                  <span className={`font-bold ${unallocated === 0 ? 'text-emerald-400' : unallocated > 0 ? 'text-amber-400' : 'text-rose-400'}`}>
-                    {unallocated >= 0 ? '+' : ''}
-                    {formatINR(unallocated)}
-                  </span>
-                </div>
-              </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="w-7 h-7 rounded-full bg-emerald-500/15 text-emerald-400 text-xs font-extrabold flex items-center justify-center shrink-0">
+            1
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowStep1Salary((v) => !v)}
+            className="flex items-center gap-2 text-left group cursor-pointer"
+          >
+            <div>
+              <h3 className="text-sm font-bold text-white group-hover:text-emerald-300 transition flex items-center gap-1.5">
+                Salary Pool &amp; Hub Account
+                {showStep1Salary ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
+              </h3>
+              <p className="text-[11px] text-slate-400">
+                Hub: <strong className="text-emerald-400">{plan.hubAccount}</strong> · Edit income sources, personal share &amp; log salary income
+              </p>
             </div>
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3.5 text-xs font-mono-num">
+          <div>
+            <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 block">Original</span>
+            <span className="text-white font-bold">{formatINR(totalOriginal)}</span>
+          </div>
+          <div>
+            <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 block">Budgeted</span>
+            <span className="text-emerald-400 font-bold">{formatINR(totalBudgetedSalary)}</span>
+          </div>
+          <div>
+            <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 block">Personal</span>
+            <span className="text-indigo-400 font-bold">{formatINR(totalNonBudgeted)}</span>
+          </div>
+          <div>
+            <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 block">Unallocated</span>
+            <span className={`font-extrabold ${unallocated === 0 ? 'text-emerald-400' : unallocated > 0 ? 'text-amber-400' : 'text-rose-400'}`}>
+              {unallocated >= 0 ? '+' : ''}
+              {formatINR(unallocated)}
+            </span>
+          </div>
+        </div>
+      </div>
 
             {showStep1Salary && (
               <>
@@ -230,7 +232,7 @@ export const PaydaySalaryPoolCard: React.FC<{ ctx: PaydayPlanController }> = ({ 
                         )}
                       </div>
                     </div>
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <div>
                         <label className="block text-[10px] text-slate-500 mb-0.5">Salary Bank</label>
                         <select

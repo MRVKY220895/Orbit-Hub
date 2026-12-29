@@ -25,7 +25,7 @@ export function usePaydayTransferCard(ctx: PaydayPlanController) {
             : 'bg-orbit-card border-white/8 hover:border-white/15'
         }`}
       >
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <span
               className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
@@ -68,7 +68,7 @@ export function usePaydayTransferCard(ctx: PaydayPlanController) {
             </div>
           </div>
 
-          <div className="text-right shrink-0">
+          <div className="text-left sm:text-right shrink-0">
             <div className="text-lg font-bold font-mono-num text-white">{formatINR(group.total)}</div>
             <div className="flex items-center justify-end gap-1.5 mt-1">
               {done ? (

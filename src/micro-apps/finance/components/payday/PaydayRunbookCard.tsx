@@ -16,14 +16,23 @@ export const PaydayRunbookCard: React.FC<{ ctx: PaydayPlanController }> = ({ ctx
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span
+                  className={`w-7 h-7 rounded-full text-xs font-extrabold flex items-center justify-center shrink-0 ${
+                    upiLoadAnalysis.anyOverLimit
+                      ? 'bg-amber-500/20 text-amber-300'
+                      : 'bg-emerald-500/15 text-emerald-400'
+                  }`}
+                >
+                  2
+                </span>
                 {upiLoadAnalysis.anyOverLimit ? (
                   <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
                 ) : (
                   <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
                 )}
-                <div>
-                  <h3 className="text-xs font-bold text-white">
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-white">
                     UPI Daily Limit Optimizer ({formatINR(upiLimit, true)} / account / day)
                   </h3>
                   <p className="text-[11px] text-slate-400">
