@@ -6,6 +6,9 @@ interface OrbisCoreOrbProps {
   mode?: OrbisOrbMode;
   neuralActive?: boolean;
   size?: 'sm' | 'md' | 'lg';
+  primaryColor?: string;
+  secondaryColor?: string;
+  coreBg?: string;
 }
 
 /**
@@ -16,13 +19,16 @@ export const OrbisCoreOrb: React.FC<OrbisCoreOrbProps> = ({
   mode = 'idle',
   neuralActive = false,
   size = 'md',
+  primaryColor,
+  secondaryColor,
+  coreBg,
 }) => {
   const dims =
     size === 'sm'
       ? { box: 'w-10 h-10', logo: 'w-5 h-5' }
       : size === 'lg'
       ? { box: 'w-20 h-20 sm:w-24 sm:h-24', logo: 'w-8 h-8 sm:w-9 sm:h-9' }
-      : { box: 'w-14 h-14', logo: 'w-7 h-7' };
+      : { box: 'w-12 h-12 sm:w-[60px] sm:h-[60px]', logo: 'w-6 h-6 sm:w-7 sm:h-7' };
 
   const primaryStroke =
     mode === 'listening'
@@ -31,14 +37,14 @@ export const OrbisCoreOrb: React.FC<OrbisCoreOrbProps> = ({
       ? '#38bdf8' // sky-cyan pulse when speaking
       : neuralActive
       ? '#22d3ee'
-      : '#10b981';
+      : primaryColor || '#10b981';
 
   const secondaryStroke =
     mode === 'listening'
       ? '#f59e0b'
       : mode === 'speaking'
       ? '#818cf8'
-      : '#22d3ee';
+      : secondaryColor || '#22d3ee';
 
   const auraBg =
     mode === 'listening'
@@ -142,9 +148,10 @@ export const OrbisCoreOrb: React.FC<OrbisCoreOrbProps> = ({
 
       {/* Core glowing Orbit badge */}
       <span
-        className={`relative z-10 w-[56%] h-[56%] rounded-full bg-orbit-bg/95 ring-1 ring-white/20 flex items-center justify-center shadow-inner ${
+        className={`relative z-10 w-[56%] h-[56%] rounded-full ring-1 ring-white/30 flex items-center justify-center shadow-lg ${
           mode !== 'idle' ? 'orbis-core-pulse' : ''
         }`}
+        style={{ backgroundColor: coreBg || 'rgba(11, 15, 20, 0.94)' }}
       >
         <img src="./icon.svg" alt="" className={`${dims.logo} rounded-md`} />
       </span>

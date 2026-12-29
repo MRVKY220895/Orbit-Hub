@@ -1629,6 +1629,7 @@ html[data-palette='obsidian'] {
   --orbit-text: #EDF2F7;
   --orbit-muted: #9AA8BC;
   --orbit-accent: #10B981;
+  --orbit-hero-bg: #152220;
 }
 html[data-palette='jarvis'] {
   --orbit-bg: #020813;
@@ -1638,6 +1639,7 @@ html[data-palette='jarvis'] {
   --orbit-text: #E0F2FE;
   --orbit-muted: #7DD3FC;
   --orbit-accent: #22D3EE;
+  --orbit-hero-bg: #072238;
 }
 
 /* Global typography tint on themed light palettes (keeps default dark/jarvis untouched) */
@@ -1985,4 +1987,212 @@ html.light[data-palette] .orbit-hero-bezel {
 }
 html.light[data-palette] :where(button, a, input, select, textarea, [tabindex="0"]):focus-visible {
   outline-color: var(--orbit-accent, #10B981);
+}
+
+/* =====================================================================
+   Hub Home — Full Ambient Live Scenes & Atmospheric Greeting Banner
+   ===================================================================== */
+@keyframes orbitKenBurnsCalm {
+  0% { transform: scale(1.01) translate3d(0%, 0%, 0); }
+  100% { transform: scale(1.065) translate3d(-1.4%, -0.8%, 0); }
+}
+@keyframes orbitSunRaySweep {
+  0%, 100% { opacity: 0.22; transform: rotate(-16deg) translateX(-4%); }
+  50% { opacity: 0.44; transform: rotate(-12deg) translateX(6%); }
+}
+@keyframes orbitHorizonSweep {
+  0% { transform: translateX(-110%) skewX(-18deg); opacity: 0; }
+  35% { opacity: 0.42; }
+  65% { opacity: 0.42; }
+  100% { transform: translateX(220%) skewX(-18deg); opacity: 0; }
+}
+@keyframes orbitLanternHalo {
+  0%, 100% { opacity: 0.42; transform: scale(0.96); }
+  50% { opacity: 0.78; transform: scale(1.06); }
+}
+@keyframes orbitLiveDotPulse {
+  0%, 100% { opacity: 0.72; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.22); }
+}
+@keyframes orbitLogoFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-2.5px); }
+}
+
+.orbit-ambient-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+.orbit-ambient-layer {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-repeat: no-repeat;
+  opacity: var(--orbit-ambient-op, 0.4);
+  will-change: transform;
+  transform-origin: center center;
+}
+.orbit-ambient-fade {
+  position: absolute;
+  inset: 0;
+  background: var(--orbit-ambient-fade, transparent);
+}
+.orbit-ken-burns-banner {
+  animation: orbitKenBurnsCalm 24s ease-in-out infinite alternate;
+}
+.orbit-ken-burns-ambient {
+  animation: orbitKenBurnsCalm 34s ease-in-out infinite alternate-reverse;
+}
+.orbit-orbis-float {
+  animation: orbitLogoFloat 4.8s ease-in-out infinite;
+}
+.orbit-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: #34D399;
+  display: inline-block;
+  animation: orbitLiveDotPulse 2.2s ease-in-out infinite;
+}
+
+.orbit-home-banner {
+  position: relative;
+  border-radius: 18px;
+  min-height: 152px;
+  padding: 18px 22px;
+  border: 1px solid var(--orbit-banner-border, var(--orbit-border));
+  display: flex;
+  align-items: center;
+  background-color: var(--orbit-card);
+  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.08);
+}
+@media (max-width: 639px) {
+  .orbit-home-banner {
+    min-height: 136px;
+    padding: 14px 15px;
+    border-radius: 16px;
+  }
+}
+.orbit-home-banner-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-repeat: no-repeat;
+  will-change: transform;
+  transform-origin: center center;
+  pointer-events: none;
+}
+.orbit-home-banner-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--orbit-hero-scrim);
+  pointer-events: none;
+  z-index: 2;
+}
+@media (max-width: 639px) {
+  .orbit-home-banner-scrim {
+    background: var(--orbit-hero-scrim-mob, var(--orbit-hero-scrim));
+  }
+}
+.orbit-banner-ink,
+html.light[data-palette] .orbit-home-banner .orbit-banner-ink {
+  color: var(--orbit-banner-ink) !important;
+}
+.orbit-banner-muted,
+html.light[data-palette] .orbit-home-banner .orbit-banner-muted {
+  color: var(--orbit-banner-muted) !important;
+}
+.orbit-home-banner-dark .orbit-banner-ink,
+html.light[data-palette] .orbit-home-banner-dark .orbit-banner-ink {
+  color: var(--orbit-banner-ink) !important;
+}
+.orbit-home-banner-dark .orbit-banner-muted,
+html.light[data-palette] .orbit-home-banner-dark .orbit-banner-muted {
+  color: var(--orbit-banner-muted) !important;
+}
+
+.orbit-live-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  overflow: hidden;
+}
+.orbit-fx-ray {
+  position: absolute;
+  top: -45%;
+  right: 4%;
+  width: 42%;
+  height: 190%;
+  background: linear-gradient(180deg, rgba(255, 248, 220, 0.42) 0%, rgba(255, 248, 220, 0) 82%);
+  filter: blur(18px);
+  animation: orbitSunRaySweep 11s ease-in-out infinite;
+}
+.orbit-fx-ray-nordic {
+  background: linear-gradient(180deg, rgba(165, 243, 252, 0.45) 0%, rgba(165, 243, 252, 0) 84%);
+}
+.orbit-fx-horizon-sweep {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 32%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent 0%, rgba(34, 211, 238, 0.28) 50%, transparent 100%);
+  animation: orbitHorizonSweep 9s ease-in-out infinite;
+}
+.orbit-fx-lantern-glow {
+  position: absolute;
+  top: 6%;
+  right: 9%;
+  width: 120px;
+  height: 92px;
+  border-radius: 99px;
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.36) 0%, rgba(251, 191, 36, 0) 70%);
+  animation: orbitLanternHalo 4.6s ease-in-out infinite;
+}
+.orbit-fx-moon-glow {
+  position: absolute;
+  top: 8%;
+  right: 20%;
+  width: 96px;
+  height: 96px;
+  border-radius: 99px;
+  background: radial-gradient(circle, rgba(254, 243, 199, 0.3) 0%, rgba(254, 243, 199, 0) 72%);
+  animation: orbitLanternHalo 6.4s ease-in-out infinite;
+}
+
+.orbit-glass-card {
+  background-color: var(--orbit-glass-surface, var(--orbit-card)) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.orbit-hero-scene-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-repeat: no-repeat;
+  opacity: 0.42;
+  z-index: 0;
+}
+.orbit-hero-scene-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(95deg, var(--orbit-hero-bg, #121821) 0%, var(--orbit-hero-bg, #121821) 44%, transparent 100%);
+  opacity: 0.92;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbit-ken-burns-banner,
+  .orbit-ken-burns-ambient,
+  .orbit-orbis-float,
+  .orbit-live-dot,
+  .orbit-fx-ray,
+  .orbit-fx-horizon-sweep,
+  .orbit-fx-lantern-glow,
+  .orbit-fx-moon-glow {
+    animation: none !important;
+  }
 }

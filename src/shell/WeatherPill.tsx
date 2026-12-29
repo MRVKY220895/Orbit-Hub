@@ -46,14 +46,26 @@ function renderWeatherIcon(code: number, cls = 'w-5 h-5') {
 
 interface WeatherPillProps {
   onOpenSettings?: () => void;
+  variant?: 'default' | 'banner';
+  darkSurface?: boolean;
+  bannerBg?: string;
+  bannerBorder?: string;
+  bannerInk?: string;
 }
 
 /**
- * Minimal weather symbol floating beside the ORBIS orb on Hub Home.
+ * Minimal weather symbol (or compact frosted banner pill directly below Date & Time).
  * Clicking reveals a compact weather readout with a corner Edit icon
  * that navigates directly to App Settings -> Weather Location.
  */
-export const WeatherPill: React.FC<WeatherPillProps> = ({ onOpenSettings }) => {
+export const WeatherPill: React.FC<WeatherPillProps> = ({
+  onOpenSettings,
+  variant = 'default',
+  darkSurface = false,
+  bannerBg,
+  bannerBorder,
+  bannerInk,
+}) => {
   const [snap, setSnap] = useState<WeatherSnapshot | null>(() => loadCachedWeather());
   const [unit, setUnit] = useState<'C' | 'F'>(() => loadSavedWeatherUnit());
   const [loading, setLoading] = useState(false);
@@ -167,6 +179,8 @@ export const WeatherPill: React.FC<WeatherPillProps> = ({ onOpenSettings }) => {
     ? `${formatTemp(snap.tempC, unit)} · ${snap.condition} · ${snap.location.name}`
     : 'Local Weather — Click to view or set city';
 
+  const isBanner = variant === 'banner';
+
   return (
     <div ref={wrapRef} className="relative shrink-0">
       <button
@@ -175,20 +189,46 @@ export const WeatherPill: React.FC<WeatherPillProps> = ({ onOpenSettings }) => {
         aria-label={snap ? `Weather: ${tooltipText}` : 'Local Weather'}
         aria-expanded={open}
         title={tooltipText}
-        className={`orbit-tap w-9 h-9 rounded-full flex items-center justify-center transition cursor-pointer ${
-          open
-            ? 'bg-sky-500/18 text-sky-300 ring-1 ring-sky-400/40'
-            : 'bg-white/[0.04] hover:bg-white/[0.09] text-slate-200'
-        }`}
+        style={
+          isBanner
+            ? {
+                backgroundColor: bannerBg,
+                borderColor: bannerBorder,
+                color: bannerInk,
+              }
+            : undefined
+        }
+        className={
+          isBanner
+            ? `orbit-tap h-[30px] px-2.5 rounded-full border inline-flex items-center gap-1.5 text-xs font-bold backdrop-blur-md transition cursor-pointer ${
+                darkSurface ? 'hover:bg-white/20' : 'hover:bg-white/90'
+              } ${open ? 'ring-2 ring-sky-400/50' : ''}`
+            : `orbit-tap w-9 h-9 rounded-full flex items-center justify-center transition cursor-pointer ${
+                open
+                  ? 'bg-sky-500/18 text-sky-300 ring-1 ring-sky-400/40'
+                  : 'bg-white/[0.04] hover:bg-white/[0.09] text-slate-200'
+              }`
+        }
       >
-        {snap ? renderWeatherIcon(snap.code, 'w-[18px] h-[18px]') : <CloudSun className="w-[18px] h-[18px] text-sky-300" />}
+        {snap ? (
+          renderWeatherIcon(snap.code, isBanner ? 'w-3.5 h-3.5 shrink-0' : 'w-[18px] h-[18px]')
+        ) : (
+          <CloudSun className={isBanner ? 'w-3.5 h-3.5 shrink-0' : 'w-[18px] h-[18px] text-sky-300'} />
+        )}
+        {isBanner && (
+          <span className="font-mono-num leading-none">
+            {snap ? formatTemp(snap.tempC, unit) : 'Weather'}
+          </span>
+        )}
       </button>
 
       {open && (
         <div
           role="dialog"
           aria-label="Local Weather Details"
-          className="orbit-popover-in absolute right-0 top-11 z-40 w-64 rounded-2xl bg-orbit-card border border-white/12 shadow-[0_20px_50px_rgba(0,0,0,0.5)] p-3.5 space-y-2.5"
+          className={`orbit-popover-in absolute ${
+            isBanner ? 'left-0 top-9' : 'right-0 top-11'
+          } z-40 w-64 rounded-2xl bg-orbit-card border border-white/12 shadow-[0_20px_50px_rgba(0,0,0,0.5)] p-3.5 space-y-2.5`}
         >
           {/* Corner Edit action — revealed ONLY after clicking the weather symbol */}
           <div className="absolute top-2.5 right-2.5 flex items-center gap-1">

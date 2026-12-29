@@ -679,6 +679,7 @@ export default function App() {
         ) : activeAppId === 'hub' || !ActiveComponent ? (
           <HubHome
             profile={activeProfile}
+            themePalette={themePalette}
             syncVersion={syncVersion}
             orbisOpen={orbisOpen}
             orbisThinking={orbisThinking}
