@@ -279,9 +279,9 @@ export const AppShell: React.FC<AppShellProps> = ({
             type="button"
             onClick={onOpenCommandPalette}
             aria-label="Search Orbit"
-            className="orbit-tap orbit-topbar-pill sm:hidden w-8 h-8 rounded-full border border-white/10 bg-white/[0.04] text-slate-200 flex items-center justify-center cursor-pointer"
+            className="orbit-tap orbit-topbar-pill sm:hidden w-9 h-9 rounded-full border border-white/10 bg-white/[0.04] text-slate-200 flex items-center justify-center cursor-pointer"
           >
-            <Search className="w-3.5 h-3.5" />
+            <Search className="w-4 h-4" />
           </button>
 
           {/* Show Offline pill only when disconnected (Online state is reflected cleanly by the Cloud dot) */}

@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from '../../../../core/http';
 import { recordGeminiUsage } from '../../../../core/orbis/geminiUsage';
 import { loadOrbisAiConfig } from '../../../../core/orbis/geminiEngine';
 import type { GroceryCategory, GroceryPantryItem } from '../../types';
@@ -76,8 +77,9 @@ export async function scanPantryPhotoWithGemini(
 
   try {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-    const res = await fetch(endpoint, {
+    const res = await fetchWithTimeout(endpoint, {
       method: 'POST',
+      timeoutMs: 30_000,
       headers: {
         'Content-Type': 'application/json',
         'x-goog-api-key': apiKey,

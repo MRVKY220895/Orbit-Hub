@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Lock, ShieldCheck, Eye, EyeOff, ArrowRight } from 'lucide-react';
-import { verifyAppLockPin } from '../core/appLock';
+import { getAppLockRemainingSeconds, verifyAppLockPin } from '../core/appLock';
 
 interface AppLockOverlayProps {
   onUnlocked: () => void;
@@ -11,9 +11,25 @@ export const AppLockOverlay: React.FC<AppLockOverlayProps> = ({ onUnlocked }) =>
   const [showPin, setShowPin] = useState(false);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [shake, setShake] = useState(false);
+  const [cooldownSec, setCooldownSec] = useState(() => getAppLockRemainingSeconds());
+
+  useEffect(() => {
+    if (cooldownSec <= 0) return;
+    const id = window.setInterval(() => {
+      setCooldownSec(getAppLockRemainingSeconds());
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [cooldownSec]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const wait = getAppLockRemainingSeconds();
+    if (wait > 0) {
+      setCooldownSec(wait);
+      setError(`Too many wrong attempts. Try again in ${wait}s.`);
+      return;
+    }
     if (!pin.trim() || checking) return;
     setChecking(true);
     setError(null);
@@ -21,10 +37,20 @@ export const AppLockOverlay: React.FC<AppLockOverlayProps> = ({ onUnlocked }) =>
       const ok = await verifyAppLockPin(pin);
       if (ok) {
         setPin('');
+        setCooldownSec(0);
         onUnlocked();
       } else {
-        setError('Incorrect PIN / Passcode. Please try again.');
+        const nextWait = getAppLockRemainingSeconds();
+        setCooldownSec(nextWait);
+        setError(
+          nextWait > 0
+            ? `Too many wrong attempts. Locked for ${nextWait}s.`
+            : 'Incorrect PIN / Passcode. Please try again.'
+        );
         setPin('');
+        setShake(false);
+        requestAnimationFrame(() => setShake(true));
+        window.setTimeout(() => setShake(false), 380);
       }
     } finally {
       setChecking(false);
@@ -33,8 +59,18 @@ export const AppLockOverlay: React.FC<AppLockOverlayProps> = ({ onUnlocked }) =>
 
   return (
     <div className="fixed inset-0 z-[100] bg-orbit-bg/95 backdrop-blur-2xl flex items-center justify-center p-4">
-      <div className="w-full max-w-sm rounded-3xl border border-white/10 bg-orbit-card shadow-2xl p-6 text-center">
-        <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mb-4">
+      <div
+        className={`w-full max-w-sm rounded-3xl border bg-orbit-card shadow-2xl p-6 text-center transition-colors ${
+          error ? 'border-rose-500/50' : 'border-white/10'
+        } ${shake ? 'orbit-shake' : ''}`}
+      >
+        <div
+          className={`w-14 h-14 mx-auto rounded-2xl border flex items-center justify-center mb-4 transition-colors ${
+            error
+              ? 'bg-rose-500/15 border-rose-500/40 text-rose-400'
+              : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
+          }`}
+        >
           <Lock className="w-7 h-7" />
         </div>
         <h2 className="text-lg font-bold text-white">Orbit Hub Locked</h2>
@@ -46,6 +82,8 @@ export const AppLockOverlay: React.FC<AppLockOverlayProps> = ({ onUnlocked }) =>
           <div className="relative">
             <input
               type={showPin ? 'text' : 'password'}
+              inputMode="text"
+              autoComplete="current-password"
               value={pin}
               onChange={(e) => {
                 setPin(e.target.value);
@@ -53,12 +91,18 @@ export const AppLockOverlay: React.FC<AppLockOverlayProps> = ({ onUnlocked }) =>
               }}
               placeholder="Enter PIN or Passcode"
               autoFocus
-              className="w-full px-4 py-3 pr-11 rounded-2xl bg-orbit-bg border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 font-mono tracking-widest"
+              aria-invalid={Boolean(error)}
+              className={`w-full px-4 py-3 pr-12 rounded-2xl bg-orbit-bg border text-base sm:text-sm text-white placeholder-slate-500 focus:outline-none font-mono tracking-widest transition-colors ${
+                error
+                  ? 'border-rose-500 focus:border-rose-400'
+                  : 'border-slate-700 focus:border-emerald-500'
+              }`}
             />
             <button
               type="button"
               onClick={() => setShowPin((s) => !s)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+              aria-label={showPin ? 'Hide PIN' : 'Show PIN'}
+              className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-200 hover:bg-white/5 cursor-pointer transition"
               title={showPin ? 'Hide' : 'Show'}
             >
               {showPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -66,19 +110,26 @@ export const AppLockOverlay: React.FC<AppLockOverlayProps> = ({ onUnlocked }) =>
           </div>
 
           {error && (
-            <div className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-xl px-3 py-2">
+            <div
+              role="alert"
+              className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-xl px-3 py-2"
+            >
               {error}
             </div>
           )}
 
           <button
             type="submit"
-            disabled={checking || !pin.trim()}
-            className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-semibold text-sm transition cursor-pointer"
+            disabled={checking || cooldownSec > 0 || !pin.trim()}
+            className="orbit-tap w-full min-h-[44px] flex items-center justify-center gap-2 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-semibold text-sm transition cursor-pointer"
           >
             <ShieldCheck className="w-4 h-4" />
-            {checking ? 'Verifying...' : 'Unlock Orbit Hub'}
-            <ArrowRight className="w-4 h-4" />
+            {cooldownSec > 0
+              ? `Locked · Retry in ${cooldownSec}s`
+              : checking
+              ? 'Verifying...'
+              : 'Unlock Orbit Hub'}
+            {cooldownSec <= 0 && <ArrowRight className="w-4 h-4" />}
           </button>
         </form>
 

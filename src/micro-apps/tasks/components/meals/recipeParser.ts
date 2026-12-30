@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from '../../../../core/http';
 import { loadOrbisAiConfig } from '../../../../core/orbis/geminiEngine';
 import { recordGeminiUsage, type GeminiUsageMetaPayload } from '../../../../core/orbis/geminiUsage';
 import type {
@@ -386,8 +387,9 @@ async function callGeminiJson(parts: Array<Record<string, unknown>>): Promise<Ge
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     cfg.geminiModel || 'gemini-3.5-flash-lite'
   )}:generateContent`;
-  const res = await fetch(endpoint, {
+  const res = await fetchWithTimeout(endpoint, {
     method: 'POST',
+    timeoutMs: 30_000,
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: RECIPE_EXTRACTOR_SYSTEM_INSTRUCTION }] },

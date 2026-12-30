@@ -1,7 +1,10 @@
+import { fetchWithTimeout } from '../../../../core/http';
 import type { WatchlistItem } from '../../types';
 
-const ENV_TMDB_KEY = (import.meta.env.VITE_TMDB_API_KEY || '').trim();
-const ENV_BIG_BOOK_KEY = (import.meta.env.VITE_BIG_BOOK_API_KEY || '').trim();
+// SECURITY: Never bundle third-party private API keys via VITE_* env vars into public client JS.
+// Users provide optional personal keys stored locally on-device (or deploy a server proxy later).
+const TMDB_KEY_STORAGE = 'orbit_tmdb_api_key';
+const BIGBOOK_KEY_STORAGE = 'orbit_bigbook_api_key';
 
 const TMDB_POSTER_BASE = 'https://image.tmdb.org/t/p/w500';
 const TMDB_BACKDROP_BASE = 'https://image.tmdb.org/t/p/w780';
@@ -13,7 +16,7 @@ const BIGBOOK_QUOTA_DATE_STORAGE = 'orbit_bigbook_quota_date';
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 export const BIGBOOK_UNAVAILABLE_MSG =
-  'Big Book API is currently unavailable (daily quota exceeded). Please try again tomorrow or use Open Library.';
+  'Big Book API is currently unavailable (daily quota exceeded or no local key set). Try Open Library (free, no key needed).';
 
 function todayDateKey(): string {
   const d = new Date();
@@ -37,22 +40,38 @@ export interface MediaSearchHit {
   link?: string;
 }
 
-const TMDB_KEY_STORAGE = 'orbit_tmdb_api_key';
+export function getSavedBigBookKey(): string {
+  try {
+    return (localStorage.getItem(BIGBOOK_KEY_STORAGE) || '').trim();
+  } catch {
+    return '';
+  }
+}
+
+export function saveBigBookKey(key: string): void {
+  try {
+    const clean = key.trim();
+    if (clean) localStorage.setItem(BIGBOOK_KEY_STORAGE, clean);
+    else localStorage.removeItem(BIGBOOK_KEY_STORAGE);
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export function hasBigBookKey(): boolean {
-  return Boolean(ENV_BIG_BOOK_KEY);
+  return Boolean(getSavedBigBookKey());
 }
 
 export function getSavedTmdbKey(): string {
   try {
-    return (ENV_TMDB_KEY || localStorage.getItem(TMDB_KEY_STORAGE) || '').trim();
+    return (localStorage.getItem(TMDB_KEY_STORAGE) || '').trim();
   } catch {
-    return ENV_TMDB_KEY;
+    return '';
   }
 }
 
 export function hasEnvTmdbKey(): boolean {
-  return Boolean(ENV_TMDB_KEY);
+  return false;
 }
 
 export function saveTmdbKey(key: string): void {
@@ -122,16 +141,18 @@ export async function searchOpenLibrary(query: string, lang = ''): Promise<Media
   if (q.length < 2) return [];
   const fields = 'key,title,author_name,first_publish_year,number_of_pages_median,cover_i,isbn';
   const langParam = lang ? `&language=${encodeURIComponent(lang)}` : '';
-  const res = await fetch(
-    `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}${langParam}&fields=${fields}&limit=10`
+  const res = await fetchWithTimeout(
+    `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}${langParam}&fields=${fields}&limit=10`,
+    { timeoutMs: 10000, retries: 1 }
   );
   if (!res.ok) throw new Error(`Open Library returned HTTP ${res.status}`);
   const data = (await res.json()) as { docs?: OpenLibraryDoc[] };
   let docs = data.docs || [];
   // Many regional editions omit the language tag — auto-retry untagged
   if (docs.length === 0 && lang) {
-    const res2 = await fetch(
-      `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&fields=${fields}&limit=10`
+    const res2 = await fetchWithTimeout(
+      `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&fields=${fields}&limit=10`,
+      { timeoutMs: 10000 }
     );
     if (res2.ok) {
       const data2 = (await res2.json()) as { docs?: OpenLibraryDoc[] };
@@ -151,8 +172,9 @@ interface BigBookEntry {
 export async function searchBigBookApi(query: string): Promise<MediaSearchHit[]> {
   const q = query.trim();
   if (q.length < 2) return [];
-  if (!ENV_BIG_BOOK_KEY) {
-    throw new Error('Big Book API is currently unavailable.');
+  const bbKey = getSavedBigBookKey();
+  if (!bbKey) {
+    throw new Error('Big Book API key not set on this device.');
   }
 
   const cacheKey = `${BIGBOOK_CACHE_PREFIX}${q.toLowerCase()}`;
@@ -172,9 +194,9 @@ export async function searchBigBookApi(query: string): Promise<MediaSearchHit[]>
     throw new Error(BIGBOOK_UNAVAILABLE_MSG);
   }
 
-  const res = await fetch(
+  const res = await fetchWithTimeout(
     `https://api.bigbookapi.com/search-books?query=${encodeURIComponent(q)}&number=8`,
-    { headers: { 'x-api-key': ENV_BIG_BOOK_KEY } }
+    { headers: { 'x-api-key': bbKey }, timeoutMs: 10000 }
   );
   const quota = res.headers.get('X-API-Quota-Left');
   if (quota) recordBigBookQuota(quota);
@@ -285,10 +307,11 @@ export async function searchTmdbMulti(query: string, keyOverride?: string): Prom
   if (q.length < 2) return [];
   const apiKey = (keyOverride || getSavedTmdbKey()).trim();
   if (!apiKey) {
-    throw new Error('Configure VITE_TMDB_API_KEY in .env or enter a TMDB v3 key.');
+    throw new Error('Enter your free TMDB v3 API key above (saved locally on this device only).');
   }
-  const res = await fetch(
-    `https://api.themoviedb.org/3/search/multi?api_key=${encodeURIComponent(apiKey)}&query=${encodeURIComponent(q)}&include_adult=false`
+  const res = await fetchWithTimeout(
+    `https://api.themoviedb.org/3/search/multi?api_key=${encodeURIComponent(apiKey)}&query=${encodeURIComponent(q)}&include_adult=false`,
+    { timeoutMs: 10000, retries: 1 }
   );
   if (!res.ok) throw new Error(`TMDB returned HTTP ${res.status}`);
   const data = (await res.json()) as { results?: TmdbResult[] };
@@ -322,8 +345,9 @@ export async function fetchTmdbRuntimeHours(
   const apiKey = (keyOverride || getSavedTmdbKey()).trim();
   if (!apiKey || !tmdbId) return null;
   try {
-    const res = await fetch(
-      `https://api.themoviedb.org/3/${isTv ? 'tv' : 'movie'}/${tmdbId}?api_key=${encodeURIComponent(apiKey)}`
+    const res = await fetchWithTimeout(
+      `https://api.themoviedb.org/3/${isTv ? 'tv' : 'movie'}/${tmdbId}?api_key=${encodeURIComponent(apiKey)}`,
+      { timeoutMs: 8000 }
     );
     if (!res.ok) return null;
     const data = (await res.json()) as {

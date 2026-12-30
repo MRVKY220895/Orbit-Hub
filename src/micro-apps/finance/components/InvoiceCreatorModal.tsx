@@ -375,14 +375,17 @@ export const InvoiceCreatorModal: React.FC<InvoiceCreatorModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-      <div className="w-full max-w-2xl rounded-3xl bg-orbit-card border border-white/10 shadow-2xl p-5 space-y-4 my-auto max-h-[92vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto orbit-sheet-fade">
+      <div className="w-full sm:max-w-2xl rounded-t-3xl sm:rounded-2xl bg-orbit-card border border-white/10 shadow-2xl p-5 pb-safe space-y-4 sm:my-auto max-h-[92dvh] overflow-y-auto orbit-enter-soft">
+        <div className="sm:hidden flex justify-center -mt-2 mb-1">
+          <div className="w-9 h-1 rounded-full bg-white/20" aria-hidden="true" />
+        </div>
         <div className="flex items-center justify-between border-b border-white/8 pb-3">
           <div className="flex items-center gap-2 text-white font-bold text-sm">
             <FileText className="w-4 h-4 text-amber-400" />
             Invoice &amp; Salary Receipt Creator
           </div>
-          <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer">
+          <button type="button" onClick={onClose} aria-label="Close invoice creator" className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/8 cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>

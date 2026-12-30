@@ -279,8 +279,11 @@ export const RecipeCookbookPdfModal: React.FC<RecipeCookbookPdfModalProps> = ({
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl bg-orbit-card border border-white/10 shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 orbit-sheet-fade">
+      <div className="w-full sm:max-w-2xl max-h-[90dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-orbit-card border border-white/10 shadow-2xl overflow-hidden pb-safe orbit-enter-soft">
+        <div className="sm:hidden flex justify-center pt-2 pb-1">
+          <div className="w-9 h-1 rounded-full bg-white/20" aria-hidden="true" />
+        </div>
         <div className="px-5 py-3.5 border-b border-white/8 flex items-center justify-between">
           <div>
             <h3 className="text-sm font-bold text-white">
@@ -293,7 +296,8 @@ export const RecipeCookbookPdfModal: React.FC<RecipeCookbookPdfModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl bg-white/5 text-slate-400 hover:text-white cursor-pointer"
+            aria-label="Close export PDF modal"
+            className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center bg-white/5 text-slate-400 hover:text-white cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BookOpen, Film, Pencil, Sparkles, Trash2, X } from 'lucide-react';
+import { BookOpen, Film, Pencil, Pin, RotateCw, Sparkles, Trash2, X } from 'lucide-react';
 import { orbitConfirm } from '../../../../shell/ConfirmDialog';
 import type { WatchlistItem } from '../../types';
 import { HalfStarRating } from './HalfStarRating';
@@ -50,8 +50,8 @@ export const MediaInspector: React.FC<MediaInspectorProps> = ({
   if (!item) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center text-center gap-3 px-4 py-12 text-slate-400">
-        <div className="w-14 h-20 rounded-lg border-2 border-dashed border-white/15 bg-orbit-bg flex items-center justify-center text-2xl opacity-75">
-          📖
+        <div className="w-14 h-20 rounded-lg border-2 border-dashed border-white/15 bg-orbit-bg flex items-center justify-center text-slate-400">
+          <BookOpen className="w-6 h-6" />
         </div>
         <strong className="text-sm text-white">Select a Book or Movie</strong>
         <p className="text-xs leading-relaxed">
@@ -282,13 +282,21 @@ export const MediaInspector: React.FC<MediaInspectorProps> = ({
             }));
             onNotify(nextPin ? 'Pinned Face-Out!' : 'Unpinned — tucks spine-in when closed');
           }}
-          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border inline-flex items-center gap-1 transition cursor-pointer ${
             item.faceOut
               ? 'bg-emerald-500/15 border-emerald-500/45 text-emerald-300'
               : 'bg-orbit-bg border-white/10 text-slate-200 hover:border-emerald-500/40'
           }`}
         >
-          {item.faceOut ? '📌 Pinned' : '↻ Pin Face-Out'}
+          {item.faceOut ? (
+            <>
+              <Pin className="w-3 h-3 shrink-0" /> Pinned
+            </>
+          ) : (
+            <>
+              <RotateCw className="w-3 h-3 shrink-0" /> Pin Face-Out
+            </>
+          )}
         </button>
         <button
           type="button"

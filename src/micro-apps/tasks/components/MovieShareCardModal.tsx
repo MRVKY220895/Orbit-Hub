@@ -244,8 +244,11 @@ export const MovieShareCardModal: React.FC<MovieShareCardModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
-      <div className="w-full max-w-md rounded-3xl bg-orbit-card border border-white/15 shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-md p-0 sm:p-4 orbit-sheet-fade">
+      <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-orbit-card border border-white/15 shadow-2xl overflow-hidden pb-safe orbit-enter-soft">
+        <div className="sm:hidden flex justify-center pt-2 pb-1">
+          <div className="w-9 h-1 rounded-full bg-white/20" aria-hidden="true" />
+        </div>
         <div className="px-5 py-3.5 border-b border-white/10 flex items-center justify-between">
           <div className="text-xs font-extrabold text-white flex items-center gap-2">
             <Film className="w-4 h-4 text-emerald-400" />
@@ -254,7 +257,8 @@ export const MovieShareCardModal: React.FC<MovieShareCardModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
+            aria-label="Close share card"
+            className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>

@@ -210,7 +210,7 @@ export const TasksApp: React.FC<MicroAppProps> = (props) => {
                   {(db.notePages || []).length} notes
                 </div>
                 <div className="text-[10px] text-slate-500 mt-0.5">
-                  Vault: {db.encryptedVault ? 'AES-256 Encrypted ✓' : 'Not set up'}
+                  Vault: {db.encryptedVault ? 'AES-256 Encrypted' : 'Not set up'}
                 </div>
               </button>
             </div>

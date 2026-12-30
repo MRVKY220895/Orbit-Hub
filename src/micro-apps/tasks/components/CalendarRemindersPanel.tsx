@@ -1036,11 +1036,11 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
       )}
       {previewPhoto && (
         <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 orbit-sheet-fade"
           onClick={() => setPreviewPhoto(null)}
         >
           <div
-            className="max-w-lg w-full rounded-2xl bg-orbit-card border border-white/15 overflow-hidden shadow-2xl"
+            className="sm:max-w-lg w-full rounded-t-3xl sm:rounded-2xl bg-orbit-card border border-white/15 overflow-hidden shadow-2xl pb-safe orbit-enter-soft"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-4 py-2.5 border-b border-white/8 flex items-center justify-between gap-2">
@@ -1048,7 +1048,7 @@ export const CalendarRemindersPanel: React.FC<CalendarRemindersPanelProps> = (pr
               <button
                 type="button"
                 onClick={() => setPreviewPhoto(null)}
-                className="text-xs text-slate-400 hover:text-white cursor-pointer"
+                className="orbit-tap min-h-[36px] px-3 rounded-lg bg-white/8 hover:bg-white/15 text-xs font-semibold text-slate-200 cursor-pointer"
               >
                 Close
               </button>

@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from '../../core/http';
 import { loadMicroAppData, saveMicroAppData } from '../../core/db';
 import { getCurrencySymbol } from '../../core/currency';
 import { loadOrbisAiConfig } from '../../core/orbis/geminiEngine';
@@ -293,10 +294,11 @@ export async function scanBillImageWithGemini(
   }
 
   const model = cfg.geminiModel || 'gemini-3.5-flash-lite';
-  const res = await fetch(
+  const res = await fetchWithTimeout(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     {
       method: 'POST',
+      timeoutMs: 30_000,
       headers: {
         'Content-Type': 'application/json',
         'x-goog-api-key': apiKey,

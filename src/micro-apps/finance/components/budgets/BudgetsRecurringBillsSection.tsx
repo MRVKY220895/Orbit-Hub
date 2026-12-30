@@ -547,8 +547,8 @@ export const BudgetsRecurringBillsSection: React.FC<{ ctx: BudgetsViewController
               </button>
             ))}
           </div>
-          <span className="text-[11px] text-slate-400 hidden sm:inline">
-            Click any bill or ✎ to edit frequency, split settings &amp; cycle
+          <span className="text-[11px] text-slate-400 hidden sm:inline-flex items-center gap-1">
+            Click any bill or <Edit3 className="w-3 h-3 inline shrink-0" /> to edit frequency, split settings &amp; cycle
           </span>
         </div>
       )}
@@ -861,8 +861,8 @@ export const BudgetsRecurringBillsSection: React.FC<{ ctx: BudgetsViewController
                                 Post {formatINR(myShareVal, true)} to Splits
                               </button>
                             ) : (
-                              <span className="h-8 inline-flex items-center px-2.5 rounded-lg bg-emerald-500/15 text-emerald-400 text-[10.5px] font-bold">
-                                Synced w/ Splits ✓
+                              <span className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg bg-emerald-500/15 text-emerald-400 text-[10.5px] font-bold">
+                                <Check className="w-3 h-3 shrink-0" /> Synced w/ Splits
                               </span>
                             )}
                             {bill.cyclePaidSoFar > 0 && (

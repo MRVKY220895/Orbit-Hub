@@ -49,7 +49,7 @@ export const LinkedEmisStrip: React.FC<LinkedEmisStripProps> = ({
             {onPayLoanEmi && analytics.effectiveEmi > 0 && analytics.livePrincipal > 0 && (
               isPaid ? (
                 <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 text-[10px] font-semibold shrink-0">
-                  <CheckCircle2 className="w-3 h-3" /> Paid ✓
+                  <CheckCircle2 className="w-3 h-3" /> Paid
                 </span>
               ) : (
                 <button

@@ -532,7 +532,7 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
                       className="px-2 py-1 rounded-lg bg-orbit-bg border border-white/10 text-[11px] text-white"
                     >
                       <option value="invited" className="bg-orbit-card">Invited</option>
-                      <option value="confirmed" className="bg-orbit-card">Confirmed ✓</option>
+                      <option value="confirmed" className="bg-orbit-card">Confirmed</option>
                       <option value="declined" className="bg-orbit-card">Declined</option>
                     </select>
                     <button
@@ -668,11 +668,17 @@ export const EventPlannerPanel: React.FC<EventPlannerPanelProps> = ({
                         vendors: ev.vendors.map((x) => (x.id === v.id ? { ...x, paid: !x.paid } : x)),
                       }))
                     }
-                    className={`px-2 py-0.5 rounded-lg text-[10px] font-bold ${
+                    className={`px-2 py-0.5 rounded-lg text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${
                       v.paid ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/15 text-amber-300'
                     }`}
                   >
-                    {v.paid ? 'Paid ✓' : 'Pending'}
+                    {v.paid ? (
+                      <>
+                        <Check className="w-2.5 h-2.5 shrink-0" /> Paid
+                      </>
+                    ) : (
+                      'Pending'
+                    )}
                   </button>
                   <button
                     type="button"

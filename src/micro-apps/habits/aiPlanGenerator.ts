@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from '../../core/http';
 import { loadOrbisAiConfig } from '../../core/orbis/geminiEngine';
 import { recordGeminiUsage, type GeminiUsageMetaPayload } from '../../core/orbis/geminiUsage';
 import {
@@ -199,8 +200,9 @@ export async function generateGeminiFitnessPlan(
   };
   if (!isGemini3) generationConfig.temperature = 0.4;
 
-  const res = await fetch(endpoint, {
+  const res = await fetchWithTimeout(endpoint, {
     method: 'POST',
+    timeoutMs: 25_000,
     headers: {
       'Content-Type': 'application/json',
       'x-goog-api-key': apiKey,

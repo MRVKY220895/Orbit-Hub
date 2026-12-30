@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from '../../core/http';
 import type { CatalogExercise, WorkoutPlan } from './types';
 
 export const FREE_EXERCISE_DB_RAW_URL =
@@ -152,7 +153,7 @@ export function getCachedFullCatalog(): CatalogExercise[] | null {
 }
 
 export async function fetchAndCacheFullExerciseCatalog(): Promise<CatalogExercise[]> {
-  const res = await fetch(FREE_EXERCISE_DB_RAW_URL);
+  const res = await fetchWithTimeout(FREE_EXERCISE_DB_RAW_URL, { timeoutMs: 12000, retries: 1 });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const raw = (await res.json()) as Array<{
     id: string;

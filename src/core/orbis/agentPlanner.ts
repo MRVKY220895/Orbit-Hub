@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from '../http';
 import { loadTravelDB, saveTravelDB } from '../../micro-apps/travel/store';
 import type { TravelTrip, PlannerEvent } from '../../micro-apps/travel/types';
 import { loadHabitsDB, saveHabitsDB } from '../../micro-apps/habits/store';
@@ -228,8 +229,9 @@ async function generateGeminiTrip(
     },
   };
 
-  const res = await fetch(endpoint, {
+  const res = await fetchWithTimeout(endpoint, {
     method: 'POST',
+    timeoutMs: 25_000,
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': aiCfg.geminiApiKey.trim() },
     body: JSON.stringify(body),
   });

@@ -490,9 +490,9 @@ export const FocusPanel: React.FC<FocusPanelProps> = ({
                   onMarkTaskDone(linkedTask.id);
                   setPomodoroLinkedTask('', '');
                 }}
-                className="px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 text-xs font-semibold shrink-0"
+                className="px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 text-xs font-semibold shrink-0 cursor-pointer"
               >
-                Mark Done ✓
+                Mark Done
               </button>
             )}
           </div>

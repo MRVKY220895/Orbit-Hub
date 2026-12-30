@@ -55,6 +55,25 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   const [userRole, setUserRole] = useState<OrbitUserRole>('local');
   const [syncingNow, setSyncingNow] = useState(false);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const [lastSignInMethod, setLastSignInMethod] = useState<'cloud' | 'local' | null>(() => {
+    try {
+      const v = localStorage.getItem('orbitLastSignInMethod');
+      return v === 'cloud' || v === 'local' ? v : null;
+    } catch {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    if (cloud.user) {
+      try {
+        localStorage.setItem('orbitLastSignInMethod', 'cloud');
+      } catch {
+        // ignore storage errors
+      }
+      setLastSignInMethod('cloud');
+    }
+  }, [cloud.user]);
 
   useEffect(() => {
     return subscribeCloudSyncStatus(setCloud);
@@ -94,13 +113,38 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-md p-0 sm:p-4">
-      <div className="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl bg-orbit-card border border-white/10 shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-md p-0 sm:p-4 orbit-sheet-fade">
+      <div className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl bg-orbit-card border border-white/10 shadow-2xl overflow-hidden pb-safe orbit-enter-soft">
+        {/* Mobile bottom-sheet grab handle */}
+        <div className="sm:hidden flex justify-center pt-2 pb-1">
+          <div className="w-9 h-1 rounded-full bg-white/20" aria-hidden="true" />
+        </div>
         {/* Clean Uncluttered Header (2-row on mobile so nothing wraps into 4 lines) */}
-        <div className="px-4 sm:px-5 pt-4 pb-3 border-b border-white/8 space-y-2.5">
+        <div className="px-4 sm:px-5 pt-3 sm:pt-4 pb-3 border-b border-white/8 space-y-2.5">
+          {isOnboarding && (
+            <div className="relative h-24 rounded-xl overflow-hidden border border-white/10 -mt-0.5 mb-2">
+              <img
+                src={
+                  typeof document !== 'undefined' && document.documentElement.classList.contains('light')
+                    ? './themes/pine.webp'
+                    : './themes/obsidian.webp'
+                }
+                alt=""
+                aria-hidden="true"
+                className="w-full h-full object-cover object-center"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
+              <div className="absolute bottom-2.5 left-3 flex items-center gap-2">
+                <img src="./icon.svg" alt="Orbit" className="w-7 h-7 rounded-lg shadow-md shrink-0" />
+                <span className="text-xs font-semibold text-white/95 tracking-tight">
+                  Local-first · Private by default
+                </span>
+              </div>
+            </div>
+          )}
           <div className="flex items-start justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
-              <img src="./icon.svg" alt="Orbit" className="w-8 h-8 rounded-xl shrink-0" />
+              {!isOnboarding && <img src="./icon.svg" alt="Orbit" className="w-8 h-8 rounded-xl shrink-0" />}
               <div className="min-w-0">
                 <h2 className="text-sm font-extrabold text-white leading-tight">
                   {isOnboarding ? 'Welcome to Orbit Hub' : 'Orbit Profiles'}
@@ -117,7 +161,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 type="button"
                 aria-label="Close Profiles"
                 onClick={onClose}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/8 transition cursor-pointer shrink-0"
+                className="min-w-[40px] min-h-[40px] -mr-1.5 -mt-1 rounded-xl flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/8 transition cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -256,13 +300,23 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 <button
                   type="button"
                   onClick={() => {
+                    try {
+                      localStorage.setItem('orbitLastSignInMethod', 'cloud');
+                    } catch {
+                      // ignore storage errors
+                    }
                     onClose();
                     onOpenSyncForActive();
                   }}
-                  className="orbit-tap w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs cursor-pointer transition"
+                  className="orbit-tap w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs cursor-pointer transition"
                 >
                   <LogIn className="w-4 h-4" />
-                  Sign In &amp; Sync to Cloud
+                  <span>Sign In &amp; Sync to Cloud</span>
+                  {lastSignInMethod === 'cloud' && (
+                    <span className="ml-1 px-1.5 py-0.5 rounded-md bg-slate-950/20 text-[9.5px] font-bold uppercase tracking-wide">
+                      Last used
+                    </span>
+                  )}
                 </button>
               )}
               {syncNotice && (
@@ -420,7 +474,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   placeholder="e.g. Alex, Priya, Sam..."
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-orbit-card border border-white/10 text-sm text-white focus:border-emerald-500 focus:outline-none"
+                  className="w-full px-3 py-2.5 rounded-xl bg-orbit-card border border-white/10 text-base sm:text-sm text-white focus:border-emerald-500 focus:outline-none"
                 />
               </div>
 
@@ -459,12 +513,19 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
 
               <button
                 type="submit"
-                className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-semibold text-slate-950 transition"
+                className="orbit-tap w-full min-h-[44px] flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-semibold text-slate-950 transition cursor-pointer"
               >
                 <Check className="w-4 h-4" /> Create Clean Workspace
               </button>
             </form>
           )}
+          <div className="pt-1 flex items-center justify-center gap-3 text-[11px] text-slate-400">
+            <a href="./privacy.html" target="_blank" rel="noreferrer" className="hover:text-white underline underline-offset-2">
+              Privacy Policy
+            </a>
+            <span aria-hidden="true">·</span>
+            <span>No ads · No tracking</span>
+          </div>
         </div>
       </div>
     </div>

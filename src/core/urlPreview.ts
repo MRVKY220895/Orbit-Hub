@@ -1,3 +1,5 @@
+import { fetchWithTimeout } from './http';
+
 export interface UrlPreviewMetadata {
   title?: string;
   image?: string;
@@ -15,7 +17,9 @@ export async function fetchUrlPreview(rawUrl: string): Promise<UrlPreviewMetadat
     return null;
   }
   try {
-    const res = await fetch(`https://api.microlink.io/?url=${encodeURIComponent(url)}`);
+    const res = await fetchWithTimeout(`https://api.microlink.io/?url=${encodeURIComponent(url)}`, {
+      timeoutMs: 6000,
+    });
     if (!res.ok) return null;
     const json = (await res.json()) as {
       status?: string;

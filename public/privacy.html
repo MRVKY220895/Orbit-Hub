@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Orbit Hub — Plain-Language Privacy Policy</title>
+    <style>
+      :root {
+        --bg: #0b0f14;
+        --card: #12151e;
+        --text: #f8fafc;
+        --muted: #94a3b8;
+        --border: rgba(255, 255, 255, 0.1);
+        --accent: #10b981;
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          --bg: #faf7f2;
+          --card: #ffffff;
+          --text: #1c2b25;
+          --muted: #475569;
+          --border: rgba(15, 23, 42, 0.1);
+          --accent: #1f4a3c;
+        }
+      }
+      body {
+        margin: 0;
+        padding: 32px 16px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        line-height: 1.65;
+      }
+      main {
+        max-width: 720px;
+        margin: 0 auto;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 28px 24px;
+      }
+      h1 { margin: 0 0 6px; font-size: 24px; }
+      h2 { margin: 24px 0 8px; font-size: 16px; color: var(--accent); }
+      p, li { font-size: 14px; color: var(--muted); }
+      strong { color: var(--text); }
+      ul { padding-left: 18px; }
+      a { color: var(--accent); text-decoration: none; font-weight: 600; }
+      a:hover { text-decoration: underline; }
+      .meta { font-size: 12px; color: var(--muted); margin-bottom: 18px; }
+      .back { display: inline-block; margin-top: 24px; font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Orbit Hub Privacy Policy</h1>
+      <p class="meta">Plain-language summary · Last updated: December 30, 2026</p>
+
+      <p>
+        <strong>Short version:</strong> Orbit Hub is a local-first personal workspace. Your finances,
+        tasks, habits, journal entries, meals, and vault notes stay on your device unless you choose
+        to turn on Orbit Cloud Sync. We do not sell data, run ads, or track your behavior across apps.
+      </p>
+
+      <h2>1. What stays on your device</h2>
+      <ul>
+        <li>By default, all Orbit Hub data is saved locally in your browser's IndexedDB or inside your Electron desktop app storage.</li>
+        <li>Your App Lock PIN is stored only as a salted <strong>PBKDF2-SHA256</strong> hash (200,000 iterations), never as plain text.</li>
+        <li>Your Personal Vault stays encrypted with <strong>AES-256-GCM</strong>.</li>
+      </ul>
+
+      <h2>2. Optional Orbit Cloud Sync (Zero-Knowledge)</h2>
+      <ul>
+        <li>If you sign in to Orbit Cloud with Google or Email, your private workspace snapshots are encrypted <strong>on your device</strong> before upload using your Sync Passphrase.</li>
+        <li>Cloud security rules restrict private documents (<code>/users/{uid}/...</code>) strictly to your verified account ID.</li>
+        <li>Community posts, shared recipe cards, shared trip links, and arcade leaderboard scores are visible only when you explicitly publish or share them.</li>
+      </ul>
+
+      <h2>3. External services you may trigger</h2>
+      <ul>
+        <li><strong>Weather:</strong> Open-Meteo receives the city coordinates you select.</li>
+        <li><strong>Books &amp; Movies:</strong> Open Library, Big Book API, and TMDB receive only the title you search for.</li>
+        <li><strong>Optional AI features:</strong> Gemini API receives prompts only when you add your own key or run an AI command. Local AI runs on-device via WebGPU.</li>
+        <li><strong>Desktop updates:</strong> GitHub Releases API checks for newer installers.</li>
+      </ul>
+
+      <h2>4. Export &amp; delete your data anytime</h2>
+      <ul>
+        <li><strong>Export:</strong> Open <em>Profile → App Settings → Advanced Settings → Privacy &amp; Data</em> and click <strong>Export Full Backup (JSON)</strong>.</li>
+        <li><strong>Delete local data:</strong> Click <strong>Delete All Local Data</strong> in the same panel to wipe IndexedDB and local preferences on this device.</li>
+        <li><strong>Delete cloud data:</strong> Email <a href="mailto:vickykalam34@gmail.com">vickykalam34@gmail.com</a> from your signed-in address or delete synced data from Cloud Settings.</li>
+      </ul>
+
+      <h2>5. Contact</h2>
+      <p>Questions or privacy requests: <a href="mailto:vickykalam34@gmail.com">vickykalam34@gmail.com</a></p>
+
+      <a class="back" href="./">← Back to Orbit Hub</a>
+    </main>
+  </body>
+</html>

@@ -798,7 +798,7 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                                       {isSinkingCovered
                                         ? `${item.cycleMonths}M covered · ${rawPct}%`
                                         : isSavedPool
-                                        ? `From pool · OK ✓`
+                                        ? 'From pool · OK'
                                         : isReallyOver
                                         ? `${rawPct}% OVER`
                                         : `${rawPct}% spent`}

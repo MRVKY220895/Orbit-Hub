@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from '../core/http';
 import { APP_VERSION } from '../core/version';
 import React, { useEffect, useState } from 'react';
 import {
@@ -11,7 +12,6 @@ import {
   Copy,
   Check,
   ShieldCheck,
-  Sparkles,
   Loader2,
 } from 'lucide-react';
 
@@ -47,12 +47,13 @@ function formatSize(bytes?: number): string {
 export const DownloadAppsModal: React.FC<DownloadAppsModalProps> = ({ isOpen, onClose }) => {
   const detectedOs = (() => {
     const ua = navigator.userAgent.toLowerCase();
+    if (/android|iphone|ipad|ipod|mobile/.test(ua)) return 'mobile' as const;
     if (ua.includes('mac')) return 'mac' as const;
     if (ua.includes('win')) return 'windows' as const;
     return 'windows' as const;
   })();
 
-  const [guideTab, setGuideTab] = useState<'windows' | 'mac'>(detectedOs);
+  const [guideTab, setGuideTab] = useState<'windows' | 'mac'>(detectedOs === 'mac' ? 'mac' : 'windows');
   const [release, setRelease] = useState<LatestReleaseInfo | null>(null);
   const [loading, setLoading] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
@@ -61,7 +62,7 @@ export const DownloadAppsModal: React.FC<DownloadAppsModalProps> = ({ isOpen, on
     if (!isOpen) return;
     let active = true;
     setLoading(true);
-    fetch(`https://api.github.com/repos/${REPO}/releases/latest`)
+    fetchWithTimeout(`https://api.github.com/repos/${REPO}/releases/latest`, { timeoutMs: 8000, retries: 1 })
       .then((r) => (r.ok ? r.json() : null))
       .then((data: LatestReleaseInfo | null) => {
         if (active && data?.tag_name) setRelease(data);
@@ -94,12 +95,12 @@ export const DownloadAppsModal: React.FC<DownloadAppsModalProps> = ({ isOpen, on
 
   const handleCopyShareLink = async () => {
     const shareText = [
-      `✨ Orbit Hub Desktop & Web (${release?.tag_name || 'Latest'})`,
-      `🌐 Web App: https://orbit-hub-66a1c.web.app`,
-      `🪟 Windows (.exe): ${winDownloadUrl}`,
-      `🍎 macOS Apple Silicon (.dmg): ${macArmDownloadUrl}`,
-      `🍎 macOS Intel (.dmg): ${macIntelDownloadUrl}`,
-      `📦 All Releases: ${RELEASES_PAGE_URL}`,
+      `Orbit Hub Desktop & Web (${release?.tag_name || 'Latest'})`,
+      `Web App: https://orbit-hub-66a1c.web.app`,
+      `Windows (.exe): ${winDownloadUrl}`,
+      `macOS Apple Silicon (.dmg): ${macArmDownloadUrl}`,
+      `macOS Intel (.dmg): ${macIntelDownloadUrl}`,
+      `All Releases: ${RELEASES_PAGE_URL}`,
     ].join('\n');
     await navigator.clipboard.writeText(shareText);
     setCopiedUrl(true);
@@ -107,13 +108,15 @@ export const DownloadAppsModal: React.FC<DownloadAppsModalProps> = ({ isOpen, on
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-      <div className="w-full max-w-2xl rounded-3xl bg-orbit-card border border-white/10 shadow-2xl overflow-hidden my-auto">
-        {/* Header */}
-        <div className="px-6 py-4 border-b border-white/8 flex items-center justify-between bg-gradient-to-r from-emerald-500/10 via-indigo-500/10 to-transparent">
-          <div>
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-emerald-400" />
+    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto orbit-sheet-fade">
+      <div className="w-full sm:max-w-2xl rounded-t-3xl sm:rounded-2xl bg-orbit-card border border-white/10 shadow-2xl overflow-hidden sm:my-auto pb-safe orbit-enter-soft">
+        <div className="sm:hidden flex justify-center pt-2 pb-1">
+          <div className="w-9 h-1 rounded-full bg-white/20" aria-hidden="true" />
+        </div>
+        {/* Flat calm Header (no rainbow gradient or sparkle icon) */}
+        <div className="px-5 sm:px-6 py-4 border-b border-white/8 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center flex-wrap gap-2">
               <h2 className="text-base font-extrabold text-white">Download Orbit Hub Desktop</h2>
               {loading ? (
                 <Loader2 className="w-3.5 h-3.5 text-slate-400 animate-spin" />
@@ -130,7 +133,8 @@ export const DownloadAppsModal: React.FC<DownloadAppsModalProps> = ({ isOpen, on
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/8 cursor-pointer"
+            aria-label="Close download modal"
+            className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/8 cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -173,22 +177,22 @@ export const DownloadAppsModal: React.FC<DownloadAppsModalProps> = ({ isOpen, on
               </a>
             </div>
 
-            {/* macOS Card */}
+            {/* macOS Card — calm secondary styling so one emerald primary CTA leads */}
             <div
               className={`p-4 rounded-2xl border flex flex-col justify-between gap-3 ${
                 detectedOs === 'mac'
-                  ? 'bg-indigo-500/10 border-indigo-500/40'
+                  ? 'bg-emerald-500/10 border-emerald-500/40'
                   : 'bg-orbit-bg border-white/10'
               }`}
             >
               <div>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 text-white font-bold text-sm">
-                    <Apple className="w-4 h-4 text-indigo-300" />
+                    <Apple className="w-4 h-4 text-slate-200" />
                     macOS (.dmg)
                   </div>
                   {detectedOs === 'mac' && (
-                    <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase bg-indigo-500 text-white">
+                    <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase bg-emerald-500 text-slate-950">
                       Recommended
                     </span>
                   )}
@@ -202,7 +206,11 @@ export const DownloadAppsModal: React.FC<DownloadAppsModalProps> = ({ isOpen, on
                   href={macArmDownloadUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="w-full py-2 px-3 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition"
+                  className={`orbit-tap w-full py-2 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition ${
+                    detectedOs === 'mac'
+                      ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+                      : 'bg-white/10 hover:bg-white/18 text-white'
+                  }`}
                 >
                   <Download className="w-3.5 h-3.5" /> Apple Silicon (M1–M4){macArmAsset ? ` · ${formatSize(macArmAsset.size)}` : ''}
                 </a>
@@ -210,7 +218,7 @@ export const DownloadAppsModal: React.FC<DownloadAppsModalProps> = ({ isOpen, on
                   href={macIntelDownloadUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="w-full py-1.5 px-3 rounded-xl bg-white/8 hover:bg-white/15 text-slate-200 font-semibold text-[11px] flex items-center justify-center gap-1.5 transition"
+                  className="orbit-tap w-full py-1.5 px-3 rounded-xl bg-white/8 hover:bg-white/15 text-slate-200 font-semibold text-[11px] flex items-center justify-center gap-1.5 transition"
                 >
                   <Download className="w-3 h-3" /> Intel Mac (.dmg){macIntelAsset ? ` · ${formatSize(macIntelAsset.size)}` : ''}
                 </a>
@@ -228,9 +236,13 @@ export const DownloadAppsModal: React.FC<DownloadAppsModalProps> = ({ isOpen, on
               <button
                 type="button"
                 onClick={handleCopyShareLink}
-                className="px-3 py-1.5 rounded-xl bg-white/8 hover:bg-white/15 text-slate-200 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                className="orbit-tap min-h-[38px] px-3 py-1.5 rounded-xl bg-white/8 hover:bg-white/15 text-slate-200 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
               >
-                {copiedUrl ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedUrl ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-400 orbit-icon-pop" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )}
                 {copiedUrl ? 'Copied Links!' : 'Copy All Links'}
               </button>
               <a

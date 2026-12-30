@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus, Trash2, ExternalLink, Package, Pencil, X, Link2, Flame, Loader2 } from 'lucide-react';
+import { Clock, Utensils, Plus, Trash2, ExternalLink, Package, Pencil, X, Link2, Flame, Loader2 } from 'lucide-react';
 import type { RecipeItem } from '../../types';
 import type { HomeShopController } from './useHomeShop';
 
@@ -138,8 +138,12 @@ export const HomeShopRecipesTab: React.FC<{ ctx: HomeShopController }> = ({ ctx 
                             {r.diet}
                           </span>
                         </div>
-                        <div className="text-[11px] text-slate-400 mt-0.5">
-                          {r.mealType} · ⏱ {r.prepMins} min · 🍽 {r.servings} servings
+                        <div className="text-[11px] text-slate-400 mt-0.5 flex items-center flex-wrap gap-1.5">
+                          <span>{r.mealType}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="inline-flex items-center gap-1"><Clock className="w-3 h-3" /> {r.prepMins} min</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="inline-flex items-center gap-1"><Utensils className="w-3 h-3" /> {r.servings} servings</span>
                         </div>
                       </div>
                       <div className="flex items-center gap-1">

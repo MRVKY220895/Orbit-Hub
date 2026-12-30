@@ -706,7 +706,7 @@ export const HubHome: React.FC<HubHomeProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectApp('tasks')}
-                      className="orbit-tap text-[11px] font-semibold text-emerald-400 hover:underline inline-flex items-center gap-1 shrink-0 cursor-pointer whitespace-nowrap"
+                      className="orbit-tap min-h-[36px] sm:min-h-0 px-2 sm:px-0 text-[11px] font-semibold text-emerald-400 hover:underline inline-flex items-center gap-1 shrink-0 cursor-pointer whitespace-nowrap"
                     >
                       <Calendar className="w-3 h-3" /> Calendar →
                     </button>
@@ -728,7 +728,7 @@ export const HubHome: React.FC<HubHomeProps> = ({
                         key={cell.day}
                         type="button"
                         onClick={() => onSelectApp('tasks')}
-                        className={`relative h-7 rounded-lg text-[11px] font-semibold font-mono-num flex items-center justify-center transition cursor-pointer ${
+                        className={`relative h-9 sm:h-7 rounded-lg text-[11px] font-semibold font-mono-num flex items-center justify-center transition cursor-pointer ${
                           cell.isToday
                             ? 'bg-emerald-500 text-slate-950 font-bold'
                             : 'text-slate-200 hover:bg-white/[0.06]'

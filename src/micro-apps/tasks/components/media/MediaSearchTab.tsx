@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BookOpen, Film, Loader2, Search, Upload } from 'lucide-react';
+import { Check, BookOpen, Film, Loader2, Search, Upload } from 'lucide-react';
 import { compressImageFileToDataUrl } from '../../../../core/imageCompress';
 import type { WatchlistItem } from '../../types';
 import {
@@ -266,7 +266,7 @@ export const MediaSearchTab: React.FC<MediaSearchTabProps> = ({
                 type="password"
                 value={tmdbKey}
                 onChange={(e) => setTmdbKey(e.target.value)}
-                placeholder="TMDB v3 API key"
+                placeholder="Your TMDB v3 API key (saved locally)"
                 className="flex-1 min-w-[160px] px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
               />
             )}
@@ -428,7 +428,15 @@ export const MediaSearchTab: React.FC<MediaSearchTabProps> = ({
             <span className="text-[10px] font-bold uppercase text-slate-400">Cover Photo</span>
             <span className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-slate-300 cursor-pointer hover:border-emerald-500/40">
               <Upload className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">{manCover ? 'Cover attached ✓' : 'Upload cover'}</span>
+              <span className="truncate inline-flex items-center gap-1">
+                {manCover ? (
+                  <>
+                    Cover attached <Check className="w-3 h-3 text-emerald-400 shrink-0" />
+                  </>
+                ) : (
+                  'Upload cover'
+                )}
+              </span>
               <input type="file" accept="image/*" onChange={handleManualCover} className="sr-only" />
             </span>
           </label>
@@ -463,8 +471,8 @@ export const MediaSearchTab: React.FC<MediaSearchTabProps> = ({
               {hit.coverUrl ? (
                 <img loading="lazy" decoding="async" src={hit.coverUrl} alt={hit.title} className="w-12 h-18 rounded-md object-cover shrink-0" />
               ) : (
-                <div className="w-12 h-18 rounded-md bg-white/5 flex items-center justify-center text-lg shrink-0">
-                  {hit.kind === 'book' ? '📖' : '🎬'}
+                <div className="w-12 h-18 rounded-md bg-white/5 flex items-center justify-center text-slate-400 shrink-0">
+                  {hit.kind === 'book' ? <BookOpen className="w-5 h-5" /> : <Film className="w-5 h-5" />}
                 </div>
               )}
               <div className="min-w-0 flex-1 space-y-1">

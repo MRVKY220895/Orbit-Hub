@@ -165,7 +165,7 @@ export const OrbitDialogHost: React.FC = () => {
     <>
       {pending && (
         <div
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/72 backdrop-blur-[2px] p-4"
+          className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/72 backdrop-blur-[2px] p-0 sm:p-4 orbit-sheet-fade"
           role="alertdialog"
           aria-modal="true"
           aria-labelledby="orbit-confirm-title"
@@ -173,9 +173,12 @@ export const OrbitDialogHost: React.FC = () => {
           onClick={() => closePending(false)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl bg-orbit-card border border-white/12 shadow-2xl p-5 space-y-4"
+            className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-2xl bg-orbit-card border border-white/12 shadow-2xl p-5 pb-safe space-y-4 orbit-enter-soft"
             onClick={(e) => e.stopPropagation()}
           >
+            <div className="sm:hidden flex justify-center -mt-2 mb-1">
+              <div className="w-9 h-1 rounded-full bg-white/20" aria-hidden="true" />
+            </div>
             <div className="flex items-start gap-3">
               <div
                 className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
@@ -208,14 +211,14 @@ export const OrbitDialogHost: React.FC = () => {
               <button
                 type="button"
                 onClick={() => closePending(false)}
-                className="px-3.5 py-1.5 rounded-xl bg-white/8 hover:bg-white/12 text-xs font-semibold text-slate-200 transition cursor-pointer"
+                className="orbit-tap min-h-[40px] px-4 py-2 rounded-xl bg-white/8 hover:bg-white/12 text-xs font-semibold text-slate-200 transition cursor-pointer"
               >
                 {pending.cancelLabel}
               </button>
               <button
                 type="button"
                 onClick={() => closePending(true)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                className={`orbit-tap min-h-[40px] px-4 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
                   pending.tone === 'danger'
                     ? 'bg-rose-500 hover:bg-rose-400 text-white'
                     : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
@@ -230,20 +233,23 @@ export const OrbitDialogHost: React.FC = () => {
 
       {pendingPrompt && (
         <div
-          className="fixed inset-0 z-[92] flex items-center justify-center bg-black/72 backdrop-blur-[2px] p-4"
+          className="fixed inset-0 z-[92] flex items-end sm:items-center justify-center bg-black/72 backdrop-blur-[2px] p-0 sm:p-4 orbit-sheet-fade"
           role="dialog"
           aria-modal="true"
           aria-labelledby="orbit-prompt-title"
           onClick={() => closePrompt(null)}
         >
           <form
-            className="w-full max-w-sm rounded-2xl bg-orbit-card border border-white/12 shadow-2xl p-5 space-y-4"
+            className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-2xl bg-orbit-card border border-white/12 shadow-2xl p-5 pb-safe space-y-4 orbit-enter-soft"
             onClick={(e) => e.stopPropagation()}
             onSubmit={(e) => {
               e.preventDefault();
               closePrompt(promptValue);
             }}
           >
+            <div className="sm:hidden flex justify-center -mt-2 mb-1">
+              <div className="w-9 h-1 rounded-full bg-white/20" aria-hidden="true" />
+            </div>
             <div>
               <h3 id="orbit-prompt-title" className="text-sm font-extrabold text-white">
                 {pendingPrompt.title}
@@ -268,20 +274,20 @@ export const OrbitDialogHost: React.FC = () => {
                 value={promptValue}
                 placeholder={pendingPrompt.placeholder}
                 onChange={(e) => setPromptValue(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/12 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-500/60"
+                className="w-full px-3 py-2.5 rounded-xl bg-white/5 border border-white/12 text-base sm:text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-500/60"
               />
             )}
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/8">
               <button
                 type="button"
                 onClick={() => closePrompt(null)}
-                className="px-3.5 py-1.5 rounded-xl bg-white/8 hover:bg-white/12 text-xs font-semibold text-slate-200 transition cursor-pointer"
+                className="orbit-tap min-h-[40px] px-4 py-2 rounded-xl bg-white/8 hover:bg-white/12 text-xs font-semibold text-slate-200 transition cursor-pointer"
               >
                 {pendingPrompt.cancelLabel}
               </button>
               <button
                 type="submit"
-                className="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition cursor-pointer"
+                className="orbit-tap min-h-[40px] px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition cursor-pointer"
               >
                 {pendingPrompt.confirmLabel}
               </button>

@@ -121,17 +121,20 @@ export const MasterListModal: React.FC<MasterListModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-3 sm:p-5"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-5 orbit-sheet-fade"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-label="Master List Manager"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-4xl max-h-[88vh] flex flex-col rounded-3xl bg-orbit-card border border-amber-500/30 shadow-2xl overflow-hidden"
+        className="w-full sm:max-w-4xl max-h-[90dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-orbit-card border border-amber-500/30 shadow-2xl overflow-hidden pb-safe orbit-enter-soft"
       >
+        <div className="sm:hidden flex justify-center pt-2 pb-1">
+          <div className="w-9 h-1 rounded-full bg-white/20" aria-hidden="true" />
+        </div>
         {/* Header */}
-        <div className="px-5 py-4 border-b border-white/10 bg-amber-500/[0.06] flex flex-wrap items-center justify-between gap-2">
+        <div className="px-5 py-3.5 sm:py-4 border-b border-white/10 bg-amber-500/[0.06] flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
               <Star className="w-4 h-4 text-amber-400 fill-amber-400/35" />
@@ -145,7 +148,7 @@ export const MasterListModal: React.FC<MasterListModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close Master List Manager"
-            className="p-1.5 rounded-xl bg-white/6 hover:bg-white/12 text-slate-300 cursor-pointer"
+            className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center bg-white/6 hover:bg-white/12 text-slate-300 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>

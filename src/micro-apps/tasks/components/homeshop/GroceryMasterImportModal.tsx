@@ -62,17 +62,20 @@ export const GroceryMasterImportModal: React.FC<GroceryMasterImportModalProps> =
 
   return (
     <div
-      className="fixed inset-0 z-[85] flex items-center justify-center bg-black/75 backdrop-blur-[2px] p-4"
+      className="fixed inset-0 z-[85] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-[2px] p-0 sm:p-4 orbit-sheet-fade"
       role="dialog"
       aria-modal="true"
       aria-label="Import Grocery Sheet"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-2xl bg-orbit-card border border-white/12 shadow-2xl overflow-hidden"
+        className="w-full sm:max-w-3xl max-h-[90dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-orbit-card border border-white/12 shadow-2xl overflow-hidden pb-safe orbit-enter-soft"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-4 border-b border-white/8 flex items-center justify-between gap-3">
+        <div className="sm:hidden flex justify-center pt-2 pb-1">
+          <div className="w-9 h-1 rounded-full bg-white/20" aria-hidden="true" />
+        </div>
+        <div className="px-5 py-3.5 sm:py-4 border-b border-white/8 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <FileSpreadsheet className="w-5 h-5 text-emerald-400" />
             <div>
@@ -87,7 +90,7 @@ export const GroceryMasterImportModal: React.FC<GroceryMasterImportModalProps> =
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/8 cursor-pointer"
+            className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/8 cursor-pointer shrink-0"
             aria-label="Close modal"
           >
             <X className="w-4 h-4" />

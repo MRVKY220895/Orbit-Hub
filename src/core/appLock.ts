@@ -4,7 +4,56 @@
  */
 
 const APP_LOCK_KEY = 'orbit_app_lock_v1';
+const APP_LOCK_GUARD_KEY = 'orbit_app_lock_guard_v1';
 const LOCK_ITERATIONS = 200_000;
+
+export interface AppLockGuardState {
+  failedAttempts: number;
+  lockedUntilMs: number;
+}
+
+export function getLockoutDurationMs(failedAttempts: number): number {
+  if (failedAttempts >= 11) return 15 * 60 * 1000;
+  if (failedAttempts >= 8) return 5 * 60 * 1000;
+  if (failedAttempts >= 5) return 30 * 1000;
+  return 0;
+}
+
+export function getAppLockGuardState(): AppLockGuardState {
+  try {
+    const raw = localStorage.getItem(APP_LOCK_GUARD_KEY);
+    if (!raw) return { failedAttempts: 0, lockedUntilMs: 0 };
+    const parsed = JSON.parse(raw) as Partial<AppLockGuardState>;
+    return {
+      failedAttempts: Math.max(0, Number(parsed.failedAttempts) || 0),
+      lockedUntilMs: Math.max(0, Number(parsed.lockedUntilMs) || 0),
+    };
+  } catch {
+    return { failedAttempts: 0, lockedUntilMs: 0 };
+  }
+}
+
+export function getAppLockRemainingSeconds(nowMs = Date.now()): number {
+  const { lockedUntilMs } = getAppLockGuardState();
+  if (lockedUntilMs <= nowMs) return 0;
+  return Math.ceil((lockedUntilMs - nowMs) / 1000);
+}
+
+function saveAppLockGuardState(state: AppLockGuardState): void {
+  try {
+    localStorage.setItem(APP_LOCK_GUARD_KEY, JSON.stringify(state));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function clearAppLockGuardState(): void {
+  try {
+    localStorage.removeItem(APP_LOCK_GUARD_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export interface AppLockConfig {
   enabled: boolean;
@@ -82,14 +131,26 @@ export async function enableAppLock(pin: string, idleMinutes = 0): Promise<void>
 export async function verifyAppLockPin(pin: string): Promise<boolean> {
   const cfg = getAppLockConfig();
   if (!cfg) return true;
+  if (getAppLockRemainingSeconds() > 0) return false;
   const candidate = await derivePinHash(pin.trim(), fromBase64(cfg.salt), cfg.iterations || LOCK_ITERATIONS);
   // Constant-time string compare
-  if (candidate.length !== cfg.hash.length) return false;
-  let diff = 0;
-  for (let i = 0; i < candidate.length; i++) {
+  let diff = candidate.length === cfg.hash.length ? 0 : 1;
+  const len = Math.min(candidate.length, cfg.hash.length);
+  for (let i = 0; i < len; i++) {
     diff |= candidate.charCodeAt(i) ^ cfg.hash.charCodeAt(i);
   }
-  return diff === 0;
+  if (diff === 0) {
+    clearAppLockGuardState();
+    return true;
+  }
+  const prev = getAppLockGuardState();
+  const failedAttempts = prev.failedAttempts + 1;
+  const lockMs = getLockoutDurationMs(failedAttempts);
+  saveAppLockGuardState({
+    failedAttempts,
+    lockedUntilMs: lockMs > 0 ? Date.now() + lockMs : 0,
+  });
+  return false;
 }
 
 export function updateAppLockIdleMinutes(idleMinutes: number): void {

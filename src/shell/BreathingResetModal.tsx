@@ -109,7 +109,7 @@ export const BreathingResetModal: React.FC<BreathingResetModalProps> = ({ onClos
 
   return (
     <div
-      className="orbit-sheet-fade fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+      className="orbit-sheet-fade fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           stopCalmAudio();
@@ -121,8 +121,11 @@ export const BreathingResetModal: React.FC<BreathingResetModalProps> = ({ onClos
         role="dialog"
         aria-modal="true"
         aria-label="Quick Calm Breathing Reset"
-        className="orbit-enter-soft w-full max-w-sm rounded-3xl bg-orbit-card border border-white/12 shadow-2xl p-5 space-y-5 text-center"
+        className="orbit-enter-soft w-full sm:max-w-sm rounded-t-3xl sm:rounded-2xl bg-orbit-card border border-white/12 shadow-2xl p-5 pb-safe space-y-5 text-center"
       >
+        <div className="sm:hidden flex justify-center -mt-2 mb-1">
+          <div className="w-9 h-1 rounded-full bg-white/20" aria-hidden="true" />
+        </div>
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-left">
             <Wind className="w-4 h-4 text-teal-400" />
@@ -138,7 +141,7 @@ export const BreathingResetModal: React.FC<BreathingResetModalProps> = ({ onClos
               onClose();
             }}
             aria-label="Close Quick Calm"
-            className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
+            className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -233,7 +236,7 @@ export const BreathingResetModal: React.FC<BreathingResetModalProps> = ({ onClos
               if (secondsLeft === 0) handleReset(durationSec);
               setRunning((r) => !r);
             }}
-            className="orbit-tap px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+            className="orbit-tap min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer"
           >
             {running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 fill-current" />}
             {running ? 'Pause' : secondsLeft === 0 ? 'Restart' : 'Begin'}
@@ -242,7 +245,7 @@ export const BreathingResetModal: React.FC<BreathingResetModalProps> = ({ onClos
             type="button"
             onClick={() => handleReset(durationSec)}
             aria-label="Reset breathing timer"
-            className="orbit-tap p-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 cursor-pointer"
+            className="orbit-tap min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" />
           </button>

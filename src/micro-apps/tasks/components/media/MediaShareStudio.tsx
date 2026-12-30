@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Download } from 'lucide-react';
+import { Check, Download, Lock } from 'lucide-react';
 import { buildOrbitDeepLink } from '../../../../core/socialShare';
 import { SocialShareBar } from '../../../../shell/SocialShareBar';
 import type { JournalEntry, WatchlistItem } from '../../types';
@@ -516,13 +516,13 @@ export const MediaShareStudio: React.FC<MediaShareStudioProps> = ({
                   key={label}
                   type="button"
                   onClick={toggle}
-                  className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold border cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold border inline-flex items-center gap-1 cursor-pointer ${
                     on
                       ? 'bg-emerald-500/15 border-emerald-500/45 text-emerald-300'
                       : 'bg-orbit-bg border-white/10 text-slate-400'
                   }`}
                 >
-                  {on ? '✓ ' : ''}
+                  {on && <Check className="w-3 h-3 shrink-0" />}
                   {label}
                 </button>
               ))}
@@ -667,7 +667,9 @@ export const MediaShareStudio: React.FC<MediaShareStudioProps> = ({
                   <div key={i} className={`aspect-square rounded ${moodColor(m)}`} />
                 ))}
               </div>
-              <div className="text-[10px] opacity-75">🔒 Private text hidden</div>
+              <div className="text-[10px] opacity-75 inline-flex items-center gap-1">
+                <Lock className="w-3 h-3 shrink-0" /> Private text hidden
+              </div>
             </div>
           )}
 

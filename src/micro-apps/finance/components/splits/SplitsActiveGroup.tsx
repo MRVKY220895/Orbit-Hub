@@ -502,7 +502,7 @@ export const SplitsActiveGroup: React.FC<{ ctx: SplitsViewController }> = ({ ctx
                             <span className="text-[10px] text-slate-400">Paid by {exp.paidBy}</span>
                             {exp.syncedToFinance && (
                               <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400">
-                                Synced ✓
+                                Synced
                               </span>
                             )}
                           </div>

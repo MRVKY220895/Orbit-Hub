@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from '../../core/http';
 import { KEYWORD_CATEGORY_MAP, levenshtein, normalizeText, tokenize } from '../../core/orbis/parser';
 import { DEFAULT_GEMINI_MODEL, loadOrbisAiConfig } from '../../core/orbis/geminiEngine';
 import { recordGeminiUsage, type GeminiUsageMetaPayload } from '../../core/orbis/geminiUsage';
@@ -393,8 +394,9 @@ export async function suggestCategoryWithGemini(input: PredictCategoryInput): Pr
   ].join('\n');
 
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     method: 'POST',
+    timeoutMs: 15_000,
     headers: {
       'Content-Type': 'application/json',
       'x-goog-api-key': apiKey,

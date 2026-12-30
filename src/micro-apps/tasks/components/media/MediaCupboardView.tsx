@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlignCenter, AlignLeft, AlignRight, ArrowRight, BookOpen, Film, Search } from 'lucide-react';
+import { AlignCenter, AlignLeft, AlignRight, ArrowRight, BookOpen, Film, Search, Star } from 'lucide-react';
 import type { WatchlistItem } from '../../types';
 import { MediaInspector } from './MediaInspector';
 import {
@@ -288,8 +288,9 @@ export const MediaCupboardView: React.FC<MediaCupboardViewProps> = ({
                             {itemSizeBadge(item)}
                           </span>
                           {item.rating ? (
-                            <span className="text-[8px] font-mono-num font-bold bg-black/80 text-amber-300 px-1 rounded">
-                              ★{item.rating.toFixed(1)}
+                            <span className="text-[8px] font-mono-num font-bold bg-black/80 text-amber-300 px-1 rounded inline-flex items-center gap-0.5">
+                              <Star className="w-2 h-2 fill-amber-300 shrink-0" />
+                              {item.rating.toFixed(1)}
                             </span>
                           ) : null}
                         </div>
@@ -393,8 +394,9 @@ export const MediaCupboardView: React.FC<MediaCupboardViewProps> = ({
                                 {itemSizeBadge(item)}
                               </span>
                               {item.rating ? (
-                                <span className="text-[7.5px] font-mono-num font-bold bg-black/85 text-amber-300 px-1 rounded">
-                                  ★{item.rating.toFixed(1)}
+                                <span className="text-[7.5px] font-mono-num font-bold bg-black/85 text-amber-300 px-1 rounded inline-flex items-center gap-0.5">
+                                  <Star className="w-2 h-2 fill-amber-300 shrink-0" />
+                                  {item.rating.toFixed(1)}
                                 </span>
                               ) : null}
                             </div>
@@ -624,8 +626,10 @@ export const MediaCupboardView: React.FC<MediaCupboardViewProps> = ({
 
         {starBucket > 0 && (
           <div className="flex items-center gap-2">
-            <span className="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 text-xs font-bold">
-              {starBucket.toFixed(1)}★ filter active
+            <span className="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 text-xs font-bold inline-flex items-center gap-1">
+              <span>{starBucket.toFixed(1)}</span>
+              <Star className="w-3 h-3 fill-amber-300 shrink-0" />
+              <span>filter active</span>
             </span>
             <button
               type="button"

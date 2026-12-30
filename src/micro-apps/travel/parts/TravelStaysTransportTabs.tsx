@@ -150,7 +150,7 @@ export const TravelStaysTransportTabs: React.FC<{ ctx: TravelAppController }> = 
                               : 'bg-amber-500/15 text-amber-300'
                           }`}
                         >
-                          {st.booked ? 'Booked ✓' : 'Pending Booking'}
+                          {st.booked ? 'Booked' : 'Pending Booking'}
                         </button>
                         <div className="flex items-center gap-1.5">
                           <button

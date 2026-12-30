@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   ALargeSmall,
+  Download,
   Camera,
   ChevronDown,
   ChevronRight,
@@ -29,7 +30,8 @@ import { WeatherLocationEditor } from './WeatherPill';
 import { buildOrbitDeepLink } from '../core/socialShare';
 import { loadSavedWeatherLocation, loadSavedWeatherUnit, formatTemp, loadCachedWeather } from '../core/weather';
 import { APP_VERSION } from '../core/version';
-import { loadSetting, saveSetting } from '../core/db';
+import { exportCompleteOrbitSnapshot, loadSetting, saveSetting } from '../core/db';
+import { orbitAlert, orbitConfirm } from './ConfirmDialog';
 import { playReminderTone, REMINDER_TONES } from '../core/reminderNotifier';
 import {
   countVisibleItems,
@@ -686,6 +688,9 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
                           />
                         </div>
                         <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+                          <a href="./privacy.html" target="_blank" rel="noreferrer" className="hover:text-white inline-flex items-center gap-1">
+                            Privacy Policy <ExternalLink className="w-2.5 h-2.5" />
+                          </a>
                           <a href="https://orbit-hub-66a1c.web.app" target="_blank" rel="noreferrer" className="hover:text-white inline-flex items-center gap-1">
                             Web App <ExternalLink className="w-2.5 h-2.5" />
                           </a>
@@ -704,6 +709,59 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
                               Replay Walkthrough
                             </button>
                           )}
+                        </div>
+                        <div className="pt-2 border-t border-white/6 flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                const json = await exportCompleteOrbitSnapshot(APP_VERSION);
+                                const blob = new Blob([json], { type: 'application/json' });
+                                const url = URL.createObjectURL(blob);
+                                const a = document.createElement('a');
+                                a.href = url;
+                                a.download = `orbit-hub-backup-${new Date().toISOString().slice(0, 10)}.json`;
+                                a.click();
+                                URL.revokeObjectURL(url);
+                                orbitAlert('Full JSON backup downloaded.', 'success');
+                              } catch (err) {
+                                orbitAlert(err instanceof Error ? err.message : 'Could not export backup.', 'warn');
+                              }
+                            }}
+                            className="orbit-tap min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/8 hover:bg-white/15 text-xs font-semibold text-slate-200 cursor-pointer"
+                          >
+                            <Download className="w-3.5 h-3.5 text-emerald-400" />
+                            Export My Data (JSON)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const ok = await orbitConfirm({
+                                title: 'Delete All Local Data?',
+                                message:
+                                  'This permanently clears IndexedDB and saved preferences on this device. Export a backup first if you want to keep your records. Cloud backups are not deleted here.',
+                                confirmLabel: 'Delete Local Data',
+                                tone: 'danger',
+                              });
+                              if (!ok) return;
+                              try {
+                                localStorage.clear();
+                                await new Promise<void>((resolve) => {
+                                  const req = indexedDB.deleteDatabase('orbit_hub_db');
+                                  req.onsuccess = () => resolve();
+                                  req.onerror = () => resolve();
+                                  req.onblocked = () => resolve();
+                                });
+                                window.location.reload();
+                              } catch {
+                                orbitAlert('Could not clear all storage. Clear site data in browser settings.', 'warn');
+                              }
+                            }}
+                            className="orbit-tap min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/12 hover:bg-rose-500/22 border border-rose-500/30 text-xs font-semibold text-rose-300 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            Delete Local Data
+                          </button>
                         </div>
                       </div>
                     )}

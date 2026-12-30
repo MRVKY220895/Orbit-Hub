@@ -11,6 +11,7 @@ import {
   ChevronUp,
   Calculator,
   Calendar,
+  Check,
   CheckCircle2,
   FileText,
   Sparkles,
@@ -296,13 +297,19 @@ export const LoansSection: React.FC<LoansSectionProps> = ({
                     setDraft((prev) => applyAutoCalc(prev, true));
                   }}
                   title="Auto-calculate Pending Principal from Original Loan, Rate, EMI & Paid EMIs"
-                  className={`text-[9px] font-semibold px-1.5 py-0.5 rounded transition ${
+                  className={`text-[9px] font-semibold px-1.5 py-0.5 rounded inline-flex items-center gap-1 transition ${
                     autoCalcEnabled
                       ? 'bg-emerald-500/20 text-emerald-300'
                       : 'bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30'
                   }`}
                 >
-                  {autoCalcEnabled ? 'Auto ✓' : 'Auto-calc'}
+                  {autoCalcEnabled ? (
+                    <>
+                      <Check className="w-2.5 h-2.5 shrink-0" /> Auto
+                    </>
+                  ) : (
+                    'Auto-calc'
+                  )}
                 </button>
               </div>
               <input
@@ -608,7 +615,7 @@ export const LoansSection: React.FC<LoansSectionProps> = ({
                       {loan.statementAsOfDate && (
                         <p className="text-[10px] text-slate-500 font-mono-num mt-0.5">
                           Statement as of {loan.statementAsOfDate} · Live balance auto-projected to today
-                          {loan.bouncedCount === 0 ? ' · 0 Bounced EMIs ✓' : ''}
+                          {loan.bouncedCount === 0 ? ' · 0 Bounced EMIs' : ''}
                         </p>
                       )}
                     </div>

@@ -22,10 +22,10 @@ export const CommunityIssuesTab: React.FC<{ ctx: CommunityAppController }> = ({ 
                 onChange={(e) => setPostType(e.target.value as CommunityPostType)}
                 className="px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white"
               >
-                <option value="bug">🐞 Bug Report</option>
-                <option value="feature">✨ Feature Request</option>
-                <option value="issue">❓ Issue / Question</option>
-                <option value="message">💬 Community Message</option>
+                <option value="bug">Bug Report</option>
+                <option value="feature">Feature Request</option>
+                <option value="issue">Issue / Question</option>
+                <option value="message">Community Message</option>
               </select>
               <select
                 value={moduleName}

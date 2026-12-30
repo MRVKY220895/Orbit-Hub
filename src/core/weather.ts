@@ -1,3 +1,5 @@
+import { fetchWithTimeout } from './http';
+
 /**
  * Free, zero-API-key Weather service powered by Open-Meteo (https://open-meteo.com).
  * Caches weather locally in localStorage so Orbit Hub Home loads instantly and works offline.
@@ -132,7 +134,7 @@ export async function searchWeatherCities(query: string): Promise<WeatherLocatio
   const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
     q
   )}&count=6&language=en&format=json`;
-  const res = await fetch(url);
+  const res = await fetchWithTimeout(url, { timeoutMs: 8000, retries: 1 });
   if (!res.ok) return [];
   const data = (await res.json().catch(() => ({}))) as {
     results?: Array<{
@@ -159,7 +161,7 @@ export async function fetchWeatherForLocation(loc: WeatherLocation): Promise<Wea
     `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat.toFixed(4)}&longitude=${loc.lon.toFixed(4)}` +
     '&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m' +
     '&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1';
-  const res = await fetch(url);
+  const res = await fetchWithTimeout(url, { timeoutMs: 8000, retries: 1 });
   if (!res.ok) throw new Error(`Weather service returned HTTP ${res.status}`);
   const data = (await res.json()) as {
     current?: {

@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from '../../core/http';
 import { loadOrbisAiConfig } from '../../core/orbis/geminiEngine';
 import { recordGeminiUsage, type GeminiUsageMetaPayload } from '../../core/orbis/geminiUsage';
 import { calibrateMealOffline, estimateMealOffline, inferMealSlotByHour } from './caltrackEngine';
@@ -119,10 +120,11 @@ export async function analyzeMealPhotoWithGemini(
   ];
 
   const model = cfg.geminiModel || 'gemini-3.5-flash-lite';
-  const res = await fetch(
+  const res = await fetchWithTimeout(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     {
       method: 'POST',
+      timeoutMs: 30_000,
       headers: {
         'Content-Type': 'application/json',
         'x-goog-api-key': apiKey,
@@ -191,10 +193,11 @@ export async function analyzeMealTextWithGeminiOrOffline(
   }
 
   const model = cfg.geminiModel || 'gemini-3.5-flash-lite';
-  const res = await fetch(
+  const res = await fetchWithTimeout(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     {
       method: 'POST',
+      timeoutMs: 30_000,
       headers: {
         'Content-Type': 'application/json',
         'x-goog-api-key': apiKey,
@@ -285,10 +288,11 @@ export async function calibrateMealWithGeminiOrOffline(opts: {
   }
 
   const model = cfg.geminiModel || 'gemini-3.5-flash-lite';
-  const res = await fetch(
+  const res = await fetchWithTimeout(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     {
       method: 'POST',
+      timeoutMs: 30_000,
       headers: {
         'Content-Type': 'application/json',
         'x-goog-api-key': apiKey,
@@ -340,10 +344,11 @@ export async function askGeminiNutritionCoach(summary: string): Promise<string> 
   }
   const model = cfg.geminiModel || 'gemini-3.5-flash-lite';
   const prompt = `Give 2 concise, encouraging, practical sentences suggesting the best next meal & hydration step based on today's nutrition:\n${summary}`;
-  const res = await fetch(
+  const res = await fetchWithTimeout(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     {
       method: 'POST',
+      timeoutMs: 30_000,
       headers: {
         'Content-Type': 'application/json',
         'x-goog-api-key': apiKey,

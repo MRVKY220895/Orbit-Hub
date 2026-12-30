@@ -594,22 +594,26 @@ export const PersonalVaultPanel: React.FC<PersonalVaultPanelProps> = (props) => 
 
       {/* Encrypted Proof Lightbox Preview Modal */}
       {previewAttachment && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-2xl rounded-2xl bg-orbit-card border border-white/10 overflow-hidden shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm p-0 sm:p-4 orbit-sheet-fade">
+          <div className="w-full sm:max-w-2xl rounded-t-3xl sm:rounded-2xl bg-orbit-card border border-white/10 overflow-hidden shadow-2xl pb-safe orbit-enter-soft">
+            <div className="sm:hidden flex justify-center pt-2 pb-1">
+              <div className="w-9 h-1 rounded-full bg-white/20" aria-hidden="true" />
+            </div>
             <div className="flex items-center justify-between px-4 py-3 border-b border-white/8">
               <span className="text-xs font-bold text-white truncate">{previewAttachment.name}</span>
               <div className="flex items-center gap-2">
                 <a
                   href={previewAttachment.dataUrl}
                   download={previewAttachment.name}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 text-[11px] font-semibold"
+                  className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-400 text-[11px] font-semibold"
                 >
                   <Download className="w-3 h-3" /> Download
                 </a>
                 <button
                   type="button"
                   onClick={() => setPreviewAttachment(null)}
-                  className="p-1 text-slate-400 hover:text-white"
+                  aria-label="Close attachment preview"
+                  className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/8 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>

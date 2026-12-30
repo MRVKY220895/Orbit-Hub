@@ -1,3 +1,5 @@
+import { fetchWithTimeout } from '../http';
+
 /**
  * Real Google Gemini Native Text-to-Speech (TTS) Engine with live Web Audio AnalyserNode FFT levels.
  * Supports WAV and raw PCM16 (24kHz) responses from Gemini 3.8 TTS models.
@@ -189,8 +191,9 @@ export async function speakWithGeminiTts(options: {
     model
   )}:generateContent`;
 
-  const res = await fetch(endpoint, {
+  const res = await fetchWithTimeout(endpoint, {
     method: 'POST',
+    timeoutMs: 20_000,
     headers: {
       'Content-Type': 'application/json',
       'x-goog-api-key': apiKey,

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Check,
   CheckSquare,
   ChevronDown,
   ChevronLeft,
@@ -384,9 +385,9 @@ export const CookModePanel: React.FC<CookModePanelProps> = ({
           <button
             type="button"
             onClick={() => setDoneSheetOpen(true)}
-            className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold cursor-pointer"
+            className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
           >
-            ✓ Dish Ready!
+            <Check className="w-4 h-4" /> Dish Ready!
           </button>
         )}
       </div>

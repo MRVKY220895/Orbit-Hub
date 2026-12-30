@@ -242,7 +242,10 @@ export const MediaDashboard: React.FC<MediaDashboardProps> = ({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         <div className="p-3.5 rounded-2xl bg-orbit-card border border-white/10">
           <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Avg Rating</div>
-          <div className="text-2xl font-extrabold font-mono-num text-amber-300 mt-1">★ {avgRating}</div>
+          <div className="text-2xl font-extrabold font-mono-num text-amber-300 mt-1 flex items-center gap-1.5">
+            <Star className="w-5 h-5 text-amber-400 fill-amber-400 shrink-0" />
+            <span>{avgRating}</span>
+          </div>
           <div className="text-[10px] text-slate-500">{rated.length} rated</div>
         </div>
         <div className="p-3.5 rounded-2xl bg-orbit-card border border-white/10">

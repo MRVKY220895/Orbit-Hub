@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from '../http';
 import type { OrbisAiConfig } from './types';
 import { DEFAULT_GEMINI_TTS_MODEL, DEFAULT_GEMINI_VOICE } from './geminiTts';
 import { recordGeminiUsage, type GeminiUsageMetaPayload } from './geminiUsage';
@@ -150,8 +151,9 @@ export async function askGeminiOrbis(
     generationConfig.temperature = 0.55;
   }
 
-  const res = await fetch(endpoint, {
+  const res = await fetchWithTimeout(endpoint, {
     method: 'POST',
+    timeoutMs: 25_000,
     headers: {
       'Content-Type': 'application/json',
       'x-goog-api-key': apiKey,
@@ -192,7 +194,9 @@ export async function fetchAvailableGeminiModels(
 ): Promise<Array<{ id: string; label: string; note: string }>> {
   const cleanKey = apiKey.trim();
   if (!cleanKey) return GEMINI_MODELS;
-  const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
+  const res = await fetchWithTimeout('https://generativelanguage.googleapis.com/v1beta/models', {
+    timeoutMs: 10_000,
+    retries: 1,
     headers: { 'x-goog-api-key': cleanKey },
   });
   if (!res.ok) return GEMINI_MODELS;

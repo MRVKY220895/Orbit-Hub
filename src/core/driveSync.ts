@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from './http';
 import {
   getAllMicroAppPayloads,
   loadMicroAppData,
@@ -96,7 +97,9 @@ export async function authenticateGoogleDrive(profileId: string, clientId: strin
 
 async function fetchUserEmail(accessToken: string): Promise<string | undefined> {
   try {
-    const res = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
+    const res = await fetchWithTimeout('https://www.googleapis.com/oauth2/v2/userinfo', {
+      timeoutMs: 10_000,
+      retries: 1,
       headers: { Authorization: `Bearer ${accessToken}` },
     });
     if (!res.ok) return undefined;
@@ -126,7 +129,9 @@ async function ensureDriveFolderPath(accessToken: string, folderPath: string): P
     const q = encodeURIComponent(
       `name='${escaped}' and mimeType='application/vnd.google-apps.folder' and trashed=false${parentQuery}`
     );
-    const searchRes = await fetch(`${DRIVE_FILES_API}?q=${q}&fields=files(id,name)&spaces=drive`, {
+    const searchRes = await fetchWithTimeout(`${DRIVE_FILES_API}?q=${q}&fields=files(id,name)&spaces=drive`, {
+      timeoutMs: 12_000,
+      retries: 1,
       headers: { Authorization: `Bearer ${accessToken}` },
     });
     if (!searchRes.ok) {
@@ -136,8 +141,9 @@ async function ensureDriveFolderPath(accessToken: string, folderPath: string): P
     if (searchData.files && searchData.files.length > 0) {
       parentId = searchData.files[0].id;
     } else {
-      const createRes = await fetch(DRIVE_FILES_API, {
+      const createRes = await fetchWithTimeout(DRIVE_FILES_API, {
         method: 'POST',
+        timeoutMs: 12_000,
         headers: {
           Authorization: `Bearer ${accessToken}`,
           'Content-Type': 'application/json',
@@ -163,7 +169,9 @@ async function findDriveFile(accessToken: string, fileName: string, folderId: st
   const escaped = fileName.replace(/'/g, "\\'");
   const parentQuery = folderId ? ` and '${folderId}' in parents` : '';
   const q = encodeURIComponent(`name='${escaped}' and trashed=false${parentQuery}`);
-  const res = await fetch(`${DRIVE_FILES_API}?q=${q}&fields=files(id,name,modifiedTime)&spaces=drive`, {
+  const res = await fetchWithTimeout(`${DRIVE_FILES_API}?q=${q}&fields=files(id,name,modifiedTime)&spaces=drive`, {
+    timeoutMs: 12_000,
+    retries: 1,
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (!res.ok) {
@@ -175,7 +183,9 @@ async function findDriveFile(accessToken: string, fileName: string, folderId: st
 }
 
 async function downloadDriveJson(accessToken: string, fileId: string): Promise<OrbitCloudBundle | null> {
-  const res = await fetch(`${DRIVE_FILES_API}/${fileId}?alt=media`, {
+  const res = await fetchWithTimeout(`${DRIVE_FILES_API}/${fileId}?alt=media`, {
+    timeoutMs: 20_000,
+    retries: 1,
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (!res.ok) return null;
@@ -215,8 +225,9 @@ async function uploadDriveJson(
     ? `${DRIVE_UPLOAD_API}/${existingFileId}?uploadType=multipart`
     : `${DRIVE_UPLOAD_API}?uploadType=multipart`;
 
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     method: existingFileId ? 'PATCH' : 'POST',
+    timeoutMs: 30_000,
     headers: {
       Authorization: `Bearer ${accessToken}`,
       'Content-Type': `multipart/related; boundary=${boundary}`,

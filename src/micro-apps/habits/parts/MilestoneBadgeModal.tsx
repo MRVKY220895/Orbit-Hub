@@ -89,7 +89,7 @@ export const MilestoneBadgeModal: React.FC<MilestoneBadgeModalProps> = ({
 
   return (
     <div
-      className="orbit-sheet-fade fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+      className="orbit-sheet-fade fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -98,8 +98,11 @@ export const MilestoneBadgeModal: React.FC<MilestoneBadgeModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label="Privacy-Safe Milestone Badge"
-        className="orbit-enter-soft w-full max-w-md rounded-3xl bg-orbit-card border border-white/12 shadow-2xl p-5 space-y-4 text-xs"
+        className="orbit-enter-soft w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-orbit-card border border-white/12 shadow-2xl p-5 pb-safe space-y-4 text-xs"
       >
+        <div className="sm:hidden flex justify-center -mt-2 mb-1">
+          <div className="w-9 h-1 rounded-full bg-white/20" aria-hidden="true" />
+        </div>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Award className="w-4 h-4 text-amber-400" />
@@ -109,7 +112,7 @@ export const MilestoneBadgeModal: React.FC<MilestoneBadgeModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close badge modal"
-            className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
+            className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>

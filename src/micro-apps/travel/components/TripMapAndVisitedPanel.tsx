@@ -213,7 +213,7 @@ export const TripMapAndVisitedPanel: React.FC<TripMapAndVisitedPanelProps> = ({
                       <div className="text-[10px] text-slate-400 truncate">
                         Day {stop.dayNumber}
                         {stop.visitTime ? ` · ${stop.visitTime}` : ''}
-                        {stop.visited ? ' · Visited ✓' : ' · Tap to pin on map'}
+                        {stop.visited ? ' · Visited' : ' · Tap to pin on map'}
                       </div>
                     </button>
                   </div>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckSquare, Square, X, Flame, Timer, Play, Pause, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Check, CheckSquare, Square, X, Flame, Timer, Play, Pause, ChevronLeft, ChevronRight, Clock, Utensils } from 'lucide-react';
 import type { HomeShopController } from './useHomeShop';
 
 export const HomeShopCookModal: React.FC<{ ctx: HomeShopController }> = ({ ctx }) => {
@@ -112,7 +112,9 @@ export const HomeShopCookModal: React.FC<{ ctx: HomeShopController }> = ({ ctx }
                     <span className="font-bold uppercase tracking-wider text-amber-400">
                       Step {cookStepIdx + 1} of {cookStepsList.length}
                     </span>
-                    <span>⏱ {cookRecipe.prepMins} mins · 🍽 {cookRecipe.servings} servings</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5" /> {cookRecipe.prepMins} mins · <Utensils className="w-3.5 h-3.5" /> {cookRecipe.servings} servings
+                    </span>
                   </div>
                   <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden mb-6">
                     <div
@@ -147,11 +149,11 @@ export const HomeShopCookModal: React.FC<{ ctx: HomeShopController }> = ({ ctx }
                       type="button"
                       onClick={() => {
                         setCookRecipe(null);
-                        onNotify(`🍽 Finished cooking "${cookRecipe.name}"!`);
+                        onNotify(`Finished cooking "${cookRecipe.name}"!`);
                       }}
-                      className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold cursor-pointer"
+                      className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
                     >
-                      ✓ Dish Ready! Finish
+                      <Check className="w-4 h-4" /> Dish Ready! Finish
                     </button>
                   )}
                 </div>

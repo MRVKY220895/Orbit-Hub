@@ -826,21 +826,25 @@ export const VisionBoardView: React.FC<VisionBoardViewProps> = ({
       {/* Share / PNG Export Modal */}
       {shareOpen && (
         <div
-          className="vision-no-print fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+          className="vision-no-print fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 orbit-sheet-fade"
           onClick={() => setShareOpen(false)}
         >
           <div
             role="dialog"
             aria-label="Share Vision Board"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl bg-orbit-card border border-white/12 p-5 space-y-4 shadow-2xl"
+            className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-orbit-card border border-white/12 p-5 pb-safe space-y-4 shadow-2xl orbit-enter-soft"
           >
+            <div className="sm:hidden flex justify-center -mt-2 mb-1">
+              <div className="w-9 h-1 rounded-full bg-white/20" aria-hidden="true" />
+            </div>
             <div className="flex items-center justify-between">
               <h3 className="text-base font-extrabold text-white">Share &amp; Print Vision Board</h3>
               <button
                 type="button"
                 onClick={() => setShareOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer"
+                aria-label="Close share modal"
+                className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/8 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>

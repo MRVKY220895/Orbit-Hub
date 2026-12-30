@@ -168,14 +168,14 @@ export const DayQuadrantCard: React.FC<DayQuadrantCardProps> = ({
       {/* Photo Lightbox Modal */}
       {lightboxSlot && (
         <div
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 orbit-backdrop-in"
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 orbit-backdrop-in"
           onClick={() => setLightboxSlot(null)}
         >
           <div
             role="dialog"
             aria-label={`${lightboxSlot.label} photo details`}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl bg-orbit-card border border-white/10 overflow-hidden shadow-2xl orbit-sheet-in"
+            className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-orbit-card border border-white/10 overflow-hidden shadow-2xl pb-safe orbit-sheet-in"
           >
             <div className="dark-surface relative h-64 bg-black">
               <img
@@ -187,7 +187,7 @@ export const DayQuadrantCard: React.FC<DayQuadrantCardProps> = ({
                 type="button"
                 onClick={() => setLightboxSlot(null)}
                 aria-label="Close photo preview"
-                className="absolute top-3 right-3 p-1.5 rounded-full bg-black/70 text-white hover:bg-rose-500 cursor-pointer"
+                className="absolute top-3 right-3 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-full bg-black/70 text-white hover:bg-rose-500 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
