@@ -1,7 +1,7 @@
 {
   "status": "ok",
   "app": "orbit-hub",
-  "version": "3.92.0",
+  "version": "3.93.0",
   "architecture": "local-first-spa",
   "database": "client-indexeddb-plus-optional-firestore-e2ee",
   "privacyUrl": "/privacy.html"

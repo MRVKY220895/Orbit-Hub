@@ -667,15 +667,9 @@ export const AppShell: React.FC<AppShellProps> = ({
       </div>
 
       {/* Mobile Floating Glass Island Dock (adapts dynamically to enabled apps & order) */}
-      <div className="sm:hidden fixed bottom-0 inset-x-0 z-30 px-3 pb-[calc(0.65rem+env(safe-area-inset-bottom,0px))] pointer-events-none">
-        <nav
-          aria-label="Primary Mobile Navigation"
-          style={{
-            gridTemplateColumns: `repeat(${2 + primaryMobileApps.length}, minmax(0, 1fr))`,
-          }}
-          className="orbit-mobile-dock pointer-events-auto h-16 rounded-[26px] bg-orbit-sidebar/88 backdrop-blur-2xl border border-white/12 shadow-[0_14px_38px_rgba(0,0,0,0.38)] grid items-center px-1"
-        >
-          {[
+      <div className="orbit-mobile-dock-scrim sm:hidden fixed bottom-0 inset-x-0 z-30 px-3 pt-4 pb-[calc(0.65rem+env(safe-area-inset-bottom,0px))] pointer-events-none">
+        {(() => {
+          const mobileItems = [
             { id: 'hub', label: 'Home', icon: <Grid2X2 className="w-[19px] h-[19px]" />, active: activeAppId === 'hub', onClick: () => onSelectApp('hub') },
             ...primaryMobileApps.map((app) => ({
               id: app.id,
@@ -685,29 +679,48 @@ export const AppShell: React.FC<AppShellProps> = ({
               onClick: () => onSelectApp(app.id),
             })),
             { id: 'more', label: 'More', icon: <MoreHorizontal className="w-[20px] h-[20px]" />, active: isMoreRouteActive || moreOpen, onClick: () => setMoreOpen(true) },
-          ].map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={item.onClick}
-              aria-current={item.active ? 'page' : undefined}
-              className={`orbit-tap flex flex-col items-center justify-center gap-0.5 min-h-[48px] rounded-2xl cursor-pointer ${
-                item.active ? 'text-emerald-400' : 'text-slate-400'
-              }`}
+          ];
+          const activeDockIdx = Math.max(0, mobileItems.findIndex((x) => x.active));
+          const slotCount = mobileItems.length;
+          return (
+            <nav
+              aria-label="Primary Mobile Navigation"
+              className="orbit-mobile-dock pointer-events-auto relative h-[62px] rounded-[28px] bg-orbit-sidebar/92 backdrop-blur-2xl border border-white/14 shadow-[0_14px_38px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.1)] p-[5px]"
             >
-              <span
-                className={`px-3 py-1 rounded-full transition-colors duration-150 ${
-                  item.active ? 'bg-emerald-500/18' : 'bg-transparent'
-                }`}
+              <div
+                aria-hidden="true"
+                className="orbit-dock-slider pointer-events-none absolute top-[5px] bottom-[5px] left-[5px] rounded-[22px] bg-emerald-500/18 border border-emerald-500/25"
+                style={{
+                  width: `calc((100% - 10px) / ${slotCount})`,
+                  transform: `translateX(${activeDockIdx * 100}%)`,
+                }}
+              />
+              <div
+                className="relative z-10 h-full grid items-center"
+                style={{ gridTemplateColumns: `repeat(${slotCount}, minmax(0, 1fr))` }}
               >
-                {item.icon}
-              </span>
-              <span className={`text-[10px] leading-none whitespace-nowrap ${item.active ? 'font-bold' : 'font-medium'}`}>
-                {item.label}
-              </span>
-            </button>
-          ))}
-        </nav>
+                {mobileItems.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={item.onClick}
+                    aria-current={item.active ? 'page' : undefined}
+                    className={`orbit-tap flex flex-col items-center justify-center gap-1 h-full min-h-[48px] rounded-[22px] cursor-pointer transition-colors duration-150 ${
+                      item.active ? 'text-emerald-400' : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    <span className={`inline-flex items-center justify-center transition-transform duration-200 ${item.active ? '-translate-y-[0.5px] scale-[1.06]' : ''}`}>
+                      {item.icon}
+                    </span>
+                    <span className={`text-[10px] leading-none whitespace-nowrap tracking-[0.01em] ${item.active ? 'font-bold' : 'font-medium'}`}>
+                      {item.label}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </nav>
+          );
+        })()}
       </div>
 
       {/* Mobile "More" Bottom Sheet (Planner, Arcade, Community, Quick Toggles, Settings) */}

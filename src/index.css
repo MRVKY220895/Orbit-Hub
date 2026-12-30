@@ -1811,16 +1811,39 @@ html.light:is([data-palette='indigo'], [data-palette='navy']) header.orbit-topba
   color: var(--orbit-topbar-text) !important;
 }
 
+/* Enhanced floating mobile dock: soft bottom fade scrim + GPU sliding active pill */
+.orbit-mobile-dock-scrim {
+  background: linear-gradient(to top, var(--orbit-bg) 52%, transparent);
+}
+.orbit-dock-slider {
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease;
+  will-change: transform;
+}
+html.jarvis .orbit-dock-slider {
+  background-color: rgba(34, 211, 238, 0.16) !important;
+  border-color: rgba(34, 211, 238, 0.36) !important;
+}
+html.jarvis .orbit-mobile-dock [aria-current='page'] {
+  color: #22D3EE !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .orbit-dock-slider {
+    transition: none !important;
+  }
+}
+
 /* Light theme mobile dock uses clean white/card surface (never dark-sidebar tint) */
 html.light[data-palette] .orbit-mobile-dock {
-  background-color: var(--orbit-card) !important;
+  background-color: color-mix(in srgb, var(--orbit-card) 94%, transparent) !important;
   border-color: var(--orbit-border) !important;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+}
+html.light[data-palette] .orbit-dock-slider {
+  background-color: var(--orbit-accent-soft) !important;
+  border-color: color-mix(in srgb, var(--orbit-accent) 26%, transparent) !important;
 }
 html.light[data-palette] .orbit-mobile-dock [aria-current='page'] {
   color: var(--orbit-accent) !important;
-}
-html.light[data-palette] .orbit-mobile-dock [aria-current='page'] > span:first-child {
-  background-color: var(--orbit-accent-soft) !important;
 }
 html.light[data-palette] .orbit-accent-btn {
   background-color: var(--orbit-accent) !important;
