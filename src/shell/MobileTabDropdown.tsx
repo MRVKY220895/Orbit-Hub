@@ -236,9 +236,9 @@ export const MobileTabDropdown: React.FC<MobileTabDropdownProps> = ({
                         <span className="truncate">{opt.shortLabel || opt.label}</span>
                       </span>
                       {isSelected ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
                       ) : (
-                        <span className="text-[10px] font-mono-num text-slate-500 shrink-0">{idx + 1}</span>
+                        <span aria-hidden="true" className="text-[10px] font-mono-num text-slate-500 shrink-0">{idx + 1}</span>
                       )}
                     </button>
                   );
