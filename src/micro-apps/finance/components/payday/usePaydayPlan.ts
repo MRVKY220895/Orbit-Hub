@@ -539,14 +539,18 @@ export function usePaydayPlan({ plan: incomingPlan, transactions, accounts, cate
     if (entries.length === 0) return null;
     entries.sort((a, b) => new Date(b[1]).getTime() - new Date(a[1]).getTime());
     const [latestKey, iso] = entries[0];
-    let cleanLabel = latestKey.replace(/^transfer::/, '').replace(/^salary::/, 'Salary ');
+    let cleanLabel = latestKey.replace(/^transfer::/, '');
     if (latestKey.startsWith('direct::')) {
       const envId = latestKey.slice('direct::'.length);
       const env = plan.envelopes.find((e) => e.id === envId);
       cleanLabel = env ? env.label : 'Direct Payout';
+    } else if (latestKey.startsWith('salary::')) {
+      const salId = latestKey.slice('salary::'.length);
+      const contrib = plan.contributors.find((c) => c.id === salId);
+      cleanLabel = contrib ? contrib.name : 'Salary';
     }
     return { label: cleanLabel, time: new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) };
-  }, [monthTimestamps, plan.envelopes]);
+  }, [monthTimestamps, plan.envelopes, plan.contributors]);
 
   const includePayoutsInGuide = plan.runbookIncludePayouts !== false;
   const hiddenGuideKeys = useMemo(() => new Set(plan.runbookHiddenKeys || []), [plan.runbookHiddenKeys]);

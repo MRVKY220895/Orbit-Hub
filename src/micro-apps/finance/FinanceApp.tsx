@@ -340,8 +340,8 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
     shortcut: String(idx + 1),
   }));
 
-  const showDateFilter = tab === 'overview' || tab === 'ledger' || tab === 'analytics' || tab === 'accounts';
-  const activeMonth = dateRange.month || availableMonths[0] || '2026-12';
+  const showDateFilter = tab === 'overview' || tab === 'ledger' || tab === 'analytics' || tab === 'accounts' || tab === 'budgets';
+  const activeMonth = dateRange.month || availableMonths[0] || getMonthKey(new Date().toISOString());
 
   return (
     <div className="flex flex-col h-full">
@@ -398,6 +398,7 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
               filter={dateRange}
               availableMonths={availableMonths}
               onChange={setDateRange}
+              monthOnly={tab === 'budgets'}
             />
           )}
 

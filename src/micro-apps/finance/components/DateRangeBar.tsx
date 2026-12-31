@@ -78,16 +78,19 @@ interface DateRangeBarProps {
   filter: DateRangeFilter;
   availableMonths: string[];
   onChange: (next: DateRangeFilter) => void;
+  /** On month-scoped views (Bills & Targets / Account Buckets / Payday Runbook), always show the compact month stepper. */
+  monthOnly?: boolean;
 }
 
-export const DateRangeBar: React.FC<DateRangeBarProps> = ({ filter, availableMonths, onChange }) => {
+export const DateRangeBar: React.FC<DateRangeBarProps> = ({ filter, availableMonths, onChange, monthOnly = false }) => {
   const [expanded, setExpanded] = useState(false);
+  const effectivePreset: DatePreset = monthOnly ? 'month' : filter.preset;
   const monthOptions = availableMonths.includes(filter.month)
     ? availableMonths
     : [filter.month, ...availableMonths].filter(Boolean);
   const monthIdx = monthOptions.indexOf(filter.month);
-  const canPrev = filter.preset === 'month' && monthIdx >= 0 && monthIdx < monthOptions.length - 1;
-  const canNext = filter.preset === 'month' && monthIdx > 0;
+  const canPrev = effectivePreset === 'month' && monthIdx >= 0 && monthIdx < monthOptions.length - 1;
+  const canNext = effectivePreset === 'month' && monthIdx > 0;
 
   const presets: Array<{ id: DatePreset; label: string }> = [
     { id: 'month', label: 'Month' },
@@ -111,23 +114,25 @@ export const DateRangeBar: React.FC<DateRangeBarProps> = ({ filter, availableMon
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {/* Compact Collapsed Filter Trigger */}
-      <button
-        type="button"
-        onClick={() => setExpanded((v) => !v)}
-        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] font-semibold transition ${
-          expanded
-            ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-            : 'bg-orbit-card border-white/8 text-slate-300 hover:border-white/20'
-        }`}
-        title="Expand or collapse date range presets"
-      >
-        <SlidersHorizontal className="w-3 h-3 text-emerald-400" />
-        <span>{presets.find((p) => p.id === filter.preset)?.label || 'Month'}</span>
-        <ChevronDown className={`w-3 h-3 transition-transform ${expanded ? 'rotate-180' : ''}`} />
-      </button>
+      {!monthOnly && (
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] font-semibold transition ${
+            expanded
+              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+              : 'bg-orbit-card border-white/8 text-slate-300 hover:border-white/20'
+          }`}
+          title="Expand or collapse date range presets"
+        >
+          <SlidersHorizontal className="w-3 h-3 text-emerald-400" />
+          <span>{presets.find((p) => p.id === filter.preset)?.label || 'Month'}</span>
+          <ChevronDown className={`w-3 h-3 transition-transform ${expanded ? 'rotate-180' : ''}`} />
+        </button>
+      )}
 
       {/* Expanded Preset Pills */}
-      {expanded && (
+      {!monthOnly && expanded && (
         <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-orbit-card border border-white/8">
           {presets.map((p) => {
             const active = filter.preset === p.id;
@@ -152,14 +157,14 @@ export const DateRangeBar: React.FC<DateRangeBarProps> = ({ filter, availableMon
         </div>
       )}
 
-      {/* Month Stepper when preset === 'month' */}
-      {filter.preset === 'month' && (
+      {/* Month Stepper when preset === 'month' or monthOnly */}
+      {effectivePreset === 'month' && (
         <div className="flex items-center gap-0.5 bg-orbit-card border border-white/8 rounded-xl p-0.5">
           <button
             type="button"
             disabled={!canPrev}
-            onClick={() => canPrev && onChange({ ...filter, month: monthOptions[monthIdx + 1] })}
-            className="p-1 rounded-lg text-slate-400 hover:text-white disabled:opacity-30 transition"
+            onClick={() => canPrev && onChange({ ...filter, preset: 'month', month: monthOptions[monthIdx + 1] })}
+            className="p-1 rounded-lg text-slate-400 hover:text-white disabled:opacity-30 transition cursor-pointer disabled:cursor-default"
             title="Previous month"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
@@ -167,7 +172,7 @@ export const DateRangeBar: React.FC<DateRangeBarProps> = ({ filter, availableMon
           <select
             aria-label="Active finance month"
             value={filter.month}
-            onChange={(e) => onChange({ ...filter, month: e.target.value })}
+            onChange={(e) => onChange({ ...filter, preset: 'month', month: e.target.value })}
             className="bg-transparent text-xs font-semibold text-white px-1.5 py-0.5 focus:outline-none cursor-pointer"
           >
             {monthOptions.map((m) => (
@@ -179,8 +184,8 @@ export const DateRangeBar: React.FC<DateRangeBarProps> = ({ filter, availableMon
           <button
             type="button"
             disabled={!canNext}
-            onClick={() => canNext && onChange({ ...filter, month: monthOptions[monthIdx - 1] })}
-            className="p-1 rounded-lg text-slate-400 hover:text-white disabled:opacity-30 transition"
+            onClick={() => canNext && onChange({ ...filter, preset: 'month', month: monthOptions[monthIdx - 1] })}
+            className="p-1 rounded-lg text-slate-400 hover:text-white disabled:opacity-30 transition cursor-pointer disabled:cursor-default"
             title="Next month"
           >
             <ChevronRight className="w-3.5 h-3.5" />
@@ -189,7 +194,7 @@ export const DateRangeBar: React.FC<DateRangeBarProps> = ({ filter, availableMon
       )}
 
       {/* Custom Date Inputs */}
-      {filter.preset === 'custom' && (
+      {!monthOnly && filter.preset === 'custom' && (
         <div className="flex items-center gap-1.5 bg-orbit-card border border-white/8 rounded-xl px-2.5 py-1">
           <Calendar className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
           <input

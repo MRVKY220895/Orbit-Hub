@@ -140,6 +140,11 @@ export function useFinanceApp({ profile, onDataMutated, syncVersion, theme, font
 
   const availableMonths = useMemo(() => {
     const set = new Set<string>();
+    const now = new Date();
+    const curMonth = getMonthKey(now.toISOString());
+    const nextMonth = getMonthKey(new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString());
+    set.add(curMonth);
+    set.add(nextMonth);
     for (const t of activeTransactions) set.add(getMonthKey(t.timestamp));
     return Array.from(set).sort((a, b) => b.localeCompare(a));
   }, [activeTransactions]);
