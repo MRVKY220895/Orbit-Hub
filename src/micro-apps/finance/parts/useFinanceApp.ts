@@ -6,7 +6,7 @@ import { exportFinanceCSV, formatDisplayTime, parseFinanceCSV } from '../csvCode
 import { syncReceiptItemsToGrocery } from '../billItems';
 import { buildCardBillPaymentTxn } from '../creditCardEngine';
 import { buildEmiPaymentAndUpdateLoan, syncManualTransactionToLoans } from '../emiSync';
-import { computeAccountBalances, doesTransactionMatchEnvelope, extractAccountsFromTransactions, formatMonthLabel, getEffectiveSubCategories, getMonthKey, loadFinanceDB, saveFinanceDB } from '../store';
+import { computeAccountBalances, doesTransactionMatchEnvelope, extractAccountsFromTransactions, formatMonthLabel, getEffectiveSubCategories, getMonthKey, loadFinanceDB, resolveMonthActionDate, saveFinanceDB } from '../store';
 import type { AccountMeta, FinanceDatabase, RecurringBillConfig, SavingsGoal, SplitContact, SplitExpense, SplitGroup, SplitSettlement, Transaction, TransactionType } from '../types';
 import { filterTransactionsByDateRange } from '../components/DateRangeBar';
 import type { DateRangeFilter } from '../components/DateRangeBar';
@@ -677,8 +677,9 @@ export function useFinanceApp({ profile, onDataMutated, syncVersion, theme, font
 
   const handlePayRecurringBill = async (bill: RecurringBillConfig, monthKey: string) => {
     if (!dbRef.current) return;
-    const now = new Date();
-    const nowIso = now.toISOString();
+    const realNow = new Date();
+    const nowIso = realNow.toISOString();
+    const txDate = resolveMonthActionDate(monthKey, realNow);
     const monthLabel = formatMonthLabel(monthKey);
     const shareMode = bill.shareMode || 'regular';
     const myShare = bill.myShareAmount ?? (shareMode === 'regular' ? bill.amount : Math.round((bill.amount / 2) * 100) / 100);
@@ -698,8 +699,8 @@ export function useFinanceApp({ profile, onDataMutated, syncVersion, theme, font
 
     const txn: Transaction = {
       id: `txn_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
-      timestamp: nowIso,
-      displayTime: formatDisplayTime(now),
+      timestamp: txDate.toISOString(),
+      displayTime: formatDisplayTime(txDate),
       type: 'expense',
       amount: Math.round(payAmt * 100) / 100,
       category: bill.category,

@@ -28,9 +28,9 @@ export interface AccountsViewProps {
   onOpenCategoryLedger: (account: string, category: string) => void;
   onCustomizeAccountIcon: (accountName: string) => void;
   onSavePaydayPlan: (next: PaydayPlan) => void;
-  onExecutePaydayTransfer: (fromAccount: string, toAccount: string, amount: number, notes: string) => void;
-  onExecuteDirectPayout: (account: string, category: string, amount: number, notes: string, subCategory?: string) => void;
-  onLogSalaryIncome: (account: string, amount: number, contributorName: string) => void;
+  onExecutePaydayTransfer: (fromAccount: string, toAccount: string, amount: number, notes: string, monthKey?: string) => void;
+  onExecuteDirectPayout: (account: string, category: string, amount: number, notes: string, subCategory?: string, monthKey?: string) => void;
+  onLogSalaryIncome: (account: string, amount: number, contributorName: string, monthKey?: string) => void;
 }
 
 export function useAccountsView({ accounts, allTransactions, categories, subCategoriesMap = {}, paydayPlan: incomingPlan, liabilities = [], activeMonth, customAccountIcons, customCategoryIcons, openPaydaySignal = 0, onOpenPaydayInBills, onAddAccount, onUpdateOpeningBalance, onUpdateAccountNote, onUpdateAccountMeta, onPayCreditCard, onPayLoanEmi, onQuickTransfer, onSelectAccount, onOpenCategoryLedger, onCustomizeAccountIcon, onSavePaydayPlan, onExecutePaydayTransfer, onExecuteDirectPayout, onLogSalaryIncome }: AccountsViewProps) {

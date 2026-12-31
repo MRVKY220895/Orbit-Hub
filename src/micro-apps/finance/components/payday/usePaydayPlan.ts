@@ -17,9 +17,9 @@ export interface PaydayPlanViewProps {
   embeddedInAccounts?: boolean;
   onBackToAccounts?: () => void;
   onSavePlan: (next: PaydayPlan) => void;
-  onExecuteTransfer: (fromAccount: string, toAccount: string, amount: number, notes: string) => void;
-  onExecuteDirectPayout: (account: string, category: string, amount: number, notes: string, subCategory?: string) => void;
-  onLogSalaryIncome: (account: string, amount: number, contributorName: string) => void;
+  onExecuteTransfer: (fromAccount: string, toAccount: string, amount: number, notes: string, monthKey?: string) => void;
+  onExecuteDirectPayout: (account: string, category: string, amount: number, notes: string, subCategory?: string, monthKey?: string) => void;
+  onLogSalaryIncome: (account: string, amount: number, contributorName: string, monthKey?: string) => void;
   onOpenCategoryLedger: (account: string, category: string) => void;
 }
 
@@ -310,7 +310,7 @@ export function usePaydayPlan({ plan: incomingPlan, transactions, accounts, cate
       .filter((i) => i.amount > 0)
       .map((i) => `${i.label} - ${i.amount}`)
       .join('\n');
-    onExecuteTransfer(group.sourceAccount, group.account, group.total, `Payday Split (${formatMonthLabel(activeMonth)}):\n${breakdown}`);
+    onExecuteTransfer(group.sourceAccount, group.account, group.total, `Payday Split (${formatMonthLabel(activeMonth)}):\n${breakdown}`, activeMonth);
     markKeyDone(`transfer::${group.account}`);
   };
 
@@ -323,7 +323,7 @@ export function usePaydayPlan({ plan: incomingPlan, transactions, accounts, cate
         .filter((i) => i.amount > 0)
         .map((i) => `${i.label} - ${i.amount}`)
         .join('\n');
-      onExecuteTransfer(g.sourceAccount, g.account, g.total, `Payday Split (${formatMonthLabel(activeMonth)}):\n${breakdown}`);
+      onExecuteTransfer(g.sourceAccount, g.account, g.total, `Payday Split (${formatMonthLabel(activeMonth)}):\n${breakdown}`, activeMonth);
       nextDone.push(`transfer::${g.account}`);
     }
     updatePlan({
@@ -341,7 +341,8 @@ export function usePaydayPlan({ plan: incomingPlan, transactions, accounts, cate
       item.category,
       item.amount,
       `Payday Payout (${formatMonthLabel(activeMonth)}): ${item.label}`,
-      item.subCategory
+      item.subCategory,
+      activeMonth
     );
     markKeyDone(`direct::${item.id}`);
   };

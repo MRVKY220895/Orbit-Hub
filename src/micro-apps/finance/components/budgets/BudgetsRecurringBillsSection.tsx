@@ -634,7 +634,8 @@ export const BudgetsRecurringBillsSection: React.FC<{ ctx: BudgetsViewController
                         bill.category,
                         bill.payableNow,
                         `${formatMonthLabel(activeMonth)} ${bill.name}`,
-                        bill.subCategory
+                        bill.subCategory,
+                        activeMonth
                       );
                     }
                   }}

@@ -5,7 +5,7 @@ import { formatINR } from '../../store';
 import type { PaydayPlanController } from './usePaydayPlan';
 
 export const PaydaySalaryPoolCard: React.FC<{ ctx: PaydayPlanController }> = ({ ctx }) => {
-  const { accounts, completedKeys, editingSalaryId, handleCopyPrevMonthOverrides, handleDeleteSalaryContributor, handleSaveSalaryContributor, markKeyDone, onLogSalaryIncome, plan, salBank, salBudgeted, salName, salOriginal, setEditingSalaryId, setSalBank, setSalBudgeted, setSalName, setSalOriginal, setShowSalaryForm, setShowStep1Salary, showSalaryForm, showStep1Salary, totalBudgetedSalary, totalNonBudgeted, totalOriginal, unallocated, unmarkKey, updatePlan } = ctx;
+  const { accounts, activeMonth, completedKeys, editingSalaryId, handleCopyPrevMonthOverrides, handleDeleteSalaryContributor, handleSaveSalaryContributor, markKeyDone, onLogSalaryIncome, plan, salBank, salBudgeted, salName, salOriginal, setEditingSalaryId, setSalBank, setSalBudgeted, setSalName, setSalOriginal, setShowSalaryForm, setShowStep1Salary, showSalaryForm, showStep1Salary, totalBudgetedSalary, totalNonBudgeted, totalOriginal, unallocated, unmarkKey, updatePlan } = ctx;
   return (
           <div className="rounded-2xl bg-orbit-card border border-white/8 p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -197,7 +197,7 @@ export const PaydaySalaryPoolCard: React.FC<{ ctx: PaydayPlanController }> = ({ 
                           <button
                             type="button"
                             onClick={() => {
-                              onLogSalaryIncome(c.sourceAccount || plan.hubAccount, c.budgetedShare, c.name);
+                              onLogSalaryIncome(c.sourceAccount || plan.hubAccount, c.budgetedShare, c.name, activeMonth);
                               markKeyDone(salKey);
                             }}
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-[10px] font-semibold text-emerald-400 transition"

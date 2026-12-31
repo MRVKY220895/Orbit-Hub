@@ -19,12 +19,12 @@ export interface BudgetsViewProps {
   openPaydaySignal?: number;
   onSaveGoals: (goals: SavingsGoal[]) => void;
   onSaveRecurringBills: (configs: RecurringBillConfig[]) => void;
-  onQuickPayRecurring: (account: string, category: string, amount: number, notes: string, subCategory?: string) => void;
+  onQuickPayRecurring: (account: string, category: string, amount: number, notes: string, subCategory?: string, monthKey?: string) => void;
   onPayRecurringBill?: (bill: RecurringBillConfig, activeMonth: string) => void;
   onPostBillCycleToSplits?: (bill: RecurringBillConfig, activeMonth: string) => void;
   onSavePaydayPlan?: (next: PaydayPlan) => void;
-  onExecutePaydayTransfer?: (fromAccount: string, toAccount: string, amount: number, notes: string) => void;
-  onLogSalaryIncome?: (account: string, amount: number, contributorName: string) => void;
+  onExecutePaydayTransfer?: (fromAccount: string, toAccount: string, amount: number, notes: string, monthKey?: string) => void;
+  onLogSalaryIncome?: (account: string, amount: number, contributorName: string, monthKey?: string) => void;
   onOpenCategoryLedger?: (account: string, category: string) => void;
 }
 

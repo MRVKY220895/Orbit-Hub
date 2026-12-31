@@ -7,7 +7,7 @@ import { syncAllAppsToCalendar } from '../../core/crossAppSync';
 import type { MicroAppProps } from '../../core/types';
 import { applyItemOrder, filterVisibleItems } from '../../core/tabOrder';
 import { formatDisplayTime } from './csvCodec';
-import { createEmptyFinanceDB, extractAccountsFromTransactions } from './store';
+import { createEmptyFinanceDB, extractAccountsFromTransactions, formatMonthLabel, getMonthKey, resolveMonthActionDate } from './store';
 import type { CategoryKind, CustomIconConfig, FinanceDatabase, PaydayPlan, Transaction, WealthProfile } from './types';
 import { OverviewView } from './components/OverviewView';
 import { TransactionsView } from './components/TransactionsView';
@@ -172,28 +172,36 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
     fromAccount: string,
     toAccount: string,
     amount: number,
-    notes: string
+    notes: string,
+    monthKey?: string
   ) => {
     if (!dbRef.current) return;
-    const now = new Date();
+    const realNow = new Date();
+    const effectiveMonth = monthKey || activeMonth;
+    const txDate = resolveMonthActionDate(effectiveMonth, realNow);
+    const isOtherMonth = effectiveMonth !== getMonthKey(realNow.toISOString());
     const txn: Transaction = {
       id: `txn_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
-      timestamp: now.toISOString(),
-      displayTime: formatDisplayTime(now),
+      timestamp: txDate.toISOString(),
+      displayTime: formatDisplayTime(txDate),
       type: 'transfer',
       amount: Math.round(amount * 100) / 100,
       category: 'Transfer',
       account: fromAccount,
       toAccount,
       notes,
-      updatedAt: now.toISOString(),
+      updatedAt: realNow.toISOString(),
     };
     await persistPatch((curr) => {
       const transactions = [txn, ...curr.transactions];
       const accounts = extractAccountsFromTransactions(transactions, curr.accounts);
       return { ...curr, transactions, accounts };
     });
-    showToast(`Transferred ${getCurrencySymbol()}${amount.toLocaleString('en-IN')} → ${toAccount}`);
+    showToast(
+      `Transferred ${getCurrencySymbol()}${amount.toLocaleString('en-IN')} → ${toAccount}${
+        isOtherMonth ? ` (for ${formatMonthLabel(effectiveMonth)})` : ''
+      }`
+    );
   };
 
   const handleLogExpenseQuick = async (
@@ -201,54 +209,71 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
     category: string,
     amount: number,
     notes: string,
-    subCategory?: string
+    subCategory?: string,
+    monthKey?: string
   ) => {
     if (!dbRef.current) return;
-    const now = new Date();
+    const realNow = new Date();
+    const effectiveMonth = monthKey || activeMonth;
+    const txDate = resolveMonthActionDate(effectiveMonth, realNow);
+    const isOtherMonth = effectiveMonth !== getMonthKey(realNow.toISOString());
     const txn: Transaction = {
       id: `txn_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
-      timestamp: now.toISOString(),
-      displayTime: formatDisplayTime(now),
+      timestamp: txDate.toISOString(),
+      displayTime: formatDisplayTime(txDate),
       type: 'expense',
       amount: Math.round(amount * 100) / 100,
       category,
       subCategory: subCategory?.trim() || undefined,
       account,
       notes,
-      updatedAt: now.toISOString(),
+      updatedAt: realNow.toISOString(),
     };
     await persistPatch((curr) => {
       const transactions = [txn, ...curr.transactions];
       const accounts = extractAccountsFromTransactions(transactions, curr.accounts);
       return { ...curr, transactions, accounts };
     });
-    showToast(`Logged ${getCurrencySymbol()}${amount.toLocaleString('en-IN')} for ${category}`);
+    showToast(
+      `Logged ${getCurrencySymbol()}${amount.toLocaleString('en-IN')} for ${category}${
+        isOtherMonth ? ` (for ${formatMonthLabel(effectiveMonth)})` : ''
+      }`
+    );
   };
 
   const handleLogSalaryIncome = async (
     account: string,
     amount: number,
-    contributorName: string
+    contributorName: string,
+    monthKey?: string
   ) => {
     if (!dbRef.current || amount <= 0) return;
-    const now = new Date();
+    const realNow = new Date();
+    const effectiveMonth = monthKey || activeMonth;
+    const txDate = resolveMonthActionDate(effectiveMonth, realNow);
+    const isOtherMonth = effectiveMonth !== getMonthKey(realNow.toISOString());
+    const monthTag = isOtherMonth ? ` · ${formatMonthLabel(effectiveMonth)}` : '';
     const txn: Transaction = {
       id: `txn_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
-      timestamp: now.toISOString(),
-      displayTime: formatDisplayTime(now),
+      timestamp: txDate.toISOString(),
+      displayTime: formatDisplayTime(txDate),
       type: 'income',
       amount: Math.round(amount * 100) / 100,
       category: 'Salary',
       account,
-      notes: `${contributorName} (Payday)`,
-      updatedAt: now.toISOString(),
+      notes: `${contributorName} (Payday${monthTag})`,
+      updatedAt: realNow.toISOString(),
     };
     await persistPatch((curr) => {
       const transactions = [txn, ...curr.transactions];
       const accounts = extractAccountsFromTransactions(transactions, curr.accounts);
       return { ...curr, transactions, accounts };
     });
-    showToast(`Logged ${getCurrencySymbol()}${amount.toLocaleString('en-IN')} salary into ${account}`);
+    showToast(
+      `Logged ${getCurrencySymbol()}${amount.toLocaleString('en-IN')} salary into ${account}${
+        isOtherMonth ? ` (for ${formatMonthLabel(effectiveMonth)})` : ''
+      }`
+    );
   };
 
   const handleSaveCustomIcon = async (config: CustomIconConfig | null) => {

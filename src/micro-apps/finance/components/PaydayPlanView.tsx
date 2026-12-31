@@ -1,6 +1,7 @@
 import React from 'react';
-import { Layers, Send, Sparkles } from 'lucide-react';
-import { formatMonthLabel } from '../store';
+import { CalendarClock, Layers, Send, Sparkles } from 'lucide-react';
+import { formatMonthLabel, getMonthKey, resolveMonthActionDate } from '../store';
+import { formatDisplayTime } from '../csvCodec';
 import { usePaydayPlan, type PaydayPlanViewProps } from './payday/usePaydayPlan';
 import { PaydaySalaryPoolCard } from './payday/PaydaySalaryPoolCard';
 import { PaydayRunbookCard } from './payday/PaydayRunbookCard';
@@ -10,6 +11,11 @@ import { PaydayBucketsSection } from './payday/PaydayBucketsSection';
 export const PaydayPlanView: React.FC<PaydayPlanViewProps> = (props) => {
   const ctx = usePaydayPlan(props);
   const { activeMonth, embeddedInAccounts, onBackToAccounts, setSubView, subView, visibleRunbookCount, visibleRunbookDone } = ctx;
+  const currentMonthKey = getMonthKey(new Date().toISOString());
+  const isDifferentMonth = activeMonth !== currentMonthKey;
+  const targetDateLabel = isDifferentMonth
+    ? formatDisplayTime(resolveMonthActionDate(activeMonth)).replace(/\s+\d{1,2}:\d{2}\s+[AP]M$/, '')
+    : '';
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -67,6 +73,14 @@ export const PaydayPlanView: React.FC<PaydayPlanViewProps> = (props) => {
       </div>
       {subView === 'split' && (
         <div className="space-y-4">
+          {isDifferentMonth && (
+            <div className="flex flex-wrap items-center gap-2 px-3.5 py-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/25 text-xs text-indigo-300">
+              <CalendarClock className="w-4 h-4 shrink-0" />
+              <span>
+                Logging for <strong className="text-white">{formatMonthLabel(activeMonth)}</strong> — Runbook actions (Log Salary, Transfer &amp; Mark, Log Paid) will be dated <strong className="font-mono-num text-white">{targetDateLabel}</strong> so {formatMonthLabel(currentMonthKey)} stays clean.
+              </span>
+            </div>
+          )}
           <PaydaySalaryPoolCard ctx={ctx} />
           <PaydayRunbookCard ctx={ctx} />
           <PaydayTransfersSection ctx={ctx} />

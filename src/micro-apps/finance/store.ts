@@ -846,6 +846,28 @@ export function getMonthKey(isoTimestamp: string): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
+/**
+ * Resolve the transaction date for month-scoped actions (Payday Runbook & Recurring Bills).
+ * - Current month (or omitted): returns `now` unchanged.
+ * - Future month (e.g. early salary received Dec 31 while Jan 2027 is selected):
+ *   returns the 1st of that month so income is the opening transaction of that month
+ *   (hour clamped to 06..23 so local & UTC dates both land on the 1st while keeping click order).
+ * - Past month: returns the last day of that month (hour clamped to 06..23).
+ */
+export function resolveMonthActionDate(monthKey?: string, now: Date = new Date()): Date {
+  const currentKey = getMonthKey(now.toISOString());
+  if (!monthKey || !/^\d{4}-\d{2}$/.test(monthKey) || monthKey === currentKey) {
+    return now;
+  }
+  const [y, m] = monthKey.split('-').map(Number);
+  if (!y || !m || m < 1 || m > 12) return now;
+  const hour = Math.max(6, Math.min(23, now.getHours()));
+  if (monthKey > currentKey) {
+    return new Date(y, m - 1, 1, hour, now.getMinutes(), now.getSeconds(), now.getMilliseconds());
+  }
+  return new Date(y, m, 0, hour, now.getMinutes(), now.getSeconds(), now.getMilliseconds());
+}
+
 export function formatMonthLabel(monthKey: string): string {
   const [y, m] = monthKey.split('-').map(Number);
   const date = new Date(y, (m || 1) - 1, 1);
