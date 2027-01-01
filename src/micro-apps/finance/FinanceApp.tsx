@@ -566,6 +566,7 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
             onSavePaydayPlan={handleSavePaydayPlan}
             onExecutePaydayTransfer={handleExecutePaydayTransfer}
             onLogSalaryIncome={handleLogSalaryIncome}
+            onUpdateAccountMeta={handleUpdateAccountMeta}
             onOpenCategoryLedger={(acc, cat) => {
               setLedgerAccountFilter(acc);
               setLedgerCategoryFilter(cat);

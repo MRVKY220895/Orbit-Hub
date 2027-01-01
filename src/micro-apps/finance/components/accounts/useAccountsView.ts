@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { computeEnvelopeMonthStatus, createDefaultPaydayPlan, getMonthKey, type BucketStatusKind } from '../../store';
+import { computeEnvelopeMonthStatus, createDefaultPaydayPlan, getMonthKey, resolveEffectiveRollover, type BucketStatusKind } from '../../store';
 import { computeCreditCardBillHolds, summarizeCreditCards } from '../../creditCardEngine';
 import type { ComputedAccount } from '../../store';
 import type { AccountMeta, BudgetEnvelopeItem, CreditCardNetwork, CustomIconConfig, LiabilityItem, PaydayPlan, Transaction } from '../../types';
@@ -59,6 +59,7 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
     name: '',
     group: 'bank',
     note: '',
+    defaultRollover: true,
     creditLimit: '',
     statementDay: '',
     dueDay: '',
@@ -116,7 +117,7 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
   const handleToggleBucketRollover = (envId: string) => {
     updatePlan({
       envelopes: plan.envelopes.map((e) =>
-        e.id === envId ? { ...e, rollover: e.rollover === false ? true : false } : e
+        e.id === envId ? { ...e, rollover: !resolveEffectiveRollover(e, accounts) } : e
       ),
     });
   };
@@ -179,7 +180,7 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
       startingBalance: startBal > 0 ? startBal : undefined,
       cycleMonths: bucketCycleMonths > 1 ? bucketCycleMonths : undefined,
       mode: addingBucketForAccount === plan.hubAccount ? 'stay' : 'transfer',
-      rollover: true,
+      rollover: bucketCycleMonths > 1 ? true : undefined,
     };
     updatePlan({ envelopes: [...plan.envelopes, nextItem] });
     setAddingBucketForAccount(null);
@@ -264,6 +265,9 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
           cycleTarget: number;
           poolTotal: number;
           statusKind: BucketStatusKind;
+          effectiveRollover: boolean;
+          excludedCarryIn: number;
+          excludedStartingBalance: number;
         }
       >
     >();
@@ -373,6 +377,7 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
       name: acc.name,
       group: acc.group,
       note: acc.note || '',
+      defaultRollover: acc.defaultRollover ?? true,
       creditLimit: acc.creditLimit ? String(acc.creditLimit) : '',
       statementDay: acc.statementDay ? String(acc.statementDay) : '',
       dueDay: acc.dueDay ? String(acc.dueDay) : '',
@@ -394,6 +399,7 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
     const metaPatch: Partial<AccountMeta> = {
       group: accountDraft.group,
       note: accountDraft.note.trim() || undefined,
+      defaultRollover: accountDraft.defaultRollover,
       creditLimit: isCard ? Math.max(0, parseFloat(accountDraft.creditLimit) || 0) : undefined,
       statementDay: isCard && stmt >= 1 && stmt <= 31 ? stmt : undefined,
       dueDay: isCard && due >= 1 && due <= 31 ? due : undefined,

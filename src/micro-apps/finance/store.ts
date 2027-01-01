@@ -409,12 +409,26 @@ export function alignEnvelopesWithSubCategories(db: FinanceDatabase): { db: Fina
 
 export type BucketStatusKind = 'ok' | 'saved_pool' | 'sinking_covered' | 'over';
 
+/**
+ * Resolves whether a budget bucket accumulates unspent balances month-to-month.
+ * Tri-state inheritance: explicit bucket override (`true`/`false`) beats the account's
+ * `defaultRollover`, which itself defaults to `true` for backward compatibility.
+ */
+export function resolveEffectiveRollover(
+  env: Pick<BudgetEnvelopeItem, 'rollover' | 'account'>,
+  accounts?: Array<Pick<AccountMeta, 'name' | 'defaultRollover'>>
+): boolean {
+  if (env.rollover !== undefined) return env.rollover;
+  const acc = accounts?.find((a) => a.name === env.account);
+  return acc?.defaultRollover ?? true;
+}
+
 export function computeEnvelopeMonthStatus(
   plan: PaydayPlan,
   envId: string,
   monthKey: string,
   allTransactions: Transaction[],
-  accounts?: Array<Pick<AccountMeta, 'name' | 'group'>>
+  accounts?: Array<Pick<AccountMeta, 'name' | 'group' | 'defaultRollover'>>
 ): {
   allocated: number;
   carryIn: number;
@@ -426,6 +440,9 @@ export function computeEnvelopeMonthStatus(
   cycleTarget: number;
   poolTotal: number;
   statusKind: BucketStatusKind;
+  effectiveRollover: boolean;
+  excludedCarryIn: number;
+  excludedStartingBalance: number;
 } {
   const env = plan.envelopes.find((e) => e.id === envId);
   if (!env) {
@@ -440,9 +457,13 @@ export function computeEnvelopeMonthStatus(
       cycleTarget: 0,
       poolTotal: 0,
       statusKind: 'ok',
+      effectiveRollover: true,
+      excludedCarryIn: 0,
+      excludedStartingBalance: 0,
     };
   }
 
+  const effectiveRollover = resolveEffectiveRollover(env, accounts);
   const creditCardNames = buildCreditCardNameSet(accounts);
   const matchOpts: EnvelopeMatchOptions = {
     creditCardNames,
@@ -465,30 +486,32 @@ export function computeEnvelopeMonthStatus(
   }
   viaCardSpent = Math.round(viaCardSpent * 100) / 100;
 
-  let carryIn = env.startingBalance || 0;
-  if (env.rollover !== false) {
-    // Accumulate unspent balances from up to 12 prior months where transactions exist
-    const txnMonths = new Set<string>();
-    for (const t of allTransactions) {
-      if (!t.deletedAt) txnMonths.add(getMonthKey(t.timestamp));
-    }
-    const [y, m] = monthKey.split('-').map(Number);
-    for (let offset = 1; offset <= 12; offset++) {
-      const prevDate = new Date(y, (m || 1) - 1 - offset, 1);
-      const pmKey = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
-      // Only accumulate months where user had ledger activity or explicit overrides
-      const hasOverride = plan.monthlyOverrides?.[pmKey]?.[envId] !== undefined;
-      if (!txnMonths.has(pmKey) && !hasOverride) continue;
-      const pAlloc = getEnvelopeMonthAmount(plan, envId, pmKey);
-      let pSpent = 0;
-      for (const t of allTransactions) {
-        if (!matchesEnv(t)) continue;
-        if (getMonthKey(t.timestamp) === pmKey) pSpent += t.amount;
-      }
-      carryIn += pAlloc - pSpent;
-    }
-    carryIn = Math.max(0, Math.round(carryIn * 100) / 100);
+  // Compute prior months' unspent carry-in (up to 12 prior active months) and manual startingBalance
+  const rawStarting = env.startingBalance || 0;
+  let rawPriorCarry = 0;
+  const txnMonths = new Set<string>();
+  for (const t of allTransactions) {
+    if (!t.deletedAt) txnMonths.add(getMonthKey(t.timestamp));
   }
+  const [y, m] = monthKey.split('-').map(Number);
+  for (let offset = 1; offset <= 12; offset++) {
+    const prevDate = new Date(y, (m || 1) - 1 - offset, 1);
+    const pmKey = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+    const hasOverride = plan.monthlyOverrides?.[pmKey]?.[envId] !== undefined;
+    if (!txnMonths.has(pmKey) && !hasOverride) continue;
+    const pAlloc = getEnvelopeMonthAmount(plan, envId, pmKey);
+    let pSpent = 0;
+    for (const t of allTransactions) {
+      if (!matchesEnv(t)) continue;
+      if (getMonthKey(t.timestamp) === pmKey) pSpent += t.amount;
+    }
+    rawPriorCarry += pAlloc - pSpent;
+  }
+
+  // When effectiveRollover is OFF, skip BOTH prior unspent carryIn AND saved startingBalance (never deleted)
+  const carryIn = effectiveRollover ? Math.max(0, Math.round((rawStarting + rawPriorCarry) * 100) / 100) : 0;
+  const excludedStartingBalance = effectiveRollover ? 0 : Math.max(0, Math.round(rawStarting * 100) / 100);
+  const excludedCarryIn = effectiveRollover ? 0 : Math.max(0, Math.round(rawPriorCarry * 100) / 100);
 
   const totalAvailable = Math.round((allocated + carryIn) * 100) / 100;
   const cycleMonths: 1 | 2 | 3 | 6 | 12 = env.cycleMonths && env.cycleMonths > 1 ? env.cycleMonths : 1;
@@ -505,7 +528,7 @@ export function computeEnvelopeMonthStatus(
     } else {
       statusKind = 'over';
     }
-  } else if (spent > allocated && (carryIn > 0 || env.rollover !== false)) {
+  } else if (spent > allocated && (carryIn > 0 || effectiveRollover)) {
     // Spent above this month's deposit, cleanly covered by accumulated prior-month pool!
     statusKind = 'saved_pool';
   }
@@ -521,6 +544,9 @@ export function computeEnvelopeMonthStatus(
     cycleTarget,
     poolTotal: totalAvailable,
     statusKind,
+    effectiveRollover,
+    excludedCarryIn,
+    excludedStartingBalance,
   };
 }
 

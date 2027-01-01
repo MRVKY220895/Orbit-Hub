@@ -73,6 +73,8 @@ export interface AccountMeta {
   /** If 'keep_unallocated', cash above bucket reserves is intentionally held as an Unallocated Fund / Buffer */
   unallocatedPolicy?: 'auto' | 'keep_unallocated';
   unallocatedNote?: string;
+  /** Default monthly bucket rollover policy for this account (default true). When false, buckets reset to ₹0 carry-in & ignore startingBalance unless overridden per bucket. */
+  defaultRollover?: boolean;
   updatedAt: string;
   /** Sync tombstone so deleted/renamed-away empty accounts are never resurrected by Cloud Sync */
   deletedAt?: string;
@@ -110,7 +112,7 @@ export interface BudgetEnvelopeItem {
   amount: number;
   /** 'transfer' = move to another account on payday; 'stay' = stays in hub account; 'direct' = direct expense/payout */
   mode: 'transfer' | 'stay' | 'direct';
-  /** If true, unspent budget carries forward month-to-month (Accumulated Bucket) */
+  /** Tri-state rollover: undefined = follow account defaultRollover (default true), true = always rollover, false = always reset monthly (ignores carry-in & startingBalance). */
   rollover?: boolean;
   /** Optional opening accumulated balance carried into this bucket */
   startingBalance?: number;

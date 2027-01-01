@@ -7,7 +7,7 @@ import { BudgetsRecurringBillsSection } from './budgets/BudgetsRecurringBillsSec
 
 export const BudgetsView: React.FC<BudgetsViewProps> = (props) => {
   const ctx = useBudgetsView(props);
-  const { accounts, activeMonth, categories, customAccountIcons, customCategoryIcons, onExecutePaydayTransfer, onLogSalaryIncome, onOpenCategoryLedger, onQuickPayRecurring, onSavePaydayPlan, paydayPlan, pendingPaydayCount, sectionTab, setSectionTab, subCategoriesMap, transactions } = ctx;
+  const { accounts, activeMonth, categories, customAccountIcons, customCategoryIcons, onExecutePaydayTransfer, onLogSalaryIncome, onOpenCategoryLedger, onQuickPayRecurring, onSavePaydayPlan, onUpdateAccountMeta, paydayPlan, pendingPaydayCount, sectionTab, setSectionTab, subCategoriesMap, transactions } = ctx;
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -57,6 +57,7 @@ export const BudgetsView: React.FC<BudgetsViewProps> = (props) => {
           onExecuteTransfer={onExecutePaydayTransfer}
           onExecuteDirectPayout={onQuickPayRecurring}
           onLogSalaryIncome={onLogSalaryIncome}
+          onUpdateAccountMeta={onUpdateAccountMeta}
           onOpenCategoryLedger={onOpenCategoryLedger || (() => {})}
         />
       ) : (

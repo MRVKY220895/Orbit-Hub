@@ -7,6 +7,7 @@ export interface AccountMetaDraft {
   name: string;
   group: AccountMeta['group'];
   note: string;
+  defaultRollover: boolean;
   creditLimit: string;
   statementDay: string;
   dueDay: string;
@@ -100,6 +101,46 @@ export const AccountMetaEditor: React.FC<AccountMetaEditorProps> = ({
           />
         </label>
       </div>
+      {draft.group !== 'credit_card' && draft.group !== 'loan' && (
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/8">
+          <div className="min-w-0">
+            <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+              Bucket Rollover Default
+            </span>
+            <span className="block text-[10.5px] text-slate-400">
+              {draft.defaultRollover
+                ? 'Unspent balances carry into next month (unless a bucket overrides).'
+                : 'Buckets reset to ₹0 carry-in and ignore starting balance each month.'}
+            </span>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={draft.defaultRollover}
+            aria-label={`Default rollover for ${accountName}`}
+            onClick={() => onChange((d) => ({ ...d, defaultRollover: !d.defaultRollover }))}
+            className={`inline-flex items-center gap-1.5 rounded-full border pl-1 pr-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition cursor-pointer shrink-0 ${
+              draft.defaultRollover
+                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
+                : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+            }`}
+          >
+            <span
+              className={`w-6 h-3.5 rounded-full relative transition-colors ${
+                draft.defaultRollover ? 'bg-emerald-500' : 'bg-amber-500/60'
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 left-0.5 w-2.5 h-2.5 rounded-full bg-white shadow transition-transform ${
+                  draft.defaultRollover ? 'translate-x-2.5' : 'translate-x-0'
+                }`}
+              />
+            </span>
+            <span>{draft.defaultRollover ? 'Rollover' : 'Reset'}</span>
+          </button>
+        </div>
+      )}
+
       {error && (
         <p className="text-[11px] font-semibold text-rose-400">{error}</p>
       )}

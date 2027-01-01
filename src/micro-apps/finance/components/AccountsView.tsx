@@ -12,7 +12,7 @@ import { PayCardBillModal } from './accounts/PayCardBillModal';
 
 export const AccountsView: React.FC<AccountsViewProps> = (props) => {
   const ctx = useAccountsView(props);
-  const { accountInsights, accounts, activeMonth, allTransactions, bankCount, bankTotal, cashWalletCount, cashWalletTotal, categories, creditSummary, customAccountIcons, customCategoryIcons, groupFilter, handleCreate, microChartMode, newCreditLimit, newDueDay, newGroup, newLast4, newName, newNetwork, newNote, newOpening, newStatementDay, onExecuteDirectPayout, onExecutePaydayTransfer, onLogSalaryIncome, onOpenCategoryLedger, onOpenPaydayInBills, onPayCreditCard, onQuickTransfer, onSavePaydayPlan, onSelectAccount, paydayOpen, payingCard, plan, positiveTotal, quickAddCashInHand, savingsCount, savingsTotal, setGroupFilter, setMicroChartMode, setNewCreditLimit, setNewDueDay, setNewGroup, setNewLast4, setNewName, setNewNetwork, setNewNote, setNewOpening, setNewStatementDay, setPaydayOpen, setPayingCard, setShowAdd, setShowTileBucketsGlobal, setTileBucketOverrides, setViewMode, showAdd, showTileBucketsGlobal, subCategoriesMap, totalBalance, viewMode } = ctx;
+  const { accountInsights, accounts, activeMonth, allTransactions, bankCount, bankTotal, cashWalletCount, cashWalletTotal, categories, creditSummary, customAccountIcons, customCategoryIcons, groupFilter, handleCreate, microChartMode, newCreditLimit, newDueDay, newGroup, newLast4, newName, newNetwork, newNote, newOpening, newStatementDay, onExecuteDirectPayout, onExecutePaydayTransfer, onLogSalaryIncome, onOpenCategoryLedger, onOpenPaydayInBills, onPayCreditCard, onQuickTransfer, onSavePaydayPlan, onSelectAccount, onUpdateAccountMeta, paydayOpen, payingCard, plan, positiveTotal, quickAddCashInHand, savingsCount, savingsTotal, setGroupFilter, setMicroChartMode, setNewCreditLimit, setNewDueDay, setNewGroup, setNewLast4, setNewName, setNewNetwork, setNewNote, setNewOpening, setNewStatementDay, setPaydayOpen, setPayingCard, setShowAdd, setShowTileBucketsGlobal, setTileBucketOverrides, setViewMode, showAdd, showTileBucketsGlobal, subCategoriesMap, totalBalance, viewMode } = ctx;
   const barPalette = ['#10B981', '#6366F1', '#F59E0B', '#EC4899', '#06B6D4', '#8B5CF6', '#F43F5E', '#3B82F6'];
   const greenFamily = new Set(['#10b981', '#14b8a6', '#059669', '#22c55e', '#0d9488']);
   const colorBucketKey = (hex: string) => (greenFamily.has(hex.toLowerCase()) ? '__green__' : hex.toLowerCase());
@@ -51,6 +51,7 @@ export const AccountsView: React.FC<AccountsViewProps> = (props) => {
         onExecuteTransfer={onExecutePaydayTransfer}
         onExecuteDirectPayout={onExecuteDirectPayout}
         onLogSalaryIncome={onLogSalaryIncome}
+        onUpdateAccountMeta={onUpdateAccountMeta}
         onOpenCategoryLedger={onOpenCategoryLedger}
       />
     );

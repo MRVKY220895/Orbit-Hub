@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createDefaultGoals, formatMonthLabel, getEnvelopeMonthAmount, getMonthKey } from '../../store';
 import type { ComputedAccount } from '../../store';
-import type { BillFrequency, BillShareMode, CustomIconConfig, PaydayPlan, RecurringBillConfig, SavingsGoal, SplitGroup, Transaction } from '../../types';
+import type { AccountMeta, BillFrequency, BillShareMode, CustomIconConfig, PaydayPlan, RecurringBillConfig, SavingsGoal, SplitGroup, Transaction } from '../../types';
 import { FREQUENCY_META, inferDefaultFrequency, isBillDueInMonth } from './budgetsMeta';
 
 export interface BudgetsViewProps {
@@ -25,10 +25,11 @@ export interface BudgetsViewProps {
   onSavePaydayPlan?: (next: PaydayPlan) => void;
   onExecutePaydayTransfer?: (fromAccount: string, toAccount: string, amount: number, notes: string, monthKey?: string) => void;
   onLogSalaryIncome?: (account: string, amount: number, contributorName: string, monthKey?: string) => void;
+  onUpdateAccountMeta?: (name: string, patch: Partial<AccountMeta>) => void;
   onOpenCategoryLedger?: (account: string, category: string) => void;
 }
 
-export function useBudgetsView({ transactions, accounts, categories, subCategoriesMap = {}, goals: incomingGoals, recurringBillConfigs = [], splitGroups = [], paydayPlan, selectedMonth, customCategoryIcons, customAccountIcons, openPaydaySignal = 0, onSaveGoals, onSaveRecurringBills, onQuickPayRecurring, onPayRecurringBill, onPostBillCycleToSplits, onSavePaydayPlan, onExecutePaydayTransfer, onLogSalaryIncome, onOpenCategoryLedger }: BudgetsViewProps) {
+export function useBudgetsView({ transactions, accounts, categories, subCategoriesMap = {}, goals: incomingGoals, recurringBillConfigs = [], splitGroups = [], paydayPlan, selectedMonth, customCategoryIcons, customAccountIcons, openPaydaySignal = 0, onSaveGoals, onSaveRecurringBills, onQuickPayRecurring, onPayRecurringBill, onPostBillCycleToSplits, onSavePaydayPlan, onExecutePaydayTransfer, onLogSalaryIncome, onUpdateAccountMeta, onOpenCategoryLedger }: BudgetsViewProps) {
   const [sectionTab, setSectionTab] = useState<'bills' | 'payday'>('bills');
 
   useEffect(() => {
@@ -480,6 +481,7 @@ export function useBudgetsView({ transactions, accounts, categories, subCategori
     onSaveGoals,
     onSavePaydayPlan,
     onSaveRecurringBills,
+    onUpdateAccountMeta,
     paydayPlan,
     pendingPaydayCount,
     recurringBillConfigs,

@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { orbitConfirm } from '../../../../shell/ConfirmDialog';
-import { computeEnvelopeMonthStatus, createDefaultPaydayPlan, formatMonthLabel, getEnvelopeMonthAmount, getMonthKey } from '../../store';
+import { computeEnvelopeMonthStatus, createDefaultPaydayPlan, formatMonthLabel, getEnvelopeMonthAmount, getMonthKey, resolveEffectiveRollover } from '../../store';
 import type { ComputedAccount } from '../../store';
-import type { BudgetEnvelopeItem, CustomIconConfig, PaydayPlan, Transaction } from '../../types';
+import type { AccountMeta, BudgetEnvelopeItem, CustomIconConfig, PaydayPlan, Transaction } from '../../types';
 
 export interface PaydayPlanViewProps {
   plan?: PaydayPlan;
@@ -20,10 +20,11 @@ export interface PaydayPlanViewProps {
   onExecuteTransfer: (fromAccount: string, toAccount: string, amount: number, notes: string, monthKey?: string) => void;
   onExecuteDirectPayout: (account: string, category: string, amount: number, notes: string, subCategory?: string, monthKey?: string) => void;
   onLogSalaryIncome: (account: string, amount: number, contributorName: string, monthKey?: string) => void;
+  onUpdateAccountMeta?: (name: string, patch: Partial<AccountMeta>) => void;
   onOpenCategoryLedger: (account: string, category: string) => void;
 }
 
-export function usePaydayPlan({ plan: incomingPlan, transactions, accounts, categories, subCategoriesMap = {}, selectedMonth, customCategoryIcons, customAccountIcons, embeddedInAccounts = false, onBackToAccounts, onSavePlan, onExecuteTransfer, onExecuteDirectPayout, onLogSalaryIncome, onOpenCategoryLedger }: PaydayPlanViewProps) {
+export function usePaydayPlan({ plan: incomingPlan, transactions, accounts, categories, subCategoriesMap = {}, selectedMonth, customCategoryIcons, customAccountIcons, embeddedInAccounts = false, onBackToAccounts, onSavePlan, onExecuteTransfer, onExecuteDirectPayout, onLogSalaryIncome, onUpdateAccountMeta, onOpenCategoryLedger }: PaydayPlanViewProps) {
   const plan = incomingPlan || createDefaultPaydayPlan();
   const [subView, setSubView] = useState<'envelopes' | 'split'>(embeddedInAccounts ? 'split' : 'envelopes');
   const [splitFilter, setSplitFilter] = useState<'pending' | 'completed' | 'all'>('pending');
@@ -244,6 +245,7 @@ export function usePaydayPlan({ plan: incomingPlan, transactions, accounts, cate
     }
     return Array.from(map.entries()).map(([accountName, items]) => {
       const acc = accountMap.get(accountName);
+      const defaultRollover = acc?.defaultRollover ?? true;
       const enriched = items.map((item) => {
         const st = computeEnvelopeMonthStatus(plan, item.id, activeMonth, transactions, accounts);
         return {
@@ -253,15 +255,25 @@ export function usePaydayPlan({ plan: incomingPlan, transactions, accounts, cate
           spent: st.spent,
           remaining: st.remaining,
           pct: st.pct,
+          effectiveRollover: st.effectiveRollover,
+          excludedCarryIn: st.excludedCarryIn,
+          excludedStartingBalance: st.excludedStartingBalance,
         };
       });
       const totalAllocated = enriched.reduce((s, i) => s + i.amount + i.carryIn, 0);
       const totalSpent = enriched.reduce((s, i) => s + i.spent, 0);
       const totalRemaining = enriched.reduce((s, i) => s + Math.max(0, i.remaining), 0);
+      const excludedCarryIn = enriched.reduce((s, i) => s + i.excludedCarryIn, 0);
+      const excludedStartingBalance = enriched.reduce((s, i) => s + i.excludedStartingBalance, 0);
+      const overrideCount = enriched.filter((i) => i.rollover !== undefined).length;
       const actualBalance = acc?.balance ?? 0;
       const buffer = actualBalance - totalRemaining;
       return {
         accountName,
+        defaultRollover,
+        overrideCount,
+        excludedCarryIn,
+        excludedStartingBalance,
         actualBalance,
         items: enriched,
         totalAllocated,
@@ -362,7 +374,21 @@ export function usePaydayPlan({ plan: incomingPlan, transactions, accounts, cate
   const handleToggleRollover = (id: string) => {
     updatePlan({
       envelopes: plan.envelopes.map((e) =>
-        e.id === id ? { ...e, rollover: e.rollover === false ? true : false } : e
+        e.id === id ? { ...e, rollover: !resolveEffectiveRollover(e, accounts) } : e
+      ),
+    });
+  };
+
+  const handleSetBucketRollover = (id: string, value: boolean | undefined) => {
+    updatePlan({
+      envelopes: plan.envelopes.map((e) => (e.id === id ? { ...e, rollover: value } : e)),
+    });
+  };
+
+  const handleClearAccountRolloverOverrides = (accountName: string) => {
+    updatePlan({
+      envelopes: plan.envelopes.map((e) =>
+        e.account === accountName && e.rollover !== undefined ? { ...e, rollover: undefined } : e
       ),
     });
   };
@@ -691,6 +717,7 @@ export function usePaydayPlan({ plan: incomingPlan, transactions, accounts, cate
     envelopesByAccount,
     handleAddEnvelope,
     handleAutoOptimizeUPI,
+    handleClearAccountRolloverOverrides,
     handleCopyPrevMonthOverrides,
     handleDeleteEnvelope,
     handleDeleteSalaryContributor,
@@ -700,6 +727,7 @@ export function usePaydayPlan({ plan: incomingPlan, transactions, accounts, cate
     handleMoveEnvelopeToAccount,
     handleRemoveBankGroup,
     handleSaveSalaryContributor,
+    handleSetBucketRollover,
     handleSingleTapTransfer,
     handleToggleRollover,
     hubStayEnvelopes,
@@ -716,6 +744,7 @@ export function usePaydayPlan({ plan: incomingPlan, transactions, accounts, cate
     onBackToAccounts,
     onLogSalaryIncome,
     onOpenCategoryLedger,
+    onUpdateAccountMeta,
     openInlineAdd,
     orderedRunbook,
     pendingPayouts,

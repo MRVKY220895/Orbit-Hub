@@ -247,7 +247,7 @@ export const AccountsTableView: React.FC<{ ctx: AccountsViewController }> = ({ c
                                     <tbody className="divide-y divide-white/5 font-mono-num">
                                       {buckets.map((item) => {
                                         const over = item.remaining < 0;
-                                        const isAcc = item.rollover !== false;
+                                        const isAcc = item.effectiveRollover;
                                         const iconStyle = getCategoryIcon(item.category, 'expense', 'w-3 h-3', customCategoryIcons);
                                         return (
                                           <tr key={item.id} className="hover:bg-white/[0.02]">

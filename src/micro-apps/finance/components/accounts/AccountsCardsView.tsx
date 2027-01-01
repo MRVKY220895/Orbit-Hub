@@ -633,16 +633,31 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                                     </select>
                                   </label>
                                 </div>
-                                <div className="flex items-center justify-between pt-1">
-                                  <label className="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
-                                    <input
-                                      type="checkbox"
-                                      checked={bucketEditDraft.rollover !== false}
-                                      onChange={(e) => setBucketEditDraft({ ...bucketEditDraft, rollover: e.target.checked })}
-                                      className="accent-emerald-500"
-                                    />
-                                    Accumulate monthly
-                                  </label>
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                  <select
+                                    aria-label="Bucket rollover policy"
+                                    value={
+                                      bucketEditDraft.rollover === undefined
+                                        ? 'follow'
+                                        : bucketEditDraft.rollover
+                                        ? 'rollover'
+                                        : 'reset'
+                                    }
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setBucketEditDraft({
+                                        ...bucketEditDraft,
+                                        rollover: val === 'follow' ? undefined : val === 'rollover',
+                                      });
+                                    }}
+                                    className="px-2 py-1 rounded-lg bg-orbit-card border border-white/10 text-[11px] text-slate-200 focus:outline-none cursor-pointer"
+                                  >
+                                    <option value="follow" className="bg-orbit-card">
+                                      Follow Account ({acc.defaultRollover === false ? 'Resets' : 'Rollover'})
+                                    </option>
+                                    <option value="rollover" className="bg-orbit-card">Always Rollover</option>
+                                    <option value="reset" className="bg-orbit-card">Always Reset</option>
+                                  </select>
                                   <div className="flex items-center gap-1.5">
                                     <button
                                       type="button"
@@ -726,7 +741,7 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                                       <span>
                                         {item.carryIn > 0
                                           ? `Prev ${formatINR(item.carryIn, true)} + ${formatINR(item.allocated, true)} = ${formatINR(budgetTotal, true)}`
-                                          : `Budget ${formatINR(item.allocated, true)}`}
+                                          : `Budget ${formatINR(item.allocated, true)}${!item.effectiveRollover && item.excludedStartingBalance > 0 ? ' · start ignored' : ''}`}
                                       </span>
                                       <span className={item.spent > 0 ? 'text-slate-300' : 'text-slate-500'}>
                                         {item.spent > 0 ? `Spent ${formatINR(item.spent, true)}` : 'Unspent this month'}
