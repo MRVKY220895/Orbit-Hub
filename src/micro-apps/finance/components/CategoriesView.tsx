@@ -19,6 +19,7 @@ interface CategoriesViewProps {
   onRestoreCategory: (name: string) => void;
   onDeleteArchivedCategory: (name: string) => void;
   onMergeCategories: (source: string, target: string) => void;
+  onMergeSubCategories?: (sourceCat: string, sourceSub: string, targetCat: string, targetSub: string) => void;
   onSetCategoryKind: (category: string, kind: CategoryKind) => void;
   onCustomizeIcon: (name: string) => void;
   onOpenCategoryLedger: (name: string) => void;
@@ -45,6 +46,7 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
   onRestoreCategory,
   onDeleteArchivedCategory,
   onMergeCategories,
+  onMergeSubCategories,
   onSetCategoryKind,
   onCustomizeIcon,
   onOpenCategoryLedger,
@@ -55,6 +57,11 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
   const [showMerge, setShowMerge] = useState(false);
   const [mergeSource, setMergeSource] = useState(allCategories[0] || '');
   const [mergeTarget, setMergeTarget] = useState(allCategories[1] || allCategories[0] || '');
+  const [showMergeSub, setShowMergeSub] = useState(false);
+  const [subSrcCat, setSubSrcCat] = useState('');
+  const [subSrcName, setSubSrcName] = useState('');
+  const [subTgtCat, setSubTgtCat] = useState('');
+  const [subTgtName, setSubTgtName] = useState('');
   const [addingSubFor, setAddingSubFor] = useState<string | null>(null);
   const [newSubInput, setNewSubInput] = useState('');
 
@@ -98,6 +105,45 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
     if (!trimmed) return;
     onAddCategory(trimmed);
     setNewName('');
+  };
+
+  const catsWithSubs = useMemo(
+    () => allCategories.filter((c) => (subCategoriesMap[c] || []).length > 0),
+    [allCategories, subCategoriesMap]
+  );
+
+  const openMergeSub = () => {
+    setShowMerge(false);
+    setShowMergeSub((prev) => {
+      const next = !prev;
+      if (next && !subSrcCat && catsWithSubs.length > 0) {
+        const c0 = catsWithSubs[0];
+        setSubSrcCat(c0);
+        setSubSrcName((subCategoriesMap[c0] || [])[0] || '');
+        setSubTgtCat(c0);
+        setSubTgtName((subCategoriesMap[c0] || [])[1] || (subCategoriesMap[c0] || [])[0] || '');
+      }
+      return next;
+    });
+  };
+
+  const handleMergeSubSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onMergeSubCategories || !subSrcCat || !subSrcName || !subTgtCat || !subTgtName.trim()) return;
+    if (subSrcCat === subTgtCat && subSrcName === subTgtName.trim()) return;
+    if (
+      await orbitConfirm({
+        title: 'Merge Sub-Categories',
+        message: `Merge all transactions, recurring bills, and payday buckets from "${subSrcCat} › ${subSrcName}" into "${subTgtCat} › ${subTgtName.trim()}"? Account balances remain 100% unchanged.`,
+        confirmLabel: 'Merge Sub-Category',
+        tone: 'primary',
+      })
+    ) {
+      onMergeSubCategories(subSrcCat, subSrcName, subTgtCat, subTgtName.trim());
+      setShowMergeSub(false);
+      setSubSrcCat('');
+      setSubSrcName('');
+    }
   };
 
   const handleMergeSubmit = async (e: React.FormEvent) => {
@@ -144,11 +190,24 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
 
           <button
             type="button"
-            onClick={() => setShowMerge((v) => !v)}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-orbit-card border border-white/10 hover:border-indigo-500/40 text-xs font-medium text-indigo-300 transition"
+            onClick={() => {
+              setShowMergeSub(false);
+              setShowMerge((v) => !v);
+            }}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-orbit-card border border-white/10 hover:border-indigo-500/40 text-xs font-medium text-indigo-300 transition cursor-pointer"
           >
             <GitMerge className="w-3.5 h-3.5" /> Merge Categories
           </button>
+
+          {onMergeSubCategories && catsWithSubs.length > 0 && (
+            <button
+              type="button"
+              onClick={openMergeSub}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-orbit-card border border-white/10 hover:border-emerald-500/40 text-xs font-medium text-emerald-300 transition cursor-pointer"
+            >
+              <GitMerge className="w-3.5 h-3.5" /> Merge Sub-Categories
+            </button>
+          )}
 
           <div className="relative w-full sm:w-52">
             <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -209,6 +268,112 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
               <X className="w-4 h-4" />
             </button>
           </div>
+        </form>
+      )}
+
+      {/* Merge Sub-Categories Tool (within same or across different parent categories) */}
+      {showMergeSub && (
+        <form
+          onSubmit={handleMergeSubSubmit}
+          className="rounded-2xl bg-orbit-card border border-emerald-500/35 p-4 space-y-3"
+        >
+          <div className="flex items-center justify-between">
+            <div className="text-xs font-bold text-white flex items-center gap-1.5">
+              <GitMerge className="w-3.5 h-3.5 text-emerald-400" />
+              Merge Sub-Categories (Same or Different Parent Category)
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowMergeSub(false)}
+              className="p-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
+            <div>
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                From Category
+              </label>
+              <select
+                aria-label="Merge from parent category"
+                value={subSrcCat}
+                onChange={(e) => {
+                  const cat = e.target.value;
+                  setSubSrcCat(cat);
+                  setSubSrcName((subCategoriesMap[cat] || [])[0] || '');
+                }}
+                className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
+              >
+                {catsWithSubs.map((c) => (
+                  <option key={c} value={c} className="bg-orbit-card">{c}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                From Sub-Category
+              </label>
+              <select
+                aria-label="Merge from sub-category"
+                value={subSrcName}
+                onChange={(e) => setSubSrcName(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
+              >
+                {(subCategoriesMap[subSrcCat] || []).map((s) => (
+                  <option key={s} value={s} className="bg-orbit-card">{s}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-emerald-400 mb-1">
+                Into Category
+              </label>
+              <select
+                aria-label="Merge into parent category"
+                value={subTgtCat}
+                onChange={(e) => {
+                  const cat = e.target.value;
+                  setSubTgtCat(cat);
+                  setSubTgtName((subCategoriesMap[cat] || [])[0] || '');
+                }}
+                className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
+              >
+                {allCategories.map((c) => (
+                  <option key={c} value={c} className="bg-orbit-card">{c}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-emerald-400 mb-1">
+                Into Sub-Category
+              </label>
+              <input
+                type="text"
+                list="target-sub-options"
+                aria-label="Merge into sub-category"
+                placeholder="Pick or type name..."
+                value={subTgtName}
+                onChange={(e) => setSubTgtName(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-orbit-bg border border-white/10 text-xs text-white focus:outline-none"
+              />
+              <datalist id="target-sub-options">
+                {(subCategoriesMap[subTgtCat] || []).map((s) => (
+                  <option key={s} value={s} />
+                ))}
+              </datalist>
+            </div>
+            <button
+              type="submit"
+              disabled={!subSrcCat || !subSrcName || !subTgtCat || !subTgtName.trim() || (subSrcCat === subTgtCat && subSrcName === subTgtName.trim())}
+              className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-xs font-bold text-slate-950 h-[34px] cursor-pointer"
+            >
+              Merge Sub Now
+            </button>
+          </div>
+          <p className="text-[10.5px] text-slate-400">
+            Example: merge <strong>Health › Google Drive Sub</strong> into <strong>Entertainment › Google Drive Subscription</strong>, or <strong>Loan › Personal loan</strong> into <strong>Loan › Personal Loan</strong>.
+          </p>
         </form>
       )}
 

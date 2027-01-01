@@ -74,6 +74,8 @@ export interface AccountMeta {
   unallocatedPolicy?: 'auto' | 'keep_unallocated';
   unallocatedNote?: string;
   updatedAt: string;
+  /** Sync tombstone so deleted/renamed-away empty accounts are never resurrected by Cloud Sync */
+  deletedAt?: string;
 }
 
 export interface CategoryBudget {
@@ -458,5 +460,7 @@ export interface FinanceDatabase {
   subscriptions?: SubscriptionItem[];
   homeStaff?: HomeStaffMember[];
   invoices?: InvoiceRecord[];
+  /** Map of oldAccountName -> { to: newAccountName, at: ISO timestamp } so Cloud Sync never resurrects renamed accounts */
+  renamedAccounts?: Record<string, { to: string; at: string }>;
   updatedAt: string;
 }

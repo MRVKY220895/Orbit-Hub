@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, X } from 'lucide-react';
+import { Check, Trash2, X } from 'lucide-react';
 import { getCurrencySymbol } from '../../../../core/currency';
 import type { AccountMeta, CreditCardNetwork } from '../../types';
 
@@ -18,6 +18,8 @@ interface AccountMetaEditorProps {
   accountName: string;
   draft: AccountMetaDraft;
   error?: string | null;
+  canDelete?: boolean;
+  onDelete?: () => void;
   onChange: (updater: (prev: AccountMetaDraft) => AccountMetaDraft) => void;
   onSave: () => void;
   onCancel: () => void;
@@ -39,6 +41,8 @@ export const AccountMetaEditor: React.FC<AccountMetaEditorProps> = ({
   accountName,
   draft,
   error,
+  canDelete = false,
+  onDelete,
   onChange,
   onSave,
   onCancel,
@@ -168,21 +172,35 @@ export const AccountMetaEditor: React.FC<AccountMetaEditorProps> = ({
         </div>
       )}
 
-      <div className="flex items-center justify-end gap-2 pt-0.5">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-slate-300 cursor-pointer"
-        >
-          <X className="w-3.5 h-3.5" /> Cancel
-        </button>
-        <button
-          type="button"
-          onClick={onSave}
-          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition cursor-pointer"
-        >
-          <Check className="w-3.5 h-3.5" /> Save Account
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+        <div>
+          {canDelete && onDelete && (
+            <button
+              type="button"
+              onClick={onDelete}
+              title="Remove this empty/duplicate account permanently (synced across devices)"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-xs font-semibold text-rose-400 transition cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" /> Remove Empty Account
+            </button>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-slate-300 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" /> Cancel
+          </button>
+          <button
+            type="button"
+            onClick={onSave}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition cursor-pointer"
+          >
+            <Check className="w-3.5 h-3.5" /> Save Account
+          </button>
+        </div>
       </div>
     </div>
   );

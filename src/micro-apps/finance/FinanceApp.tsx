@@ -27,7 +27,7 @@ import type { FinanceTab } from './parts/financeMeta';
 
 export const FinanceApp: React.FC<MicroAppProps> = (props) => {
   const ctx = useFinanceApp(props);
-  const { accountNames, activeCategories, activeTransactions, archivedCategories, availableMonths, categories, computedAccounts, dateRange, db, dbRef, editingTxn, filteredTransactions, financeTabOrder, hiddenFinanceTabs, fontStyle, handleAddAccount, handleAddSubCategory, handleBulkDelete, handleBulkMoveAccount, handleBulkRecategorize, handleDeleteBudget, handleDeleteTransaction, handleDuplicateTransaction, handleExportCSV, handleImportCSV, handlePayCreditCard, handlePayInsurancePremium, handlePayLoanEmi, handlePayRecurringBill, handlePostBillCycleToSplits, handleRemoveSubCategory, handleRenameAccount, handleSaveBudget, handleSaveGoals, handleSaveRecurringBills, handleSaveSplitContacts, handleSaveSplitGroups, handleSaveTransactions, handleSyncSplitReimbursement, handleSyncWealthTransactions, handleUpdateAccountMeta, handleUpdateAccountNote, handleUpdateOpeningBalance, iconPicker, ledgerAccountFilter, ledgerCategoryFilter, modalOpen, modalPresetAcc, modalPresetCat, modalType, onChangeFontStyle, onChangeTextSize, onDataMutated, onToggleTheme, openPaydaySignal, persist, persistPatch, profile, setDateRange, setEditingTxn, setIconPicker, setLedgerAccountFilter, setLedgerCategoryFilter, setModalOpen, setModalPresetAcc, setModalPresetCat, setModalType, setOpenPaydaySignal, setTab, showToast, subCategoriesMap, tab, textSize, theme, toast } = ctx;
+  const { accountNames, activeCategories, activeTransactions, archivedCategories, availableMonths, categories, computedAccounts, dateRange, db, dbRef, editingTxn, filteredTransactions, financeTabOrder, hiddenFinanceTabs, fontStyle, handleAddAccount, handleAddSubCategory, handleBulkDelete, handleBulkMoveAccount, handleBulkRecategorize, handleDeleteBudget, handleDeleteEmptyAccount, handleDeleteTransaction, handleDuplicateTransaction, handleExportCSV, handleImportCSV, handleMergeSubCategories, handlePayCreditCard, handlePayInsurancePremium, handlePayLoanEmi, handlePayRecurringBill, handlePostBillCycleToSplits, handleRemoveSubCategory, handleRenameAccount, handleSaveBudget, handleSaveGoals, handleSaveRecurringBills, handleSaveSplitContacts, handleSaveSplitGroups, handleSaveTransactions, handleSyncSplitReimbursement, handleSyncWealthTransactions, handleUpdateAccountMeta, handleUpdateAccountNote, handleUpdateOpeningBalance, iconPicker, ledgerAccountFilter, ledgerCategoryFilter, modalOpen, modalPresetAcc, modalPresetCat, modalType, onChangeFontStyle, onChangeTextSize, onDataMutated, onToggleTheme, openPaydaySignal, persist, persistPatch, profile, setDateRange, setEditingTxn, setIconPicker, setLedgerAccountFilter, setLedgerCategoryFilter, setModalOpen, setModalPresetAcc, setModalPresetCat, setModalType, setOpenPaydaySignal, setTab, showToast, subCategoriesMap, tab, textSize, theme, toast } = ctx;
   const handleExportFullFinanceJSON = () => {
     if (!db) return;
     const payload = {
@@ -517,6 +517,7 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
             onUpdateAccountNote={handleUpdateAccountNote}
             onUpdateAccountMeta={handleUpdateAccountMeta}
             onRenameAccount={handleRenameAccount}
+            onDeleteEmptyAccount={handleDeleteEmptyAccount}
             onPayCreditCard={handlePayCreditCard}
             onPayLoanEmi={handlePayLoanEmi}
             onQuickTransfer={() => {
@@ -631,6 +632,7 @@ export const FinanceApp: React.FC<MicroAppProps> = (props) => {
             onRestoreCategory={handleRestoreCategory}
             onDeleteArchivedCategory={handleDeleteArchivedCategory}
             onMergeCategories={handleMergeCategories}
+            onMergeSubCategories={handleMergeSubCategories}
             onSetCategoryKind={handleSetCategoryKind}
             onSaveBudget={handleSaveBudget}
             onDeleteBudget={handleDeleteBudget}

@@ -12,7 +12,7 @@ import type { AccountsViewController } from './useAccountsView';
 import { LinkedEmisStrip } from './LinkedEmisStrip';
 
 export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ ctx }) => {
-  const { accountDraft, accountEditError, accountInsights, accounts, activeMonth, actualBalInput, addingBucketForAccount, bucketAmount, bucketCategory, bucketCycleMonths, bucketEditDraft, bucketLabel, bucketStartingBalance, bucketSubCategory, categories, customAccountIcons, customCategoryIcons, editingAccountAcc, editingBucketId, editingNoteAcc, filteredAccounts, handleAllocateExcessToBuckets, handleApplyReconcile, handleCoverOverdrawnPriorPool, handleCreateBucket, handleDeleteBucket, liabilities, microChartMode, noteInput, onCustomizeAccountIcon, onOpenCategoryLedger, onPayLoanEmi, onSelectAccount, onUpdateAccountMeta, onUpdateAccountNote, reconcilingAcc, saveEditAccount, saveEditBucket, selectedBentoAcc, setAccountDraft, setActualBalInput, setAddingBucketForAccount, setBucketAmount, setBucketCategory, setBucketCycleMonths, setBucketEditDraft, setBucketLabel, setBucketStartingBalance, setBucketSubCategory, setEditingAccountAcc, setEditingBucketId, setEditingNoteAcc, setNoteInput, setPayingCard, setReconcilingAcc, setSelectedBentoAcc, setTileBucketOverrides, showTileBucketsGlobal, startEditAccount, startEditBucket, subCategoriesMap, tileBucketOverrides, viewMode } = ctx;
+  const { accountDraft, accountEditError, accountInsights, accounts, activeMonth, actualBalInput, addingBucketForAccount, bucketAmount, bucketCategory, bucketCycleMonths, bucketEditDraft, bucketLabel, bucketStartingBalance, bucketSubCategory, categories, customAccountIcons, customCategoryIcons, editingAccountAcc, editingBucketId, editingNoteAcc, filteredAccounts, handleAllocateExcessToBuckets, handleApplyReconcile, handleCoverOverdrawnPriorPool, handleCreateBucket, handleDeleteBucket, handleDeleteEmpty, liabilities, microChartMode, noteInput, onCustomizeAccountIcon, onDeleteEmptyAccount, onOpenCategoryLedger, onPayLoanEmi, onSelectAccount, onUpdateAccountMeta, onUpdateAccountNote, reconcilingAcc, saveEditAccount, saveEditBucket, selectedBentoAcc, setAccountDraft, setActualBalInput, setAddingBucketForAccount, setBucketAmount, setBucketCategory, setBucketCycleMonths, setBucketEditDraft, setBucketLabel, setBucketStartingBalance, setBucketSubCategory, setEditingAccountAcc, setEditingBucketId, setEditingNoteAcc, setNoteInput, setPayingCard, setReconcilingAcc, setSelectedBentoAcc, setTileBucketOverrides, showTileBucketsGlobal, startEditAccount, startEditBucket, subCategoriesMap, tileBucketOverrides, viewMode } = ctx;
         const renderAccountDetailCard = (acc: ComputedAccount, onCollapse?: () => void) => {
           const isReconciling = reconcilingAcc === acc.name;
           const isEditingNote = editingNoteAcc === acc.name;
@@ -224,6 +224,8 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                           accountName={acc.name}
                           draft={accountDraft}
                           error={accountEditError}
+                          canDelete={Boolean(onDeleteEmptyAccount && acc.txCount === 0)}
+                          onDelete={() => handleDeleteEmpty(acc.name)}
                           onChange={(fn) => setAccountDraft(fn)}
                           onSave={() => saveEditAccount(acc.name)}
                           onCancel={() => setEditingAccountAcc(null)}
@@ -237,6 +239,8 @@ export const AccountsCardsView: React.FC<{ ctx: AccountsViewController }> = ({ c
                         accountName={acc.name}
                         draft={accountDraft}
                         error={accountEditError}
+                        canDelete={Boolean(onDeleteEmptyAccount && acc.txCount === 0)}
+                        onDelete={() => handleDeleteEmpty(acc.name)}
                         onChange={(fn) => setAccountDraft(fn)}
                         onSave={() => saveEditAccount(acc.name)}
                         onCancel={() => setEditingAccountAcc(null)}

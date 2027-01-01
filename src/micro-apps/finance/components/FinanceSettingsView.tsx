@@ -56,6 +56,7 @@ interface FinanceSettingsViewProps {
   onRestoreCategory: (name: string) => void;
   onDeleteArchivedCategory: (name: string) => void;
   onMergeCategories: (source: string, target: string) => void;
+  onMergeSubCategories?: (sourceCat: string, sourceSub: string, targetCat: string, targetSub: string) => void;
   onSetCategoryKind: (category: string, kind: CategoryKind) => void;
   onSaveBudget: (category: string, limit: number) => void;
   onDeleteBudget: (category: string) => void;
@@ -95,6 +96,7 @@ export const FinanceSettingsView: React.FC<FinanceSettingsViewProps> = ({
   onRestoreCategory,
   onDeleteArchivedCategory,
   onMergeCategories,
+  onMergeSubCategories,
   onSetCategoryKind,
   onSaveBudget,
   onDeleteBudget,
@@ -351,6 +353,7 @@ export const FinanceSettingsView: React.FC<FinanceSettingsViewProps> = ({
               onRestoreCategory={onRestoreCategory}
               onDeleteArchivedCategory={onDeleteArchivedCategory}
               onMergeCategories={onMergeCategories}
+              onMergeSubCategories={onMergeSubCategories}
               onSetCategoryKind={onSetCategoryKind}
               onCustomizeIcon={onCustomizeIcon}
               onOpenCategoryLedger={onOpenCategoryLedger}

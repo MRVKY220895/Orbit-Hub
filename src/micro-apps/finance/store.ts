@@ -544,9 +544,24 @@ export function inferAccountGroup(name: string): AccountMeta['group'] {
   return 'bank';
 }
 
+export function resolveRenamedAccountName(
+  name: string,
+  renamedAccounts?: Record<string, { to: string; at: string }>
+): string {
+  if (!renamedAccounts) return name;
+  let current = name;
+  const seen = new Set<string>();
+  while (renamedAccounts[current]?.to && !seen.has(current)) {
+    seen.add(current);
+    current = renamedAccounts[current].to;
+  }
+  return current;
+}
+
 export function extractAccountsFromTransactions(
   transactions: Transaction[],
-  existing: AccountMeta[] = []
+  existing: AccountMeta[] = [],
+  renamedAccounts?: Record<string, { to: string; at: string }>
 ): AccountMeta[] {
   const byName = new Map<string, AccountMeta>();
   for (const acc of existing) {
@@ -558,7 +573,8 @@ export function extractAccountsFromTransactions(
   for (const t of transactions) {
     if (t.deletedAt) continue;
     const names = [t.account, t.toAccount].filter((n): n is string => Boolean(n && n.trim()));
-    for (const name of names) {
+    for (const rawName of names) {
+      const name = resolveRenamedAccountName(rawName, renamedAccounts);
       if (!byName.has(name)) {
         byName.set(name, {
           name,
@@ -635,12 +651,43 @@ export function mergeFinanceDatabases(local: FinanceDatabase, remote: FinanceDat
     }
   }
 
+  // Merge account rename tombstones (latest rename timestamp per old account name wins)
+  const renamedAccounts: Record<string, { to: string; at: string }> = {};
+  for (const [k, v] of Object.entries(remote.renamedAccounts || {})) {
+    if (v?.to && v?.at) renamedAccounts[k] = v;
+  }
+  for (const [k, v] of Object.entries(local.renamedAccounts || {})) {
+    if (!v?.to || !v?.at) continue;
+    const prev = renamedAccounts[k];
+    if (!prev || new Date(v.at).getTime() >= new Date(prev.at).getTime()) {
+      renamedAccounts[k] = v;
+    }
+  }
+  const hasRenames = Object.keys(renamedAccounts).length > 0;
+
   const accMap = new Map<string, AccountMeta>();
   for (const a of local.accounts) accMap.set(a.name, a);
   for (const a of remote.accounts) {
     const existing = accMap.get(a.name);
     if (!existing || new Date(a.updatedAt).getTime() > new Date(existing.updatedAt).getTime()) {
       accMap.set(a.name, a);
+    }
+  }
+  // Drop ghost old accounts superseded by a rename tombstone so Cloud Sync NEVER resurrects them
+  if (hasRenames) {
+    for (const [oldName, info] of Object.entries(renamedAccounts)) {
+      const targetName = resolveRenamedAccountName(oldName, renamedAccounts);
+      if (targetName === oldName) continue;
+      const oldAcc = accMap.get(oldName);
+      if (!oldAcc) continue;
+      const renameMs = new Date(info.at).getTime();
+      const oldMs = new Date(oldAcc.updatedAt || 0).getTime();
+      if (oldMs <= renameMs) {
+        if (!accMap.has(targetName)) {
+          accMap.set(targetName, { ...oldAcc, name: targetName, deletedAt: undefined, updatedAt: info.at });
+        }
+        accMap.delete(oldName);
+      }
     }
   }
 
@@ -653,15 +700,34 @@ export function mergeFinanceDatabases(local: FinanceDatabase, remote: FinanceDat
     }
   }
 
-  const mergedTxns = Array.from(txnMap.values()).sort(
-    (a, b) =>
-      new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime() ||
-      a.id.localeCompare(b.id)
-  );
+  const mergedTxns = Array.from(txnMap.values())
+    .map((t) => {
+      if (!hasRenames) return t;
+      const txMs = new Date(t.updatedAt || 0).getTime();
+      const renAcc = renamedAccounts[t.account];
+      const renTo = t.toAccount ? renamedAccounts[t.toAccount] : undefined;
+      const nextAcc =
+        renAcc && txMs <= new Date(renAcc.at).getTime()
+          ? resolveRenamedAccountName(t.account, renamedAccounts)
+          : t.account;
+      const nextTo =
+        t.toAccount && renTo && txMs <= new Date(renTo.at).getTime()
+          ? resolveRenamedAccountName(t.toAccount, renamedAccounts)
+          : t.toAccount;
+      if (nextAcc === t.account && nextTo === t.toAccount) return t;
+      return { ...t, account: nextAcc, toAccount: nextTo };
+    })
+    .sort(
+      (a, b) =>
+        new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime() ||
+        a.id.localeCompare(b.id)
+    );
 
-  const mergedAccounts = extractAccountsFromTransactions(mergedTxns, Array.from(accMap.values())).sort(
-    (a, b) => a.name.localeCompare(b.name)
-  );
+  const mergedAccounts = extractAccountsFromTransactions(
+    mergedTxns,
+    Array.from(accMap.values()),
+    hasRenames ? renamedAccounts : undefined
+  ).sort((a, b) => a.name.localeCompare(b.name));
   const customCategories = Array.from(new Set([...(local.customCategories || []), ...(remote.customCategories || [])])).sort();
   const archivedCategories = Array.from(new Set([...(local.archivedCategories || []), ...(remote.archivedCategories || [])])).sort();
 
@@ -771,6 +837,7 @@ export function mergeFinanceDatabases(local: FinanceDatabase, remote: FinanceDat
     subscriptions: mergedSubscriptions,
     homeStaff: mergedHomeStaff,
     invoices: mergedInvoices,
+    renamedAccounts: hasRenames ? renamedAccounts : undefined,
     updatedAt: new Date().toISOString(),
   };
 }
@@ -789,6 +856,7 @@ export interface ComputedAccount extends AccountMeta {
 export function computeAccountBalances(db: FinanceDatabase): ComputedAccount[] {
   const map = new Map<string, ComputedAccount>();
   for (const acc of db.accounts) {
+    if (acc.deletedAt) continue;
     map.set(acc.name, {
       ...acc,
       balance: acc.openingBalance || 0,
@@ -883,14 +951,28 @@ export function formatMonthLabel(monthKey: string): string {
 export function renameAccountInFinanceDB(
   db: FinanceDatabase,
   oldName: string,
-  rawNewName: string
+  rawNewName: string,
+  metaPatch?: Partial<AccountMeta>
 ): { next: FinanceDatabase; finalName?: string; error?: string } {
   const newName = rawNewName.trim();
   if (!newName) return { next: db, error: 'Account name cannot be empty' };
-  if (newName === oldName) return { next: db, finalName: oldName };
+  if (newName === oldName) {
+    if (!metaPatch) return { next: db, finalName: oldName };
+    const nowSame = new Date().toISOString();
+    return {
+      finalName: oldName,
+      next: {
+        ...db,
+        accounts: db.accounts.map((a) =>
+          a.name === oldName ? { ...a, ...metaPatch, name: oldName, deletedAt: undefined, updatedAt: nowSame } : a
+        ),
+        updatedAt: nowSame,
+      },
+    };
+  }
 
   const collision = db.accounts.some(
-    (a) => a.name !== oldName && a.name.trim().toLowerCase() === newName.toLowerCase()
+    (a) => !a.deletedAt && a.name !== oldName && a.name.trim().toLowerCase() === newName.toLowerCase()
   );
   if (collision) {
     return { next: db, error: `An account named "${newName}" already exists` };
@@ -900,8 +982,21 @@ export function renameAccountInFinanceDB(
   const swap = (val?: string) => (val === oldName ? newName : val);
   const swapKey = (key: string) => (key === `transfer::${oldName}` ? `transfer::${newName}` : key);
 
-  const accounts = db.accounts.map((a) =>
-    a.name === oldName ? { ...a, name: newName, updatedAt: nowIso } : a
+  // Record rename tombstone so Cloud Sync NEVER resurrects oldName from another device
+  const renamedAccounts: Record<string, { to: string; at: string }> = {
+    ...(db.renamedAccounts || {}),
+    [oldName]: { to: newName, at: nowIso },
+  };
+  // If user renamed A -> B and now B -> A, drop stale cycle tombstone
+  if (renamedAccounts[newName]?.to === oldName) {
+    delete renamedAccounts[newName];
+  }
+
+  const withoutTombstonedTarget = db.accounts.filter((a) => !(a.name === newName && a.deletedAt));
+  const accounts = withoutTombstonedTarget.map((a) =>
+    a.name === oldName
+      ? { ...a, ...(metaPatch || {}), name: newName, deletedAt: undefined, updatedAt: nowIso }
+      : a
   );
   const transactions = db.transactions.map((t) =>
     t.account === oldName || t.toAccount === oldName
@@ -1003,6 +1098,103 @@ export function renameAccountInFinanceDB(
       customAccountIcons,
       paydayPlan,
       wealthProfile,
+      renamedAccounts,
+      updatedAt: nowIso,
+    },
+  };
+}
+
+/**
+ * Soft-deletes (tombstones) an unused/duplicate account so Cloud Sync removes it everywhere without resurrecting it.
+ */
+export function deleteEmptyAccountInFinanceDB(
+  db: FinanceDatabase,
+  accountName: string
+): { next: FinanceDatabase; error?: string } {
+  const hasTxns = db.transactions.some(
+    (t) => !t.deletedAt && (t.account === accountName || t.toAccount === accountName)
+  );
+  if (hasTxns) {
+    return { next: db, error: 'Cannot delete an account that still has transactions. Rename or move them first.' };
+  }
+  const nowIso = new Date().toISOString();
+  const accounts = db.accounts.map((a) =>
+    a.name === accountName ? { ...a, deletedAt: nowIso, updatedAt: nowIso } : a
+  );
+  return {
+    next: { ...db, accounts, updatedAt: nowIso },
+  };
+}
+
+/**
+ * Merges a sub-category (within the same parent category OR across different parent categories,
+ * e.g. Health › Google Drive Sub -> Entertainment › Google Drive Subscription).
+ * Cascades across transactions, subCategories map, recurringBills, and paydayPlan envelopes.
+ */
+export function mergeSubCategoryInFinanceDB(
+  db: FinanceDatabase,
+  sourceCategory: string,
+  sourceSub: string,
+  targetCategory: string,
+  rawTargetSub: string
+): { next: FinanceDatabase; error?: string } {
+  const srcCat = sourceCategory.trim();
+  const srcSub = sourceSub.trim();
+  const tgtCat = targetCategory.trim();
+  const tgtSub = rawTargetSub.trim();
+
+  if (!srcCat || !srcSub || !tgtCat || !tgtSub) {
+    return { next: db, error: 'Please select source and target sub-categories' };
+  }
+  if (srcCat === tgtCat && srcSub === tgtSub) {
+    return { next: db, error: 'Source and target sub-categories must be different' };
+  }
+
+  const nowIso = new Date().toISOString();
+  const transactions = db.transactions.map((t) =>
+    !t.deletedAt && t.type !== 'transfer' && t.category === srcCat && (t.subCategory || '') === srcSub
+      ? { ...t, category: tgtCat, subCategory: tgtSub, updatedAt: nowIso }
+      : t
+  );
+
+  const effectiveSubs = getEffectiveSubCategories(db);
+  const nextSubMap: Record<string, string[]> = {};
+  for (const [k, list] of Object.entries(effectiveSubs)) {
+    nextSubMap[k] = [...list];
+  }
+  // Remove sourceSub from sourceCategory
+  nextSubMap[srcCat] = (nextSubMap[srcCat] || []).filter((s) => s !== srcSub);
+  // Ensure targetSub exists under targetCategory (preserving deduped order)
+  const targetList = nextSubMap[tgtCat] || [];
+  if (!targetList.includes(tgtSub)) {
+    nextSubMap[tgtCat] = [...targetList, tgtSub].sort((a, b) => a.localeCompare(b));
+  }
+
+  const recurringBills = db.recurringBills?.map((b) =>
+    b.category === srcCat && (b.subCategory || '') === srcSub
+      ? { ...b, category: tgtCat, subCategory: tgtSub, updatedAt: nowIso }
+      : b
+  );
+
+  const paydayPlan = db.paydayPlan
+    ? {
+        ...db.paydayPlan,
+        envelopes: db.paydayPlan.envelopes.map((e) =>
+          e.category === srcCat && (e.subCategory || '') === srcSub
+            ? { ...e, category: tgtCat, subCategory: tgtSub }
+            : e
+        ),
+        updatedAt: nowIso,
+      }
+    : undefined;
+
+  return {
+    next: {
+      ...db,
+      transactions,
+      subCategories: nextSubMap,
+      recurringBills,
+      paydayPlan,
       updatedAt: nowIso,
     },
   };

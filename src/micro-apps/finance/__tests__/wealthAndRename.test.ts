@@ -4,7 +4,14 @@ import {
   syncTransactionToAssets,
   syncTransactionToInsurances,
 } from '../wealthSync';
-import { createEmptyFinanceDB, renameAccountInFinanceDB } from '../store';
+import {
+  computeAccountBalances,
+  createEmptyFinanceDB,
+  deleteEmptyAccountInFinanceDB,
+  mergeFinanceDatabases,
+  mergeSubCategoryInFinanceDB,
+  renameAccountInFinanceDB,
+} from '../store';
 import {
   advanceRenewalDate,
   formatSubscriptionCycle,
@@ -207,5 +214,78 @@ describe('subscription cycle helpers', () => {
     expect(formatSubscriptionCycle({ billingCycle: 'quarterly' })).toBe('Quarterly (3 mos)');
     expect(advanceRenewalDate('2027-01-31', 1)).toBe('2027-02-28');
     expect(advanceRenewalDate('2027-01-01', 4)).toBe('2027-05-01');
+  });
+});
+
+describe('cloud sync rename tombstones, delete empty account & merge sub-categories', () => {
+  it('never resurrects a renamed-away ghost account during Cloud Sync mergeFinanceDB', () => {
+    const oldTs = '2027-01-01T10:00:00.000Z';
+    const remote = createEmptyFinanceDB('Test', 'INR');
+    remote.accounts = [
+      { name: 'HDFC Daily spend account- Vignesh', openingBalance: 0, color: '#10B981', group: 'bank', updatedAt: oldTs },
+    ];
+    remote.transactions = [
+      makeTxn({ id: 't1', account: 'HDFC Daily spend account- Vignesh', amount: 2500, updatedAt: oldTs }),
+    ];
+    remote.updatedAt = oldTs;
+
+    // Local renames it to HDFC Account- Vignesh
+    const renamed = renameAccountInFinanceDB(remote, 'HDFC Daily spend account- Vignesh', 'HDFC Account- Vignesh').next;
+    const merged = mergeFinanceDatabases(renamed, remote);
+    const activeNames = computeAccountBalances(merged).map((a) => a.name);
+    expect(activeNames).toEqual(['HDFC Account- Vignesh']);
+    expect(merged.transactions[0].account).toBe('HDFC Account- Vignesh');
+  });
+
+  it('tombstones deleted empty accounts so they stay hidden after Cloud Sync merge', () => {
+    const db = createEmptyFinanceDB('Test', 'INR');
+    db.accounts = [
+      { name: 'Ghost Account', openingBalance: 0, color: '#10B981', group: 'bank', updatedAt: '2027-01-01T10:00:00.000Z' },
+      { name: 'Real Account', openingBalance: 5000, color: '#6366F1', group: 'bank', updatedAt: '2027-01-01T10:00:00.000Z' },
+    ];
+    const del = deleteEmptyAccountInFinanceDB(db, 'Ghost Account');
+    expect(del.error).toBeUndefined();
+    const merged = mergeFinanceDatabases(del.next, db);
+    expect(computeAccountBalances(merged).map((a) => a.name)).toEqual(['Real Account']);
+  });
+
+  it('merges sub-categories across different parent categories and cascades to bills & envelopes', () => {
+    const db = createEmptyFinanceDB('Test', 'INR');
+    db.subCategories = {
+      Health: ['Google Drive Sub', 'Insurance'],
+      Entertainment: ['Google Drive Subscription', 'OTT Subscriptions'],
+    };
+    db.transactions = [
+      makeTxn({ id: 'gd1', category: 'Health', subCategory: 'Google Drive Sub', amount: 1000 }),
+    ];
+    db.recurringBills = [
+      { id: 'b1', name: 'Google Drive', category: 'Health', subCategory: 'Google Drive Sub', amount: 1000, account: 'HDFC', frequency: 'monthly', anchorMonth: 1, updatedAt: '2027-01-01T00:00:00Z' },
+    ];
+    db.paydayPlan = {
+      hubAccount: 'HDFC',
+      contributors: [],
+      envelopes: [
+        { id: 'e1', label: 'Google Drive Sub', account: 'HDFC', category: 'Health', subCategory: 'Google Drive Sub', amount: 1000, mode: 'stay' },
+      ],
+      completedTransfers: {},
+      updatedAt: '2027-01-01T00:00:00Z',
+    };
+
+    const res = mergeSubCategoryInFinanceDB(
+      db,
+      'Health',
+      'Google Drive Sub',
+      'Entertainment',
+      'Google Drive Subscription'
+    );
+    expect(res.error).toBeUndefined();
+    expect(res.next.subCategories?.Health).toEqual(['Insurance']);
+    expect(res.next.subCategories?.Entertainment).toContain('Google Drive Subscription');
+    expect(res.next.transactions[0].category).toBe('Entertainment');
+    expect(res.next.transactions[0].subCategory).toBe('Google Drive Subscription');
+    expect(res.next.recurringBills?.[0].category).toBe('Entertainment');
+    expect(res.next.recurringBills?.[0].subCategory).toBe('Google Drive Subscription');
+    expect(res.next.paydayPlan?.envelopes[0].category).toBe('Entertainment');
+    expect(res.next.paydayPlan?.envelopes[0].subCategory).toBe('Google Drive Subscription');
   });
 });

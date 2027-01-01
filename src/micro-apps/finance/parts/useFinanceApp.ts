@@ -12,7 +12,7 @@ import {
   syncTransactionToAssets,
   syncTransactionToInsurances,
 } from '../wealthSync';
-import { computeAccountBalances, doesTransactionMatchEnvelope, extractAccountsFromTransactions, formatMonthLabel, getEffectiveSubCategories, getMonthKey, loadFinanceDB, renameAccountInFinanceDB, resolveMonthActionDate, saveFinanceDB } from '../store';
+import { computeAccountBalances, deleteEmptyAccountInFinanceDB, doesTransactionMatchEnvelope, extractAccountsFromTransactions, formatMonthLabel, getEffectiveSubCategories, getMonthKey, loadFinanceDB, mergeSubCategoryInFinanceDB, renameAccountInFinanceDB, resolveMonthActionDate, saveFinanceDB } from '../store';
 import type { AccountMeta, FinanceDatabase, RecurringBillConfig, SavingsGoal, SplitContact, SplitExpense, SplitGroup, SplitSettlement, Transaction, TransactionType } from '../types';
 import { filterTransactionsByDateRange } from '../components/DateRangeBar';
 import type { DateRangeFilter } from '../components/DateRangeBar';
@@ -491,20 +491,53 @@ export function useFinanceApp({ profile, onDataMutated, syncVersion, theme, font
 
   const handleRenameAccount = async (
     oldName: string,
-    newName: string
+    newName: string,
+    metaPatch?: Partial<AccountMeta>
   ): Promise<{ ok: boolean; finalName?: string; error?: string }> => {
     const curr = dbRef.current;
     if (!curr) return { ok: false, error: 'Database not loaded yet' };
-    const check = renameAccountInFinanceDB(curr, oldName, newName);
+    const check = renameAccountInFinanceDB(curr, oldName, newName, metaPatch);
     if (check.error) return { ok: false, error: check.error };
-    if (!check.finalName || check.finalName === oldName) {
-      return { ok: true, finalName: oldName };
+    const finalName = check.finalName || oldName;
+    await persistPatch((c) => renameAccountInFinanceDB(c, oldName, finalName, metaPatch).next);
+    if (finalName !== oldName) {
+      setLedgerAccountFilter((prev) => (prev === oldName ? finalName : prev));
+      showToast(`Renamed "${oldName}" → "${finalName}" across all records`);
+    } else {
+      showToast(`Updated ${finalName}`);
     }
-    const finalName = check.finalName;
-    await persistPatch((c) => renameAccountInFinanceDB(c, oldName, finalName).next);
-    setLedgerAccountFilter((prev) => (prev === oldName ? finalName : prev));
-    showToast(`Renamed "${oldName}" → "${finalName}" across all records`);
     return { ok: true, finalName };
+  };
+
+  const handleDeleteEmptyAccount = async (
+    accountName: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const curr = dbRef.current;
+    if (!curr) return { ok: false, error: 'Database not loaded yet' };
+    const check = deleteEmptyAccountInFinanceDB(curr, accountName);
+    if (check.error) return { ok: false, error: check.error };
+    await persistPatch((c) => deleteEmptyAccountInFinanceDB(c, accountName).next);
+    setLedgerAccountFilter((prev) => (prev === accountName ? 'ALL' : prev));
+    showToast(`Removed empty account "${accountName}"`);
+    return { ok: true };
+  };
+
+  const handleMergeSubCategories = async (
+    sourceCategory: string,
+    sourceSub: string,
+    targetCategory: string,
+    targetSub: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const curr = dbRef.current;
+    if (!curr) return { ok: false, error: 'Database not loaded yet' };
+    const check = mergeSubCategoryInFinanceDB(curr, sourceCategory, sourceSub, targetCategory, targetSub);
+    if (check.error) {
+      showToast(check.error);
+      return { ok: false, error: check.error };
+    }
+    await persistPatch((c) => mergeSubCategoryInFinanceDB(c, sourceCategory, sourceSub, targetCategory, targetSub).next);
+    showToast(`Merged "${sourceCategory} › ${sourceSub}" → "${targetCategory} › ${targetSub}"`);
+    return { ok: true };
   };
 
   const handleSyncWealthTransactions = async (scope: 'assets' | 'insurances' | 'both' = 'both') => {
@@ -1035,10 +1068,12 @@ export function useFinanceApp({ profile, onDataMutated, syncVersion, theme, font
     handleBulkMoveAccount,
     handleBulkRecategorize,
     handleDeleteBudget,
+    handleDeleteEmptyAccount,
     handleDeleteTransaction,
     handleDuplicateTransaction,
     handleExportCSV,
     handleImportCSV,
+    handleMergeSubCategories,
     handlePayRecurringBill,
     handlePostBillCycleToSplits,
     handleRemoveSubCategory,
