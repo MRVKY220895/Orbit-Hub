@@ -35,6 +35,7 @@ export function useSubStaff({ currency, accounts, subscriptions, homeStaff, invo
   const [subCat, setSubCat] = useState<SubscriptionItem['category']>('OTT / Streaming');
   const [subAmount, setSubAmount] = useState('');
   const [subCycle, setSubCycle] = useState<SubscriptionItem['billingCycle']>('monthly');
+  const [subCustomMonths, setSubCustomMonths] = useState('3');
   const [subRenewal, setSubRenewal] = useState(todayIso);
   const [subAccount, setSubAccount] = useState(defaultAccount);
   const [subUrl, setSubUrl] = useState('');
@@ -99,6 +100,7 @@ export function useSubStaff({ currency, accounts, subscriptions, homeStaff, invo
     setSubCat('OTT / Streaming');
     setSubAmount('');
     setSubCycle('monthly');
+    setSubCustomMonths('3');
     setSubRenewal(todayIso);
     setSubAccount(defaultAccount);
     setSubUrl('');
@@ -107,6 +109,10 @@ export function useSubStaff({ currency, accounts, subscriptions, homeStaff, invo
   const handleSaveSub = (e: React.FormEvent) => {
     e.preventDefault();
     if (!subName.trim() || !Number(subAmount)) return;
+    const customMonths =
+      subCycle === 'custom'
+        ? Math.min(60, Math.max(1, Math.round(Number(subCustomMonths) || 1)))
+        : undefined;
     if (editingSubId) {
       onSaveSubscriptions(
         subscriptions.map((s) =>
@@ -117,6 +123,7 @@ export function useSubStaff({ currency, accounts, subscriptions, homeStaff, invo
                 category: subCat,
                 amount: Number(subAmount),
                 billingCycle: subCycle,
+                customCycleMonths: customMonths,
                 nextRenewalDate: subRenewal || todayIso,
                 account: subAccount || defaultAccount,
                 url: subUrl.trim() || undefined,
@@ -132,6 +139,7 @@ export function useSubStaff({ currency, accounts, subscriptions, homeStaff, invo
         category: subCat,
         amount: Number(subAmount),
         billingCycle: subCycle,
+        customCycleMonths: customMonths,
         nextRenewalDate: subRenewal || todayIso,
         account: subAccount || defaultAccount,
         status: 'active',
@@ -150,6 +158,7 @@ export function useSubStaff({ currency, accounts, subscriptions, homeStaff, invo
     setSubCat(s.category);
     setSubAmount(String(s.amount));
     setSubCycle(s.billingCycle);
+    setSubCustomMonths(String(s.customCycleMonths || 3));
     setSubRenewal(s.nextRenewalDate);
     setSubAccount(s.account || defaultAccount);
     setSubUrl(s.url || '');
@@ -537,6 +546,7 @@ export function useSubStaff({ currency, accounts, subscriptions, homeStaff, invo
     setSubAccount,
     setSubAmount,
     setSubCat,
+    setSubCustomMonths,
     setSubCycle,
     setSubName,
     setSubRenewal,
@@ -556,6 +566,7 @@ export function useSubStaff({ currency, accounts, subscriptions, homeStaff, invo
     subAccount,
     subAmount,
     subCat,
+    subCustomMonths,
     subCycle,
     subName,
     subRenewal,

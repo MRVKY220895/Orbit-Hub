@@ -4,6 +4,7 @@ import { getCurrencySymbol } from '../../../../core/currency';
 import type { AccountMeta, CreditCardNetwork } from '../../types';
 
 export interface AccountMetaDraft {
+  name: string;
   group: AccountMeta['group'];
   note: string;
   creditLimit: string;
@@ -16,6 +17,7 @@ export interface AccountMetaDraft {
 interface AccountMetaEditorProps {
   accountName: string;
   draft: AccountMetaDraft;
+  error?: string | null;
   onChange: (updater: (prev: AccountMetaDraft) => AccountMetaDraft) => void;
   onSave: () => void;
   onCancel: () => void;
@@ -36,6 +38,7 @@ export const ACCOUNT_GROUP_LABELS: Record<AccountMeta['group'], string> = {
 export const AccountMetaEditor: React.FC<AccountMetaEditorProps> = ({
   accountName,
   draft,
+  error,
   onChange,
   onSave,
   onCancel,
@@ -48,6 +51,19 @@ export const AccountMetaEditor: React.FC<AccountMetaEditorProps> = ({
       className="p-3 rounded-xl bg-orbit-bg border border-cyan-500/30 space-y-2.5 text-xs"
     >
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <label className="sm:col-span-2 space-y-1">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-cyan-300">
+            Account Name
+          </span>
+          <input
+            type="text"
+            aria-label={`Account name for ${accountName}`}
+            placeholder="e.g. HDFC Daily Spend"
+            value={draft.name}
+            onChange={(e) => onChange((d) => ({ ...d, name: e.target.value }))}
+            className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-white font-semibold focus:border-cyan-400 focus:outline-none"
+          />
+        </label>
         <label className="space-y-1">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-cyan-300">
             Account Type
@@ -80,6 +96,9 @@ export const AccountMetaEditor: React.FC<AccountMetaEditorProps> = ({
           />
         </label>
       </div>
+      {error && (
+        <p className="text-[11px] font-semibold text-rose-400">{error}</p>
+      )}
 
       {isCard && (
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1.5 border-t border-white/8">

@@ -873,3 +873,137 @@ export function formatMonthLabel(monthKey: string): string {
   const date = new Date(y, (m || 1) - 1, 1);
   return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
 }
+
+/**
+ * Safely renames an account and cascades the new name across ALL Finance references:
+ * accounts, transactions, goals, recurringBills, subscriptions, homeStaff, paydayPlan
+ * (hubAccount, contributors, envelopes, overrides, completedTransfers/Timestamps, runbook order/hidden),
+ * customAccountIcons, and wealthProfile (liabilities, sips, assets, insurances).
+ */
+export function renameAccountInFinanceDB(
+  db: FinanceDatabase,
+  oldName: string,
+  rawNewName: string
+): { next: FinanceDatabase; finalName?: string; error?: string } {
+  const newName = rawNewName.trim();
+  if (!newName) return { next: db, error: 'Account name cannot be empty' };
+  if (newName === oldName) return { next: db, finalName: oldName };
+
+  const collision = db.accounts.some(
+    (a) => a.name !== oldName && a.name.trim().toLowerCase() === newName.toLowerCase()
+  );
+  if (collision) {
+    return { next: db, error: `An account named "${newName}" already exists` };
+  }
+
+  const nowIso = new Date().toISOString();
+  const swap = (val?: string) => (val === oldName ? newName : val);
+  const swapKey = (key: string) => (key === `transfer::${oldName}` ? `transfer::${newName}` : key);
+
+  const accounts = db.accounts.map((a) =>
+    a.name === oldName ? { ...a, name: newName, updatedAt: nowIso } : a
+  );
+  const transactions = db.transactions.map((t) =>
+    t.account === oldName || t.toAccount === oldName
+      ? {
+          ...t,
+          account: swap(t.account) || t.account,
+          toAccount: swap(t.toAccount),
+          updatedAt: nowIso,
+        }
+      : t
+  );
+  const goals = db.goals?.map((g) =>
+    g.linkedAccount === oldName ? { ...g, linkedAccount: newName, updatedAt: nowIso } : g
+  );
+  const recurringBills = db.recurringBills?.map((b) =>
+    b.account === oldName ? { ...b, account: newName, updatedAt: nowIso } : b
+  );
+  const subscriptions = db.subscriptions?.map((s) =>
+    s.account === oldName ? { ...s, account: newName, updatedAt: nowIso } : s
+  );
+  const homeStaff = db.homeStaff?.map((st) =>
+    st.account === oldName ? { ...st, account: newName, updatedAt: nowIso } : st
+  );
+
+  let customAccountIcons = db.customAccountIcons;
+  if (customAccountIcons && customAccountIcons[oldName]) {
+    customAccountIcons = { ...customAccountIcons, [newName]: customAccountIcons[oldName] };
+    delete customAccountIcons[oldName];
+  }
+
+  let paydayPlan = db.paydayPlan;
+  if (paydayPlan) {
+    const nextOverrides: Record<string, string> = {};
+    for (const [k, v] of Object.entries(paydayPlan.transferSourceOverrides || {})) {
+      nextOverrides[k === oldName ? newName : k] = v === oldName ? newName : v;
+    }
+    const nextCompleted: Record<string, string[]> = {};
+    for (const [mk, list] of Object.entries(paydayPlan.completedTransfers || {})) {
+      nextCompleted[mk] = Array.from(new Set(list.map(swapKey)));
+    }
+    const nextTimestamps: Record<string, Record<string, string>> = {};
+    for (const [mk, map] of Object.entries(paydayPlan.completedTimestamps || {})) {
+      const m: Record<string, string> = {};
+      for (const [k, ts] of Object.entries(map)) {
+        m[swapKey(k)] = ts;
+      }
+      nextTimestamps[mk] = m;
+    }
+    paydayPlan = {
+      ...paydayPlan,
+      hubAccount: swap(paydayPlan.hubAccount) || paydayPlan.hubAccount,
+      contributors: paydayPlan.contributors.map((c) => ({
+        ...c,
+        sourceAccount: swap(c.sourceAccount),
+      })),
+      envelopes: paydayPlan.envelopes.map((e) => ({
+        ...e,
+        account: swap(e.account) || e.account,
+      })),
+      transferSourceOverrides: nextOverrides,
+      completedTransfers: nextCompleted,
+      completedTimestamps: nextTimestamps,
+      runbookOrder: paydayPlan.runbookOrder?.map(swapKey),
+      runbookHiddenKeys: paydayPlan.runbookHiddenKeys?.map(swapKey),
+      updatedAt: nowIso,
+    };
+  }
+
+  let wealthProfile = db.wealthProfile;
+  if (wealthProfile) {
+    wealthProfile = {
+      ...wealthProfile,
+      liabilities: wealthProfile.liabilities.map((l) =>
+        l.paymentAccount === oldName ? { ...l, paymentAccount: newName } : l
+      ),
+      sips: wealthProfile.sips.map((s) =>
+        s.debitAccount === oldName ? { ...s, debitAccount: newName } : s
+      ),
+      assets: wealthProfile.assets.map((a) =>
+        a.linkedAccount === oldName ? { ...a, linkedAccount: newName } : a
+      ),
+      insurances: wealthProfile.insurances.map((p) =>
+        p.paymentAccount === oldName ? { ...p, paymentAccount: newName } : p
+      ),
+      updatedAt: nowIso,
+    };
+  }
+
+  return {
+    finalName: newName,
+    next: {
+      ...db,
+      accounts,
+      transactions,
+      goals,
+      recurringBills,
+      subscriptions,
+      homeStaff,
+      customAccountIcons,
+      paydayPlan,
+      wealthProfile,
+      updatedAt: nowIso,
+    },
+  };
+}

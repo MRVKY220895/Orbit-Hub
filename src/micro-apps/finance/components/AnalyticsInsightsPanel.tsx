@@ -34,12 +34,13 @@ interface AnalyticsInsightsPanelProps {
   onDrillDownAccount: (accountName: string) => void;
 }
 
-function monthlyNormalized(amount: number, cycle: string): number {
+function monthlyNormalized(amount: number, cycle: string, customCycleMonths?: number): number {
   const n = Number(amount) || 0;
   if (cycle === 'bimonthly') return n / 2;
   if (cycle === 'quarterly') return n / 3;
   if (cycle === 'half-yearly') return n / 6;
   if (cycle === 'yearly') return n / 12;
+  if (cycle === 'custom') return n / Math.min(60, Math.max(1, Number(customCycleMonths) || 1));
   return n;
 }
 
@@ -102,7 +103,7 @@ export const AnalyticsInsightsPanel: React.FC<AnalyticsInsightsPanelProps> = ({
     const dtiPct = dtiBase > 0 ? Math.round((monthlyEmi / dtiBase) * 100) : 0;
 
     const activeSubs = subscriptions.filter((s) => s.status === 'active');
-    const subsMo = activeSubs.reduce((s, i) => s + monthlyNormalized(i.amount, i.billingCycle), 0);
+    const subsMo = activeSubs.reduce((s, i) => s + monthlyNormalized(i.amount, i.billingCycle, i.customCycleMonths), 0);
 
     const activeStaff = homeStaff.filter((s) => s.active);
     const staffMo = activeStaff.reduce((s, i) => s + (Number(i.monthlySalary) || 0), 0);

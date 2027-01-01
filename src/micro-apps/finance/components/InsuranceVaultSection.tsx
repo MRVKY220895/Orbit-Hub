@@ -3,24 +3,31 @@ import { getCurrencySymbol } from '../../../core/currency';
 import {
   Bell,
   CalendarClock,
+  CheckCircle2,
   Download,
   Edit3,
   FileText,
+  IndianRupee,
   Plus,
+  RefreshCw,
   ShieldCheck,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
 import { formatINR } from '../store';
+import { getInsuranceInstallmentAmount, getInsurancePeriodKey } from '../wealthSync';
 import { compressImageFileToDataUrl } from '../../../core/imageCompress';
 import type { InsuranceDocument, InsurancePolicy } from '../types';
 
 interface InsuranceVaultSectionProps {
   insurances: InsurancePolicy[];
+  accounts?: Array<{ name: string }>;
   totalCover: number;
   onChangeInsurances: (next: InsurancePolicy[]) => void;
   onSyncToCalendar?: () => void;
+  onSyncFromLedger?: () => void;
+  onPayPremium?: (policyId: string, account: string) => void;
 }
 
 type InsGroup = 'Personal Health' | 'Family Health' | 'Financial Protection' | 'Asset / Vehicle';
@@ -44,9 +51,12 @@ function daysUntilDate(dateStr?: string): number | null {
 
 export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
   insurances,
+  accounts = [],
   totalCover,
   onChangeInsurances,
   onSyncToCalendar,
+  onSyncFromLedger,
+  onPayPremium,
 }) => {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -61,6 +71,7 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
   const [cover, setCover] = useState('1000000');
   const [freq, setFreq] = useState<NonNullable<InsurancePolicy['paymentFrequency']>>('Monthly');
   const [prem, setPrem] = useState('1500');
+  const [payAccount, setPayAccount] = useState('');
   const [startDate, setStartDate] = useState('');
   const [expiryDate, setExpiryDate] = useState('');
   const [nextPayDate, setNextPayDate] = useState('');
@@ -81,6 +92,7 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
     setCover('1000000');
     setFreq('Monthly');
     setPrem('1500');
+    setPayAccount(accounts[0]?.name || '');
     setStartDate('');
     setExpiryDate('');
     setNextPayDate('');
@@ -111,6 +123,7 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
             ? Math.round(pol.annualPremium / 2)
             : pol.annualPremium;
     setPrem(String(displayPrem));
+    setPayAccount(pol.paymentAccount || accounts[0]?.name || '');
     setStartDate(pol.startDate || '');
     setExpiryDate(pol.expiryDate || '');
     setNextPayDate(pol.nextPaymentDate || '');
@@ -162,6 +175,7 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
         })
       : 'Annual';
 
+    const existingPol = editingId ? insurances.find((p) => p.id === editingId) : undefined;
     const nextPol: InsurancePolicy = {
       id: editingId || `ins_${Date.now().toString(36)}`,
       name: name.trim(),
@@ -183,6 +197,8 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
       autoSyncReminders: autoSync,
       documents: docs,
       coveredPerson: person.trim() || 'Self',
+      paymentAccount: payAccount || undefined,
+      lastPaidPeriods: existingPol?.lastPaidPeriods,
     };
 
     const nextList = editingId
@@ -221,11 +237,21 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {onSyncFromLedger && (
+            <button
+              type="button"
+              onClick={onSyncFromLedger}
+              title="Scan Ledger entries and auto-mark matching policies as paid"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-xs font-semibold text-emerald-300 transition cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" /> Sync from Ledger
+            </button>
+          )}
           {onSyncToCalendar && (
             <button
               type="button"
               onClick={onSyncToCalendar}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-xs font-semibold text-amber-300 transition"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-xs font-semibold text-amber-300 transition cursor-pointer"
             >
               <Bell className="w-3.5 h-3.5" /> Sync Reminders to Calendar
             </button>
@@ -458,6 +484,19 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
                 Sync to Calendar
               </label>
             </div>
+            <div>
+              <label className="block text-[10px] text-slate-400 mb-1">Payment Account (Sync)</label>
+              <select
+                value={payAccount}
+                onChange={(e) => setPayAccount(e.target.value)}
+                className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
+              >
+                <option value="" className="bg-orbit-card">Any account</option>
+                {accounts.map((a) => (
+                  <option key={a.name} value={a.name} className="bg-orbit-card">{a.name}</option>
+                ))}
+              </select>
+            </div>
           </div>
 
           {/* Document Storage Attachment Bar */}
@@ -512,6 +551,10 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
           const monthlyEq = pol.monthlyPremium || Math.round(pol.annualPremium / 12);
           const expDays = daysUntilDate(pol.expiryDate);
           const payDays = daysUntilDate(pol.nextPaymentDate);
+          const curPeriodKey = getInsurancePeriodKey(new Date().toISOString(), pol.paymentFrequency);
+          const isPaidThisPeriod = Boolean(pol.lastPaidPeriods?.[curPeriodKey]);
+          const installmentAmt = getInsuranceInstallmentAmount(pol);
+          const targetPayAcc = pol.paymentAccount || accounts[0]?.name || '';
 
           return (
             <div
@@ -561,9 +604,14 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
                   </div>
                 </div>
 
-                {(payDays !== null || expDays !== null) && (
+                {(isPaidThisPeriod || payDays !== null || expDays !== null) && (
                   <div className="flex flex-wrap gap-1.5 text-[10px]">
-                    {payDays !== null && (
+                    {isPaidThisPeriod && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold bg-emerald-500/20 text-emerald-300">
+                        <CheckCircle2 className="w-3 h-3" /> Paid · {curPeriodKey}
+                      </span>
+                    )}
+                    {!isPaidThisPeriod && payDays !== null && (
                       <span
                         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium ${
                           payDays <= 7 ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/15 text-amber-300'
@@ -611,14 +659,39 @@ export const InsuranceVaultSection: React.FC<InsuranceVaultSectionProps> = ({
                 )}
               </div>
 
-              <div className="flex items-center justify-between text-xs font-mono-num pt-2 border-t border-white/6">
-                <span className="text-sky-300 font-bold">{formatINR(pol.sumAssured, true)} cover</span>
-                <span className="text-emerald-300 font-semibold">
-                  {formatINR(monthlyEq)}/mo{' '}
-                  <span className="text-[10px] text-slate-500 font-normal">
-                    ({formatINR(pol.annualPremium, true)}/yr)
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono-num pt-2 border-t border-white/6">
+                <div>
+                  <span className="text-sky-300 font-bold block">{formatINR(pol.sumAssured, true)} cover</span>
+                  <span className="text-emerald-300 font-semibold text-[11px]">
+                    {formatINR(monthlyEq)}/mo{' '}
+                    <span className="text-[10px] text-slate-500 font-normal">
+                      ({formatINR(pol.annualPremium, true)}/yr)
+                    </span>
                   </span>
-                </span>
+                </div>
+                {isPaidThisPeriod ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextPaid = { ...(pol.lastPaidPeriods || {}) };
+                      delete nextPaid[curPeriodKey];
+                      onChangeInsurances(
+                        insurances.map((p) => (p.id === pol.id ? { ...p, lastPaidPeriods: nextPaid } : p))
+                      );
+                    }}
+                    className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[10px] font-sans font-semibold text-slate-400 hover:text-white cursor-pointer"
+                  >
+                    Undo Paid
+                  </button>
+                ) : onPayPremium && targetPayAcc && installmentAmt > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => onPayPremium(pol.id, targetPayAcc)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-[10.5px] font-sans font-semibold text-emerald-300 cursor-pointer"
+                  >
+                    <IndianRupee className="w-3 h-3" /> Pay {formatINR(installmentAmt, true)}
+                  </button>
+                ) : null}
               </div>
             </div>
           );

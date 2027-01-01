@@ -691,15 +691,20 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                 return (
                   <div
                     key={item.id}
-                    className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-orbit-bg border border-white/6 text-xs"
+                    className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-orbit-bg border border-white/6 text-xs min-w-0"
                   >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${catIcon.bg} ${catIcon.text}`}>
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <span className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${catIcon.bg} ${catIcon.text}`}>
                         {catIcon.icon}
                       </span>
-                      <div className="min-w-0">
-                        <span className="text-slate-300 truncate block">{item.label}</span>
-                        <span className="text-[10px] text-slate-500 truncate block">
+                      <div className="min-w-0 flex-1">
+                        <span className="text-slate-200 font-medium truncate block" title={item.label}>
+                          {item.label}
+                        </span>
+                        <span
+                          className="text-[10px] text-slate-500 truncate block"
+                          title={`${item.category}${item.subCategory ? ` › ${item.subCategory}` : ''}`}
+                        >
                           {item.category}{item.subCategory ? ` › ${item.subCategory}` : ''}
                         </span>
                       </div>
@@ -710,20 +715,21 @@ export const PaydayTransfersSection: React.FC<{ ctx: PaydayPlanController }> = (
                         step="100"
                         value={item.amount}
                         onChange={(e) => handleEnvelopeAmountChange(item.id, parseFloat(e.target.value) || 0)}
-                        className="w-20 px-1.5 py-0.5 rounded bg-orbit-card border border-white/8 text-right font-mono-num text-xs text-white focus:outline-none"
+                        className="w-[70px] px-1.5 py-1 rounded-lg bg-orbit-card border border-white/8 text-right font-mono-num text-xs text-white focus:border-emerald-500 focus:outline-none"
                       />
                       <button
                         type="button"
                         onClick={() => startEditItem(item)}
                         title="Edit daily bucket"
-                        className="p-1 text-slate-400 hover:text-emerald-400"
+                        className="p-1 text-slate-400 hover:text-emerald-400 shrink-0 cursor-pointer"
                       >
                         <Edit3 className="w-3 h-3" />
                       </button>
                       <button
                         type="button"
                         onClick={() => handleDeleteEnvelope(item.id)}
-                        className="p-1 text-slate-500 hover:text-rose-400"
+                        title="Remove daily bucket"
+                        className="p-1 text-slate-500 hover:text-rose-400 shrink-0 cursor-pointer"
                       >
                         <Trash2 className="w-3 h-3" />
                       </button>

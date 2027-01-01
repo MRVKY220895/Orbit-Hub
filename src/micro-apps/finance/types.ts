@@ -213,6 +213,12 @@ export interface OtherAsset {
   investedAmount: number;
   currentValue: number;
   note?: string;
+  /** Optional account filter: only auto-sync purchases debited from this account */
+  linkedAccount?: string;
+  /** Optional keyword override matched against transaction category/sub-category/notes */
+  linkedKeyword?: string;
+  /** Transaction IDs already synced into investedAmount/currentValue (prevents double counting) */
+  lastSyncedTxnIds?: string[];
 }
 
 export interface LiabilityItem {
@@ -280,6 +286,10 @@ export interface InsurancePolicy {
   documents?: InsuranceDocument[];
   notes?: string;
   coveredPerson: string;
+  /** Optional debit account used for quick Pay Premium and auto-match preference */
+  paymentAccount?: string;
+  /** Map of billing period key (e.g. 2027-01, 2027-Q1, 2027-H1, 2027) -> synced transaction ID */
+  lastPaidPeriods?: Record<string, string>;
 }
 
 export interface WealthProfile {
@@ -349,8 +359,10 @@ export interface SubscriptionItem {
   provider?: string;
   category: 'OTT / Streaming' | 'Cloud & Software' | 'Telecom & Internet' | 'Fitness & Health' | 'News & Music' | 'Other';
   amount: number;
-  billingCycle: 'monthly' | 'quarterly' | 'half-yearly' | 'yearly';
-  /** YYYY-MM-DD */
+  billingCycle: 'monthly' | 'bimonthly' | 'quarterly' | 'half-yearly' | 'yearly' | 'custom';
+  /** Number of months between renewals when billingCycle === 'custom' (1..60) */
+  customCycleMonths?: number;
+  /** YYYY-MM-DD — the upcoming renewal / next billing date */
   nextRenewalDate: string;
   account?: string;
   status: 'active' | 'paused' | 'cancelled';

@@ -6,7 +6,13 @@ import { exportFinanceCSV, formatDisplayTime, parseFinanceCSV } from '../csvCode
 import { syncReceiptItemsToGrocery } from '../billItems';
 import { buildCardBillPaymentTxn } from '../creditCardEngine';
 import { buildEmiPaymentAndUpdateLoan, syncManualTransactionToLoans } from '../emiSync';
-import { computeAccountBalances, doesTransactionMatchEnvelope, extractAccountsFromTransactions, formatMonthLabel, getEffectiveSubCategories, getMonthKey, loadFinanceDB, resolveMonthActionDate, saveFinanceDB } from '../store';
+import {
+  getInsuranceInstallmentAmount,
+  syncAllPastTransactionsToWealth,
+  syncTransactionToAssets,
+  syncTransactionToInsurances,
+} from '../wealthSync';
+import { computeAccountBalances, doesTransactionMatchEnvelope, extractAccountsFromTransactions, formatMonthLabel, getEffectiveSubCategories, getMonthKey, loadFinanceDB, renameAccountInFinanceDB, resolveMonthActionDate, saveFinanceDB } from '../store';
 import type { AccountMeta, FinanceDatabase, RecurringBillConfig, SavingsGoal, SplitContact, SplitExpense, SplitGroup, SplitSettlement, Transaction, TransactionType } from '../types';
 import { filterTransactionsByDateRange } from '../components/DateRangeBar';
 import type { DateRangeFilter } from '../components/DateRangeBar';
@@ -227,6 +233,8 @@ export function useFinanceApp({ profile, onDataMutated, syncVersion, theme, font
       finalTxns = enriched;
     }
 
+    let syncedAssetName: string | undefined;
+    let syncedPolicyName: string | undefined;
     await persistPatch((curr) => {
       let transactions = [...curr.transactions];
       let nextWealth = curr.wealthProfile;
@@ -235,11 +243,44 @@ export function useFinanceApp({ profile, onDataMutated, syncVersion, theme, font
         transactions = exists
           ? transactions.map((t) => (t.id === txn.id ? txn : t))
           : [txn, ...transactions];
-        if (!exists && nextWealth?.liabilities?.length) {
-          const syncRes = syncManualTransactionToLoans(nextWealth.liabilities, txn);
-          if (syncRes.syncedLoanName) {
-            syncedLoanName = syncRes.syncedLoanName;
-            nextWealth = { ...nextWealth, liabilities: syncRes.liabilities, updatedAt: new Date().toISOString() };
+        if (!exists && nextWealth) {
+          let wealthChanged = false;
+          let nextLiabs = nextWealth.liabilities;
+          let nextAssets = nextWealth.assets;
+          let nextInsurances = nextWealth.insurances;
+
+          if (nextLiabs?.length) {
+            const syncRes = syncManualTransactionToLoans(nextLiabs, txn);
+            if (syncRes.syncedLoanName) {
+              syncedLoanName = syncRes.syncedLoanName;
+              nextLiabs = syncRes.liabilities;
+              wealthChanged = true;
+            }
+          }
+          if (nextAssets?.length) {
+            const assetRes = syncTransactionToAssets(nextAssets, txn);
+            if (assetRes.syncedAssetName) {
+              syncedAssetName = assetRes.syncedAssetName;
+              nextAssets = assetRes.assets;
+              wealthChanged = true;
+            }
+          }
+          if (nextInsurances?.length) {
+            const insRes = syncTransactionToInsurances(nextInsurances, txn);
+            if (insRes.syncedPolicyName) {
+              syncedPolicyName = insRes.syncedPolicyName;
+              nextInsurances = insRes.insurances;
+              wealthChanged = true;
+            }
+          }
+          if (wealthChanged) {
+            nextWealth = {
+              ...nextWealth,
+              liabilities: nextLiabs,
+              assets: nextAssets,
+              insurances: nextInsurances,
+              updatedAt: new Date().toISOString(),
+            };
           }
         }
       }
@@ -262,9 +303,13 @@ export function useFinanceApp({ profile, onDataMutated, syncVersion, theme, font
       return { ...curr, transactions, accounts, customCategories, subCategories, wealthProfile: nextWealth };
     });
     const grocTotal = updatedGroceryCount + addedGroceryCount;
+    const syncNotes: string[] = [];
+    if (syncedLoanName) syncNotes.push(`EMI → ${syncedLoanName}`);
+    if (syncedAssetName) syncNotes.push(`Asset → ${syncedAssetName}`);
+    if (syncedPolicyName) syncNotes.push(`Paid → ${syncedPolicyName}`);
     showToast(
-      syncedLoanName
-        ? `Transaction added · synced EMI to ${syncedLoanName}`
+      syncNotes.length > 0
+        ? `Transaction added · ${syncNotes.join(' · ')}`
         : grocTotal > 0
         ? `${existed ? 'Updated' : 'Saved'} · synced ${grocTotal} item${grocTotal === 1 ? '' : 's'} to Grocery (${updatedGroceryCount} updated, ${addedGroceryCount} added)`
         : txns.length > 1
@@ -442,6 +487,81 @@ export function useFinanceApp({ profile, onDataMutated, syncVersion, theme, font
       return { ...curr, accounts };
     });
     showToast(`Updated ${name}`);
+  };
+
+  const handleRenameAccount = async (
+    oldName: string,
+    newName: string
+  ): Promise<{ ok: boolean; finalName?: string; error?: string }> => {
+    const curr = dbRef.current;
+    if (!curr) return { ok: false, error: 'Database not loaded yet' };
+    const check = renameAccountInFinanceDB(curr, oldName, newName);
+    if (check.error) return { ok: false, error: check.error };
+    if (!check.finalName || check.finalName === oldName) {
+      return { ok: true, finalName: oldName };
+    }
+    const finalName = check.finalName;
+    await persistPatch((c) => renameAccountInFinanceDB(c, oldName, finalName).next);
+    setLedgerAccountFilter((prev) => (prev === oldName ? finalName : prev));
+    showToast(`Renamed "${oldName}" → "${finalName}" across all records`);
+    return { ok: true, finalName };
+  };
+
+  const handleSyncWealthTransactions = async (scope: 'assets' | 'insurances' | 'both' = 'both') => {
+    const curr = dbRef.current;
+    if (!curr?.wealthProfile) return;
+    const res = syncAllPastTransactionsToWealth({
+      transactions: curr.transactions,
+      assets: scope === 'insurances' ? [] : curr.wealthProfile.assets,
+      insurances: scope === 'assets' ? [] : curr.wealthProfile.insurances,
+    });
+    if (res.assetSyncCount === 0 && res.insuranceSyncCount === 0) {
+      showToast('All matching past transactions are already synced');
+      return;
+    }
+    await persistPatch((c) => {
+      if (!c.wealthProfile) return c;
+      const r2 = syncAllPastTransactionsToWealth({
+        transactions: c.transactions,
+        assets: scope === 'insurances' ? [] : c.wealthProfile.assets,
+        insurances: scope === 'assets' ? [] : c.wealthProfile.insurances,
+      });
+      return {
+        ...c,
+        wealthProfile: {
+          ...c.wealthProfile,
+          assets: scope === 'insurances' ? c.wealthProfile.assets : r2.assets,
+          insurances: scope === 'assets' ? c.wealthProfile.insurances : r2.insurances,
+          updatedAt: new Date().toISOString(),
+        },
+      };
+    });
+    const parts: string[] = [];
+    if (res.assetSyncCount > 0) parts.push(`${res.assetSyncCount} asset purchase${res.assetSyncCount === 1 ? '' : 's'}`);
+    if (res.insuranceSyncCount > 0) parts.push(`${res.insuranceSyncCount} insurance payment${res.insuranceSyncCount === 1 ? '' : 's'}`);
+    showToast(`Synced ${parts.join(' & ')} from Ledger`);
+  };
+
+  const handlePayInsurancePremium = async (policyId: string, account: string) => {
+    const curr = dbRef.current;
+    const pol = curr?.wealthProfile?.insurances.find((p) => p.id === policyId);
+    if (!curr || !pol || !account) return;
+    const amt = getInsuranceInstallmentAmount(pol);
+    if (amt <= 0) return;
+    const now = new Date();
+    const txn: Transaction = {
+      id: `txn_ins_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      timestamp: now.toISOString(),
+      displayTime: formatDisplayTime(now),
+      type: 'expense',
+      amount: amt,
+      category: 'Health',
+      subCategory: 'Insurance',
+      account,
+      notes: `${pol.name} (${pol.paymentFrequency || 'Annual'} premium)`,
+      updatedAt: now.toISOString(),
+    };
+    await handleSaveTransactions([txn]);
   };
 
   const handlePayCreditCard = async (
@@ -930,7 +1050,10 @@ export function useFinanceApp({ profile, onDataMutated, syncVersion, theme, font
     handleSaveTransactions,
     handleSyncSplitReimbursement,
     handlePayCreditCard,
+    handlePayInsurancePremium,
     handlePayLoanEmi,
+    handleRenameAccount,
+    handleSyncWealthTransactions,
     handleUpdateAccountMeta,
     handleUpdateAccountNote,
     handleUpdateOpeningBalance,

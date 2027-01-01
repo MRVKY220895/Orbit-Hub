@@ -20,6 +20,7 @@ import {
   Sparkles,
   HeartPulse,
   IndianRupee,
+  RefreshCw,
 } from 'lucide-react';
 import {
   createDefaultWealthProfile,
@@ -47,6 +48,8 @@ interface ProfileViewProps {
   onSaveProfile: (next: WealthProfile) => void;
   onLogSipPayment: (account: string, fundName: string, amount: number) => void;
   onPayLoanEmi?: (loanId: string, account: string, amount: number) => void;
+  onSyncWealthTransactions?: (scope?: 'assets' | 'insurances' | 'both') => void;
+  onPayInsurancePremium?: (policyId: string, account: string) => void;
   onSyncToCalendar?: () => void;
 }
 
@@ -69,6 +72,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onSaveProfile,
   onLogSipPayment,
   onPayLoanEmi,
+  onSyncWealthTransactions,
+  onPayInsurancePremium,
   onSyncToCalendar,
 }) => {
   const profile = incomingProfile || createDefaultWealthProfile('My Household');
@@ -98,6 +103,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [assetInvested, setAssetInvested] = useState('');
   const [assetCurrent, setAssetCurrent] = useState('');
   const [assetNote, setAssetNote] = useState('');
+  const [assetLinkedAccount, setAssetLinkedAccount] = useState('');
+  const [assetLinkedKeyword, setAssetLinkedKeyword] = useState('');
 
   const updateProfile = (partial: Partial<WealthProfile>) => {
     onSaveProfile({
@@ -227,6 +234,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     if (!assetName.trim()) return;
     const inv = parseFloat(assetInvested) || 0;
     const cur = parseFloat(assetCurrent) || inv;
+    const existing = editingAssetId ? profile.assets.find((a) => a.id === editingAssetId) : undefined;
     const next: OtherAsset = {
       id: editingAssetId || `ast_${Date.now().toString(36)}`,
       name: assetName.trim(),
@@ -235,6 +243,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       investedAmount: inv,
       currentValue: cur,
       note: assetNote.trim() || undefined,
+      linkedAccount: assetLinkedAccount || undefined,
+      linkedKeyword: assetLinkedKeyword.trim() || undefined,
+      lastSyncedTxnIds: existing?.lastSyncedTxnIds,
     };
     if (editingAssetId) {
       updateProfile({ assets: profile.assets.map((a) => (a.id === editingAssetId ? next : a)) });
@@ -246,6 +257,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     setAssetInvested('');
     setAssetCurrent('');
     setAssetNote('');
+    setAssetLinkedAccount('');
+    setAssetLinkedKeyword('');
     setShowAddAsset(false);
   };
 
@@ -257,6 +270,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     setAssetInvested(a.investedAmount ? String(a.investedAmount) : '');
     setAssetCurrent(a.currentValue ? String(a.currentValue) : '');
     setAssetNote(a.note || '');
+    setAssetLinkedAccount(a.linkedAccount || '');
+    setAssetLinkedKeyword(a.linkedKeyword || '');
     setShowAddAsset(true);
   };
 
@@ -753,24 +768,43 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           GOLD, EPF / PPF / FD & STOCKS
          =================================================================== */}
       <div className="rounded-2xl bg-orbit-card border border-white/8 p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-white flex items-center gap-2">
-            <Coins className="w-4 h-4 text-amber-400" /> Gold, EPF / PPF, FD & Stocks
-          </h3>
-          <button
-            type="button"
-            onClick={() => {
-              setEditingAssetId(null);
-              setAssetName('');
-              setAssetInvested('');
-              setAssetCurrent('');
-              setAssetNote('');
-              setShowAddAsset((v) => !v);
-            }}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-medium text-slate-200 transition"
-          >
-            <Plus className="w-3.5 h-3.5" /> Add Asset
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <Coins className="w-4 h-4 text-amber-400" /> Gold, EPF / PPF, FD & Stocks
+            </h3>
+            <p className="text-[11px] text-slate-400 mt-0.5">
+              Auto-updates invested &amp; current value whenever matching purchases are logged in Ledger.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {onSyncWealthTransactions && (
+              <button
+                type="button"
+                onClick={() => onSyncWealthTransactions('assets')}
+                title="Scan past Ledger purchases (Gold, EPF/PPF, FD, Stocks) and add unsynced entries"
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-xs font-semibold text-emerald-300 transition cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" /> Sync from Ledger
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setEditingAssetId(null);
+                setAssetName('');
+                setAssetInvested('');
+                setAssetCurrent('');
+                setAssetNote('');
+                setAssetLinkedAccount('');
+                setAssetLinkedKeyword('');
+                setShowAddAsset((v) => !v);
+              }}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-medium text-slate-200 transition cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Asset
+            </button>
+          </div>
         </div>
 
         {showAddAsset && (
@@ -863,6 +897,31 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 />
               </div>
             </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 border-t border-white/6">
+              <div>
+                <label className="block text-[10px] text-slate-400 mb-1">Auto-Sync From Account (optional)</label>
+                <select
+                  value={assetLinkedAccount}
+                  onChange={(e) => setAssetLinkedAccount(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
+                >
+                  <option value="" className="bg-orbit-card">Any account</option>
+                  {accounts.map((acc) => (
+                    <option key={acc.name} value={acc.name} className="bg-orbit-card">{acc.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[10px] text-slate-400 mb-1">Match Keyword (optional)</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Tanishq, Digital Gold, Zerodha"
+                  value={assetLinkedKeyword}
+                  onChange={(e) => setAssetLinkedKeyword(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-orbit-card border border-white/10 text-xs text-white focus:outline-none"
+                />
+              </div>
+            </div>
             <div className="flex justify-end gap-1.5">
               <button
                 type="button"
@@ -897,6 +956,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   <div className="text-[10px] text-slate-500 font-mono-num">
                     Invested: {formatINR(a.investedAmount, true)}
                     {a.note ? ` · ${a.note}` : ''}
+                    {a.lastSyncedTxnIds?.length ? ` · ${a.lastSyncedTxnIds.length} synced` : ''}
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
@@ -936,9 +996,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       {/* ENHANCED INSURANCE, PERSONAL HEALTH & FINANCIAL PROTECTION VAULT */}
       <InsuranceVaultSection
         insurances={profile.insurances}
+        accounts={accounts}
         totalCover={totals.totalCover}
         onChangeInsurances={(insurances) => updateProfile({ insurances })}
         onSyncToCalendar={onSyncToCalendar}
+        onSyncFromLedger={onSyncWealthTransactions ? () => onSyncWealthTransactions('insurances') : undefined}
+        onPayPremium={onPayInsurancePremium}
       />
     </div>
   );

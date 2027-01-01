@@ -7,18 +7,63 @@ export const formatMoney = (n: number, currency = 'INR') =>
     maximumFractionDigits: 0,
   }).format(n || 0);
 
+export function getSubscriptionCycleMonths(
+  s: Pick<SubscriptionItem, 'billingCycle' | 'customCycleMonths'>
+): number {
+  switch (s.billingCycle) {
+    case 'bimonthly':
+      return 2;
+    case 'quarterly':
+      return 3;
+    case 'half-yearly':
+      return 6;
+    case 'yearly':
+      return 12;
+    case 'custom':
+      return Math.min(60, Math.max(1, Math.round(Number(s.customCycleMonths) || 1)));
+    default:
+      return 1;
+  }
+}
+
+export function formatSubscriptionCycle(
+  s: Pick<SubscriptionItem, 'billingCycle' | 'customCycleMonths'>
+): string {
+  switch (s.billingCycle) {
+    case 'bimonthly':
+      return 'Every 2 mos';
+    case 'quarterly':
+      return 'Quarterly (3 mos)';
+    case 'half-yearly':
+      return 'Half-Yearly (6 mos)';
+    case 'yearly':
+      return 'Yearly (12 mos)';
+    case 'custom': {
+      const m = getSubscriptionCycleMonths(s);
+      return m === 1 ? 'Monthly' : `Every ${m} mos`;
+    }
+    default:
+      return 'Monthly';
+  }
+}
+
+export function advanceRenewalDate(isoDate: string, months: number): string {
+  const base = /^\d{4}-\d{2}-\d{2}$/.test(isoDate || '')
+    ? new Date(`${isoDate}T00:00:00`)
+    : new Date();
+  const safe = Number.isNaN(base.getTime()) ? new Date() : base;
+  const origDay = safe.getDate();
+  const next = new Date(safe.getFullYear(), safe.getMonth() + months, 1);
+  const maxDay = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
+  next.setDate(Math.min(origDay, maxDay));
+  return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(
+    next.getDate()
+  ).padStart(2, '0')}`;
+}
+
 export const monthlyEquivalent = (s: SubscriptionItem): number => {
   if (s.status !== 'active') return 0;
-  switch (s.billingCycle) {
-    case 'quarterly':
-      return s.amount / 3;
-    case 'half-yearly':
-      return s.amount / 6;
-    case 'yearly':
-      return s.amount / 12;
-    default:
-      return s.amount;
-  }
+  return s.amount / getSubscriptionCycleMonths(s);
 };
 
 export function getCalendarDaysInMonth(monthKey: string): number {

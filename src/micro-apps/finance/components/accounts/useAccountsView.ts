@@ -21,6 +21,7 @@ export interface AccountsViewProps {
   onUpdateOpeningBalance: (name: string, openingBalance: number) => void;
   onUpdateAccountNote: (name: string, note: string) => void;
   onUpdateAccountMeta?: (name: string, patch: Partial<AccountMeta>) => void;
+  onRenameAccount?: (oldName: string, newName: string) => Promise<{ ok: boolean; finalName?: string; error?: string }>;
   onPayCreditCard?: (fromAccount: string, cardName: string, amount: number, dateStr: string, notes: string) => void;
   onPayLoanEmi?: (loanId: string, account: string, amount: number) => void;
   onQuickTransfer: () => void;
@@ -33,7 +34,7 @@ export interface AccountsViewProps {
   onLogSalaryIncome: (account: string, amount: number, contributorName: string, monthKey?: string) => void;
 }
 
-export function useAccountsView({ accounts, allTransactions, categories, subCategoriesMap = {}, paydayPlan: incomingPlan, liabilities = [], activeMonth, customAccountIcons, customCategoryIcons, openPaydaySignal = 0, onOpenPaydayInBills, onAddAccount, onUpdateOpeningBalance, onUpdateAccountNote, onUpdateAccountMeta, onPayCreditCard, onPayLoanEmi, onQuickTransfer, onSelectAccount, onOpenCategoryLedger, onCustomizeAccountIcon, onSavePaydayPlan, onExecutePaydayTransfer, onExecuteDirectPayout, onLogSalaryIncome }: AccountsViewProps) {
+export function useAccountsView({ accounts, allTransactions, categories, subCategoriesMap = {}, paydayPlan: incomingPlan, liabilities = [], activeMonth, customAccountIcons, customCategoryIcons, openPaydaySignal = 0, onOpenPaydayInBills, onAddAccount, onUpdateOpeningBalance, onUpdateAccountNote, onUpdateAccountMeta, onRenameAccount, onPayCreditCard, onPayLoanEmi, onQuickTransfer, onSelectAccount, onOpenCategoryLedger, onCustomizeAccountIcon, onSavePaydayPlan, onExecutePaydayTransfer, onExecuteDirectPayout, onLogSalaryIncome }: AccountsViewProps) {
   const plan = incomingPlan || createDefaultPaydayPlan();
   const [paydayOpen, setPaydayOpen] = useState(false);
   const [groupFilter, setGroupFilter] = useState<'all' | AccountMeta['group']>('all');
@@ -52,7 +53,9 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
   const [newNetwork, setNewNetwork] = useState<CreditCardNetwork>('Visa');
   const [payingCard, setPayingCard] = useState<ComputedAccount | null>(null);
   const [editingAccountAcc, setEditingAccountAcc] = useState<string | null>(null);
+  const [accountEditError, setAccountEditError] = useState<string | null>(null);
   const [accountDraft, setAccountDraft] = useState<AccountMetaDraft>({
+    name: '',
     group: 'bank',
     note: '',
     creditLimit: '',
@@ -363,8 +366,10 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
   };
 
   const startEditAccount = (acc: ComputedAccount) => {
+    setAccountEditError(null);
     setEditingAccountAcc(acc.name);
     setAccountDraft({
+      name: acc.name,
       group: acc.group,
       note: acc.note || '',
       creditLimit: acc.creditLimit ? String(acc.creditLimit) : '',
@@ -375,20 +380,37 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
     });
   };
 
-  const saveEditAccount = (accName: string) => {
-    if (!onUpdateAccountMeta) return;
-    const isCard = accountDraft.group === 'credit_card';
-    const stmt = parseInt(accountDraft.statementDay, 10);
-    const due = parseInt(accountDraft.dueDay, 10);
-    onUpdateAccountMeta(accName, {
-      group: accountDraft.group,
-      note: accountDraft.note.trim() || undefined,
-      creditLimit: isCard ? Math.max(0, parseFloat(accountDraft.creditLimit) || 0) : undefined,
-      statementDay: isCard && stmt >= 1 && stmt <= 31 ? stmt : undefined,
-      dueDay: isCard && due >= 1 && due <= 31 ? due : undefined,
-      last4: isCard ? accountDraft.last4.replace(/\D/g, '').slice(-4) || undefined : undefined,
-      network: isCard ? accountDraft.network : undefined,
-    });
+  const saveEditAccount = async (accName: string) => {
+    setAccountEditError(null);
+    const trimmedName = accountDraft.name.trim();
+    if (!trimmedName) {
+      setAccountEditError('Account name cannot be empty');
+      return;
+    }
+    let targetName = accName;
+    if (trimmedName !== accName && onRenameAccount) {
+      const res = await onRenameAccount(accName, trimmedName);
+      if (!res.ok) {
+        setAccountEditError(res.error || 'Could not rename account');
+        return;
+      }
+      targetName = res.finalName || trimmedName;
+      if (selectedBentoAcc === accName) setSelectedBentoAcc(targetName);
+    }
+    if (onUpdateAccountMeta) {
+      const isCard = accountDraft.group === 'credit_card';
+      const stmt = parseInt(accountDraft.statementDay, 10);
+      const due = parseInt(accountDraft.dueDay, 10);
+      onUpdateAccountMeta(targetName, {
+        group: accountDraft.group,
+        note: accountDraft.note.trim() || undefined,
+        creditLimit: isCard ? Math.max(0, parseFloat(accountDraft.creditLimit) || 0) : undefined,
+        statementDay: isCard && stmt >= 1 && stmt <= 31 ? stmt : undefined,
+        dueDay: isCard && due >= 1 && due <= 31 ? due : undefined,
+        last4: isCard ? accountDraft.last4.replace(/\D/g, '').slice(-4) || undefined : undefined,
+        network: isCard ? accountDraft.network : undefined,
+      });
+    }
     setEditingAccountAcc(null);
   };
 
@@ -404,6 +426,7 @@ export function useAccountsView({ accounts, allTransactions, categories, subCate
   };
   return {
     accountDraft,
+    accountEditError,
     accountInsights,
     accounts,
     activeMonth,

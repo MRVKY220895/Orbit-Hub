@@ -219,7 +219,13 @@ export async function syncAllAppsToCalendar(profileId: string): Promise<CrossApp
         icon: 'bill',
         sourceType: 'bill',
         sourceId: sub.id,
-        notes: `${sub.category} · ${sub.billingCycle} · Account: ${sub.account || 'Default'}`,
+        notes: `${sub.category} · ${
+          sub.billingCycle === 'custom'
+            ? `Every ${Math.max(1, Number(sub.customCycleMonths) || 1)} mos`
+            : sub.billingCycle === 'bimonthly'
+            ? 'Every 2 mos'
+            : sub.billingCycle
+        } · Account: ${sub.account || 'Default'}`,
         createdAt: nowIso,
       });
       billsCount++;
