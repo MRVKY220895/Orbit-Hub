@@ -8,7 +8,9 @@ import {
   buildEmptyRowsFromGrocerySelection,
   computeItemsTotal,
   guessGroceryCategoryFromName,
-  parsePlainTextBillRows,
+  isBillChargeOrFeeName,
+  isBillDiscountName,
+  parseBillTextDetailed,
 } from '../../billItems';
 import { formatINR } from '../../store';
 import type { LineItemQtyUnit, TransactionLineItem } from '../../types';
@@ -133,18 +135,26 @@ export const TransactionItemsEditor: React.FC<TransactionItemsEditorProps> = ({
   };
 
   const handleParseText = () => {
-    const parsed = parsePlainTextBillRows(pasteText);
-    if (parsed.length === 0) {
-      onSetFeedback({ tone: 'err', msg: 'No items found. Try one per line, e.g. "Tomato 1kg 60".' });
+    const parsed = parseBillTextDetailed(pasteText);
+    if (parsed.items.length === 0) {
+      onSetFeedback({ tone: 'err', msg: 'No items found. Paste an order summary or one item per line (e.g. "Tomato 1kg 60").' });
       return;
     }
-    const next = [...items.filter((r) => r.name.trim() || r.price > 0), ...parsed];
+    const next = [...items.filter((r) => r.name.trim() || r.price !== 0), ...parsed.items];
     onChangeItems(next);
     const sum = computeItemsTotal(next);
-    if (sum > 0 && enteredAmount <= 0) onApplyTotalToAmount(sum);
+    const preferredTotal = parsed.billTotal && parsed.billTotal > 0 ? parsed.billTotal : sum;
+    if (preferredTotal > 0 && enteredAmount <= 0) onApplyTotalToAmount(preferredTotal);
+    const prodCount = parsed.items.length - parsed.chargeCount;
+    const summaryParts = [
+      `Added ${prodCount} item${prodCount === 1 ? '' : 's'}`,
+      parsed.chargeCount > 0 ? `+ ${parsed.chargeCount} charge${parsed.chargeCount === 1 ? '' : 's'}` : '',
+      parsed.orderId ? `· Order ${parsed.orderId}` : '',
+      parsed.skippedFreeCharges.length > 0 ? `(skipped FREE: ${parsed.skippedFreeCharges.join(', ')})` : '',
+    ].filter(Boolean);
     setPasteText('');
     onSetPasteOpen(false);
-    onSetFeedback({ tone: 'ok', msg: `Added ${parsed.length} item${parsed.length === 1 ? '' : 's'} from text` });
+    onSetFeedback({ tone: 'ok', msg: summaryParts.join(' ') });
   };
 
   const handleAddPickedEmptyRows = () => {
@@ -183,7 +193,7 @@ export const TransactionItemsEditor: React.FC<TransactionItemsEditorProps> = ({
       }
       onChangeSyncTargets(nextTargets);
       if (syncRowIds.length === 0) {
-        onChangeSyncRowIds(items.filter((r) => r.name.trim()).map((r) => r.id));
+        onChangeSyncRowIds(items.filter((r) => r.name.trim() && !isBillChargeOrFeeName(r.name)).map((r) => r.id));
       }
     }
   };
@@ -486,17 +496,23 @@ export const TransactionItemsEditor: React.FC<TransactionItemsEditorProps> = ({
                   </div>
                   <input
                     type="number"
-                    min="0"
+                    min={isBillDiscountName(row.name) ? undefined : '0'}
                     step="any"
                     aria-label="Item price"
                     placeholder="0"
-                    value={row.price > 0 ? row.price : ''}
-                    onChange={(e) =>
-                      updateRow(row.id, {
-                        price: e.target.value === '' ? 0 : Math.max(0, parseFloat(e.target.value) || 0),
-                      })
-                    }
-                    className="col-span-4 sm:col-span-2 h-8 px-2 rounded-md bg-orbit-bg border border-white/10 text-xs font-mono-num text-right text-white placeholder:text-slate-500 focus:border-emerald-500/50 focus:outline-none"
+                    value={row.price !== 0 ? row.price : ''}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      if (v === '') {
+                        updateRow(row.id, { price: 0 });
+                        return;
+                      }
+                      const num = parseFloat(v) || 0;
+                      updateRow(row.id, { price: isBillDiscountName(row.name) ? num : Math.max(0, num) });
+                    }}
+                    className={`col-span-4 sm:col-span-2 h-8 px-2 rounded-md bg-orbit-bg border border-white/10 text-xs font-mono-num text-right placeholder:text-slate-500 focus:border-emerald-500/50 focus:outline-none ${
+                      row.price < 0 ? 'text-emerald-400' : 'text-white'
+                    }`}
                   />
                   <button
                     type="button"
@@ -610,9 +626,14 @@ export const TransactionItemsEditor: React.FC<TransactionItemsEditorProps> = ({
                                   </button>
                                 ) : (
                                   <span className="px-2 py-0.5 rounded-md bg-white/5 text-[10.5px] text-slate-400 shrink-0">
-                                    New pantry item
+                                    {isBillChargeOrFeeName(r.name) ? 'Fee / charge' : 'New pantry item'}
                                   </span>
                                 )
+                              )}
+                              {!checked && isBillChargeOrFeeName(r.name) && (
+                                <span className="px-2 py-0.5 rounded-md bg-white/5 text-[10px] text-slate-500 shrink-0">
+                                  Fee (not pantry)
+                                </span>
                               )}
                             </div>
                             {checked && isPicking && fuzzy.length > 0 && (

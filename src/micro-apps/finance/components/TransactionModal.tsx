@@ -969,18 +969,28 @@ export const TransactionModal: React.FC<TransactionModalProps> = (props) => {
                           preferWebP: false,
                         });
                         const res = await scanBillImageWithGemini(compressed.dataUrl);
-                        const next = [...lineItems.filter((r) => r.name.trim() || r.price > 0), ...res.items];
+                        const next = [...lineItems.filter((r) => r.name.trim() || r.price !== 0), ...res.items];
                         setLineItems(next);
-                        if (res.merchant && !notes.trim()) setNotes(res.merchant);
+                        if (!notes.trim()) {
+                          const noteBits = [res.merchant, res.orderId ? `Order ${res.orderId}` : ''].filter(Boolean);
+                          if (noteBits.length > 0) setNotes(noteBits.join(' · '));
+                        }
                         if (res.date && !editing) setDateStr(res.date);
                         const sum = computeItemsTotal(next);
-                        if (sum > 0 && evaluatedAmount <= 0) {
-                          setAmount(String(sum));
-                          if (showCalc) setCalcExpr(String(sum));
+                        const preferredTotal = res.total && res.total > 0 ? res.total : sum;
+                        if (preferredTotal > 0 && evaluatedAmount <= 0) {
+                          setAmount(String(preferredTotal));
+                          if (showCalc) setCalcExpr(String(preferredTotal));
                         }
+                        const chargeCnt = res.chargeCount ?? 0;
+                        const prodCnt = Math.max(0, res.items.length - chargeCnt);
+                        const mismatch =
+                          res.total && res.total > 0 && Math.abs(sum - res.total) > 0.5
+                            ? ` (bill total ₹${res.total} vs rows ₹${sum})`
+                            : '';
                         setItemsFeedback({
-                          tone: 'ok',
-                          msg: `Scanned ${res.items.length} item${res.items.length === 1 ? '' : 's'}${res.merchant ? ` from ${res.merchant}` : ''}`,
+                          tone: mismatch ? 'err' : 'ok',
+                          msg: `Scanned ${prodCnt} item${prodCnt === 1 ? '' : 's'}${chargeCnt > 0 ? ` + ${chargeCnt} charge${chargeCnt === 1 ? '' : 's'}` : ''}${res.merchant ? ` from ${res.merchant}` : res.orderId ? ` · Order ${res.orderId}` : ''}${mismatch}`,
                         });
                       } catch (err) {
                         setItemsFeedback({
